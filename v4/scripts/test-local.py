@@ -22,7 +22,7 @@ def mcp_client(binary, directory, env, allow_write=False):
     if allow_write:
         command.append('--allow-write')
     with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE, text=True, env=env) as child:
+                          stderr=subprocess.PIPE, encoding='utf-8', env=env) as child:
         sequence = 0
         replies = queue.Queue()
 
@@ -86,6 +86,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
         history = call(request, 'get_annotation_history', observation_id='obs.1', annotation_id='analysis',
                        limit=1)['result']['structuredContent']
         assert history['latest_revision'] == 2 and history['revisions'][0]['author'] == 'Morgan'
+        assert history['revisions'][0]['text'] == 'Attribution “unconfirmed”.\n'
         listed = call(request, 'list_annotations', observation_id='obs.1')['result']['structuredContent']
         assert [entry['key'] for entry in listed['annotations']] == ['analysis', 'review']
         denied = call(request, 'append_annotation', observation_id='obs.1', annotation_id='analysis',
