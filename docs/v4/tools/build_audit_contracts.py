@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 import re
+import subprocess
 from audit_profiles import PROFILES
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,13 +94,16 @@ def main():
     sources={}
     docs=args.docs_checkout.resolve()
     assert docs.is_dir(), 'Pinned documentation checkout is required'
-    roots=[docs,ROOT.parents[1]/'docs',ROOT.parents[1]/'examples',ROOT.parents[1]/'skills']
-    files=set()
-    for d in roots:
-        files.update(p for p in d.rglob('*.md') if 'v4' not in p.parts)
-    files.add(ROOT.parents[1]/'README.md')
-    for p in sorted(files):
-        for line,text in enumerate(p.read_text().splitlines(),1):
+    repo=ROOT.parents[1]
+    base='baf594fc245f28ed1890d4bc105adfef007d5965'
+    indexed=[(p, p.read_text()) for p in docs.rglob('*.md') if '.git' not in p.parts]
+    tracked=subprocess.check_output(['git','-C',str(repo),'ls-tree','-r','--name-only',base],text=True).splitlines()
+    for rel in tracked:
+        if rel=='README.md' or (rel.endswith('.md') and rel.split('/')[0] in ('docs','examples','skills')):
+            original=subprocess.check_output(['git','-C',str(repo),'show',f'{base}:{rel}'],text=True)
+            indexed.append((repo/rel,original))
+    for p,content in sorted(indexed):
+        for line,text in enumerate(content.splitlines(),1):
             # Tool headings, namespaced examples and action-like quoted names.
             matches=re.findall(r'mcp_tinybrain-mcp-server_([a-z][a-z0-9_]+)|^#{3,6}\s+([a-z]+_[a-z_]+)\s*$|["`]((?:create|store|get|list|search|update|delete|batch|cleanup|check|find|generate|calculate|query|map|analyze|export|import|download|mark|health)_[a-z_]+)["`]',text)
             for match in matches:

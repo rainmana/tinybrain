@@ -38,6 +38,11 @@ try:
         nr = lib.seccomp_syscall_resolve_name(name.encode())
         if nr < 0 or lib.seccomp_rule_add_array(ctx, 0x00050000 | errno.EPERM, nr, 1, ctypes.byref(condition)) != 0:
             raise SystemExit(f'cannot install network denial: {name}')
+    # io_uring can issue socket/connect operations without the corresponding
+    # synchronous syscalls appearing in a network-only strace.
+    ring = lib.seccomp_syscall_resolve_name(b'io_uring_setup')
+    if ring < 0 or lib.seccomp_rule_add_array(ctx, 0x00050000 | errno.EPERM, ring, 0, None) != 0:
+        raise SystemExit('cannot install io_uring denial')
     if lib.seccomp_load(ctx) != 0:
         raise SystemExit('cannot load seccomp network denial')
 finally:

@@ -1,0 +1,68 @@
+# Tinybrain v4 development build
+
+HelixDB replaces PocketBase as the v4 storage engine. Tinybrain stores a security observation, its source, its ingestion time, and its original bytes in an isolated local Helix database. The CLI and MCP server can retrieve those bytes and verify their SHA-256 digest. This first implementation supports Linux x86_64 with procfs and a local filesystem supporting advisory locks and atomic rename without replacement.
+
+## Build
+
+Install the Rust toolchain specified in `rust-toolchain.toml`, Git, a C/C++ build toolchain and Linux `flock`. From this directory run
+
+```sh
+./scripts/prepare-helix
+cargo build --release --locked
+```
+
+Source preparation fetches the exact Helix v3.7.0 commit, applies the included compile-time dependency patch and checks the resulting Git tree identity. `HELIX_GIT_SOURCE` can point to a local clone containing the commit. Cargo fetches pinned build dependencies on first use. After populating the caches, both preparation and `cargo build --release --locked --offline` work locally. Build sizes and dependencies differ from the Go v3 executable.
+
+The examples below use `TB=./target/release/tinybrain` and an existing private parent directory. Pick a **new** engagement path. The CLI refuses to overwrite an existing directory.
+
+```sh
+TB=./target/release/tinybrain
+D="$PWD/assessment"
+"$TB" --data-dir "$D" init
+printf 'Observed quartz in the sample.\n' | "$TB" --data-dir "$D" observation put sample-1 --source 'Lab notebook, page 2'
+"$TB" --data-dir "$D" observation show sample-1
+"$TB" --data-dir "$D" observation get sample-1
+"$TB" --data-dir "$D" search quartz
+"$TB" --data-dir "$D" doctor
+```
+
+Each write stores one Observation, one Artifact and a native `CAPTURED_AS` edge in one transaction. Stable IDs are scoped to the selected engagement. Retrying the same ID with identical bytes and source returns a receipt with `created: false`. Changing either returns a conflict. The original bytes can contain arbitrary binary data. The current inline limit is 1 MiB per artifact. A derived UTF-8 field supports native full-text search with a limit of 1–100 results. Source attribution is supplied by the caller. The recorded time is ingestion time.
+
+## MCP stdio
+
+Configure an MCP client to launch the absolute path of the built binary with arguments `["--data-dir", "/absolute/path/to/assessment", "mcp"]`. The launch binds the session to the persisted engagement UUID. The official Rust MCP SDK negotiates the protocol and serves discovery over stdio. Search and retrieval return structured JSON. Artifact bytes are base64 in MCP results and raw on CLI stdout.
+
+| Tool | Input | Result |
+|---|---|---|
+| `get_observation` | `id` | Source, ingestion time, original size and verified digest |
+| `read_artifact` | `id` | Metadata plus original `content_base64` |
+| `search_observations` | `query`, optional `limit` | Matching IDs and attribution from the engagement's full-text index |
+| `store_observation` | `id`, `source`, `content_base64` | Immutable write receipt. Requires launch flag `mcp --allow-write` |
+
+A write-enabled agent can add evidence to the selected engagement. Tool arguments cannot select a directory or engagement. The server checks the stored UUID before each operation and limits concurrency to one active storage call per session. The CLI and server use the same directory locks. A conflicting operation returns a busy error and can be retried. Cancellation during a started write can leave the caller unsure of the outcome. Reuse the original ID, source and bytes to reconcile it.
+
+## Backup and restore
+
+```sh
+"$TB" --data-dir "$D" backup --into "$PWD/assessment-backup"
+"$TB" verify-backup "$PWD/assessment-backup"
+"$TB" --data-dir "$PWD/assessment-restored" restore --from "$PWD/assessment-backup"
+"$TB" --data-dir "$PWD/assessment-restored" observation get sample-1
+```
+
+Backup holds an exclusive Tinybrain lock and copies the closed engine tree into a new private directory. Its manifest records the engagement UUID and SHA-256 of every engine file. Verification hashes the file set without opening the archived engine. Restore verifies the copied files and opens the staged copy to check its identity and schema before publishing at a new path. The manifest provides integrity checking relative to a trusted copy and contains no signature. The backup is plaintext. Current limits are 50,000 files, 50,000 directories and a 16 MiB manifest. Use separate backup destinations and keep them on protected storage.
+
+## Verification and scope
+
+```sh
+cargo fetch --locked
+./scripts/verify-local --release
+```
+
+Run `python3 scripts/check-receipts.py` to check the committed test records against the lockfile, pinned source and acceptance fixture. The runtime verifier needs Python 3, libseccomp and strace. It checks the resolved dependency graph, inspects the actual executable and runs separate CLI/MCP processes with Internet socket creation denied. Tests exercise persistence, provenance, full-text results, retries, conflicts, lock contention, private permissions, engagement identity, backup integrity and restoration. Results and the host build dependency license inventory are in [evidence](evidence).
+
+The Helix database dependency excludes its upstream query telemetry crate and an unused second S3 client from this build. The patch retains the upstream server's default feature for other consumers. Tinybrain has no setting to enable it. Helix's root Apache-2.0 text is included alongside the patch. Several active Helix crates omit a Cargo license field. Their entries in the inventory point to the repository license. A distribution still requires complete third-party notices, native component review and checks on the exact shipped artifacts.
+
+The [RustSec scan](evidence/rustsec.json) covers all locked Rust dependencies. It reports zero entries in the vulnerability category, five unmaintained packages and one memory-safety warning for `lru 0.16.4` through Tantivy. The fixed cache release falls outside Tantivy 0.26's version range. Moving to Tantivy 0.27 requires validating existing search indexes before distribution. To reproduce the scan, install cargo-audit 0.23.0, check out the recorded RustSec advisory database commit and run `python3 scripts/audit-dependencies.py /path/to/advisory-db` from this directory. This offline scan skips registry yank checks.
+
+This slice supports private, local engagement directories under a trusted OS account. Shared multi-user authorization, historical database migration, larger filesystem artifacts, a persistent writer service, semantic models, v3 MCP argument compatibility, remote interfaces and additional platforms remain planned. Use the existing v3 binary to access historical data. The architecture and broader contract are in the [phase-zero review](../docs/v4/README.md).

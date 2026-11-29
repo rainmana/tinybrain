@@ -1,0 +1,13 @@
+{
+  "experiment": "Hash a newly initialized disposable Linux engagement before and after doctor opens and closes a Helix reader",
+  "before_files": 65,
+  "after_files": 67,
+  "delta": {
+    "added": [
+      "engagement/manifest/00000000000000000006.manifest",
+      "engagement/manifest/00000000000000000007.manifest"
+    ],
+    "removed": [],
+    "changed": []
+  }
+}

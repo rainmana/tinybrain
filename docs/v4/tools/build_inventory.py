@@ -10,6 +10,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import subprocess
 from urllib.parse import quote
 from audit_profiles import PROFILES, classify
 
@@ -64,6 +65,8 @@ def main():
     manifest = json.loads((OUT/'evidence/site-manifest.json').read_text())
     live = {x['url']: x for x in manifest['pages'] if x['status'] == 200}
     sources = []
+    docs_revision = subprocess.check_output(['git','-C',str(args.docs_checkout),'rev-parse','HEAD'],text=True).strip()
+    assert docs_revision == DOC_SHA, 'Documentation checkout is not at the audited revision'
     for p in sorted(args.docs_checkout.rglob('*.md')):
         rel = str(p.relative_to(args.docs_checkout))
         if '.git' in p.parts: continue
@@ -73,18 +76,23 @@ def main():
         url = 'https://rainmana.github.io/tinybrain/' + ('' if route == './' else route)
         if url in live:
             sources.append((p, rel, url, DOC_SHA, 'published'))
-    extra = [ROOT/'README.md', ROOT/'OFFICIAL_DATA_SOURCES.md']
-    for d in ['docs', 'examples', 'skills', 'test_scenarios']:
-        extra += [p for p in (ROOT/d).rglob('*.md') if 'v4' not in p.parts]
-    for p in sorted(set(extra)):
-        rel = str(p.relative_to(ROOT))
-        sources.append((p, rel, f'https://github.com/rainmana/tinybrain/blob/{V3_SHA}/{quote(rel)}', V3_SHA, 'repository'))
+    # The development branch evolves after the audit. Read cited legacy files
+    # from the audited commit, including files later removed from the worktree.
+    tracked = subprocess.check_output(['git','-C',str(ROOT),'ls-tree','-r','--name-only',V3_SHA],text=True).splitlines()
+    for rel in tracked:
+        if rel not in ('README.md','OFFICIAL_DATA_SOURCES.md') and not (
+                rel.endswith('.md') and rel.split('/')[0] in ('docs','examples','skills','test_scenarios')):
+            continue
+        sources.append((ROOT/rel, rel, f'https://github.com/rainmana/tinybrain/blob/{V3_SHA}/{quote(rel)}', V3_SHA, 'repository'))
     spec = OUT/'SPECIFICATION.md'
     if spec.exists(): sources.append((spec, 'docs/v4/SPECIFICATION.md', 'SPECIFICATION.md', 'user-supplied', 'specification'))
 
     requirements, source_rows, section_rows = {}, [], []
     for p, rel, url, sha, kind in sources:
-        text = p.read_text()
+        if kind == 'repository':
+            text = subprocess.check_output(['git','-C',str(ROOT),'show',f'{V3_SHA}:{rel}'],text=True)
+        else:
+            text = p.read_text()
         source_id = 'SRC-' + hashlib.sha256((kind + ':' + rel).encode()).hexdigest()[:10].upper()
         count, sec_count = 0, 0
         for stack, line, body in sections(text):
@@ -173,7 +181,7 @@ The original request is retained in [SPECIFICATION.md](SPECIFICATION.md). Its co
 
     matrix = '''# Feature parity matrix
 
-Proposal for architectural review; no v4 capability is Verified. The complete per-claim record is [requirements.json](requirements.json); the inventory and source-sections index provide all source sections and exact line references. Each row below inherits the explicit implementation/dependency/compatibility/limitation/acceptance contract of its profile, reproduced first. Those are proposed tests, **not executed v4 tests**. Source inspection and the narrower v3 receipts cannot verify a Helix rewrite.
+Phase-zero snapshot. Current implementation results are in [IMPLEMENTATION_LEDGER.md](IMPLEMENTATION_LEDGER.md). At the time of this snapshot no v4 capability had been verified. The complete per-claim record is [requirements.json](requirements.json); the inventory and source-sections index provide all source sections and exact line references. Each row below inherits the explicit implementation/dependency/compatibility/limitation/acceptance contract of its profile, reproduced first. Those are proposed tests, **not executed v4 tests**. Source inspection and the narrower v3 receipts cannot verify a Helix rewrite.
 
 Allowed states: Uninvestigated; Missing; Partial; Implemented but unverified; Verified; Blocked; Deliberately superseded with documented rationale. A future Verified transition requires a passing real-target receipt and an exact requirement mapping. Release blockers are tracked separately from missing application functionality.
 

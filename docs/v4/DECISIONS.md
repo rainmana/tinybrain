@@ -1,5 +1,7 @@
 # Architectural decisions for review
 
+The [implementation ledger](IMPLEMENTATION_LEDGER.md) records work after this review, including the compile-time Helix patch.
+
 Phase-zero status: proposal prepared; no production v4 code, schema migration, publishing or push. The user explicitly clarified that **HelixDB replaces PocketBase**. This is a replacement architecture, not a PocketBase adapter deployment.
 
 ## Fixed by the request

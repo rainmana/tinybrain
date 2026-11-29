@@ -1,0 +1,16 @@
+53930 +++ exited with 0 +++
+53929 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53930, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+53929 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+53974 +++ exited with 0 +++
+53977 +++ exited with 0 +++
+53975 +++ exited with 0 +++
+53980 +++ exited with 0 +++
+53981 +++ exited with 0 +++
+53979 +++ exited with 0 +++
+53973 +++ exited with 0 +++
+53972 +++ exited with 0 +++
+53970 +++ exited with 0 +++
+53978 +++ exited with 0 +++
+53976 +++ exited with 0 +++
+53971 +++ exited with 0 +++
+53929 +++ exited with 0 +++

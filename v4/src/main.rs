@@ -1,0 +1,154 @@
+//! Local evidence storage for Tinybrain v4.
+use anyhow::{Context, Result, ensure};
+use clap::{Parser, Subcommand};
+use std::io::{Read, Write};
+use std::path::PathBuf;
+
+mod backup;
+mod mcp;
+mod store;
+
+#[derive(Parser)]
+#[command(
+    version,
+    about = "Store and retrieve original research evidence in a local engagement"
+)]
+struct Cli {
+    /// Private engagement directory. Its parent must already exist.
+    #[arg(long, global = true)]
+    data_dir: Option<PathBuf>,
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Atomically initialize a new, private engagement.
+    Init,
+    /// Serve this engagement over MCP stdio.
+    Mcp {
+        /// Allow immutable observation writes from the connected client.
+        #[arg(long)]
+        allow_write: bool,
+    },
+    /// Copy a closed engagement into a new backup directory with a SHA-256 manifest.
+    Backup {
+        #[arg(long)]
+        into: PathBuf,
+    },
+    /// Verify a backup and restore into the new engagement named by --data-dir.
+    Restore {
+        #[arg(long)]
+        from: PathBuf,
+    },
+    /// Verify the backup format and complete engine file set against its SHA-256 manifest.
+    VerifyBackup { path: PathBuf },
+    /// Read the persisted engagement identity, schema version and record counts.
+    Doctor,
+    /// Find observations by text in this engagement using the native Helix index.
+    Search {
+        query: String,
+        #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u32).range(1..=100))]
+        limit: u32,
+    },
+    /// Add or retrieve an immutable observation.
+    Observation {
+        #[command(subcommand)]
+        command: Observation,
+    },
+}
+
+#[derive(Subcommand)]
+enum Observation {
+    /// Read original bytes from stdin. The same ID, source and bytes can be retried.
+    Put {
+        id: String,
+        #[arg(long)]
+        source: String,
+    },
+    /// Read the acquisition metadata and verified evidence digest.
+    Show { id: String },
+    /// Write the original artifact bytes to stdout after verifying their hash.
+    Get { id: String },
+}
+
+fn main() -> std::process::ExitCode {
+    // Set the private creation mask before constructing Tokio's worker threads.
+    unsafe { libc::umask(0o077) };
+    let cli = Cli::parse();
+    let result = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(anyhow::Error::from)
+        .and_then(|runtime| runtime.block_on(run(cli)));
+    match result {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("tinybrain: {error:#}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+async fn run(cli: Cli) -> Result<()> {
+    if let Command::VerifyBackup { path } = &cli.command {
+        ensure!(
+            cli.data_dir.is_none(),
+            "verify-backup uses the backup path only"
+        );
+        println!("{}", backup::verify(path)?);
+        return Ok(());
+    }
+    let path = cli.data_dir.context("--data-dir is required")?;
+    let raw_bytes = matches!(
+        &cli.command,
+        Command::Observation {
+            command: Observation::Get { .. }
+        }
+    );
+    let output = match cli.command {
+        Command::Mcp { allow_write } => return mcp::serve(path, allow_write).await,
+        Command::Backup { into } => serde_json::to_vec(&backup::create(&path, &into).await?)?,
+        Command::Restore { from } => serde_json::to_vec(&backup::restore(&from, &path).await?)?,
+        Command::VerifyBackup { .. } => unreachable!(),
+        Command::Init => serde_json::to_vec(&store::init(&path).await?)?,
+        command => {
+            // Read bounded input before taking a writer lock. A stalled pipe
+            // should not prevent another client from opening the engagement.
+            let action = match command {
+                Command::Doctor => store::Action::Doctor,
+                Command::Search { query, limit } => store::Action::Search {
+                    query,
+                    limit: limit as usize,
+                },
+                Command::Observation {
+                    command: Observation::Show { id },
+                } => store::Action::Show { id },
+                Command::Observation {
+                    command: Observation::Get { id },
+                } => store::Action::Get { id },
+                Command::Observation {
+                    command: Observation::Put { id, source },
+                } => {
+                    let mut bytes = Vec::new();
+                    std::io::stdin()
+                        .take(store::MAX_INLINE as u64 + 1)
+                        .read_to_end(&mut bytes)?;
+                    store::Action::Put { id, source, bytes }
+                }
+                Command::Mcp { .. }
+                | Command::Init
+                | Command::Backup { .. }
+                | Command::Restore { .. }
+                | Command::VerifyBackup { .. } => unreachable!(),
+            };
+            store::execute(&path, action).await?
+        }
+    };
+    let mut stdout = std::io::stdout().lock();
+    stdout.write_all(&output)?;
+    if !raw_bytes {
+        writeln!(stdout)?;
+    }
+    Ok(())
+}

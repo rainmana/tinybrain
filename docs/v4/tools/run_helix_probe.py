@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Run the real source-built Helix diagnostic; requires Linux strace/libseccomp.
 
-Build probes/helix_phase_zero.rs as a Helix SDK example first. This exercises
-the upstream engine with runtime telemetry disabled, not a compliant v4 build.
+Build probes/helix_phase_zero.rs as a Helix SDK example first. The fixture
+uses the original diagnostic environment for both upstream and patched builds.
 """
 import argparse
 import hashlib
@@ -14,12 +14,20 @@ import shutil
 import subprocess
 import tempfile
 
+if not __debug__:
+    raise SystemExit('Engine assertions require Python assertions to be enabled')
+
 ROOT = Path(__file__).resolve().parents[1]
 ap = argparse.ArgumentParser(description=__doc__)
 ap.add_argument('--binary', type=Path, required=True)
+ap.add_argument('--evidence', type=Path, default=ROOT/'evidence')
+ap.add_argument('--variant', default='upstream')
 args = ap.parse_args()
 binary = args.binary.resolve()
-evidence = ROOT / 'evidence'
+evidence = args.evidence.resolve()
+evidence.mkdir(parents=True, exist_ok=True)
+with binary.open('rb') as stream:
+    binary_digest = hashlib.file_digest(stream,'sha256').hexdigest()
 env = dict(os.environ, HELIX_TELEMETRY_LEVEL='off', DO_NOT_TRACK='1')
 workspace = Path(tempfile.mkdtemp(prefix='tinybrain-helix-validation-'))
 for name in ('normal', 'crash'):
@@ -45,7 +53,7 @@ def run(label, mode, directory, expected=0):
     results.append(row)
     (evidence / 'helix-probe-runs.json').write_text(json.dumps(dict(
         engine_tag='v3.7.0', engine_commit='5be60bdaa13ea8890ae35b65a0780ec8cce80dc8',
-        binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
+        binary_sha256=binary_digest, variant=args.variant,
         probe_sha256=hashlib.sha256((ROOT/'probes/helix_phase_zero.rs').read_bytes()).hexdigest(),
         environment={'HELIX_TELEMETRY_LEVEL': 'off', 'DO_NOT_TRACK': '1'},
         runs=results), indent=2) + '\n')

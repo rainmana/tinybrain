@@ -1,0 +1,540 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 8a608d8..3c07e7a 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -22,7 +22,7 @@ resolver = "3"
+ [workspace.dependencies]
+ helix-ast = { path = "crates/ast" }
+ helix-graph-algorithms = { path = "crates/graph-algorithms" }
+-db = { path = "crates/db" }
++db = { path = "crates/db", default-features = false }
+ 
+ [workspace.lints.clippy]
+ wildcard_enum_match_arm = "deny"
+diff --git a/crates/db/Cargo.toml b/crates/db/Cargo.toml
+index 33fde48..5556968 100644
+--- a/crates/db/Cargo.toml
++++ b/crates/db/Cargo.toml
+@@ -11,7 +11,7 @@ helix-ast = { path = "../ast" }
+ helix-planner = { path = "../planner" }
+ helix-cypher = { path = "../cypher" }
+ helix-value-semantics = { path = "../value-semantics" }
+-helix-metrics = { path = "../metrics" }
++helix-metrics = { path = "../metrics", optional = true }
+ # Async runtime
+ tokio = { version = "1", features = ["rt-multi-thread", "sync", "macros", "fs", "time"] }
+ futures = "0.3"
+@@ -40,7 +40,7 @@ rkyv = "0.8"
+ thiserror = "2"
+ 
+ # Object storage
+-object_store = { version = "0.12", features = ["aws"] }
++object_store = { version = "0.12", features = ["aws"], optional = true }
+ tantivy = { version = "0.26", features = ["quickwit"] }
+ sha2 = "0.11"
+ stable_deref_trait = "1"
+@@ -78,7 +78,8 @@ helix-db-testkit = { path = "../db-testkit" }
+ reqwest = "0.13.3"
+ 
+ [features]
+-default = []
++default = ["query-telemetry", "dep:object_store"]
++query-telemetry = ["dep:helix-metrics"]
+ index-lifecycle-testing = []
+ test-util = ["tokio/test-util"]
+ future-vector-codecs = []
+diff --git a/crates/db/src/config/db.rs b/crates/db/src/config/db.rs
+index e340a5e..8a40717 100644
+--- a/crates/db/src/config/db.rs
++++ b/crates/db/src/config/db.rs
+@@ -168,6 +168,7 @@ impl HelixConfig {
+     }
+ }
+ 
++#[cfg(any(test, feature = "query-telemetry"))]
+ /// Embedded query telemetry is inherited only when explicitly allowed by this
+ /// policy. Disabling it takes precedence over persisted and environment settings.
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+@@ -182,6 +183,7 @@ pub enum QueryTelemetry {
+ /// metadata and are loaded into the DB runtime state when the DB opens.
+ #[derive(Debug, Clone)]
+ pub struct DbConfig {
++    #[cfg(any(test, feature = "query-telemetry"))]
+     /// Per-handle embedded telemetry policy; never stored in the database.
+     query_telemetry: QueryTelemetry,
+     /// Default encoding type for edges (0 = none, 1 = EFP)
+@@ -243,6 +245,7 @@ impl DbConfig {
+     /// Create a new configuration with default tuning.
+     pub fn new() -> Self {
+         Self {
++            #[cfg(any(test, feature = "query-telemetry"))]
+             query_telemetry: QueryTelemetry::FromEnvironment,
+             default_encoding_type: EdgeEncoding::None,
+             enable_wal: true,
+@@ -264,6 +267,7 @@ impl DbConfig {
+         }
+     }
+ 
++    #[cfg(any(test, feature = "query-telemetry"))]
+     /// Override embedded query telemetry for this handle. Disabled never reads
+     /// persisted telemetry settings and never starts a telemetry transport.
+     ///
+@@ -278,6 +282,7 @@ impl DbConfig {
+         self
+     }
+ 
++    #[cfg(any(test, feature = "query-telemetry"))]
+     pub const fn query_telemetry(&self) -> QueryTelemetry {
+         self.query_telemetry
+     }
+diff --git a/crates/db/src/config/mod.rs b/crates/db/src/config/mod.rs
+index d9cb516..d55790c 100644
+--- a/crates/db/src/config/mod.rs
++++ b/crates/db/src/config/mod.rs
+@@ -21,9 +21,9 @@ pub use cache::{
+     SstCompression, VectorMemoryBudget, VectorMemoryHydrationMode, VectorMemorySettings,
+     VectorPartWarm, DEFAULT_VECTOR_MEMORY_BUDGET_BYTES,
+ };
+-pub use db::{
+-    DbConfig, EdgeEncoding, EdgeUpdatePolicy, HelixConfig, OpenAttribution, QueryTelemetry,
+-};
++#[cfg(any(test, feature = "query-telemetry"))]
++pub use db::QueryTelemetry;
++pub use db::{DbConfig, EdgeEncoding, EdgeUpdatePolicy, HelixConfig, OpenAttribution};
+ pub use definition_differences::{DefinitionDifference, NonEmptyDefinitionDifferences};
+ pub use host_memory::memory_ceiling_bytes;
+ pub use index_lifecycle_throughput::{
+diff --git a/crates/db/src/lib.rs b/crates/db/src/lib.rs
+index 3126f40..c7df611 100644
+--- a/crates/db/src/lib.rs
++++ b/crates/db/src/lib.rs
+@@ -109,7 +109,9 @@ use error::{HelixDbError, Result};
+ use execution::interpreter::{ExecutionResult, Interpreter};
+ use futures::{stream, StreamExt};
+ use helix_ast::query::QueryRequest;
++#[cfg(feature = "query-telemetry")]
+ use helix_metrics::query::transport::OssQueryMetrics;
++#[cfg(feature = "query-telemetry")]
+ use helix_metrics::telemetry;
+ use helix_planner::{
+     catalog::IndexCatalogSnapshot,
+@@ -387,6 +389,7 @@ pub enum HelixDbSource {
+ }
+ 
+ impl HelixDbSource {
++    #[cfg(feature = "query-telemetry")]
+     /// Telemetry deployment ID derived from this source's storage.
+     ///
+     /// Only AWS S3 storage has one: its bucket names are globally unique,
+@@ -1014,7 +1017,9 @@ struct HelixDBInner {
+     lifecycle_test_scheduling: IndexLifecycleScheduling,
+     #[cfg(feature = "index-lifecycle-testing")]
+     lifecycle_metrics: Arc<index_lifecycle_testing::AutomaticLifecycleMetrics>,
++    #[cfg(feature = "query-telemetry")]
+     query_metrics: RwLock<Option<OssQueryMetrics>>,
++    #[cfg(feature = "query-telemetry")]
+     query_metrics_runtime: Mutex<Option<helix_metrics::query::transport::QueryMetricsRuntime>>,
+     commit_completions: commit_completion::Tracker,
+     close_state: Mutex<CloseState>,
+@@ -1183,7 +1188,9 @@ impl HelixDB {
+             config,
+         )
+         .await?;
+-        Ok(db.with_embedded_query_metrics(None).await)
++        #[cfg(feature = "query-telemetry")]
++        let db = db.with_embedded_query_metrics(None).await;
++        Ok(db)
+     }
+ 
+     /// Opens one parity-harness process over a caller-provided store.
+@@ -1224,10 +1231,13 @@ impl HelixDB {
+     /// # });
+     /// ```
+     pub async fn open_with_config(source: HelixDbSource, config: DbConfig) -> Result<Self> {
++        #[cfg(feature = "query-telemetry")]
+         let deployment_id = source.telemetry_deployment_id();
+         let (path, object_store, gc_boundary_files) = source.into_parts()?;
+         let db = Self::open_writer_inner(path, object_store, gc_boundary_files, config).await?;
+-        Ok(db.with_embedded_query_metrics(deployment_id).await)
++        #[cfg(feature = "query-telemetry")]
++        let db = db.with_embedded_query_metrics(deployment_id).await;
++        Ok(db)
+     }
+ 
+     /// Opens a managed writer using one exact monotonic SlateDB fencing epoch.
+@@ -1593,11 +1603,14 @@ impl HelixDB {
+ 
+     /// Open a read-only database handle with explicit tuning config.
+     pub async fn open_reader_with_config(source: HelixDbSource, config: DbConfig) -> Result<Self> {
++        #[cfg(feature = "query-telemetry")]
+         let deployment_id = source.telemetry_deployment_id();
+         // A reader runs no garbage collector.
+         let (path, object_store, _) = source.into_parts()?;
+         let db = Self::open_reader_inner(path, object_store, config).await?;
+-        Ok(db.with_embedded_query_metrics(deployment_id).await)
++        #[cfg(feature = "query-telemetry")]
++        let db = db.with_embedded_query_metrics(deployment_id).await;
++        Ok(db)
+     }
+ 
+     /// Opens a read-only handle for a transport server that owns its metrics
+@@ -1642,7 +1655,9 @@ impl HelixDB {
+         object_store: Arc<dyn ObjectStore>,
+     ) -> Result<Self> {
+         let db = Self::open_reader_inner(database.into(), object_store, DbConfig::new()).await?;
+-        Ok(db.with_embedded_query_metrics(None).await)
++        #[cfg(feature = "query-telemetry")]
++        let db = db.with_embedded_query_metrics(None).await;
++        Ok(db)
+     }
+ 
+     /// Opens a configured read-only handle over a caller-provided object store.
+@@ -1652,7 +1667,9 @@ impl HelixDB {
+         config: DbConfig,
+     ) -> Result<Self> {
+         let db = Self::open_reader_inner(database.into(), object_store, config).await?;
+-        Ok(db.with_embedded_query_metrics(None).await)
++        #[cfg(feature = "query-telemetry")]
++        let db = db.with_embedded_query_metrics(None).await;
++        Ok(db)
+     }
+ 
+     #[cfg(test)]
+@@ -2025,7 +2042,9 @@ impl HelixDB {
+                 lifecycle_test_scheduling: index_scheduling,
+                 #[cfg(feature = "index-lifecycle-testing")]
+                 lifecycle_metrics,
++                #[cfg(feature = "query-telemetry")]
+                 query_metrics: RwLock::new(None),
++                #[cfg(feature = "query-telemetry")]
+                 query_metrics_runtime: Mutex::new(None),
+                 commit_completions: commit_completion::Tracker::default(),
+                 close_state: Mutex::new(CloseState::Open),
+@@ -2778,12 +2797,15 @@ impl HelixDB {
+ 
+     /// Execute an SDK-built query request.
+     pub async fn query(&self, request: QueryRequest) -> Result<JsonValue> {
++        #[cfg(feature = "query-telemetry")]
+         let query_metrics = self.embedded_query_metrics();
+         query_service::execute_query_on_observed::<JsonValue>(
+             self,
+             request,
+             query_service::QueryMode::Execute,
++            #[cfg(feature = "query-telemetry")]
+             Default::default(),
++            #[cfg(feature = "query-telemetry")]
+             query_metrics.as_ref(),
+         )
+         .await
+@@ -2797,13 +2819,16 @@ impl HelixDB {
+         request: QueryRequest,
+         tenant_scope: DataScope,
+     ) -> Result<JsonValue> {
++        #[cfg(feature = "query-telemetry")]
+         let query_metrics = self.embedded_query_metrics();
+         query_service::execute_query_on_scoped_observed::<JsonValue>(
+             self,
+             request,
+             query_service::QueryMode::Execute,
+             tenant_scope,
++            #[cfg(feature = "query-telemetry")]
+             Default::default(),
++            #[cfg(feature = "query-telemetry")]
+             query_metrics.as_ref(),
+             execution_control::ExecutionControl::unlimited(),
+         )
+@@ -2826,13 +2851,16 @@ impl HelixDB {
+     ) -> Result<Vec<u8>> {
+         let request = QueryRequest::from_json_slice(request_json)
+             .map_err(|error| HelixDbError::InvalidQueryJson(error.to_string()))?;
++        #[cfg(feature = "query-telemetry")]
+         let query_metrics = self.embedded_query_metrics();
+         query_service::execute_query_on_scoped_observed::<Vec<u8>>(
+             self,
+             request,
+             query_service::QueryMode::Execute,
+             tenant_scope,
++            #[cfg(feature = "query-telemetry")]
+             Default::default(),
++            #[cfg(feature = "query-telemetry")]
+             query_metrics.as_ref(),
+             execution_control::ExecutionControl::unlimited(),
+         )
+@@ -2894,11 +2922,13 @@ impl HelixDB {
+             // request was dropped. Finish them before closing shared resources.
+             self.inner.commit_completions.seal_and_wait().await;
+             let _secondary_step = self.inner.secondary_lifecycle_step.lock().await;
++            #[cfg(feature = "query-telemetry")]
+             self.inner
+                 .query_metrics
+                 .write()
+                 .expect("query metrics lock is not poisoned")
+                 .take();
++            #[cfg(feature = "query-telemetry")]
+             if let Some(runtime) = self.inner.query_metrics_runtime.lock().await.take() {
+                 runtime.shutdown().await;
+             }
+@@ -2970,6 +3000,7 @@ impl HelixDB {
+         result
+     }
+ 
++    #[cfg(feature = "query-telemetry")]
+     /// Starts embedded query telemetry. `deployment_id` is derived from the
+     /// opened storage; caller-provided object stores have none.
+     async fn with_embedded_query_metrics(
+@@ -3002,6 +3033,7 @@ impl HelixDB {
+         self
+     }
+ 
++    #[cfg(feature = "query-telemetry")]
+     fn embedded_query_metrics(&self) -> Option<OssQueryMetrics> {
+         self.inner
+             .query_metrics
+@@ -3010,6 +3042,7 @@ impl HelixDB {
+             .clone()
+     }
+ 
++    #[cfg(feature = "query-telemetry")]
+     #[cfg(test)]
+     fn set_embedded_query_metrics_for_tests(&self, query_metrics: OssQueryMetrics) {
+         *self
+@@ -4884,6 +4917,7 @@ mod tests {
+         db.close().await.expect("close disk database");
+     }
+ 
++    #[cfg(feature = "query-telemetry")]
+     #[tokio::test]
+     async fn embedded_query_entrypoints_emit_exactly_once() {
+         use helix_metrics::query::{transport, InstallationId, OssIdentity};
+diff --git a/crates/db/src/query_service.rs b/crates/db/src/query_service.rs
+index 8ad40f0..46d2c19 100644
+--- a/crates/db/src/query_service.rs
++++ b/crates/db/src/query_service.rs
+@@ -9,7 +9,10 @@ use std::sync::Arc;
+ 
+ use helix_ast::batch::{BatchQuery, ReadBatch, WriteBatch};
+ use helix_ast::error_code::QueryFailureClass;
+-use helix_ast::query::{QueryRequest, QueryRequestType, QueryValue};
++#[cfg(feature = "query-telemetry")]
++use helix_ast::query::QueryRequestType;
++use helix_ast::query::{QueryRequest, QueryValue};
++#[cfg(feature = "query-telemetry")]
+ use helix_metrics::{query, query::transport::OssQueryMetrics};
+ use helix_planner::{context::ParamBindings, diagnostics::PlannerDiagnostics, ir::NonEmptyString};
+ use serde::ser::{SerializeMap, Serializer};
+@@ -34,6 +37,7 @@ pub mod insight_tally;
+ #[derive(Clone)]
+ pub struct HelixQueryService {
+     db: Arc<HelixDB>,
++    #[cfg(feature = "query-telemetry")]
+     query_metrics: Option<OssQueryMetrics>,
+     insights: Arc<insight_tally::InsightTally>,
+ }
+@@ -62,12 +66,15 @@ impl HelixQueryService {
+         scope: DataScope,
+         control: ExecutionControl,
+         limits: crate::cypher::Limits,
+-        context: query::RequestContext,
++        #[cfg(feature = "query-telemetry")] context: query::RequestContext,
++        #[cfg(not(feature = "query-telemetry"))] _context: (),
+     ) -> crate::cypher::Result<crate::cypher::EncodedResponse> {
++        #[cfg(feature = "query-telemetry")]
+         let observation = self
+             .query_metrics
+             .as_ref()
+             .and_then(|_| QueryObservation::capture_cypher(&request, context));
++        #[cfg(feature = "query-telemetry")]
+         let started_at = std::time::Instant::now();
+         let result = crate::cypher::execute_with::<crate::cypher::output::Json>(
+             &self.db,
+@@ -78,6 +85,7 @@ impl HelixQueryService {
+             limits,
+         )
+         .await;
++        #[cfg(feature = "query-telemetry")]
+         if let (Some(query_metrics), Some(observation)) = (self.query_metrics.as_ref(), observation)
+         {
+             let _ = query_metrics.record(observation.event(
+@@ -93,11 +101,13 @@ impl HelixQueryService {
+     pub fn new(db: Arc<HelixDB>) -> Self {
+         Self {
+             db,
++            #[cfg(feature = "query-telemetry")]
+             query_metrics: None,
+             insights: Arc::default(),
+         }
+     }
+ 
++    #[cfg(feature = "query-telemetry")]
+     /// Create a query service that emits one OSS server event per execution.
+     pub fn with_query_metrics(db: Arc<HelixDB>, query_metrics: OssQueryMetrics) -> Self {
+         Self {
+@@ -129,10 +139,18 @@ impl HelixQueryService {
+         request: QueryRequest,
+         mode: QueryMode,
+     ) -> std::result::Result<QueryResponse, QueryServiceError> {
+-        self.execute_query_with_mode_and_metrics_context(request, mode, Default::default())
++        #[cfg(feature = "query-telemetry")]
++        let result = self
++            .execute_query_with_mode_and_metrics_context(request, mode, Default::default())
++            .await;
++        #[cfg(not(feature = "query-telemetry"))]
++        let result = execute_query_on_observed(self.db.as_ref(), request, mode)
+             .await
++            .inspect(|response| self.insights.record(response.diagnostics()));
++        result
+     }
+ 
++    #[cfg(feature = "query-telemetry")]
+     /// Execute an inline query and attach the transport's request context
+     /// (tenant and user agent) to anonymous telemetry.
+     ///
+@@ -196,7 +214,9 @@ impl HelixQueryService {
+             request,
+             mode,
+             tenant_scope,
++            #[cfg(feature = "query-telemetry")]
+             Default::default(),
++            #[cfg(feature = "query-telemetry")]
+             self.query_metrics.as_ref(),
+             execution_control,
+         )
+@@ -208,15 +228,17 @@ pub(crate) async fn execute_query_on_observed<B: ResponseBody>(
+     db: &HelixDB,
+     request: QueryRequest,
+     mode: QueryMode,
+-    context: query::RequestContext,
+-    query_metrics: Option<&OssQueryMetrics>,
++    #[cfg(feature = "query-telemetry")] context: query::RequestContext,
++    #[cfg(feature = "query-telemetry")] query_metrics: Option<&OssQueryMetrics>,
+ ) -> std::result::Result<QueryResponse<B>, QueryServiceError> {
+     execute_query_on_scoped_observed(
+         db,
+         request,
+         mode,
+         DataScope::LegacyUnscoped,
++        #[cfg(feature = "query-telemetry")]
+         context,
++        #[cfg(feature = "query-telemetry")]
+         query_metrics,
+         ExecutionControl::unlimited(),
+     )
+@@ -235,7 +257,9 @@ pub async fn execute_query_on_scoped(
+         request,
+         mode,
+         tenant_scope,
++        #[cfg(feature = "query-telemetry")]
+         Default::default(),
++        #[cfg(feature = "query-telemetry")]
+         None,
+         ExecutionControl::unlimited(),
+     )
+@@ -247,8 +271,8 @@ pub(crate) async fn execute_query_on_scoped_observed<B: ResponseBody>(
+     request: QueryRequest,
+     mode: QueryMode,
+     tenant_scope: DataScope,
+-    context: query::RequestContext,
+-    query_metrics: Option<&OssQueryMetrics>,
++    #[cfg(feature = "query-telemetry")] context: query::RequestContext,
++    #[cfg(feature = "query-telemetry")] query_metrics: Option<&OssQueryMetrics>,
+     execution_control: ExecutionControl,
+ ) -> std::result::Result<QueryResponse<B>, QueryServiceError> {
+     // Telemetry, planning and execution walk the request recursively. A JSON
+@@ -256,7 +280,9 @@ pub(crate) async fn execute_query_on_scoped_observed<B: ResponseBody>(
+     request
+         .check_nesting()
+         .map_err(|error| QueryServiceError::InvalidRequest(error.to_string()))?;
++    #[cfg(feature = "query-telemetry")]
+     let observation = query_metrics.and_then(|_| QueryObservation::capture(&request, context));
++    #[cfg(feature = "query-telemetry")]
+     let started_at = std::time::Instant::now();
+     let result = match execution_control.check() {
+         Ok(()) => match ValidatedQuery::from_request(request) {
+@@ -268,6 +294,7 @@ pub(crate) async fn execute_query_on_scoped_observed<B: ResponseBody>(
+         },
+         Err(error) => Err(error.into()),
+     };
++    #[cfg(feature = "query-telemetry")]
+     if let (Some(query_metrics), Some(observation)) = (query_metrics, observation) {
+         let planner_diagnostics = result
+             .as_ref()
+@@ -282,6 +309,7 @@ pub(crate) async fn execute_query_on_scoped_observed<B: ResponseBody>(
+     result
+ }
+ 
++#[cfg(feature = "query-telemetry")]
+ /// How telemetry buckets a failed Cypher statement. Database failures
+ /// classify exactly as they do for native queries.
+ fn cypher_failure_class(error: &crate::cypher::Error) -> QueryFailureClass {
+@@ -299,6 +327,7 @@ fn cypher_failure_class(error: &crate::cypher::Error) -> QueryFailureClass {
+     }
+ }
+ 
++#[cfg(feature = "query-telemetry")]
+ /// The telemetry bucket and message of a failure class. Classes that share a
+ /// bucket keep their own message.
+ fn telemetry_error(class: QueryFailureClass) -> query::QueryError {
+@@ -348,6 +377,7 @@ fn telemetry_error(class: QueryFailureClass) -> query::QueryError {
+     }
+ }
+ 
++#[cfg(feature = "query-telemetry")]
+ struct QueryObservation {
+     name: Option<query::QueryName>,
+     raw_query: query::CanonicalQuery,
+@@ -355,6 +385,7 @@ struct QueryObservation {
+     context: query::RequestContext,
+ }
+ 
++#[cfg(feature = "query-telemetry")]
+ impl QueryObservation {
+     fn capture(request: &QueryRequest, context: query::RequestContext) -> Option<Self> {
+         Some(Self {
+@@ -1762,6 +1793,7 @@ mod tests {
+         assert!(answered.insights.is_empty(), "{:?}", answered.insights);
+     }
+ 
++    #[cfg(feature = "query-telemetry")]
+     #[tokio::test]
+     async fn query_response_carries_executed_plan_diagnostics_outside_result_json() {
+         const SECRET_LITERAL: &str = "secret-query-value";
+@@ -2808,6 +2840,7 @@ mod tests {
+         }
+     }
+ 
++    #[cfg(feature = "query-telemetry")]
+     #[test]
+     fn cypher_observations_record_a_redacted_shape() {
+         let mut request = crate::cypher::Request::new(
+@@ -2828,6 +2861,7 @@ mod tests {
+         );
+     }
+ 
++    #[cfg(feature = "query-telemetry")]
+     #[test]
+     fn cypher_failures_classify_like_their_transport_status() {
+         use crate::cypher::Error;
+@@ -2894,6 +2928,7 @@ mod tests {
+         }
+     }
+ 
++    #[cfg(feature = "query-telemetry")]
+     #[test]
+     fn query_failure_classes_map_to_telemetry_error_types() {
+         use query::QueryErrorType as Type;
+@@ -2922,6 +2957,7 @@ mod tests {
+         }
+     }
+ 
++    #[cfg(feature = "query-telemetry")]
+     #[test]
+     fn active_text_limit_telemetry_is_invalid_request() {
+         let error = QueryServiceError::Db(HelixDbError::ActiveTextMutationLimitExceeded {
+@@ -2937,6 +2973,7 @@ mod tests {
+         assert!(!error.is_transaction_conflict());
+     }
+ 
++    #[cfg(feature = "query-telemetry")]
+     #[test]
+     fn query_observation_excludes_runtime_parameters_and_maps_failures() {
+         let request = QueryRequest::read(read_batch().var_as(

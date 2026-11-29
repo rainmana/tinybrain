@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Verify the pinned source and actual built CLI on Linux x86_64.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+./scripts/prepare-helix
+case "${1:-}" in
+    "") profile=debug; build_flags=() ;;
+    --release) profile=release; build_flags=(--release) ;;
+    *) echo "usage: verify-local [--release]" >&2; exit 2 ;;
+esac
+cargo build --locked --offline "${build_flags[@]}"
+bin="${CARGO_TARGET_DIR:-target}/$profile/tinybrain"
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+cargo tree --locked --offline --edges normal,build --prefix none --format '{p} | {l}' > "$scratch/dependencies"
+if grep -Eq '^helix-metrics v' "$scratch/dependencies"; then
+    echo "Helix query telemetry dependency was included" >&2
+    exit 1
+fi
+# Positive control proves the exact launcher denies Internet socket creation.
+python3 ../docs/v4/tools/deny_network.py python3 - <<'PY'
+import errno
+import socket
+try:
+    socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+except OSError as error:
+    assert error.errno == errno.EPERM
+else:
+    raise RuntimeError('network denial control failed')
+PY
+strace -f -qq -e trace=network -o "$scratch/network.trace" \
+    python3 ../docs/v4/tools/deny_network.py python3 scripts/test-local.py "$bin" > "$scratch/result"
+if grep -Eq 'AF_INET|AF_PACKET|connect\(' "$scratch/network.trace"; then
+    echo "Unexpected network attempt during a local operation" >&2
+    exit 1
+fi
+python3 scripts/report-build.py "$bin" "$scratch" "$profile"

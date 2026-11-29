@@ -1,0 +1,24 @@
+53895 +++ exited with 0 +++
+53894 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53895, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+53894 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+53910 +++ exited with 0 +++
+53923 +++ exited with 0 +++
+53920 +++ exited with 0 +++
+53925 +++ exited with 0 +++
+53922 +++ exited with 0 +++
+53915 +++ exited with 0 +++
+53921 +++ exited with 0 +++
+53913 +++ exited with 0 +++
+53912 +++ exited with 0 +++
+53916 +++ exited with 0 +++
+53919 +++ exited with 0 +++
+53917 +++ exited with 0 +++
+53918 +++ exited with 0 +++
+53907 +++ exited with 0 +++
+53914 +++ exited with 0 +++
+53909 +++ exited with 0 +++
+53911 +++ exited with 0 +++
+53924 +++ exited with 0 +++
+53906 +++ exited with 0 +++
+53908 +++ exited with 0 +++
+53894 +++ exited with 0 +++

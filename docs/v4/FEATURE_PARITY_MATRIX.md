@@ -1,6 +1,6 @@
 # Feature parity matrix
 
-Proposal for architectural review; no v4 capability is Verified. The complete per-claim record is [requirements.json](requirements.json); the inventory and source-sections index provide all source sections and exact line references. Each row below inherits the explicit implementation/dependency/compatibility/limitation/acceptance contract of its profile, reproduced first. Those are proposed tests, **not executed v4 tests**. Source inspection and the narrower v3 receipts cannot verify a Helix rewrite.
+Phase-zero snapshot. Current implementation results are in [IMPLEMENTATION_LEDGER.md](IMPLEMENTATION_LEDGER.md). At the time of this snapshot no v4 capability had been verified. The complete per-claim record is [requirements.json](requirements.json); the inventory and source-sections index provide all source sections and exact line references. Each row below inherits the explicit implementation/dependency/compatibility/limitation/acceptance contract of its profile, reproduced first. Those are proposed tests, **not executed v4 tests**. Source inspection and the narrower v3 receipts cannot verify a Helix rewrite.
 
 Allowed states: Uninvestigated; Missing; Partial; Implemented but unverified; Verified; Blocked; Deliberately superseded with documented rationale. A future Verified transition requires a passing real-target receipt and an exact requirement mapping. Release blockers are tracked separately from missing application functionality.
 

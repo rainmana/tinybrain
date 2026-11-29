@@ -1,5 +1,34 @@
 # Persistent implementation ledger
 
+## Development on `v4/development`
+
+The owner authorized continued local implementation and a new remote v4 branch. The Linux implementation lives in [the v4 directory](../../v4/README.md). It uses embedded Rust Helix v3.7.0 with a compile-time exclusion for its query telemetry. The source preparation script checks upstream commit `5be60bdaa13ea8890ae35b65a0780ec8cce80dc8` and patched Git tree `a7c7e3b97d5797686fcddb48d52bf6cb03533839`. A clean second preparation produced the same tree. The application version is `4.0.0-dev.1`.
+
+| Requirement from the phase-zero matrix | Implemented behavior and verification boundary |
+|---|---|
+| TB4-DOCS-E459EE8896, persistent local database | Initialize a private directory and persist its schema/UUID in Helix. A separate process retrieves original binary bytes and the same digest. Linux x86_64. |
+| TB4-DOCS-67F9082797, transactional writes | Write observation, source, original artifact and native edge in one engine batch. Same ID/source/bytes is idempotent. Conflicting retries preserve the first record. Two independent CLI writers competing for one ID leave exactly one original. A power-loss durability guarantee remains open. |
+| TB4-DOCS-3ACD6C6D70, original artifacts survive derived analysis | Retrieval follows the persisted graph edge and checks the length and SHA-256. UTF-8 text indexing keeps original bytes intact. Supported inline size is 1 MiB. Further analysis adapters and large-artifact CAS remain open. |
+| TB4-SEARCH-B0A87C9C17, native full-text search | Native Helix text and unique equality indexes. Contrasting records, no-hit results and separate engagements are exercised on the real CLI. Stable pagination, hybrid ranking and saved searches remain open. |
+| TB4-DOCS-24C26141E5 and TB4-DOCS-5A533E5EFB, MCP results and discovery | Actual rmcp stdio process with structured results and schema discovery. Read-only launch and optional immutable writes, original bytes and scope rebinding have executable cases. Legacy aliases, resources/prompts and remote transports remain open. |
+| TB4-BACKUP-7D73B39524, backup and restoration | Quiesced new-path backups with a complete engine file manifest. Verify twice and restore original bytes, graph retrieval and FTS in a fresh process. A corrupt file or symlink fails verification and an unsuccessful restore leaves its destination absent. |
+| TB4-DOCS-F5AFB4A9B2, isolation | Private directories, shared/exclusive OS locks and persisted engagement identity checks. Separate engagement tests cover CLI and MCP. Same-UID malicious processes, remote authentication and user-specific grants have no coverage here. |
+| TB4-TELEMETRY-799CDD714C, zero telemetry | The upstream metrics crate is excluded from the resolved normal/build graph. Binary marker inspection and network-denied local workflows are executable checks. Separate packaging, native/transitive source review, other targets and optional integrations still require their own receipts. |
+
+The development verifier records exact build hashes and runtime outcomes in [debug evidence](../../v4/evidence/linux-debug.json) and [optimized build evidence](../../v4/evidence/linux-release.json). The [patched engine replay](../../v4/evidence/engine/helix-probe-runs.json) covers graph, vector and text retrieval, invalid-batch rollback, restart, abrupt exit, restore and read-only refusal using the original phase-zero fixture. These narrower results supplement the frozen discovery matrix.
+
+**Decisions in this increment.** Start with Linux and a single exclusive writer operation per engagement. Store bounded original evidence directly in Helix to make the first provenance transaction atomic. Require a private user-owned directory and an explicit path. Read-only MCP is the default. Use an explicit write flag and recheck scope before issuing a writer open. A persistent multi-client owner service, larger evidence storage, permission grants and other platforms remain future slices. The first backup format covers schema 1's engine tree and rejects additional root content.
+
+**Dependency findings.** B-01's specific Helix query-telemetry path and B-02's AGPL-declared metrics crate are excluded from this Linux dependency graph. The patched source preserves upstream defaults for standalone Helix consumers. The [host dependency inventory](../../v4/evidence/dependencies.tsv) records Cargo-declared licenses and flags missing fields. The root Helix license accompanies the patch. On the updated lockfile, a targeted scan of 9,692 Rust source and build-script files in 389 host packages matched the feature-gated Helix transport starter and a documentation link in tracing. The patterns covered the Helix starter and endpoint and seven common telemetry service domains. Binary inspection and runtime tracing cover the compiled product separately. Complete release notices, native libraries and a reproducible installer remain outstanding.
+
+The first candidate lockfile had 22 RustSec vulnerability matches. Compatible compression, transport, URL and TLS updates and exclusion of an unused duplicate object-store client removed all 22 from the final lockfile. The latter client brought in an old XML parser. Production database code uses SlateDB's re-exported object store. The [final advisory scan](../../v4/evidence/rustsec.json) retains every warning with its host dependency path. Five packages are unmaintained. Tantivy 0.26 requires `lru ^0.16.3`, which is affected by the panic-safety advisory RUSTSEC-2026-0253. The patched versions start at 0.18.2. Review the dependency and validate index compatibility before a production release. The scan covers locked Rust packages against the recorded database commit. Native libraries and registry yank status have separate verification needs.
+
+**Backup finding.** Opening and closing a Helix reader added two engine manifest files to a newly initialized engagement in a controlled [before/after test](../../v4/evidence/readonly-open.json). Early backup verification opened the payload and made a following restore fail its hash check. Verification now reads archive files directly. Only restore opens a copied engine. The test verifies twice before restoring to cover the regression.
+
+Next work includes schema migration/recovery, larger artifacts and revisions, persistent owner lifecycle, richer legacy-compatible sessions/MCP tools and pinned dataset ingestion. The phase-zero report below is preserved as historical evidence.
+
+## Phase-zero baseline
+
 Last audit date: November 28, 2026, America/Boise. Branch: `v4/phase-zero-audit`. Base Tinybrain commit: `baf594fc245f28ed1890d4bc105adfef007d5965`. Changes are local audit documents, generators and disposable diagnostic probes. No production v4 code, migration, push, PR, publication or deployment has occurred.
 
 ## Completed phase-zero work
