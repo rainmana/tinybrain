@@ -1,0 +1,17 @@
+13195 --- SIGURG {si_signo=SIGURG, si_code=SI_TKILL, si_pid=13195, si_uid=1000} ---
+13195 --- SIGURG {si_signo=SIGURG, si_code=SI_TKILL, si_pid=13195, si_uid=1000} ---
+13198 +++ exited with 0 +++
+13200 +++ exited with 0 +++
+13197 +++ exited with 0 +++
+13196 +++ exited with 0 +++
+13199 +++ exited with 0 +++
+13195 +++ exited with 0 +++
+13181 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=13195, si_uid=1000, si_status=0, si_utime=1 /* 0.01 s */, si_stime=2 /* 0.02 s */} ---
+13206 +++ exited with 0 +++
+13208 +++ exited with 0 +++
+13207 +++ exited with 0 +++
+13204 +++ exited with 0 +++
+13205 +++ exited with 0 +++
+13203 +++ exited with 0 +++
+13181 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=13203, si_uid=1000, si_status=0, si_utime=0, si_stime=1 /* 0.01 s */} ---
+13181 +++ exited with 0 +++

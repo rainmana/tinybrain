@@ -1,0 +1,7 @@
+{
+  "tag": "v3.7.0",
+  "commit": "5be60bdaa13ea8890ae35b65a0780ec8cce80dc8",
+  "published": "2026-11-11T17:38:51Z",
+  "url": "https://github.com/HelixDB/helix-db/releases/tag/v3.7.0",
+  "body": "## What's Changed\n* perf(db): serialize query responses without copying returned rows by @xav-db in https://github.com/HelixDB/helix-db/pull/1199\n* Stop durable requests waiting for storage at 30 seconds by @xav-db in https://github.com/HelixDB/helix-db/pull/1284\n* Re-export the embedded cache config types from the Rust SDK by @xav-db in https://github.com/HelixDB/helix-db/pull/1286\n* Keep a secondary build's activation pause short by @xav-db in https://github.com/HelixDB/helix-db/pull/1283\n* Apply each writer's commits on a thread of its own by @xav-db in https://github.com/HelixDB/helix-db/pull/1285\n* Fix the durable wait limit contracts after commits moved to their own thread by @xav-db in https://github.com/HelixDB/helix-db/pull/1287\n* Hand docs readers off to the dashboard at app.helix-db.com by @xav-db in https://github.com/HelixDB/helix-db/pull/1289\n* Attribute OSS telemetry to projects and deployments, and count every query by @xav-db in https://github.com/HelixDB/helix-db/pull/1288\n* Release CLI v3.7.0 with Docker v0.0.16 default by @xav-db in https://github.com/HelixDB/helix-db/pull/1290\n\n\n**Full Changelog**: https://github.com/HelixDB/helix-db/compare/v3.6.2...v3.7.0"
+}

@@ -1,0 +1,376 @@
+[
+  {
+    "id": "AT-MEM",
+    "profile": "MEM",
+    "assertions": "Create/read/update an observation, restart, compare bytes and revision hashes; reject invalid fields without mutation.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-HISTORY",
+    "profile": "HISTORY",
+    "assertions": "Two edits and archival retain all original revisions after restart; archived records obey explicit search filters.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-DELETE",
+    "profile": "DELETE",
+    "assertions": "Preview then delete only selected engagement records; check retained evidence references, denied purge, and restart state.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-BATCH",
+    "profile": "BATCH",
+    "assertions": "Inject invalid middle item and interruption; assert stated atomicity, exact counts and duplicate-free resume.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-GRAPH",
+    "profile": "GRAPH",
+    "assertions": "Store A\u2192B\u2192C, restart and traverse exact persisted edges; reject cross-engagement edges; alias merge preserves both originals.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-SESSION",
+    "profile": "SESSION",
+    "assertions": "Exercise active/paused/completed/archived transitions; attempts from another engagement fail through every interface.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-TASK",
+    "profile": "TASK",
+    "assertions": "Create, progress, block, complete and reopen a task; assert timestamps/history and linked evidence; invalid transitions fail.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-CONTEXT",
+    "profile": "CONTEXT",
+    "assertions": "Resume a snapshot after subsequent edits; verify original source hashes and explicit omitted material; deny forbidden references.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-SEARCH",
+    "profile": "SEARCH",
+    "assertions": "Persist contrasting fixtures, assert exact expected IDs for equality/FTS/Boolean/wildcard/filter/time queries and stable no-skip pagination.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-SEMANTIC",
+    "profile": "SEMANTIC",
+    "assertions": "Known meaning-based fixture separates paraphrase from keyword distractor; model-free core works; reindex preserves evidence; foreign engagement has no hits.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-FUZZY",
+    "profile": "FUZZY",
+    "assertions": "Typo and identical-byte fixtures produce expected candidates; homonyms stay distinct; reviewed merge retains sources.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-SAVED",
+    "profile": "SAVED",
+    "assertions": "Save, reopen, rerun and delete a search after restart; verify history retention and isolation.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-INTEL",
+    "profile": "INTEL",
+    "assertions": "Import one lawful fixture per category, retrieve original bytes and sources, correlate only explicit identifiers, and label analyst attribution.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-REVERSE",
+    "profile": "REVERSE",
+    "assertions": "Import real benign tool exports with expected symbols/offsets/hashes; reject malformed archives; prove importing executable artifacts never executes them.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-ANALYSIS",
+    "profile": "ANALYSIS",
+    "assertions": "Known temporal/spatial/dependency/statistical fixtures yield exact results; reports identify algorithm and input hashes; counterexample does not imply causation.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-PREDICT",
+    "profile": "PREDICT",
+    "assertions": "Unavailable predictive operation returns unsupported; externally supplied hypothesis remains attributed and cannot become confirmed automatically.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-DATASET",
+    "profile": "DATASET",
+    "assertions": "Import pinned real source fixture twice, interrupt/resume, compare publisher IDs/counts/hashes/edges and historical versions; malformed record appears in error report.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-CVEMAP",
+    "profile": "CVEMAP",
+    "assertions": "Known publisher reference creates edge; unknown CWE creates zero CVE claims; conflicting sources coexist with attribution.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-TEMPLATE",
+    "profile": "TEMPLATE",
+    "assertions": "Instantiate, edit, version, export and reimport every advertised template; unresolved placeholders fail validation; source artifacts are unchanged.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-AUTH",
+    "profile": "AUTH",
+    "assertions": "Matrix of principals/actions/resources across CLI/MCP/REST/GraphQL/artifact URLs, including indirect graph/count/timing paths; denied writes leave state unchanged.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-MFA",
+    "profile": "MFA",
+    "assertions": "Expired/revoked/replayed credentials fail; enabled provider flow succeeds with real implementation; local core works with all providers absent.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-AUDIT",
+    "profile": "AUDIT",
+    "assertions": "Successful and denied changes produce correct redacted local events; no remote traffic; backup includes audit history.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-MCP",
+    "profile": "MCP",
+    "assertions": "Drive real executable with initialize/discovery/calls/errors/cancel; validate schemas, mutations and restart data; no stdout diagnostics; resource/prompt enumeration honest.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-REST",
+    "profile": "REST",
+    "assertions": "Exercise each documented route against actual server; verify resulting Helix state, auth, body limits, status and pagination.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-GRAPHQL",
+    "profile": "GRAPHQL",
+    "assertions": "Run published queries/mutations and nested forbidden-edge cases against real Helix; assert data and complexity rejection.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-DASH",
+    "profile": "DASH",
+    "assertions": "Browser workflow operates on real data; hostile HTML remains inert; network capture shows only configured local endpoint; all views reflect persisted state.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-CLIENT",
+    "profile": "CLIENT",
+    "assertions": "Install configured client in clean profile, discover tools and store/recall actual evidence; instructions in an imported record cannot authorize calls.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-SDK",
+    "profile": "SDK",
+    "assertions": "Compile/run each published client and CI example against a disposable real instance; assert persisted results and schema compatibility.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-REMOTE",
+    "profile": "REMOTE",
+    "assertions": "Disabled adapter makes zero connections; selected records alone reach real configured target; retry is idempotent and conflict visible.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-CLI",
+    "profile": "CLI",
+    "assertions": "Run every documented command in clean data directory with no network/model/account; assert exit codes/output/permissions and persisted changes.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-BACKUP",
+    "profile": "BACKUP",
+    "assertions": "Restore independent destination and compare graph/revision/blob hashes; interrupted backup fails closed; corrupt chunk rejected; v3 source hash unchanged.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-PERF",
+    "profile": "PERF",
+    "assertions": "Record raw timed samples and correctness digests at 1k/100k/1m records where feasible; report p50/p95/p99 and limits without invented targets.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-SECURITY",
+    "profile": "SECURITY",
+    "assertions": "Adversarial archives/XXE/SSRF/XSS/path traversal/oversized inputs cause no network, code execution or out-of-scope writes; permissions and secrets checked.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-DOCS",
+    "profile": "DOCS",
+    "assertions": "Validate links/schema/examples and reject any Verified capability without a passing real-target receipt; preserve documented deviations.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-TELEMETRY",
+    "profile": "TELEMETRY",
+    "assertions": "Run local workflows with denied network and syscall/packet observation under hostile telemetry env; assert zero attempted outbound connections and no telemetry code in build graph.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-NOTIFY",
+    "profile": "NOTIFY",
+    "assertions": "Trigger one local alert, rerun without duplicates, acknowledge and restart; second engagement cannot list or acknowledge it; no outbound traffic.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-GRAFFY",
+    "profile": "GRAFFY",
+    "assertions": "Import real journal twice and resume partial tail; compare hashes/IUs/sequence; altered frame conflicts; authorized recall includes original evidence references.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-FOUNDRY",
+    "profile": "FOUNDRY",
+    "assertions": "Import selected export via supported public interface, inspect provenance/edges, retry interrupted transfer, reconcile duplicates and deny deselected engagement.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 application and actual target integration where applicable",
+    "receipts": []
+  },
+  {
+    "id": "AT-HELIX",
+    "assertions": "Exact distributed engine: persistent graph/index data and defined outcomes under storage, CAS, writer-fencing and migration faults.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 release candidate",
+    "receipts": []
+  },
+  {
+    "id": "AT-MIGRATION",
+    "assertions": "Read-only SQLite/PocketBase import, complete records/links/unknowns, source hashes unchanged, interrupted recovery and independent destination comparison.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 release candidate",
+    "receipts": []
+  },
+  {
+    "id": "AT-NET",
+    "assertions": "Real local workflows: no outbound attempts with denied/observed network, including hostile telemetry env; source/artifact audit excludes dormant code.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 release candidate",
+    "receipts": []
+  },
+  {
+    "id": "AT-CONTRACT-EVOLUTION",
+    "assertions": "Version negotiation, explicit aliases, lossless extensions or clear incompatibility; old supported client and current docs both tested.",
+    "implementation_state": "Missing",
+    "execution_status": "Not run",
+    "required_target": "Real v4 release candidate",
+    "receipts": []
+  }
+]

@@ -1,0 +1,33 @@
+[package]
+name = "tinybrain"
+version = "4.0.0-dev.1"
+edition = "2024"
+rust-version = "1.97.1"
+publish = false
+license = "MIT"
+
+[workspace]
+exclude = [".deps/helix"]
+
+[dependencies]
+helix-db = { path = ".deps/helix/sdks/rust", features = ["embedded"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+libc = "0.2"
+anyhow = "1"
+base64 = "0.22"
+clap = { version = "4", features = ["derive"] }
+sha2 = "0.11"
+tempfile = "3"
+uuid = { version = "1", features = ["v4"] }
+rmcp = { version = "=3.12.0", default-features = false, features = ["server", "macros", "transport-io"] }
+serde = { version = "1", features = ["derive"] }
+schemars = "1"
+
+# Replay the unchanged phase-zero assertions against the patched dependency.
+[[example]]
+name = "engine_probe"
+path = "../docs/v4/probes/helix_phase_zero.rs"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_System_SystemServices"] }

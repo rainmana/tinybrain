@@ -1,0 +1,24 @@
+18692 +++ exited with 0 +++
+18691 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=18692, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+18691 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+18719 +++ exited with 0 +++
+18718 +++ exited with 0 +++
+18720 +++ exited with 0 +++
+18713 +++ exited with 0 +++
+18717 +++ exited with 0 +++
+18715 +++ exited with 0 +++
+18716 +++ exited with 0 +++
+18714 +++ exited with 0 +++
+18702 +++ exited with 17 +++
+18707 +++ exited with 17 +++
+18700 +++ exited with 17 +++
+18711 +++ exited with 17 +++
+18710 +++ exited with 17 +++
+18709 +++ exited with 17 +++
+18708 +++ exited with 17 +++
+18705 +++ exited with 17 +++
+18704 +++ exited with 17 +++
+18703 +++ exited with 17 +++
+18701 +++ exited with 17 +++
+18706 +++ exited with 17 +++
+18691 +++ exited with 17 +++

@@ -1,0 +1,6 @@
+/.deps/
+/target/
+__pycache__/
+!evidence/engine/*.log
+
+/dist/

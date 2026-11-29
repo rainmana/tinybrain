@@ -1,0 +1,466 @@
+#!/usr/bin/env python3
+"""Exercise the built v4 CLI in separate native processes, using temporary engagements."""
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+import argparse
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import queue
+import stat
+import subprocess
+import tempfile
+import threading
+
+
+@contextmanager
+def mcp_client(binary, directory, env, allow_write=False):
+    command = [binary, '--data-dir', directory, 'mcp']
+    if allow_write:
+        command.append('--allow-write')
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, encoding='utf-8', env=env) as child:
+        sequence = 0
+        replies = queue.Queue()
+
+        def read_replies():
+            for line in child.stdout:
+                replies.put(line)
+            replies.put(None)
+
+        threading.Thread(target=read_replies, daemon=True).start()
+
+        def send(message):
+            child.stdin.write(json.dumps(dict(jsonrpc='2.0', **message))+'\n')
+            child.stdin.flush()
+
+        def request(method, params=None):
+            nonlocal sequence
+            sequence += 1
+            send(dict(id=sequence, method=method, params=params or {}))
+            try:
+                line = replies.get(timeout=30)
+            except queue.Empty:
+                raise AssertionError(f'MCP timeout during {method}') from None
+            assert line, (method, child.poll())
+            reply = json.loads(line)
+            assert reply['id'] == sequence, reply
+            return reply
+
+        try:
+            handshake = request('initialize', {
+                'protocolVersion':'2025-11-25', 'capabilities':{},
+                'clientInfo':{'name':'tinybrain-local-test','version':'1'}})['result']
+            assert handshake['serverInfo']['name'] == 'tinybrain'
+            assert 'tools' in handshake['capabilities']
+            send({'method':'notifications/initialized'})
+            yield request
+        finally:
+            child.stdin.close()
+            try:
+                child.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+                raise
+
+
+def verify_mcp(binary, a, b, root, env, evidence):
+    def call(request, name, **arguments):
+        return request('tools/call', {'name':name, 'arguments':arguments})
+
+    with mcp_client(binary, a, env) as request:
+        tools = {t['name']:t for t in request('tools/list')['result']['tools']}
+        assert set(tools) == {'get_observation','read_artifact','search_observations','list_observations',
+                              'list_annotations','get_annotation_history'}
+        assert all(t['annotations']['readOnlyHint'] for t in tools.values())
+        assert 'id' in tools['get_observation']['inputSchema']['required']
+        artifact = call(request, 'read_artifact', id='obs.1')['result']['structuredContent']
+        assert base64.b64decode(artifact['content_base64']) == evidence
+        assert hashlib.sha256(evidence).hexdigest() == artifact['sha256']
+        def list_observations(**filters):
+            return call(request, 'list_observations', **filters)['result']['structuredContent']
+
+        match = list_observations(source=artifact['source'], sha256=artifact['sha256'].upper())
+        assert match == {'engagement_id': artifact['engagement_id'], 'next_after': None,
+                         'observations': [{k: artifact[k] for k in ('observation_id', 'source', 'ingested_unix_ms')}]}
+        page = list_observations(source='report', limit=1)
+        assert page['next_after'] == 'report-a' and page['observations'][0]['observation_id'] == 'report-a'
+        last = list_observations(source='report', after=page['next_after'], limit=1)
+        assert last['next_after'] is None and last['observations'][0]['observation_id'] == 'report-b'
+        assert not list_observations(source='MCP fixture')['observations']
+        invalid_page = call(request, 'list_observations', limit=0)
+        assert 'error' in invalid_page or invalid_page['result']['isError']
+        foreign = call(request, 'list_observations', data_dir=str(b))
+        assert 'error' in foreign or foreign['result']['isError']
+        rejected = call(request, 'store_observation', id='mcp-write', source='test',content_base64='eA==')
+        assert 'error' in rejected or rejected['result']['isError']
+        history = call(request, 'get_annotation_history', observation_id='obs.1', annotation_id='analysis',
+                       limit=1)['result']['structuredContent']
+        assert history['latest_revision'] == 2 and history['revisions'][0]['author'] == 'Morgan'
+        assert history['revisions'][0]['text'] == 'Attribution “unconfirmed”.\n'
+        listed = call(request, 'list_annotations', observation_id='obs.1')['result']['structuredContent']
+        assert [entry['key'] for entry in listed['annotations']] == ['analysis', 'review']
+        denied = call(request, 'append_annotation', observation_id='obs.1', annotation_id='analysis',
+                      base=2, author='read-only client', kind='ai', text='uncommitted')
+        assert 'error' in denied or denied['result']['isError']
+        invalid = call(request, 'get_observation', id='obs.1', data_dir=str(b))
+        assert 'error' in invalid or invalid['result']['isError']
+        assert call(request, 'get_observation', id='missing')['result']['isError'] is True
+        # Replacing the launch path with a second valid private engagement
+        # cannot redirect an already-authorized client.
+        old = root/'mcp-original'
+        a.rename(old)
+        b.rename(a)
+        try:
+            switched = call(request,'get_observation', id='obs.1')['result']
+            assert switched['isError'] and 'identity changed' in switched['structuredContent']['error']
+            switched_page = call(request,'list_observations')['result']
+            assert switched_page['isError'] and 'identity changed' in switched_page['structuredContent']['error']
+        finally:
+            a.rename(b)
+            old.rename(a)
+
+    with mcp_client(binary,b,env,allow_write=True) as request:
+        data = {'id':'mcp-write','source':'MCP fixture','content_base64':base64.b64encode(b'feldspar').decode()}
+        write = call(request,'store_observation',**data)['result']['structuredContent']
+        assert write['created'] is True
+        assert call(request,'store_observation',**data)['result']['structuredContent']['created'] is False
+        note = dict(observation_id='mcp-write', annotation_id='check', base=0,
+                    author='MCP test model', kind='ai', text='A caller-supplied interpretation.')
+        receipt = call(request,'append_annotation',**note)['result']['structuredContent']
+        assert receipt['created'] and receipt['number'] == 1
+        assert call(request,'append_annotation', **note)['result']['structuredContent']['created'] is False
+        assert call(request,'get_annotation_history',observation_id='mcp-write',annotation_id='check',
+                    limit=33)['result']['isError']
+        actual = call(request,'get_annotation_history',observation_id='mcp-write',
+                      annotation_id='check')['result']['structuredContent']
+        assert actual['revisions'][0]['sha256'] == receipt['sha256']
+        hits = call(request,'search_observations',query='feldspar')['result']['structuredContent']['hits']
+        assert [hit['key'] for hit in hits] == ['mcp-write']
+        foreign = call(request, 'list_observations', sha256=hashlib.sha256(evidence).hexdigest())
+        assert not foreign['result']['structuredContent']['observations']
+
+
+def run_checks(binary, root):
+    home = root / 'home'
+    home.mkdir()
+    env = {**os.environ, 'HOME': str(home), 'XDG_CONFIG_HOME': str(home / 'config'),
+           'HELIX_TELEMETRY_LEVEL': 'basic'}
+    env.pop('DO_NOT_TRACK', None)
+
+    def call(path, *command, body=b'', failure=None):
+        prefix = [binary, '--data-dir', path] if path is not None else [binary]
+        proc = subprocess.run([*prefix, *command], input=body,
+                              capture_output=True, env=env, timeout=45)
+        if failure is not None:
+            assert proc.returncode != 0 and not proc.stdout, command
+            assert failure in proc.stderr.decode(), (command, proc.stderr)
+        else:
+            assert proc.returncode == 0, (command, proc.stderr.decode())
+        return proc.stdout
+
+    def parsed(path, *command, **options):
+        return json.loads(call(path, *command, **options))
+
+    a, b = root / 'a', root / 'b'
+    aid = parsed(a, 'init')['engagement_id']
+    bid = parsed(b, 'init')['engagement_id']
+    assert aid != bid
+    catalog = ('observation', 'list')
+    assert parsed(a, *catalog) == {'engagement_id': aid, 'observations': [], 'next_after': None}
+    call(a, 'init', failure='already exists')
+    assert parsed(a, 'doctor')['engagement_id'] == aid
+    evidence = b'\x00\xffsample\noriginal\x00'
+    digest = hashlib.sha256(evidence).hexdigest()
+    put = ('observation', 'put', 'obs.1', '--source', 'synthetic fixture')
+    receipt = parsed(a, *put, body=evidence)
+    assert receipt == {'engagement_id': aid, 'observation_id': 'obs.1',
+                       'source': 'synthetic fixture', 'sha256': digest,
+                       'bytes': len(evidence), 'created': True}
+    assert parsed(a, *put, body=evidence)['created'] is False
+    call(a, *put, body=b'other', failure='different evidence or source')
+    call(a, 'observation', 'put', 'obs.1', '--source', 'new source',
+         body=evidence, failure='different evidence or source')
+    assert call(a, 'observation', 'get', 'obs.1') == evidence
+    metadata = parsed(a, 'observation', 'show', 'obs.1')
+    assert metadata['sha256'] == digest and metadata['source'] == 'synthetic fixture'
+    assert metadata['ingested_unix_ms'] > 0 and metadata['engagement_id'] == aid
+    call(b, 'observation', 'get', 'obs.1', failure='not found')
+    parsed(b, *put, body=b'separate engagement')
+    assert call(b, 'observation', 'get', 'obs.1') == b'separate engagement'
+    for key, content in [('report-a', b'quartz laboratory evidence'),
+                         ('report-b', b'graphite inventory')]:
+        parsed(a, 'observation', 'put', key, '--source', 'report', body=content)
+    assert [h['key'] for h in parsed(a, 'search', 'quartz')['hits']] == ['report-a']
+    assert not parsed(b, 'search', 'quartz')['hits']
+    assert not parsed(a, 'search', 'absentterm')['hits']
+    assert parsed(a, 'doctor')['counts'] == {'observations': 3, 'artifacts': 3}
+    call(a, 'observation', 'put', 'oversized', '--source', 'test',
+         body=b'x'*(1024*1024+1), failure='exceeds')
+    call(a, 'observation', 'put', 'bad/id', '--source', 'test', failure='ID must')
+    with locked(a):
+        call(a, 'doctor', failure='busy')
+        call(a, *put, body=evidence, failure='busy')
+    if os.name == 'nt':
+        subprocess.run(['icacls', a, '/grant', '*S-1-1-0:(RX)'], check=True, capture_output=True)
+        call(a, 'doctor', failure='private')
+        subprocess.run(['icacls', a, '/remove:g', '*S-1-1-0'], check=True, capture_output=True)
+    else:
+        a.chmod(0o755)
+        call(a, 'doctor', failure='private')
+        a.chmod(0o700)
+    alias = root / 'alias'
+    directory_link(alias, a)
+    call(alias, 'doctor', failure='tinybrain:')
+    assert parsed(a, 'doctor')['counts'] == {'observations': 3, 'artifacts': 3}
+    note_put = ('annotation','put','obs.1','analysis')
+    note_history = ('annotation','history','obs.1','analysis')
+    list_notes = ('annotation','list','obs.1')
+    assert parsed(a, *list_notes)['annotations'] == []
+    call(a, *note_history, failure='annotation not found')
+    call(a, 'annotation','list','missing', failure='observation not found')
+    first = (*note_put, '--base','0','--author','Morgan','--kind','analyst')
+    second = (*note_put, '--base','1','--author','Model A','--kind','ai')
+    text = 'Attribution “unconfirmed”.\n'.encode()
+    # Insert names in reverse lexical order to exercise the native sort.
+    parsed(a,'annotation','put','obs.1','review','--base','0','--author','Alex','--kind','analyst', body=b'Review.')
+    r1 = parsed(a, *first, body=text)
+    r2 = parsed(a, *second, body=b'Second interpretation.')
+    assert r1['created'] and r2['created'] and r2['number'] == 2
+    assert parsed(a, *first, body=text) == {**r1, 'created': False}
+    call(a, *first, body=b'Other text', failure='revision conflict')
+    call(a, *note_put,'--base','0','--author','Other','--kind','analyst',body=text,failure='revision conflict')
+    call(a, *note_put,'--base','0','--author','Morgan','--kind','ai',body=text,failure='revision conflict')
+    call(a, *note_put,'--base','9','--author','Morgan','--kind','analyst',body=text,failure='revision conflict')
+    call(a, *first, body=b'x'*8193, failure='8192')
+    call(a, *first, body=b'\xff', failure='UTF-8')
+    call(a, *note_history, '--limit','0', failure='limit')
+    call(a, 'annotation','put','missing','orphan','--base','0','--author','Morgan','--kind','analyst',
+         body=text, failure='observation not found')
+    history = parsed(a, *note_history)
+    assert history['latest_revision'] == 2 and history['evidence_sha256'] == digest
+    assert [r['text'] for r in history['revisions']] == [text.decode(), 'Second interpretation.']
+    previous = None
+    for i, rev in enumerate(history['revisions'], 1):
+        assert rev['number'] == i and rev['previous_sha256'] == previous
+        payload = ['tinybrain.annotation.v1', aid, 'obs.1', 'analysis', digest, i, rev['kind'],
+                   rev['author'], rev['text'], rev['recorded_unix_ms'], previous]
+        previous = hashlib.sha256(json.dumps(payload, ensure_ascii=False, separators=(',',':')).encode()).hexdigest()
+        assert rev['sha256'] == previous
+    p1 = parsed(a, *note_history, '--limit', '1')
+    p2 = parsed(a, *note_history, '--after', str(p1['next_after']), '--limit','1')
+    assert p1['revisions'] + p2['revisions'] == history['revisions'] and p2['next_after'] is None
+    assert parsed(a, *note_history, '--after','10')['revisions'] == []
+    names1 = parsed(a, *list_notes, '--limit','1')
+    names2 = parsed(a, *list_notes, '--after',names1['next_after'])
+    assert names1['annotations'] == [{'key':'analysis','latest_revision':2}]
+    assert names2['annotations'] == [{'key':'review','latest_revision':1}] and names2['next_after'] is None
+    parsed(a,'annotation','put','report-a','analysis','--base','0','--author','Morgan','--kind','analyst',
+           body=b'Independent note on another observation.')
+    other = parsed(a,'annotation','history','report-a','analysis')
+    assert len(other['revisions']) == 1 and other['revisions'][0]['sha256'] != r1['sha256']
+    assert parsed(a, *note_history) == history
+    assert parsed(b, *list_notes)['annotations'] == []
+    call(b, *note_history, failure='annotation not found')
+    assert call(a,'observation','get','obs.1') == evidence
+    assert parsed(a,'observation','show','obs.1') == metadata
+    assert not parsed(a,'search','unconfirmed')['hits']
+    backup, restored = root/'backup', root/'restored'
+    received = parsed(a, 'backup', '--into', str(backup))
+    assert received['engagement_id'] == aid and received['files'] > 0
+    for _ in range(2):
+        assert parsed(None, 'verify-backup', str(backup)) == received
+    call(backup, 'doctor', failure='uninitialized engagement')
+    call(a, 'backup', '--into', str(a/'nested'), failure='outside the source')
+    call(b, 'restore', '--from', str(backup), failure='already exists')
+    assert parsed(restored, 'restore', '--from', str(backup)) == received
+    assert parsed(restored, *note_history) == history
+    assert parsed(restored, *list_notes) == parsed(a, *list_notes)
+    assert parsed(restored, 'doctor') == parsed(a, 'doctor')
+    assert call(restored, 'observation', 'get', 'obs.1') == evidence
+    assert parsed(restored, 'search', 'quartz') == parsed(a, 'search', 'quartz')
+    def ids(page):
+        return [row['observation_id'] for row in page['observations']]
+
+    initial = parsed(a, *catalog)
+    assert ids(initial) == ['obs.1', 'report-a', 'report-b'] and initial['next_after'] is None
+    assert parsed(restored, *catalog) == initial
+    assert parsed(restored, *catalog, '--sha256', digest) == parsed(a, *catalog, '--sha256', digest)
+    assert not ids(parsed(b, *catalog, '--sha256', digest))
+    filters = ('--sha256', digest.upper(), '--source', 'synthetic fixture')
+    def add_copy(key, source):
+        parsed(restored, 'observation', 'put', key, '--source', source, body=evidence)
+
+    literal = 'Lab * "é"'
+    add_copy('2', 'synthetic fixture')
+    add_copy('10', 'synthetic fixture')
+    add_copy('other', literal)
+    assert ids(parsed(restored, *catalog, '--sha256', digest)) == ['10', '2', 'obs.1', 'other']
+    assert ids(parsed(restored, *catalog, '--source', literal)) == ['other']
+    assert not ids(parsed(restored, *catalog, '--source', 'lab * "é"'))
+    assert not ids(parsed(restored, *catalog, '--source', 'Lab *'))
+    assert not ids(parsed(restored, *catalog, '--sha256', '0'*64))
+    assert not ids(parsed(restored, *catalog, '--sha256', digest, '--source', 'report'))
+    first = parsed(restored, *catalog, *filters, '--limit', '2')
+    assert ids(first) == ['10', '2'] and first['next_after'] == '2'
+    # Resume after intervening inserts on either side of the cursor.
+    add_copy('1', 'synthetic fixture')
+    add_copy('3', 'synthetic fixture')
+    last = parsed(restored, *catalog, *filters, '--after', first['next_after'], '--limit', '2')
+    assert ids(last) == ['3', 'obs.1'] and last['next_after'] is None
+    assert not ids(parsed(restored, *catalog, *filters, '--after', 'z'))
+    for key in ('-b', '-a'):
+        parsed(restored, 'observation', 'put', '--source=--literal', '--', key, body=b'cursor example')
+    dash = parsed(restored, *catalog, '--source', '--literal', '--limit', '1')
+    assert ids(dash) == ['-a'] and dash['next_after'] == '-a'
+    assert ids(parsed(restored, *catalog, '--source', '--literal', '--after', dash['next_after'])) == ['-b']
+    for option, value, error in [('--sha256', 'f'*63, 'SHA-256'), ('--sha256','g'*64,'SHA-256'),
+                                 ('--source','  ','source'), ('--source','s'*2049,'source'),
+                                 ('--after','bad/id','ID'), ('--limit','101','limit')]:
+        call(a, *catalog, option, value, failure=error)
+    link = backup/'payload'/'engagement'/'outside'
+    directory_link(link, a)
+    call(None, 'verify-backup', str(backup), failure='link or special file')
+    link.rmdir() if os.name == 'nt' else link.unlink()
+    manifest = json.loads((backup/'manifest.json').read_text())
+    member = backup/'payload'/next(iter(manifest['files']))
+    with member.open('ab') as out:
+        out.write(b'corruption')
+    call(None, 'verify-backup', str(backup), failure='SHA-256 mismatch')
+    failed = root/'rejected-restore'
+    call(failed, 'restore', '--from', str(backup), failure='SHA-256 mismatch')
+    assert not failed.exists()
+    if os.name == 'nt':
+        # Read SIDs directly so this check also works on localized installations.
+        powershell = '''
+        $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        $items = @(Get-Item -LiteralPath $env:TINYBRAIN_FIXTURE) + @(Get-ChildItem -Recurse -Force -LiteralPath $env:TINYBRAIN_FIXTURE)
+        foreach ($item in $items) {
+            $acl = Get-Acl -LiteralPath $item.FullName -ErrorAction Stop
+            foreach ($ace in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+                if ($ace.IdentityReference.Value -notin @($sid, 'S-1-5-18')) { throw "Unexpected ACL on $item" }
+            }
+        }
+        '''
+        subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', powershell],
+                       env={**env, 'TINYBRAIN_FIXTURE': str(a)}, check=True)
+    else:
+        for path in [a, *a.rglob('*')]:
+            assert stat.S_IMODE(path.stat().st_mode) & 0o077 == 0, path
+    assert not any(p.is_file() for p in home.rglob('*')), 'unexpected files in isolated home'
+    boundary = bytes(range(256)) * 4096
+    for key, original in [('max-inline', boundary), ('empty-artifact', b'')]:
+        receipt = parsed(b, 'observation', 'put', key, '--source', 'size boundary', body=original)
+        assert receipt['bytes'] == len(original)
+        assert call(b,'observation','get',key) == original
+    # A pair of independent CLI writers compete for the same ID.
+    originals = (b'first candidate', b'second candidate')
+
+    def race(command, conflict):
+        barrier = threading.Barrier(2, timeout=10)
+
+        def submit(original):
+            barrier.wait()
+            return subprocess.run([binary, '--data-dir', b, *command], input=original,
+                                  capture_output=True, env=env, timeout=45)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(submit, originals))
+        winners = [i for i, proc in enumerate(results) if proc.returncode == 0]
+        assert len(winners) == 1, [proc.stderr for proc in results]
+        winner = winners[0]
+        assert json.loads(results[winner].stdout)['created'] is True
+        rejected = results[1 - winner]
+        assert not rejected.stdout
+        assert b'busy' in rejected.stderr or conflict in rejected.stderr
+        return winner
+
+    competing_put = ('observation', 'put', 'competing', '--source', 'concurrency fixture')
+    winner = race(competing_put, b'different evidence')
+    assert call(b, 'observation', 'get', 'competing') == originals[winner]
+    assert parsed(b, *competing_put, body=originals[winner])['created'] is False
+    call(b, *competing_put, body=originals[1 - winner], failure='different evidence')
+    edit = ('annotation','put','competing','review','--author','Morgan','--kind','analyst','--base','0')
+    parsed(b,*edit,body=b'Initial')
+    update = (*edit[:-1], '1')
+    winner = race(update, b'revision conflict')
+    assert parsed(b,*update,body=originals[winner])['created'] is False
+    call(b,*update,body=originals[1-winner], failure='revision conflict')
+    revisions = parsed(b,'annotation','history','competing','review')['revisions']
+    assert [r['text'] for r in revisions] == ['Initial', originals[winner].decode()]
+    verify_mcp(binary,a,b,root,env,evidence)
+    assert parsed(b,'annotation','history','mcp-write','check')['revisions'][0]['author'] == 'MCP test model'
+    assert call(b,'observation','get','mcp-write') == b'feldspar'
+    call(a,'observation','get','mcp-write',failure='not found')
+    return {'schema': 1, f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
+            'retrieved_binary_bytes': len(evidence), 'counts': {'observations': 3, 'artifacts': 3},
+            'distinct_engagements': 2, 'full_text_hit': 'report-a', 'idempotent_retry': True,
+            'conflict_preserved_original': True, 'lock_contention_rejected': True,
+            'competing_processes_preserved_single_original': True,
+            'annotation_hash_chain_and_pagination': True, 'annotation_retry_and_conflict': True,
+            'annotation_isolation_and_restoration': True, 'annotation_competing_writers': True,
+            'observation_exact_source_and_digest': True, 'observation_keyset_pagination': True,
+            'observation_list_mcp_isolation_and_restore': True,
+            'backup_restored_bytes_graph_and_fts': True, 'corrupt_restore_rejected': True,
+            'unsafe_permissions_rejected': True, 'foreign_lookup_empty': True}
+
+
+def directory_link(link, target):
+    if os.name == 'nt':
+        # Junction creation does not require the developer-mode symlink privilege.
+        subprocess.run(['cmd', '/d', '/c', 'mklink', '/J', str(link), str(target)],
+                       check=True, capture_output=True)
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
+@contextmanager
+def locked(directory):
+    if os.name == 'nt':
+        # Use the same documented volume and file index as the native guard.
+        import ctypes
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+            wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+        kernel.CreateFileW.restype = wintypes.HANDLE
+        kernel.GetFileInformationByHandle.argtypes = [wintypes.HANDLE, wintypes.LPVOID]
+        kernel.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
+        kernel.CreateMutexW.restype = wintypes.HANDLE
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        handle = kernel.CreateFileW(str(directory), 128, 3, None, 3, 0x02000000, None)
+        assert handle != wintypes.HANDLE(-1).value
+        try:
+            info = (wintypes.DWORD * 13)()  # BY_HANDLE_FILE_INFORMATION
+            assert kernel.GetFileInformationByHandle(handle, ctypes.byref(info))
+            name = f'Global\\Tinybrain-v4-{info[7]:08x}-{info[11]:08x}{info[12]:08x}'
+            mutex = kernel.CreateMutexW(None, False, name)
+            assert mutex and ctypes.get_last_error() != 183
+            try:
+                yield
+            finally:
+                kernel.CloseHandle(mutex)
+        finally:
+            kernel.CloseHandle(handle)
+        return
+    import fcntl
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(fd)
+
+
+if __name__ == '__main__':
+    if not __debug__:
+        raise SystemExit('Acceptance checks require Python assertions to be enabled')
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument('binary', type=Path)
+    binary = args.parse_args().binary.resolve(strict=True)
+    with tempfile.TemporaryDirectory(prefix='tinybrain-v4-tests-') as tmp:
+        print(json.dumps(run_checks(binary, Path(tmp)), indent=2))

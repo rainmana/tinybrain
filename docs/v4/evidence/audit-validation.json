@@ -1,0 +1,15 @@
+{
+  "status": "passed",
+  "scope": "Audit consistency and retained receipts, not v4 acceptance",
+  "published_sources": 35,
+  "total_sources": 50,
+  "sections": 1450,
+  "claim_rows": 3904,
+  "profiles": 38,
+  "proposed_test_contracts": 42,
+  "discovered_mcp_names": 53,
+  "v4_verified": 0,
+  "superseded_claims": 1,
+  "helix_diagnostic_runs": 5,
+  "broken_local_links": 0
+}

@@ -1,0 +1,86 @@
+[
+  {
+    "url": "https://helix-db.com/",
+    "status": 200,
+    "final_url": "https://www.helix-db.com/",
+    "bytes": 201347,
+    "sha256": "8cfe1302c256c0afdcf207e3ba713dbe80db1764b3c735594d1a409be63530e2",
+    "file": "2460f198071a.html"
+  },
+  {
+    "url": "https://docs.helix-db.com/llms.txt",
+    "status": 200,
+    "final_url": "https://docs.helix-db.com/llms.txt",
+    "bytes": 31904,
+    "sha256": "82b41f560f735b3490c519da15824d3bcf04c23517b13cf44f3e661bc32eba92",
+    "file": "ddc433aada25.html"
+  },
+  {
+    "url": "https://docs.helix-db.com/database/helix-db/start-here/local-development/embedded-database",
+    "status": 200,
+    "final_url": "https://docs.helix-db.com/database/helix-db/start-here/local-development/embedded-database",
+    "bytes": 363412,
+    "sha256": "e3757f67808299006d7fc4051d4cfcc2c2ab57443860998fd31c8cd477050e44",
+    "file": "c1dabf282a19.html"
+  },
+  {
+    "url": "https://www.first.org/epss/data_stats",
+    "error": "HTTP Error 404: Not Found"
+  },
+  {
+    "url": "https://www.first.org/epss/data",
+    "status": 200,
+    "final_url": "https://www.first.org/epss/data",
+    "bytes": 27584,
+    "sha256": "a1f54897a2a72fa2289ac15ced6c23436d0f3eb2b98e0ba9516bc9a5b9de8062",
+    "file": "93afb9b0ecb4.html"
+  },
+  {
+    "url": "https://www.first.org/epss/faq",
+    "status": 200,
+    "final_url": "https://www.first.org/epss/faq",
+    "bytes": 48006,
+    "sha256": "f643f989bef9a51b6d8121952904b3720996becda8c0b7470629d2de2dbe2ef2",
+    "file": "1c9e8ebcc1bb.html"
+  },
+  {
+    "url": "https://d3fend.mitre.org/about/",
+    "status": 200,
+    "final_url": "https://d3fend.mitre.org/about/",
+    "bytes": 96688,
+    "sha256": "c5e60b2af445b54fe40437ae8c4704200e1a2d2a937e96270d117cca4e20d0b0",
+    "file": "7c91a8e6492c.html"
+  },
+  {
+    "url": "https://nvd.nist.gov/developers/start-here",
+    "status": 200,
+    "final_url": "https://nvd.nist.gov/developers/start-here",
+    "bytes": 1515,
+    "sha256": "dae374bc32e6718c7d9ed1561d921a549d6dbeb35aea278c8ef48c34e49a07a9",
+    "file": "2ba356e9783d.html"
+  },
+  {
+    "url": "https://osv.dev/docs/",
+    "status": 200,
+    "final_url": "https://google.github.io/osv.dev/",
+    "bytes": 13453,
+    "sha256": "2b72c0d4d4daf07dfd56006c39464588244964d43a0c9092bffe3dc449e36c42",
+    "file": "172425f8a4da.html"
+  },
+  {
+    "url": "https://cwe.mitre.org/data/downloads.html",
+    "status": 200,
+    "final_url": "https://cwe.mitre.org/data/downloads.html",
+    "bytes": 47266,
+    "sha256": "50cf21cfc36d868df933008e4b0aea3a3c1c5f1a2c771e867387d52c1039a284",
+    "file": "3f02e5511d0b.html"
+  },
+  {
+    "url": "https://capec.mitre.org/data/downloads.html",
+    "status": 200,
+    "final_url": "https://capec.mitre.org/data/downloads.html",
+    "bytes": 20891,
+    "sha256": "3a7f20f50e8126e475e5c9d137c54e9c4d2b2086b04ac2fd226ee0e3f566e924",
+    "file": "1f825c5a7a28.html"
+  }
+]

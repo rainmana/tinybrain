@@ -1,0 +1,1 @@
+assertions passed; exiting 17 without Client::close or destructors
