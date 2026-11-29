@@ -500,9 +500,15 @@ async fn retrieve(client: &Client, id: &str) -> Result<Option<Original>> {
         "oversized stored artifact"
     );
     let bytes = STANDARD.decode(encoded)?;
+    ensure!(bytes.len() <= MAX_INLINE, "oversized stored artifact");
+    let size: usize = artifact["size"]
+        .as_str()
+        .context("missing artifact size")?
+        .parse()
+        .context("invalid stored artifact size")?;
     let digest = sha256_hex(&bytes);
     ensure!(
-        artifact["sha256"] == digest && artifact["size"] == bytes.len().to_string(),
+        artifact["sha256"] == digest && size == bytes.len(),
         "artifact integrity check failed"
     );
     let ingested_unix_ms = obs["ingested_unix_ms"]

@@ -35,6 +35,8 @@ report = json.loads((scratch/'result').read_text())
 report.update({
     'build_profile': profile, 'target': platform.machine() + '-' + platform.system(),
     'kernel': platform.release(), 'rust': subprocess.check_output(['rustc','--version'], text=True).strip(),
+    'app_source_sha256': {str(p): hashlib.sha256(p.read_bytes()).hexdigest()
+                          for p in [Path('Cargo.toml'), *sorted(Path('src').rglob('*.rs'))]},
     'acceptance_fixture_sha256': hashlib.sha256(Path('scripts/test-local.py').read_bytes()).hexdigest(),
     'binary_sha256': binary_hash, 'cargo_lock_sha256': hashlib.sha256(Path('Cargo.lock').read_bytes()).hexdigest(),
     'helix_base': subprocess.check_output(['git','-C','.deps/helix','rev-parse','HEAD'],text=True).strip(),

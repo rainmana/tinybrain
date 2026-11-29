@@ -42,6 +42,8 @@ for profile in ('debug', 'release'):
         'internet_socket_or_connect_attempts': 0, 'helix_metrics_in_build_graph': False,
         'competing_processes_preserved_single_original': True, 'mcp_identity_rebinding_rejected': True,
         'backup_restored_bytes_graph_and_fts': True, 'corrupt_restore_rejected': True,
+        'app_source_sha256': {str(p.relative_to(ROOT)): digest(p) for p in
+                              [ROOT / 'Cargo.toml', *sorted((ROOT / 'src').rglob('*.rs'))]},
         'acceptance_fixture_sha256': digest(ROOT / 'scripts/test-local.py'),
     }
     for key, value in checks.items():

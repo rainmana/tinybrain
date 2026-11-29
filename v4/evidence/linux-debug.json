@@ -23,8 +23,15 @@
   "target": "x86_64-Linux",
   "kernel": "6.18.57",
   "rust": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+  "app_source_sha256": {
+    "Cargo.toml": "6ec6693f433c6019ae4a744d6de781558ad7166cad529167d19c2e3c0636a65b",
+    "src/backup.rs": "2d7f437154b5792bc29c1e5b2b4a90338a9851cc303f7032d785338c410fec6c",
+    "src/main.rs": "8a52f74d719069a0053d6d8b3017bbf9a8f96000b4af4aebc232209d28bc646e",
+    "src/mcp.rs": "53f49d2ecfbe3e2ee1f85f7728d2176c2b23e02e803b01553b1f132177acf3f6",
+    "src/store.rs": "4e6e7b08eb131dbc601c83a78d6c61e4ec78756f38809850403aec973caa97ee"
+  },
   "acceptance_fixture_sha256": "c2e294302751e7e64f698342e23e5b403dd628bca7c5fb60dfca71fafc273707",
-  "binary_sha256": "1c8ddecf64381cc8ffcbce8065528e6ad7de9879b3c4bdec7cdcdb96a4ccdc2f",
+  "binary_sha256": "9071924771fd6ca573f6c5348ad56d19212145d9d61365415998db6e92aaefe0",
   "cargo_lock_sha256": "d253745d878bbeaefbc6fc68451a38dd85e21d6a24ebbf824d70a4cb7991b8f3",
   "helix_base": "5be60bdaa13ea8890ae35b65a0780ec8cce80dc8",
   "helix_patched_tree": "a7c7e3b97d5797686fcddb48d52bf6cb03533839",
@@ -33,6 +40,6 @@
   "telemetry_level_during_cli_tests": "basic",
   "denial_positive_control": "EPERM",
   "internet_socket_or_connect_attempts": 0,
-  "network_trace_sha256": "9fc789671814ce21128bf0cf018f353a1c646d8272f4ad919567051eb27ffb0f",
+  "network_trace_sha256": "b4456a003cc2fb0b225771aae442a30e929991728cf9471b7aceabdb7e8c91e8",
   "binary_marker_check": "endpoint, level variable and upstream transport starter absent"
 }
