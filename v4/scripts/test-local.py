@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Exercise the built v4 CLI in separate Linux processes, using temporary engagements."""
+"""Exercise the built v4 CLI in separate native processes, using temporary engagements."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import argparse
 import base64
-import fcntl
 import hashlib
 import json
 import os
 from pathlib import Path
-import selectors
+import platform
+import queue
 import stat
 import subprocess
 import tempfile
@@ -24,6 +24,14 @@ def mcp_client(binary, directory, env, allow_write=False):
     with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, text=True, env=env) as child:
         sequence = 0
+        replies = queue.Queue()
+
+        def read_replies():
+            for line in child.stdout:
+                replies.put(line)
+            replies.put(None)
+
+        threading.Thread(target=read_replies, daemon=True).start()
 
         def send(message):
             child.stdin.write(json.dumps(dict(jsonrpc='2.0', **message))+'\n')
@@ -33,10 +41,10 @@ def mcp_client(binary, directory, env, allow_write=False):
             nonlocal sequence
             sequence += 1
             send(dict(id=sequence, method=method, params=params or {}))
-            with selectors.DefaultSelector() as selector:
-                selector.register(child.stdout, selectors.EVENT_READ)
-                assert selector.select(30), f'MCP timeout during {method}'
-            line = child.stdout.readline()
+            try:
+                line = replies.get(timeout=30)
+            except queue.Empty:
+                raise AssertionError(f'MCP timeout during {method}') from None
             assert line, (method, child.poll())
             reply = json.loads(line)
             assert reply['id'] == sequence, reply
@@ -156,11 +164,16 @@ def run_checks(binary, root):
     with locked(a):
         call(a, 'doctor', failure='busy')
         call(a, *put, body=evidence, failure='busy')
-    a.chmod(0o755)
-    call(a, 'doctor', failure='private')
-    a.chmod(0o700)
+    if os.name == 'nt':
+        subprocess.run(['icacls', a, '/grant', '*S-1-1-0:(RX)'], check=True, capture_output=True)
+        call(a, 'doctor', failure='private')
+        subprocess.run(['icacls', a, '/remove:g', '*S-1-1-0'], check=True, capture_output=True)
+    else:
+        a.chmod(0o755)
+        call(a, 'doctor', failure='private')
+        a.chmod(0o700)
     alias = root / 'alias'
-    alias.symlink_to(a, target_is_directory=True)
+    directory_link(alias, a)
     call(alias, 'doctor', failure='tinybrain:')
     assert parsed(a, 'doctor')['counts'] == {'observations': 3, 'artifacts': 3}
     backup, restored = root/'backup', root/'restored'
@@ -176,9 +189,9 @@ def run_checks(binary, root):
     assert call(restored, 'observation', 'get', 'obs.1') == evidence
     assert parsed(restored, 'search', 'quartz') == parsed(a, 'search', 'quartz')
     link = backup/'payload'/'engagement'/'outside'
-    link.symlink_to(root/'a')
+    directory_link(link, a)
     call(None, 'verify-backup', str(backup), failure='link or special file')
-    link.unlink()
+    link.rmdir() if os.name == 'nt' else link.unlink()
     manifest = json.loads((backup/'manifest.json').read_text())
     member = backup/'payload'/next(iter(manifest['files']))
     with member.open('ab') as out:
@@ -187,8 +200,23 @@ def run_checks(binary, root):
     failed = root/'rejected-restore'
     call(failed, 'restore', '--from', str(backup), failure='SHA-256 mismatch')
     assert not failed.exists()
-    for path in [a, *a.rglob('*')]:
-        assert stat.S_IMODE(path.stat().st_mode) & 0o077 == 0, path
+    if os.name == 'nt':
+        # Read SIDs directly so this check also works on localized installations.
+        powershell = '''
+        $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        $items = @(Get-Item -LiteralPath $env:TINYBRAIN_FIXTURE) + @(Get-ChildItem -Recurse -Force -LiteralPath $env:TINYBRAIN_FIXTURE)
+        foreach ($item in $items) {
+            $acl = Get-Acl -LiteralPath $item.FullName -ErrorAction Stop
+            foreach ($ace in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+                if ($ace.IdentityReference.Value -notin @($sid, 'S-1-5-18')) { throw "Unexpected ACL on $item" }
+            }
+        }
+        '''
+        subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', powershell],
+                       env={**env, 'TINYBRAIN_FIXTURE': str(a)}, check=True)
+    else:
+        for path in [a, *a.rglob('*')]:
+            assert stat.S_IMODE(path.stat().st_mode) & 0o077 == 0, path
     assert not any(p.is_file() for p in home.rglob('*')), 'unexpected files in isolated home'
     boundary = bytes(range(256)) * 4096
     for key, original in [('max-inline', boundary), ('empty-artifact', b'')]:
@@ -220,7 +248,7 @@ def run_checks(binary, root):
     verify_mcp(binary,a,b,root,env,evidence)
     assert call(b,'observation','get','mcp-write') == b'feldspar'
     call(a,'observation','get','mcp-write',failure='not found')
-    return {'schema': 1, 'linux_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
+    return {'schema': 1, f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
             'retrieved_binary_bytes': len(evidence), 'counts': {'observations': 3, 'artifacts': 3},
             'distinct_engagements': 2, 'full_text_hit': 'report-a', 'idempotent_retry': True,
             'conflict_preserved_original': True, 'lock_contention_rejected': True,
@@ -229,8 +257,45 @@ def run_checks(binary, root):
             'unsafe_permissions_rejected': True, 'foreign_lookup_empty': True}
 
 
+def directory_link(link, target):
+    if os.name == 'nt':
+        # Junction creation does not require the developer-mode symlink privilege.
+        subprocess.run(['cmd', '/d', '/c', 'mklink', '/J', str(link), str(target)],
+                       check=True, capture_output=True)
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
 @contextmanager
 def locked(directory):
+    if os.name == 'nt':
+        # Use the same documented volume and file index as the native guard.
+        import ctypes
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+            wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+        kernel.CreateFileW.restype = wintypes.HANDLE
+        kernel.GetFileInformationByHandle.argtypes = [wintypes.HANDLE, wintypes.LPVOID]
+        kernel.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
+        kernel.CreateMutexW.restype = wintypes.HANDLE
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        handle = kernel.CreateFileW(str(directory), 128, 3, None, 3, 0x02000000, None)
+        assert handle != wintypes.HANDLE(-1).value
+        try:
+            info = (wintypes.DWORD * 13)()  # BY_HANDLE_FILE_INFORMATION
+            assert kernel.GetFileInformationByHandle(handle, ctypes.byref(info))
+            name = f'Global\\Tinybrain-v4-{info[7]:08x}-{info[11]:08x}{info[12]:08x}'
+            mutex = kernel.CreateMutexW(None, False, name)
+            assert mutex and ctypes.get_last_error() != 183
+            try:
+                yield
+            finally:
+                kernel.CloseHandle(mutex)
+        finally:
+            kernel.CloseHandle(handle)
+        return
+    import fcntl
     fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)

@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 mod backup;
 mod mcp;
+mod platform;
 mod store;
 
 #[derive(Parser)]
@@ -74,7 +75,10 @@ enum Observation {
 
 fn main() -> std::process::ExitCode {
     // Set the private creation mask before constructing Tokio's worker threads.
-    unsafe { libc::umask(0o077) };
+    #[cfg(unix)]
+    unsafe {
+        libc::umask(0o077)
+    };
     let cli = Cli::parse();
     let result = tokio::runtime::Builder::new_multi_thread()
         .enable_all()

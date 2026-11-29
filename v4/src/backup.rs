@@ -1,13 +1,15 @@
 //! Quiesced, local directory backups of the v1 engagement layout.
-use crate::store::{inspect_closed, install_new, lock_engagement, locked_root};
+use crate::{
+    platform::{self, install_new, lock_engagement, locked_root, regular},
+    store::inspect_closed,
+};
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
-    fs::{self, File, OpenOptions},
+    fs::{self, File},
     io::{Read, Write},
-    os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
 };
 
@@ -16,15 +18,6 @@ const MANIFEST: &str = "manifest.json";
 const MAX_MANIFEST: u64 = 16 * 1024 * 1024;
 const MAX_FILES: usize = 50_000;
 type Files = BTreeMap<String, String>;
-
-fn regular(path: &Path) -> Result<File> {
-    let file = OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-        .open(path)?;
-    ensure!(file.metadata()?.is_file(), "expected a regular file");
-    Ok(file)
-}
 
 /// Hash actual file names from directory enumeration. Manifest strings never
 /// become paths. The optional destination is a private empty staging tree.
@@ -36,6 +29,10 @@ fn inventory(root: &Path, destination: Option<&Path>) -> Result<Files> {
         let source = root.join(&relative);
         let metadata = source.symlink_metadata()?;
         let target = destination.map(|dir| dir.join(&relative));
+        ensure!(
+            !platform::is_link(&metadata),
+            "backup contains a link or special file"
+        );
         if metadata.is_dir() {
             directories += 1;
             ensure!(directories <= MAX_FILES, "backup directory limit exceeded");
@@ -74,9 +71,10 @@ fn inventory(root: &Path, destination: Option<&Path>) -> Result<Files> {
             .collect();
         files.insert(
             relative
-                .to_str()
-                .context("unsupported backup filename")?
-                .to_owned(),
+                .iter()
+                .map(|part| part.to_str().context("unsupported backup filename"))
+                .collect::<Result<Vec<_>>>()?
+                .join("/"),
             hash,
         );
     }
@@ -84,52 +82,43 @@ fn inventory(root: &Path, destination: Option<&Path>) -> Result<Files> {
     Ok(files)
 }
 
-fn new_stage(source: &Path, destination: &Path) -> Result<tempfile::TempDir> {
+fn new_stage(source: &Path, destination: &Path) -> Result<platform::Stage> {
     ensure!(!destination.try_exists()?, "destination already exists");
-    let parent = destination
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
+    let parent = platform::parent(destination);
     ensure!(
         !parent.canonicalize()?.starts_with(source.canonicalize()?),
         "destination must be outside the source"
     );
-    Ok(tempfile::Builder::new()
-        .prefix(".tinybrain-copy-")
-        .tempdir_in(parent)?)
+    platform::stage(parent, ".tinybrain-copy-")
 }
 
-fn publish(stage: tempfile::TempDir, destination: &Path) -> Result<()> {
-    // Persist directory entries bottom-up, including empty engine directories.
-    let mut dirs = vec![stage.path().to_owned()];
-    let mut i = 0;
-    while i < dirs.len() {
-        for entry in fs::read_dir(&dirs[i])? {
-            let entry = entry?;
-            if entry.file_type()?.is_dir() {
-                dirs.push(entry.path());
+fn publish(stage: platform::Stage, destination: &Path) -> Result<()> {
+    #[cfg(unix)]
+    {
+        // Persist directory entries bottom-up, including empty engine directories.
+        let mut dirs = vec![stage.path().to_owned()];
+        let mut i = 0;
+        while i < dirs.len() {
+            for entry in fs::read_dir(&dirs[i])? {
+                let entry = entry?;
+                if entry.file_type()?.is_dir() {
+                    dirs.push(entry.path());
+                }
             }
+            i += 1;
         }
-        i += 1;
+        for dir in dirs.iter().rev() {
+            File::open(dir)?.sync_all()?;
+        }
     }
-    for dir in dirs.iter().rev() {
-        File::open(dir)?.sync_all()?;
-    }
-    install_new(stage.path(), destination)?;
-    File::open(
-        destination
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .unwrap_or(Path::new(".")),
-    )?
-    .sync_all()
-    .context("destination published but parent directory sync failed")
+    install_new(stage.path(), destination)
 }
 
 fn payload(root: &Path) -> Result<PathBuf> {
     let dir = root.join("payload");
+    let meta = dir.symlink_metadata()?;
     ensure!(
-        dir.symlink_metadata()?.file_type().is_dir(),
+        meta.is_dir() && !platform::is_link(&meta),
         "invalid backup payload directory"
     );
     ensure!(
@@ -163,7 +152,7 @@ fn compare_manifest(manifest: &Value, files: &Files) -> Result<()> {
 
 pub async fn create(source: &Path, destination: &Path) -> Result<Value> {
     let guard = lock_engagement(source, true)?;
-    let root = locked_root(&guard);
+    let root = locked_root(&guard)?;
     ensure!(
         fs::read_dir(&root)?.count() == 1,
         "engagement contains additional files; cannot make a complete backup"
@@ -186,13 +175,14 @@ pub async fn create(source: &Path, destination: &Path) -> Result<Value> {
     let mut file = File::create_new(stage.path().join(MANIFEST))?;
     file.write_all(&data)?;
     file.sync_all()?;
+    drop(file);
     publish(stage, destination)?;
     Ok(json!({"engagement_id":id,"files":files.len(),"format":FORMAT}))
 }
 
 pub fn verify(source: &Path) -> Result<Value> {
     let guard = lock_engagement(source, false)?;
-    let root = locked_root(&guard);
+    let root = locked_root(&guard)?;
     let manifest = read_manifest(&root)?;
     let data = payload(&root)?;
     let files = inventory(&data, None)?;
@@ -208,7 +198,7 @@ pub fn verify(source: &Path) -> Result<Value> {
 
 pub async fn restore(source: &Path, destination: &Path) -> Result<Value> {
     let guard = lock_engagement(source, false)?;
-    let root = locked_root(&guard);
+    let root = locked_root(&guard)?;
     let stage = new_stage(&root, destination)?;
     let manifest = read_manifest(&root)?;
     let files = inventory(&payload(&root)?, Some(stage.path()))?;

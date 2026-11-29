@@ -1,19 +1,10 @@
+use crate::platform::{self, install_new, lock_engagement, locked_root};
 use anyhow::{Context, Result, bail, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use helix_db::{Client, HelixDbSource, dsl::prelude::*};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{
-    ffi::CString,
-    fs::{File, OpenOptions},
-    os::fd::AsRawFd,
-    os::unix::{
-        ffi::OsStrExt,
-        fs::{MetadataExt, OpenOptionsExt},
-    },
-    path::{Path, PathBuf},
-    time::SystemTime,
-};
+use std::{path::Path, time::SystemTime};
 
 pub const MAX_INLINE: usize = 1024 * 1024;
 const SCHEMA: &str = "1";
@@ -109,25 +100,6 @@ async fn close_after<T>(client: Client, result: Result<T>) -> Result<T> {
     }
 }
 
-pub(crate) fn install_new(from: &Path, to: &Path) -> Result<()> {
-    let from = CString::new(from.as_os_str().as_bytes())?;
-    let to = CString::new(to.as_os_str().as_bytes())?;
-    // RENAME_NOREPLACE also protects an existing empty directory during a race.
-    let status = unsafe {
-        libc::renameat2(
-            libc::AT_FDCWD,
-            from.as_ptr(),
-            libc::AT_FDCWD,
-            to.as_ptr(),
-            libc::RENAME_NOREPLACE,
-        )
-    };
-    if status == -1 {
-        return Err(std::io::Error::last_os_error()).context("publishing new engagement directory");
-    }
-    Ok(())
-}
-
 async fn create_index(client: &Client, spec: IndexSpec) -> Result<()> {
     let reply: Value = client
         .query(QueryRequest::write(
@@ -173,13 +145,7 @@ pub async fn init(path: &Path) -> Result<Value> {
         "select a new engagement directory"
     );
     ensure!(!path.try_exists()?, "engagement destination already exists");
-    let parent = path
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let stage = tempfile::Builder::new()
-        .prefix(".tinybrain-init-")
-        .tempdir_in(parent)?;
+    let stage = platform::stage(platform::parent(path), ".tinybrain-init-")?;
     let client = Client::open(disk(stage.path())).await?;
     let id = uuid::Uuid::new_v4().to_string();
     let write = QueryRequest::write(
@@ -219,34 +185,7 @@ pub async fn init(path: &Path) -> Result<Value> {
     .await;
     close_after(client, result).await?;
     install_new(stage.path(), path)?;
-    File::open(parent)?
-        .sync_all()
-        .context("engagement published but parent directory sync failed")?;
     Ok(json!({"engagement_id":id,"schema":SCHEMA}))
-}
-
-pub(crate) fn lock_engagement(path: &Path, writer: bool) -> Result<File> {
-    let dir = OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
-        .open(path)?;
-    let meta = dir.metadata()?;
-    ensure!(
-        meta.uid() == unsafe { libc::geteuid() } && meta.mode() & 0o077 == 0,
-        "engagement directory must be private and owned by the current user"
-    );
-    if writer {
-        dir.try_lock()
-    } else {
-        dir.try_lock_shared()
-    }
-    .context("engagement is busy; retry after the current operation completes")?;
-    Ok(dir)
-}
-
-/// Address the checked directory inode even if its original path is renamed.
-pub(crate) fn locked_root(directory: &File) -> PathBuf {
-    PathBuf::from(format!("/proc/self/fd/{}", directory.as_raw_fd()))
 }
 
 pub async fn execute(path: &Path, action: Action) -> Result<Vec<u8>> {
@@ -261,14 +200,13 @@ pub(crate) async fn execute_scoped(
     action.validate()?;
     let writer = matches!(action, Action::Put { .. });
     let guard = lock_engagement(path, writer)?;
-    let root = locked_root(&guard);
+    let root = locked_root(&guard)?;
     let database = root.join("engagement");
+    let meta = database
+        .symlink_metadata()
+        .context("uninitialized engagement")?;
     ensure!(
-        database
-            .symlink_metadata()
-            .context("uninitialized engagement")?
-            .file_type()
-            .is_dir(),
+        meta.is_dir() && !platform::is_link(&meta),
         "engagement database must be a directory"
     );
     let reader = Client::open_reader(disk(&root)).await?;
@@ -297,7 +235,7 @@ pub(crate) async fn execute_scoped(
 pub(crate) async fn inspect_closed(root: &Path) -> Result<String> {
     let metadata = root.join("engagement").symlink_metadata()?;
     ensure!(
-        metadata.file_type().is_dir(),
+        metadata.is_dir() && !platform::is_link(&metadata),
         "invalid engagement database directory"
     );
     let reader = Client::open_reader(disk(root)).await?;
