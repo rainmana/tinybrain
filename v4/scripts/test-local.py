@@ -74,7 +74,8 @@ def verify_mcp(binary, a, b, root, env, evidence):
 
     with mcp_client(binary, a, env) as request:
         tools = {t['name']:t for t in request('tools/list')['result']['tools']}
-        assert set(tools) == {'get_observation','read_artifact','search_observations'}
+        assert set(tools) == {'get_observation','read_artifact','search_observations',
+                              'list_annotations','get_annotation_history'}
         assert all(t['annotations']['readOnlyHint'] for t in tools.values())
         assert 'id' in tools['get_observation']['inputSchema']['required']
         artifact = call(request, 'read_artifact', id='obs.1')['result']['structuredContent']
@@ -82,6 +83,14 @@ def verify_mcp(binary, a, b, root, env, evidence):
         assert hashlib.sha256(evidence).hexdigest() == artifact['sha256']
         rejected = call(request, 'store_observation', id='mcp-write', source='test',content_base64='eA==')
         assert 'error' in rejected or rejected['result']['isError']
+        history = call(request, 'get_annotation_history', observation_id='obs.1', annotation_id='analysis',
+                       limit=1)['result']['structuredContent']
+        assert history['latest_revision'] == 2 and history['revisions'][0]['author'] == 'Morgan'
+        listed = call(request, 'list_annotations', observation_id='obs.1')['result']['structuredContent']
+        assert [entry['key'] for entry in listed['annotations']] == ['analysis', 'review']
+        denied = call(request, 'append_annotation', observation_id='obs.1', annotation_id='analysis',
+                      base=2, author='read-only client', kind='ai', text='uncommitted')
+        assert 'error' in denied or denied['result']['isError']
         invalid = call(request, 'get_observation', id='obs.1', data_dir=str(b))
         assert 'error' in invalid or invalid['result']['isError']
         assert call(request, 'get_observation', id='missing')['result']['isError'] is True
@@ -102,6 +111,16 @@ def verify_mcp(binary, a, b, root, env, evidence):
         write = call(request,'store_observation',**data)['result']['structuredContent']
         assert write['created'] is True
         assert call(request,'store_observation',**data)['result']['structuredContent']['created'] is False
+        note = dict(observation_id='mcp-write', annotation_id='check', base=0,
+                    author='MCP test model', kind='ai', text='A caller-supplied interpretation.')
+        receipt = call(request,'append_annotation',**note)['result']['structuredContent']
+        assert receipt['created'] and receipt['number'] == 1
+        assert call(request,'append_annotation', **note)['result']['structuredContent']['created'] is False
+        assert call(request,'get_annotation_history',observation_id='mcp-write',annotation_id='check',
+                    limit=33)['result']['isError']
+        actual = call(request,'get_annotation_history',observation_id='mcp-write',
+                      annotation_id='check')['result']['structuredContent']
+        assert actual['revisions'][0]['sha256'] == receipt['sha256']
         hits = call(request,'search_observations',query='feldspar')['result']['structuredContent']['hits']
         assert [hit['key'] for hit in hits] == ['mcp-write']
 
@@ -176,6 +195,58 @@ def run_checks(binary, root):
     directory_link(alias, a)
     call(alias, 'doctor', failure='tinybrain:')
     assert parsed(a, 'doctor')['counts'] == {'observations': 3, 'artifacts': 3}
+    note_put = ('annotation','put','obs.1','analysis')
+    note_history = ('annotation','history','obs.1','analysis')
+    list_notes = ('annotation','list','obs.1')
+    assert parsed(a, *list_notes)['annotations'] == []
+    call(a, *note_history, failure='annotation not found')
+    call(a, 'annotation','list','missing', failure='observation not found')
+    first = (*note_put, '--base','0','--author','Morgan','--kind','analyst')
+    second = (*note_put, '--base','1','--author','Model A','--kind','ai')
+    text = 'Attribution “unconfirmed”.\n'.encode()
+    # Insert names in reverse lexical order to exercise the native sort.
+    parsed(a,'annotation','put','obs.1','review','--base','0','--author','Alex','--kind','analyst', body=b'Review.')
+    r1 = parsed(a, *first, body=text)
+    r2 = parsed(a, *second, body=b'Second interpretation.')
+    assert r1['created'] and r2['created'] and r2['number'] == 2
+    assert parsed(a, *first, body=text) == {**r1, 'created': False}
+    call(a, *first, body=b'Other text', failure='revision conflict')
+    call(a, *note_put,'--base','0','--author','Other','--kind','analyst',body=text,failure='revision conflict')
+    call(a, *note_put,'--base','0','--author','Morgan','--kind','ai',body=text,failure='revision conflict')
+    call(a, *note_put,'--base','9','--author','Morgan','--kind','analyst',body=text,failure='revision conflict')
+    call(a, *first, body=b'x'*8193, failure='8192')
+    call(a, *first, body=b'\xff', failure='UTF-8')
+    call(a, *note_history, '--limit','0', failure='limit')
+    call(a, 'annotation','put','missing','orphan','--base','0','--author','Morgan','--kind','analyst',
+         body=text, failure='observation not found')
+    history = parsed(a, *note_history)
+    assert history['latest_revision'] == 2 and history['evidence_sha256'] == digest
+    assert [r['text'] for r in history['revisions']] == [text.decode(), 'Second interpretation.']
+    previous = None
+    for i, rev in enumerate(history['revisions'], 1):
+        assert rev['number'] == i and rev['previous_sha256'] == previous
+        payload = ['tinybrain.annotation.v1', aid, 'obs.1', 'analysis', digest, i, rev['kind'],
+                   rev['author'], rev['text'], rev['recorded_unix_ms'], previous]
+        previous = hashlib.sha256(json.dumps(payload, ensure_ascii=False, separators=(',',':')).encode()).hexdigest()
+        assert rev['sha256'] == previous
+    p1 = parsed(a, *note_history, '--limit', '1')
+    p2 = parsed(a, *note_history, '--after', str(p1['next_after']), '--limit','1')
+    assert p1['revisions'] + p2['revisions'] == history['revisions'] and p2['next_after'] is None
+    assert parsed(a, *note_history, '--after','10')['revisions'] == []
+    names1 = parsed(a, *list_notes, '--limit','1')
+    names2 = parsed(a, *list_notes, '--after',names1['next_after'])
+    assert names1['annotations'] == [{'key':'analysis','latest_revision':2}]
+    assert names2['annotations'] == [{'key':'review','latest_revision':1}] and names2['next_after'] is None
+    parsed(a,'annotation','put','report-a','analysis','--base','0','--author','Morgan','--kind','analyst',
+           body=b'Independent note on another observation.')
+    other = parsed(a,'annotation','history','report-a','analysis')
+    assert len(other['revisions']) == 1 and other['revisions'][0]['sha256'] != r1['sha256']
+    assert parsed(a, *note_history) == history
+    assert parsed(b, *list_notes)['annotations'] == []
+    call(b, *note_history, failure='annotation not found')
+    assert call(a,'observation','get','obs.1') == evidence
+    assert parsed(a,'observation','show','obs.1') == metadata
+    assert not parsed(a,'search','unconfirmed')['hits']
     backup, restored = root/'backup', root/'restored'
     received = parsed(a, 'backup', '--into', str(backup))
     assert received['engagement_id'] == aid and received['files'] > 0
@@ -185,6 +256,8 @@ def run_checks(binary, root):
     call(a, 'backup', '--into', str(a/'nested'), failure='outside the source')
     call(b, 'restore', '--from', str(backup), failure='already exists')
     assert parsed(restored, 'restore', '--from', str(backup)) == received
+    assert parsed(restored, *note_history) == history
+    assert parsed(restored, *list_notes) == parsed(a, *list_notes)
     assert parsed(restored, 'doctor') == parsed(a, 'doctor')
     assert call(restored, 'observation', 'get', 'obs.1') == evidence
     assert parsed(restored, 'search', 'quartz') == parsed(a, 'search', 'quartz')
@@ -224,28 +297,42 @@ def run_checks(binary, root):
         assert receipt['bytes'] == len(original)
         assert call(b,'observation','get',key) == original
     # A pair of independent CLI writers compete for the same ID.
-    barrier = threading.Barrier(2, timeout=10)
-    competing_put = ('observation', 'put', 'competing', '--source', 'concurrency fixture')
-
-    def submit(original):
-        barrier.wait()
-        return subprocess.run([binary, '--data-dir', b, *competing_put], input=original,
-                              capture_output=True, env=env, timeout=45)
-
     originals = (b'first candidate', b'second candidate')
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(submit, originals))
-    winners = [i for i, proc in enumerate(results) if proc.returncode == 0]
-    assert len(winners) == 1, [proc.stderr for proc in results]
-    winner = winners[0]
-    assert json.loads(results[winner].stdout)['created'] is True
-    rejected = results[1 - winner]
-    assert not rejected.stdout
-    assert b'busy' in rejected.stderr or b'different evidence' in rejected.stderr
+
+    def race(command, conflict):
+        barrier = threading.Barrier(2, timeout=10)
+
+        def submit(original):
+            barrier.wait()
+            return subprocess.run([binary, '--data-dir', b, *command], input=original,
+                                  capture_output=True, env=env, timeout=45)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(submit, originals))
+        winners = [i for i, proc in enumerate(results) if proc.returncode == 0]
+        assert len(winners) == 1, [proc.stderr for proc in results]
+        winner = winners[0]
+        assert json.loads(results[winner].stdout)['created'] is True
+        rejected = results[1 - winner]
+        assert not rejected.stdout
+        assert b'busy' in rejected.stderr or conflict in rejected.stderr
+        return winner
+
+    competing_put = ('observation', 'put', 'competing', '--source', 'concurrency fixture')
+    winner = race(competing_put, b'different evidence')
     assert call(b, 'observation', 'get', 'competing') == originals[winner]
     assert parsed(b, *competing_put, body=originals[winner])['created'] is False
     call(b, *competing_put, body=originals[1 - winner], failure='different evidence')
+    edit = ('annotation','put','competing','review','--author','Morgan','--kind','analyst','--base','0')
+    parsed(b,*edit,body=b'Initial')
+    update = (*edit[:-1], '1')
+    winner = race(update, b'revision conflict')
+    assert parsed(b,*update,body=originals[winner])['created'] is False
+    call(b,*update,body=originals[1-winner], failure='revision conflict')
+    revisions = parsed(b,'annotation','history','competing','review')['revisions']
+    assert [r['text'] for r in revisions] == ['Initial', originals[winner].decode()]
     verify_mcp(binary,a,b,root,env,evidence)
+    assert parsed(b,'annotation','history','mcp-write','check')['revisions'][0]['author'] == 'MCP test model'
     assert call(b,'observation','get','mcp-write') == b'feldspar'
     call(a,'observation','get','mcp-write',failure='not found')
     return {'schema': 1, f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
@@ -253,6 +340,8 @@ def run_checks(binary, root):
             'distinct_engagements': 2, 'full_text_hit': 'report-a', 'idempotent_retry': True,
             'conflict_preserved_original': True, 'lock_contention_rejected': True,
             'competing_processes_preserved_single_original': True,
+            'annotation_hash_chain_and_pagination': True, 'annotation_retry_and_conflict': True,
+            'annotation_isolation_and_restoration': True, 'annotation_competing_writers': True,
             'backup_restored_bytes_graph_and_fts': True, 'corrupt_restore_rejected': True,
             'unsafe_permissions_rejected': True, 'foreign_lookup_empty': True}
 

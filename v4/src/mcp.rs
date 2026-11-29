@@ -1,5 +1,5 @@
 //! Stdio capabilities bound to the identity of the engagement selected at launch.
-use crate::store::{self, Action, MAX_INLINE};
+use crate::store::{self, Action, MAX_INLINE, annotations};
 use anyhow::{Context, Result, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use rmcp::{
@@ -99,6 +99,44 @@ impl Server {
         )
     }
 
+    /// List the named interpretations linked to an observation in this engagement.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn list_annotations(
+        &self,
+        Parameters(page): Parameters<annotations::List>,
+    ) -> CallToolResult {
+        result(self.query(Action::ListAnnotations(page)).await)
+    }
+
+    /// Read attributed interpretation revisions and their verified evidence and revision hashes.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn get_annotation_history(
+        &self,
+        Parameters(page): Parameters<annotations::History>,
+    ) -> CallToolResult {
+        result(self.query(Action::AnnotationHistory(page)).await)
+    }
+
+    /// Append an attributed interpretation at a specified base revision; exact retries are idempotent.
+    #[tool(annotations(
+        read_only_hint = false,
+        destructive_hint = false,
+        idempotent_hint = true,
+        open_world_hint = false
+    ))]
+    async fn append_annotation(
+        &self,
+        Parameters(edit): Parameters<annotations::Edit>,
+    ) -> CallToolResult {
+        result(
+            async {
+                ensure!(self.allow_write, "write access is disabled");
+                self.query(Action::Annotate(edit)).await
+            }
+            .await,
+        )
+    }
+
     /// Add an attributed immutable observation. Retrying the same ID, source and bytes is idempotent.
     #[tool(annotations(
         read_only_hint = false,
@@ -147,6 +185,7 @@ pub async fn serve(path: PathBuf, allow_write: bool) -> Result<()> {
     let mut tool_router = Server::tool_router();
     if !allow_write {
         tool_router.remove_route("store_observation");
+        tool_router.remove_route("append_annotation");
     }
     let server = Server {
         path,

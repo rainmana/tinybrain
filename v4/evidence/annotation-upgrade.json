@@ -1,0 +1,8 @@
+{
+  "schema": "1",
+  "previous_binary_sha256": "d7d69007a2ad6eeb81d8e2c8fe9098320f7431f40e57c17876860f8d7601ebcc",
+  "current_binary_sha256": "e07d4617f40dccf2fad9f565564affe07b953c29754f062edadd98b80fe6a12d",
+  "previous_engagement_open_and_append": true,
+  "previous_backup_restore_and_append": true,
+  "original_bytes_and_metadata_preserved": true
+}

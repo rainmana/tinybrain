@@ -34,7 +34,23 @@ printf 'Observed quartz in the sample.\n' | "$TB" --data-dir "$D" observation pu
 "$TB" --data-dir "$D" doctor
 ```
 
-Each write stores one Observation, one Artifact and a native `CAPTURED_AS` edge in one transaction. Stable IDs are scoped to the selected engagement. Retrying the same ID with identical bytes and source returns a receipt with `created: false`. Changing either returns a conflict. The original bytes can contain arbitrary binary data. The current inline limit is 1 MiB per artifact. A derived UTF-8 field supports native full-text search with a limit of 1–100 results. Source attribution is supplied by the caller. The recorded time is ingestion time.
+Each new `observation put` stores one Observation, one Artifact and a native `CAPTURED_AS` edge in one transaction. Stable IDs are scoped to the selected engagement. Retrying the same ID with identical bytes and source returns a receipt with `created: false`. Changing either returns a conflict. The original bytes can contain arbitrary binary data. The current inline limit is 1 MiB per artifact. A derived UTF-8 field supports native full-text search with a limit of 1–100 results. Source attribution is supplied by the caller. The recorded time is ingestion time.
+
+## Attributed annotations
+
+An observation can have several named annotations. Each annotation has its own revision history. Give the first revision base `0`. For later edits, pass the number of the revision you read. The text comes from UTF-8 stdin and can be up to 8,192 bytes, including the trailing newline.
+
+```sh
+printf 'The sample appears consistent with quartz.\n' | "$TB" --data-dir "$D" annotation put sample-1 mineral-id --base 0 --author Morgan --kind analyst
+printf 'A second review is needed.\n' | "$TB" --data-dir "$D" annotation put sample-1 mineral-id --base 1 --author Morgan --kind analyst
+"$TB" --data-dir "$D" annotation list sample-1
+"$TB" --data-dir "$D" annotation history sample-1 mineral-id --limit 1
+"$TB" --data-dir "$D" annotation history sample-1 mineral-id --after 1
+```
+
+An exact retry with the same base, author, kind and text returns the existing revision and `created: false`, even after a later edit. A conflicting write fails. Read the history before deciding what to submit next. Each revision records the caller-supplied author and kind (`analyst` or `ai`), ingestion time, and a SHA-256 digest bound to the evidence, engagement and preceding revision. Attribution is self-reported. The digests provide integrity checks. Original artifact retrieval and original-text search continue to use the captured evidence.
+
+List and history default to 16 entries per page and accept limits of 1–32. Pass `next_after` back as `--after` to continue. A null cursor marks the end of that page sequence. History is ordered by increasing revision number and lists are ordered by annotation ID. Each page reflects the committed state at read time.
 
 ## MCP stdio
 
@@ -45,9 +61,12 @@ Configure an MCP client to launch the absolute path of the built binary with arg
 | `get_observation` | `id` | Source, ingestion time, original size and verified digest |
 | `read_artifact` | `id` | Metadata plus original `content_base64` |
 | `search_observations` | `query`, optional `limit` | Matching IDs and attribution from the engagement's full-text index |
+| `list_annotations` | `observation_id`, optional `after`, `limit` | Named annotations and their latest revision numbers |
+| `get_annotation_history` | `observation_id`, `annotation_id`, optional `after`, `limit` | Attributed revisions, their hash links, original evidence digest and next cursor |
+| `append_annotation` | `observation_id`, `annotation_id`, `base`, `kind`, `author`, `text` | Revision and digest receipt. Requires `mcp --allow-write` |
 | `store_observation` | `id`, `source`, `content_base64` | Immutable write receipt. Requires launch flag `mcp --allow-write` |
 
-A write-enabled agent can add evidence to the selected engagement. Tool arguments cannot select a directory or engagement. The server checks the stored UUID before each operation and limits concurrency to one active storage call per session. The CLI and server use the same directory locks. A conflicting operation returns a busy error and can be retried. Cancellation during a started write can leave the caller unsure of the outcome. Reuse the original ID, source and bytes to reconcile it.
+A write-enabled agent can add evidence and append annotation revisions in the selected engagement. Tool arguments cannot select a directory or engagement. The server checks the stored UUID before each operation and limits concurrency to one active storage call per session. The CLI and server use the same directory locks. A conflicting operation returns a busy error and can be retried. Cancellation during a started write can leave the caller unsure of the outcome. Reuse the original ID, source and bytes to reconcile it.
 
 ## Backup and restore
 

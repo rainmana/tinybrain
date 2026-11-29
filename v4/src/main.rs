@@ -3,6 +3,7 @@ use anyhow::{Context, Result, ensure};
 use clap::{Parser, Subcommand};
 use std::io::{Read, Write};
 use std::path::PathBuf;
+use store::annotations;
 
 mod backup;
 mod mcp;
@@ -28,7 +29,7 @@ enum Command {
     Init,
     /// Serve this engagement over MCP stdio.
     Mcp {
-        /// Allow immutable observation writes from the connected client.
+        /// Allow the client to add observations and append annotation revisions.
         #[arg(long)]
         allow_write: bool,
     },
@@ -52,11 +53,35 @@ enum Command {
         #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u32).range(1..=100))]
         limit: u32,
     },
+    /// Record attributed interpretations and read their revision history.
+    Annotation {
+        #[command(subcommand)]
+        command: Annotation,
+    },
     /// Add or retrieve an immutable observation.
     Observation {
         #[command(subcommand)]
         command: Observation,
     },
+}
+
+#[derive(Subcommand)]
+enum Annotation {
+    /// Append a revision from UTF-8 stdin. Use base zero for a new annotation.
+    Put {
+        observation_id: String,
+        annotation_id: String,
+        #[arg(long)]
+        base: u32,
+        #[arg(long)]
+        author: String,
+        #[arg(long, value_enum)]
+        kind: annotations::Kind,
+    },
+    /// Read an annotation's revisions in ascending order.
+    History(annotations::History),
+    /// List the named annotations attached to an observation.
+    List(annotations::List),
 }
 
 #[derive(Subcommand)]
@@ -121,6 +146,31 @@ async fn run(cli: Cli) -> Result<()> {
             // should not prevent another client from opening the engagement.
             let action = match command {
                 Command::Doctor => store::Action::Doctor,
+                Command::Annotation { command } => match command {
+                    Annotation::History(page) => store::Action::AnnotationHistory(page),
+                    Annotation::List(page) => store::Action::ListAnnotations(page),
+                    Annotation::Put {
+                        observation_id,
+                        annotation_id,
+                        base,
+                        author,
+                        kind,
+                    } => {
+                        let mut text = String::new();
+                        std::io::stdin()
+                            .take(annotations::MAX_TEXT as u64 + 1)
+                            .read_to_string(&mut text)
+                            .context("annotation requires UTF-8 input")?;
+                        store::Action::Annotate(annotations::Edit {
+                            observation_id,
+                            annotation_id,
+                            base,
+                            author,
+                            kind,
+                            text,
+                        })
+                    }
+                },
                 Command::Search { query, limit } => store::Action::Search {
                     query,
                     limit: limit as usize,

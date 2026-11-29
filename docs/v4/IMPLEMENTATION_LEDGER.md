@@ -6,6 +6,12 @@ The owner authorized continued local implementation and a new remote v4 branch. 
 
 The [native Actions workflow](../../.github/workflows/v4.yml) builds the real release binary on Linux, macOS and Windows runners for both x64 and ARM64. Each job checks the host triple and pinned Helix tree, then runs the evidence, stdio MCP, isolation and restore fixture. Successful jobs upload a target-specific ZIP, its checksum and the build and test record. The [Actions runs](https://github.com/rainmana/tinybrain/actions/workflows/v4.yml) identify which targets passed at each commit. Linux CI also traces the network-denied test processes. Windows uses owner-and-SYSTEM NTFS permissions, a no-delete-share directory handle and a process-lifetime lock keyed by file identity. macOS uses advisory directory locks and exclusive rename. A trusted local parent is required.
 
+### Attributed observation history
+
+The `annotation put`, `annotation list` and `annotation history` commands and their MCP equivalents implement named analyst and AI interpretations of an observation (TB4-DOCS-C8A245483A, partial AT-MEM and AT-HISTORY). Helix stores an Observation → HAS_ANNOTATION → Annotation → HAS_REVISION → AnnotationRevision graph. One write batch publishes the revision, its link and the annotation's latest revision number under the existing engagement writer lock. Equal retries return the original digest. The captured artifact and its original-text index remain independent of interpretation text.
+
+The [process-level fixture](../../v4/scripts/test-local.py) recomputes revision hashes, races competing edits, paginates, reopens the database, and compares restored history. It exercises scope isolation, read-only MCP discovery and write denial. Author and kind are caller assertions. Authenticated authorship, archival and history of other record types remain open. Existing schema-1 stores acquire the optional nodes and edges on first annotation. On Linux, the [compatibility check](../../v4/scripts/test-annotation-upgrade.py) exercised both a live store and a backup produced by the release-profile binary at `46ba7dc`. The [results](../../v4/evidence/annotation-upgrade.json) include both executable hashes and confirm the original bytes and acquisition metadata survived the first annotation.
+
 | Requirement from the phase-zero matrix | Implemented behavior and verification boundary |
 |---|---|
 | TB4-DOCS-E459EE8896, persistent local database | Initialize a private directory and persist its schema/UUID in Helix. A separate process retrieves original binary bytes and the same digest. Linux x86_64. |
@@ -27,7 +33,7 @@ The first candidate lockfile had 22 RustSec vulnerability matches. Compatible co
 
 **Backup finding.** Opening and closing a Helix reader added two engine manifest files to a newly initialized engagement in a controlled [before/after test](../../v4/evidence/readonly-open.json). Early backup verification opened the payload and made a following restore fail its hash check. Verification now reads archive files directly. Only restore opens a copied engine. The test verifies twice before restoring to cover the regression.
 
-Next work includes schema migration/recovery, larger artifacts and revisions, persistent owner lifecycle, richer legacy-compatible sessions/MCP tools and pinned dataset ingestion. The phase-zero report below is preserved as historical evidence.
+Next work includes schema migration/recovery, larger artifacts, archival and revision history for other record types, persistent owner lifecycle, richer legacy-compatible sessions/MCP tools and pinned dataset ingestion. The phase-zero report below is preserved as historical evidence.
 
 ## Phase-zero baseline
 

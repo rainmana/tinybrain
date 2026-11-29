@@ -1,3 +1,4 @@
+pub(crate) mod annotations;
 use crate::platform::{self, install_new, lock_engagement, locked_root};
 use anyhow::{Context, Result, bail, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -17,6 +18,9 @@ fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 pub enum Action {
+    Annotate(annotations::Edit),
+    AnnotationHistory(annotations::History),
+    ListAnnotations(annotations::List),
     Doctor,
     ReadArtifact {
         id: String,
@@ -42,6 +46,9 @@ impl Action {
     fn validate(&self) -> Result<()> {
         match self {
             Self::Doctor => Ok(()),
+            Self::Annotate(edit) => edit.validate(),
+            Self::AnnotationHistory(page) => page.validate(),
+            Self::ListAnnotations(page) => page.validate(),
             Self::Get { id } | Self::Show { id } | Self::ReadArtifact { id } => validate_id(id),
             Self::Put { id, source, bytes } => {
                 validate_id(id)?;
@@ -198,7 +205,7 @@ pub(crate) async fn execute_scoped(
     expected_id: Option<&str>,
 ) -> Result<Vec<u8>> {
     action.validate()?;
-    let writer = matches!(action, Action::Put { .. });
+    let writer = matches!(action, Action::Put { .. } | Action::Annotate(_));
     let guard = lock_engagement(path, writer)?;
     let root = locked_root(&guard)?;
     let database = root.join("engagement");
@@ -272,6 +279,15 @@ async fn read_engagement_id(client: &Client) -> Result<String> {
 
 async fn run_action(client: &Client, engagement_id: &str, action: Action) -> Result<Vec<u8>> {
     match action {
+        Action::Annotate(edit) => Ok(serde_json::to_vec(
+            &annotations::append(client, engagement_id, edit).await?,
+        )?),
+        Action::AnnotationHistory(page) => Ok(serde_json::to_vec(
+            &annotations::history(client, engagement_id, page).await?,
+        )?),
+        Action::ListAnnotations(page) => Ok(serde_json::to_vec(
+            &annotations::list(client, engagement_id, page).await?,
+        )?),
         Action::Doctor => {
             let counts: Value = client
                 .query(QueryRequest::read(
