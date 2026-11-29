@@ -36,6 +36,19 @@ printf 'Observed quartz in the sample.\n' | "$TB" --data-dir "$D" observation pu
 
 Each new `observation put` stores one Observation, one Artifact and a native `CAPTURED_AS` edge in one transaction. Stable IDs are scoped to the selected engagement. Retrying the same ID with identical bytes and source returns a receipt with `created: false`. Changing either returns a conflict. The original bytes can contain arbitrary binary data. The current inline limit is 1 MiB per artifact. A derived UTF-8 field supports native full-text search with a limit of 1–100 results. Source attribution is supplied by the caller. The recorded time is ingestion time.
 
+## Finding captured evidence
+
+Use `observation list` to discover IDs in the selected engagement, including IDs for binary evidence. Filter by the exact acquisition source, the SHA-256 of the captured bytes, or both. For the lab notebook example above, both commands return `sample-1`.
+
+```sh
+"$TB" --data-dir "$D" observation list --source 'Lab notebook, page 2'
+"$TB" --data-dir "$D" observation list --sha256 55ccd92e52718ca78be942556bbe0fa2dec4d38829115abd2144550845dc554a
+```
+
+Each result gives the observation ID, source and ingestion time. Capturing the same bytes under several IDs returns a row for each matching observation. Source matching is literal and case-sensitive. Digests accept upper- or lowercase hexadecimal. Use `observation show` or `observation get` on a result to verify the stored bytes.
+
+IDs sort in ascending ASCII order. The default page size is 20 and `--limit` accepts 1–100. To continue, repeat the same filters and pass `next_after` to `--after`. A null cursor marks the final page. Each call reads the current engagement. An observation added between calls appears on a later page if its ID sorts after the cursor.
+
 ## Attributed annotations
 
 An observation can have several named annotations. Each annotation has its own revision history. Give the first revision base `0`. For later edits, pass the number of the revision you read. The text comes from UTF-8 stdin and can be up to 8,192 bytes, including the trailing newline.
@@ -61,6 +74,7 @@ Configure an MCP client to launch the absolute path of the built binary with arg
 | `get_observation` | `id` | Source, ingestion time, original size and verified digest |
 | `read_artifact` | `id` | Metadata plus original `content_base64` |
 | `search_observations` | `query`, optional `limit` | Matching IDs and attribution from the engagement's full-text index |
+| `list_observations` | Optional `source`, `sha256`, `after`, `limit` | Observation IDs, sources and ingestion times in ID order, with the engagement ID and next cursor |
 | `list_annotations` | `observation_id`, optional `after`, `limit` | Named annotations and their latest revision numbers |
 | `get_annotation_history` | `observation_id`, `annotation_id`, optional `after`, `limit` | Attributed revisions, their hash links, original evidence digest and next cursor |
 | `append_annotation` | `observation_id`, `annotation_id`, `base`, `kind`, `author`, `text` | Revision and digest receipt. Requires `mcp --allow-write` |

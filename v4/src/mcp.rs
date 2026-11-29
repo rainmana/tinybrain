@@ -75,6 +75,15 @@ fn result(value: Result<Value>) -> CallToolResult {
 
 #[tool_router]
 impl Server {
+    /// List observation metadata by ascending ID. Filter by exact acquisition source or original SHA-256, or both.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn list_observations(
+        &self,
+        Parameters(page): Parameters<store::catalog::List>,
+    ) -> CallToolResult {
+        result(self.query(Action::ListObservations(page)).await)
+    }
+
     /// Read the recorded source, ingestion time, size and verified SHA-256 of an observation.
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]
     async fn get_observation(&self, Parameters(input): Parameters<Lookup>) -> CallToolResult {

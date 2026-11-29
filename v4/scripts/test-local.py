@@ -74,13 +74,28 @@ def verify_mcp(binary, a, b, root, env, evidence):
 
     with mcp_client(binary, a, env) as request:
         tools = {t['name']:t for t in request('tools/list')['result']['tools']}
-        assert set(tools) == {'get_observation','read_artifact','search_observations',
+        assert set(tools) == {'get_observation','read_artifact','search_observations','list_observations',
                               'list_annotations','get_annotation_history'}
         assert all(t['annotations']['readOnlyHint'] for t in tools.values())
         assert 'id' in tools['get_observation']['inputSchema']['required']
         artifact = call(request, 'read_artifact', id='obs.1')['result']['structuredContent']
         assert base64.b64decode(artifact['content_base64']) == evidence
         assert hashlib.sha256(evidence).hexdigest() == artifact['sha256']
+        def list_observations(**filters):
+            return call(request, 'list_observations', **filters)['result']['structuredContent']
+
+        match = list_observations(source=artifact['source'], sha256=artifact['sha256'].upper())
+        assert match == {'engagement_id': artifact['engagement_id'], 'next_after': None,
+                         'observations': [{k: artifact[k] for k in ('observation_id', 'source', 'ingested_unix_ms')}]}
+        page = list_observations(source='report', limit=1)
+        assert page['next_after'] == 'report-a' and page['observations'][0]['observation_id'] == 'report-a'
+        last = list_observations(source='report', after=page['next_after'], limit=1)
+        assert last['next_after'] is None and last['observations'][0]['observation_id'] == 'report-b'
+        assert not list_observations(source='MCP fixture')['observations']
+        invalid_page = call(request, 'list_observations', limit=0)
+        assert 'error' in invalid_page or invalid_page['result']['isError']
+        foreign = call(request, 'list_observations', data_dir=str(b))
+        assert 'error' in foreign or foreign['result']['isError']
         rejected = call(request, 'store_observation', id='mcp-write', source='test',content_base64='eA==')
         assert 'error' in rejected or rejected['result']['isError']
         history = call(request, 'get_annotation_history', observation_id='obs.1', annotation_id='analysis',
@@ -103,6 +118,8 @@ def verify_mcp(binary, a, b, root, env, evidence):
         try:
             switched = call(request,'get_observation', id='obs.1')['result']
             assert switched['isError'] and 'identity changed' in switched['structuredContent']['error']
+            switched_page = call(request,'list_observations')['result']
+            assert switched_page['isError'] and 'identity changed' in switched_page['structuredContent']['error']
         finally:
             a.rename(b)
             old.rename(a)
@@ -124,6 +141,8 @@ def verify_mcp(binary, a, b, root, env, evidence):
         assert actual['revisions'][0]['sha256'] == receipt['sha256']
         hits = call(request,'search_observations',query='feldspar')['result']['structuredContent']['hits']
         assert [hit['key'] for hit in hits] == ['mcp-write']
+        foreign = call(request, 'list_observations', sha256=hashlib.sha256(evidence).hexdigest())
+        assert not foreign['result']['structuredContent']['observations']
 
 
 def run_checks(binary, root):
@@ -151,6 +170,8 @@ def run_checks(binary, root):
     aid = parsed(a, 'init')['engagement_id']
     bid = parsed(b, 'init')['engagement_id']
     assert aid != bid
+    catalog = ('observation', 'list')
+    assert parsed(a, *catalog) == {'engagement_id': aid, 'observations': [], 'next_after': None}
     call(a, 'init', failure='already exists')
     assert parsed(a, 'doctor')['engagement_id'] == aid
     evidence = b'\x00\xffsample\noriginal\x00'
@@ -262,6 +283,45 @@ def run_checks(binary, root):
     assert parsed(restored, 'doctor') == parsed(a, 'doctor')
     assert call(restored, 'observation', 'get', 'obs.1') == evidence
     assert parsed(restored, 'search', 'quartz') == parsed(a, 'search', 'quartz')
+    def ids(page):
+        return [row['observation_id'] for row in page['observations']]
+
+    initial = parsed(a, *catalog)
+    assert ids(initial) == ['obs.1', 'report-a', 'report-b'] and initial['next_after'] is None
+    assert parsed(restored, *catalog) == initial
+    assert parsed(restored, *catalog, '--sha256', digest) == parsed(a, *catalog, '--sha256', digest)
+    assert not ids(parsed(b, *catalog, '--sha256', digest))
+    filters = ('--sha256', digest.upper(), '--source', 'synthetic fixture')
+    def add_copy(key, source):
+        parsed(restored, 'observation', 'put', key, '--source', source, body=evidence)
+
+    literal = 'Lab * "é"'
+    add_copy('2', 'synthetic fixture')
+    add_copy('10', 'synthetic fixture')
+    add_copy('other', literal)
+    assert ids(parsed(restored, *catalog, '--sha256', digest)) == ['10', '2', 'obs.1', 'other']
+    assert ids(parsed(restored, *catalog, '--source', literal)) == ['other']
+    assert not ids(parsed(restored, *catalog, '--source', 'lab * "é"'))
+    assert not ids(parsed(restored, *catalog, '--source', 'Lab *'))
+    assert not ids(parsed(restored, *catalog, '--sha256', '0'*64))
+    assert not ids(parsed(restored, *catalog, '--sha256', digest, '--source', 'report'))
+    first = parsed(restored, *catalog, *filters, '--limit', '2')
+    assert ids(first) == ['10', '2'] and first['next_after'] == '2'
+    # Resume after intervening inserts on either side of the cursor.
+    add_copy('1', 'synthetic fixture')
+    add_copy('3', 'synthetic fixture')
+    last = parsed(restored, *catalog, *filters, '--after', first['next_after'], '--limit', '2')
+    assert ids(last) == ['3', 'obs.1'] and last['next_after'] is None
+    assert not ids(parsed(restored, *catalog, *filters, '--after', 'z'))
+    for key in ('-b', '-a'):
+        parsed(restored, 'observation', 'put', '--source=--literal', '--', key, body=b'cursor example')
+    dash = parsed(restored, *catalog, '--source', '--literal', '--limit', '1')
+    assert ids(dash) == ['-a'] and dash['next_after'] == '-a'
+    assert ids(parsed(restored, *catalog, '--source', '--literal', '--after', dash['next_after'])) == ['-b']
+    for option, value, error in [('--sha256', 'f'*63, 'SHA-256'), ('--sha256','g'*64,'SHA-256'),
+                                 ('--source','  ','source'), ('--source','s'*2049,'source'),
+                                 ('--after','bad/id','ID'), ('--limit','101','limit')]:
+        call(a, *catalog, option, value, failure=error)
     link = backup/'payload'/'engagement'/'outside'
     directory_link(link, a)
     call(None, 'verify-backup', str(backup), failure='link or special file')
@@ -343,6 +403,8 @@ def run_checks(binary, root):
             'competing_processes_preserved_single_original': True,
             'annotation_hash_chain_and_pagination': True, 'annotation_retry_and_conflict': True,
             'annotation_isolation_and_restoration': True, 'annotation_competing_writers': True,
+            'observation_exact_source_and_digest': True, 'observation_keyset_pagination': True,
+            'observation_list_mcp_isolation_and_restore': True,
             'backup_restored_bytes_graph_and_fts': True, 'corrupt_restore_rejected': True,
             'unsafe_permissions_rejected': True, 'foreign_lookup_empty': True}
 

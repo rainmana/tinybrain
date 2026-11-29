@@ -45,6 +45,8 @@ for profile in ('debug', 'release'):
         'backup_restored_bytes_graph_and_fts': True, 'corrupt_restore_rejected': True,
         'annotation_hash_chain_and_pagination': True, 'annotation_retry_and_conflict': True,
         'annotation_isolation_and_restoration': True, 'annotation_competing_writers': True,
+        'observation_exact_source_and_digest': True, 'observation_keyset_pagination': True,
+        'observation_list_mcp_isolation_and_restore': True,
         'app_source_sha256': {str(p.relative_to(ROOT)): digest(p) for p in
                               [ROOT / 'Cargo.toml', *sorted((ROOT / 'src').rglob('*.rs'))]},
         'acceptance_fixture_sha256': digest(ROOT / 'scripts/test-local.py'),

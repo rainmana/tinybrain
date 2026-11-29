@@ -19,6 +19,9 @@
   "annotation_retry_and_conflict": true,
   "annotation_isolation_and_restoration": true,
   "annotation_competing_writers": true,
+  "observation_exact_source_and_digest": true,
+  "observation_keyset_pagination": true,
+  "observation_list_mcp_isolation_and_restore": true,
   "backup_restored_bytes_graph_and_fts": true,
   "corrupt_restore_rejected": true,
   "unsafe_permissions_rejected": true,
@@ -30,16 +33,17 @@
   "app_source_sha256": {
     "Cargo.toml": "325ebf8c5a0fcb84a8450ff6f7092f7f21ac70adf1ea670b2d9d5e6a6accd9ff",
     "src/backup.rs": "3c4bd5dfd3e894848b879bbff87546a5f77d0bed7d6287171f3d25921051182f",
-    "src/main.rs": "aaeb4f9ecd89671516008c1959ab66cba52989ec2d8dc9cf358ac3da39eb6be8",
-    "src/mcp.rs": "9fa21477a43eda02b7a08e1d3fecfcc04977ec885d005c6ca44547d017679ad6",
+    "src/main.rs": "6b274b8cdeff69a918663301928dbcef540d1e6d6a2a4f6c85413624fd653452",
+    "src/mcp.rs": "d5f04d98389638ec32ae5e947d5d977291e9639580e00bfd32d5a8b4d43b2cea",
     "src/platform/unix.rs": "f50470b5d3744436c731c837c2ad4c89dcf849cdd15e9d1722bb0c0e34a1b8c8",
     "src/platform/windows.rs": "397d7cc1f32cca318024edb00c6fa52ba28156c4bfa43e1b0350c16162305f6b",
     "src/platform.rs": "c2ce90c7fd9fe2ccce7d9a9a2524265e1d8c749fac4d98579f418e9bbbf914e1",
     "src/store/annotations.rs": "407824e21560a249d6e0bc63bf6593e8dcbc34c049608bbc24540d2e3b4d6fdc",
-    "src/store.rs": "41a40c90be41d202f2009db844b8c172d5f7f3ae7aa6af148590ad4c3a2110dd"
+    "src/store/catalog.rs": "a498938f733e34088c86adde5dcebff9781b9c391348769a52c1b744a32994b4",
+    "src/store.rs": "270fc08d778d0835295b2da0b890483a9bf3a77da34fb49010023240f91ba518"
   },
-  "acceptance_fixture_sha256": "2cff3b0470c40c19952b22d34ef6243b251b3d1139202f3d28644ab1587d750e",
-  "binary_sha256": "de3d11f85475331ce867e0e6e424066b50f8e94674ecfdc6f1e19cbf72f025d6",
+  "acceptance_fixture_sha256": "69c8e43eca3a642f4003ee6ad20f697f0873c6c03bb9a2e37aa12250f21a476a",
+  "binary_sha256": "9dbee918597a084ab9f059300c81c0ef10e41dde214cb8d384ef27b0b360db47",
   "cargo_lock_sha256": "d0d960396d7fe40633c8c73262e473ddc874521943bd56b7462e49a4537358ac",
   "helix_base": "5be60bdaa13ea8890ae35b65a0780ec8cce80dc8",
   "helix_patched_tree": "a7c7e3b97d5797686fcddb48d52bf6cb03533839",
@@ -48,6 +52,6 @@
   "telemetry_level_during_cli_tests": "basic",
   "denial_positive_control": "EPERM",
   "internet_socket_or_connect_attempts": 0,
-  "network_trace_sha256": "a0607a8c57c97f3ff2f824aa996d0ce5cc635e4fc2e20093c142bd956e754e69",
+  "network_trace_sha256": "a21aaccada2280a87ef7ee9580c787424acd37b5ac34011c96bc44d0ab0f04cb",
   "binary_marker_check": "endpoint, level variable and upstream transport starter absent"
 }

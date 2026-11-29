@@ -1,4 +1,5 @@
 pub(crate) mod annotations;
+pub(crate) mod catalog;
 use crate::platform::{self, install_new, lock_engagement, locked_root};
 use anyhow::{Context, Result, bail, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -18,6 +19,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 pub enum Action {
+    ListObservations(catalog::List),
     Annotate(annotations::Edit),
     AnnotationHistory(annotations::History),
     ListAnnotations(annotations::List),
@@ -46,16 +48,14 @@ impl Action {
     fn validate(&self) -> Result<()> {
         match self {
             Self::Doctor => Ok(()),
+            Self::ListObservations(page) => page.validate(),
             Self::Annotate(edit) => edit.validate(),
             Self::AnnotationHistory(page) => page.validate(),
             Self::ListAnnotations(page) => page.validate(),
             Self::Get { id } | Self::Show { id } | Self::ReadArtifact { id } => validate_id(id),
             Self::Put { id, source, bytes } => {
                 validate_id(id)?;
-                ensure!(
-                    !source.trim().is_empty() && source.len() <= 2048,
-                    "source must contain 1 to 2048 bytes"
-                );
+                validate_source(source)?;
                 ensure!(
                     bytes.len() <= MAX_INLINE,
                     "artifact exceeds 1 MiB inline limit"
@@ -82,6 +82,14 @@ fn validate_id(id: &str) -> Result<()> {
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b"-._".contains(&b)),
         "ID must be 1 to 128 ASCII letters, digits, dots, hyphens or underscores"
+    );
+    Ok(())
+}
+
+fn validate_source(source: &str) -> Result<()> {
+    ensure!(
+        !source.trim().is_empty() && source.len() <= 2048,
+        "source must contain 1 to 2048 bytes"
     );
     Ok(())
 }
@@ -279,6 +287,9 @@ async fn read_engagement_id(client: &Client) -> Result<String> {
 
 async fn run_action(client: &Client, engagement_id: &str, action: Action) -> Result<Vec<u8>> {
     match action {
+        Action::ListObservations(page) => Ok(serde_json::to_vec(
+            &catalog::list(client, engagement_id, page).await?,
+        )?),
         Action::Annotate(edit) => Ok(serde_json::to_vec(
             &annotations::append(client, engagement_id, edit).await?,
         )?),

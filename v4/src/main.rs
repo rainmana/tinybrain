@@ -86,6 +86,8 @@ enum Annotation {
 
 #[derive(Subcommand)]
 enum Observation {
+    /// List observations by ID, optionally matching their source and original SHA-256.
+    List(store::catalog::List),
     /// Read original bytes from stdin. The same ID, source and bytes can be retried.
     Put {
         id: String,
@@ -175,6 +177,9 @@ async fn run(cli: Cli) -> Result<()> {
                     query,
                     limit: limit as usize,
                 },
+                Command::Observation {
+                    command: Observation::List(page),
+                } => store::Action::ListObservations(page),
                 Command::Observation {
                     command: Observation::Show { id },
                 } => store::Action::Show { id },
