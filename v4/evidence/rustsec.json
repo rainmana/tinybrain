@@ -1,7 +1,7 @@
 {
   "tool": "cargo-audit 0.23.0",
   "rustsec_database_commit": "3eebb903ba6c43f60c57dc0e15fa61eef06231d1",
-  "cargo_lock_sha256": "d0d960396d7fe40633c8c73262e473ddc874521943bd56b7462e49a4537358ac",
+  "cargo_lock_sha256": "8d3dbfa3184453a5e48d416da444cd5b207130b0b901338af9210cec5f7dbc63",
   "scope": "All locked crates against the local database. Paths describe normal and build dependencies for this host. Yank status was not queried.",
   "vulnerabilities": [],
   "warnings": {

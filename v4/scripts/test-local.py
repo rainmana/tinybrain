@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Exercise the built v4 CLI in separate native processes, using temporary engagements."""
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import argparse
 import base64
+import gzip
 import hashlib
 import json
 import os
 from pathlib import Path
 import platform
 import queue
+import sqlite3
 import stat
 import subprocess
 import tempfile
@@ -145,6 +147,77 @@ def verify_mcp(binary, a, b, root, env, evidence):
         assert not foreign['result']['structuredContent']['observations']
 
 
+def verify_migration_inventory(root, call, parsed):
+    folder = root / 'legacy'
+    folder.mkdir()
+    fixture = Path(__file__).resolve().parents[1] / 'tests/fixtures/baf594f-v3.sqlite.gz'
+    golden = folder/'from-v3.db'
+    golden.write_bytes(gzip.decompress(fixture.read_bytes()))
+    golden_hash = 'e95793354b6708e4d0de2131263c7ae6567df2fd5ec7f50e0a707fc0e56b3b32'
+    legacy = parsed(None, 'migration', 'inspect', golden)
+    assert legacy['source_sha256'] == hashlib.sha256(golden.read_bytes()).hexdigest() == golden_hash
+    assert [legacy['tables'][t]['rows'] for t in ('sessions', 'memory_entries', 'relationships')] == [2, 2, 1]
+    assert legacy['cross_session_relationships'] == 1 and not legacy['missing_parents']
+    assert legacy['other_objects']['memory_entries_fts'] == 'virtual'
+    source = folder / 'v3 #100%.db'
+    schema = (Path(__file__).resolve().parents[2] / 'internal/database/schema.sql').read_text(encoding='utf-8')
+    with closing(sqlite3.connect(source)) as db:
+        db.executescript(schema)
+        db.execute('PRAGMA foreign_keys=OFF')
+        db.execute("ALTER TABLE sessions ADD COLUMN legacy_extra TEXT")
+        db.execute('CREATE TABLE "extra table"(id TEXT)')
+        db.executemany("INSERT INTO sessions(id,name,task_type) VALUES (?,?,'general')",
+                       [('a', 'Sample A'), ('b', 'Sample B')])
+        db.executemany("INSERT INTO memory_entries(id,session_id,title,content,category) VALUES (?,?,?,?,'note')",
+                       [(str(i), 'a' if i < 1000 else 'b', 'private title', 'private content') for i in range(1001)]
+                       + [('orphan', 'missing', 'example', 'example')])
+        db.executemany("INSERT INTO relationships(id,source_entry_id,target_entry_id,relationship_type) VALUES (?,?,?,'references')",
+                       [('cross', '0', '1000'), ('dangling', '0', 'absent')])
+        db.commit()
+
+    def inspect():
+        return parsed(None, 'migration', 'inspect', source)
+
+    original = source.read_bytes()
+    before = sorted(folder.iterdir())
+    report = inspect()
+    assert report['report_format'] == 'tinybrain.v3-sqlite-inventory.v1'
+    assert report['source_sha256'] == hashlib.sha256(original).hexdigest() and report['source_bytes'] == len(original)
+    assert report['tables']['sessions'] == {'rows': 2, 'extra_columns': ['legacy_extra']}
+    assert report['tables']['memory_entries']['rows'] == 1002 and report['tables']['relationships']['rows'] == 2
+    assert report['other_objects']['extra table'] == 'table'
+    assert report['other_objects']['relationship_network'] == 'view'
+    assert {(m['table'], m['column'], m['parent_table'], m['parent_column'], m['rows']) for m in report['missing_parents']} == {
+        ('relationships', 'target_entry_id', 'memory_entries', 'id', 1), ('memory_entries', 'session_id', 'sessions', 'id', 1)}
+    assert report['cross_session_relationships'] == 1
+    assert 'private content' not in json.dumps(report) and inspect() == report
+    assert source.read_bytes() == original and sorted(folder.iterdir()) == before
+    call(root/'unused', 'migration', 'inspect', source, failure='source path only')
+    assert not (root/'unused').exists()
+    missing = folder/'missing.db'
+    call(None, 'migration', 'inspect', missing, failure='opening legacy database')
+    assert not missing.exists()
+    with closing(sqlite3.connect(source)) as db:
+        assert db.execute('PRAGMA journal_mode=WAL').fetchone()[0] == 'wal'
+        db.execute("INSERT INTO sessions(id,name,task_type) VALUES ('c','Later','general')")
+        db.commit()
+        wal = Path(str(source)+'-wal')
+        before_wal = wal.read_bytes()
+        call(None, 'migration', 'inspect', source, failure='sidecar present')
+        assert wal.read_bytes() == before_wal
+    assert inspect()['tables']['sessions']['rows'] == 3
+    unknown = folder/'unknown.db'
+    with closing(sqlite3.connect(unknown)) as db:
+        db.execute('CREATE TABLE example(id TEXT)')
+    call(None, 'migration', 'inspect', unknown, failure='unrecognized v3 schema')
+    with closing(sqlite3.connect(unknown)) as db:
+        db.execute('CREATE TABLE _collections(id TEXT)')
+    call(None, 'migration', 'inspect', unknown, failure='PocketBase')
+    with closing(sqlite3.connect(source)) as db:
+        db.execute('ALTER TABLE sessions RENAME COLUMN name TO old_name')
+    call(None, 'migration', 'inspect', source, failure='unrecognized v3 column')
+
+
 def run_checks(binary, root):
     home = root / 'home'
     home.mkdir()
@@ -166,6 +239,7 @@ def run_checks(binary, root):
     def parsed(path, *command, **options):
         return json.loads(call(path, *command, **options))
 
+    verify_migration_inventory(root, call, parsed)
     a, b = root / 'a', root / 'b'
     aid = parsed(a, 'init')['engagement_id']
     bid = parsed(b, 'init')['engagement_id']
@@ -396,7 +470,8 @@ def run_checks(binary, root):
     assert parsed(b,'annotation','history','mcp-write','check')['revisions'][0]['author'] == 'MCP test model'
     assert call(b,'observation','get','mcp-write') == b'feldspar'
     call(a,'observation','get','mcp-write',failure='not found')
-    return {'schema': 1, f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
+    return {'schema': 1, 'v3_sqlite_inventory_and_orphans': True, 'v3_sqlite_source_preserved': True,
+            f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
             'retrieved_binary_bytes': len(evidence), 'counts': {'observations': 3, 'artifacts': 3},
             'distinct_engagements': 2, 'full_text_hit': 'report-a', 'idempotent_retry': True,
             'conflict_preserved_original': True, 'lock_contention_rejected': True,

@@ -7,6 +7,7 @@ use store::annotations;
 
 mod backup;
 mod mcp;
+mod migration;
 mod platform;
 mod store;
 
@@ -25,6 +26,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Inspect legacy Tinybrain data before migration.
+    Migration {
+        #[command(subcommand)]
+        command: Migration,
+    },
     /// Atomically initialize a new, private engagement.
     Init,
     /// Serve this engagement over MCP stdio.
@@ -63,6 +69,12 @@ enum Command {
         #[command(subcommand)]
         command: Observation,
     },
+}
+
+#[derive(Subcommand)]
+enum Migration {
+    /// Read a closed v3 SQLite database and print its inventory as JSON.
+    Inspect { source: PathBuf },
 }
 
 #[derive(Subcommand)]
@@ -122,6 +134,17 @@ fn main() -> std::process::ExitCode {
 }
 
 async fn run(cli: Cli) -> Result<()> {
+    if let Command::Migration {
+        command: Migration::Inspect { source },
+    } = &cli.command
+    {
+        ensure!(
+            cli.data_dir.is_none(),
+            "migration inspect uses the source path only"
+        );
+        println!("{}", serde_json::to_string(&migration::inspect(source)?)?);
+        return Ok(());
+    }
     if let Command::VerifyBackup { path } = &cli.command {
         ensure!(
             cli.data_dir.is_none(),
@@ -196,6 +219,7 @@ async fn run(cli: Cli) -> Result<()> {
                     store::Action::Put { id, source, bytes }
                 }
                 Command::Mcp { .. }
+                | Command::Migration { .. }
                 | Command::Init
                 | Command::Backup { .. }
                 | Command::Restore { .. }
