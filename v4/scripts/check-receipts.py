@@ -23,8 +23,9 @@ def read(name):
 
 lock = digest(ROOT / 'Cargo.lock')
 probe = ROOT.parent / 'docs/v4/probes/helix_phase_zero.rs'
-prepare = (ROOT / 'scripts/prepare-helix').read_text()
-expected = dict(re.findall(r'^(commit|tree)=([a-f0-9]{40})$', prepare, re.M))
+prepare = (ROOT / 'scripts/prepare-helix.py').read_text()
+expected = {key.lower(): value for key, value in re.findall(
+    r"^(COMMIT|TREE) = '([a-f0-9]{40})'$", prepare, re.M)}
 require(set(expected) == {'commit', 'tree'}, 'missing Helix source pin')
 security = read('rustsec.json')
 require(security['cargo_lock_sha256'] == lock, 'RustSec receipt covers a different lockfile')
