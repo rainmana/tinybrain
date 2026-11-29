@@ -1,17 +1,25 @@
 # Tinybrain v4 development build
 
-HelixDB replaces PocketBase as the v4 storage engine. Tinybrain stores a security observation, its source, its ingestion time, and its original bytes in an isolated local Helix database. The CLI and MCP server can retrieve those bytes and verify their SHA-256 digest. This first implementation supports Linux x86_64 with procfs and a local filesystem supporting advisory locks and atomic rename without replacement.
+HelixDB replaces PocketBase as the v4 storage engine. Tinybrain stores a security observation, its source, its ingestion time, and its original bytes in an isolated local Helix database. The CLI and MCP server can retrieve those bytes and verify their SHA-256 digest. The native build matrix covers Linux, macOS and Windows on x64 and ARM64. Each passing CI job runs the evidence, MCP and backup checks on its own release executable.
 
 ## Build
 
-Install the Rust toolchain specified in `rust-toolchain.toml`, Git, a C/C++ build toolchain and Linux `flock`. From this directory run
+Install Git, Python 3, the Rust toolchain specified in `rust-toolchain.toml`, a native C/C++ build toolchain and CMake. On Windows use the MSVC build tools. From this directory run
 
 ```sh
-./scripts/prepare-helix
+python3 scripts/prepare-helix.py
 cargo build --release --locked
 ```
 
 Source preparation fetches the exact Helix v3.7.0 commit, applies the included compile-time dependency patch and checks the resulting Git tree identity. `HELIX_GIT_SOURCE` can point to a local clone containing the commit. Cargo fetches pinned build dependencies on first use. After populating the caches, both preparation and `cargo build --release --locked --offline` work locally. Build sizes and dependencies differ from the Go v3 executable.
+
+On Windows use `python scripts/prepare-helix.py` and `target\release\tinybrain.exe`. Linux uses procfs and local advisory locks. macOS uses directory locks and exclusive rename. Windows uses an owner-and-SYSTEM ACL on NTFS, rejects reparse points and serializes opens by volume and file ID. Use a trusted local parent directory on each platform.
+
+## GitHub Actions builds
+
+Open **v4 native builds** for the commit you want. Each job checks the executable header for its expected architecture and format. A successful job uploads a development ZIP named for its Rust target and a SHA-256 checksum. The ZIP contains the executable, licenses, guide and a `build.json` recording its commit, binary digest and test results. Linux jobs also run the CLI and MCP with Internet socket creation denied. Pushes to main, v4 branches and v4 tags, and pull requests that change v4 build inputs use the same matrix. GitHub enables manual dispatch once the workflow is present on the default branch. A v4 tag builds development artifacts and leaves release publication to a separate decision. [Workflow runs](https://github.com/rainmana/tinybrain/actions/workflows/v4.yml)
+
+## Local CLI
 
 The examples below use `TB=./target/release/tinybrain` and an existing private parent directory. Pick a **new** engagement path. The CLI refuses to overwrite an existing directory.
 

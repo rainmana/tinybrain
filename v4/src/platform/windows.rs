@@ -2,12 +2,12 @@
 //! processes by its volume/file identity. Windows releases both handles on exit.
 use anyhow::{Context, Result, ensure};
 use std::{
-    ffi::{OsStr, c_void},
+    ffi::{OsStr, OsString, c_void},
     fs::{File, Metadata, OpenOptions},
     io,
     mem::size_of,
     os::windows::{
-        ffi::OsStrExt,
+        ffi::{OsStrExt, OsStringExt},
         fs::{MetadataExt, OpenOptionsExt},
         io::{AsRawHandle, FromRawHandle, OwnedHandle},
     },
@@ -189,6 +189,26 @@ fn require_private(file: &File) -> Result<()> {
     Ok(())
 }
 
+/// Resolve the checked handle itself, including when the supplied path uses
+/// an ancestor junction. Keep its no-delete-share handle open until close.
+fn directory_path(file: &File) -> Result<PathBuf> {
+    let handle = file.as_raw_handle();
+    let flags = FILE_NAME_NORMALIZED | VOLUME_NAME_DOS;
+    let capacity = unsafe { GetFinalPathNameByHandleW(handle, null_mut(), 0, flags) };
+    if capacity == 0 {
+        return Err(io::Error::last_os_error()).context("resolving engagement directory");
+    }
+    let mut buffer = vec![0u16; capacity as usize];
+    let count = unsafe { GetFinalPathNameByHandleW(handle, buffer.as_mut_ptr(), capacity, flags) };
+    if count == 0 {
+        return Err(io::Error::last_os_error()).context("reading engagement path");
+    }
+    ensure!(count < capacity, "engagement directory path changed");
+    Ok(PathBuf::from(OsString::from_wide(
+        &buffer[..count as usize],
+    )))
+}
+
 pub(crate) struct Guard {
     path: PathBuf,
     _directory: File,
@@ -206,7 +226,7 @@ pub(crate) fn lock_engagement(path: &Path, _writer: bool) -> Result<Guard> {
         "expected an engagement directory"
     );
     require_private(&directory)?;
-    let path = std::fs::canonicalize(path)?;
+    let path = directory_path(&directory)?;
     unsafe {
         let mut info = BY_HANDLE_FILE_INFORMATION::default();
         checked(GetFileInformationByHandle(

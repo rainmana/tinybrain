@@ -59,6 +59,11 @@ jobs:
           workspaces: v4
           key: ${{ matrix.target }}-${{ hashFiles('v4/patches/helix-embedded.patch') }}
           cache-on-failure: true
+      - name: Install Linux offline verification tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends strace libseccomp2
       - name: Build the native release binary
         run: cargo build --locked --release --target "$TARGET" --bin tinybrain
       - name: Exercise the release binary and package the verified build

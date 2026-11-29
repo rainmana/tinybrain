@@ -24,15 +24,18 @@
   "kernel": "6.18.57",
   "rust": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
   "app_source_sha256": {
-    "Cargo.toml": "6ec6693f433c6019ae4a744d6de781558ad7166cad529167d19c2e3c0636a65b",
-    "src/backup.rs": "2d7f437154b5792bc29c1e5b2b4a90338a9851cc303f7032d785338c410fec6c",
-    "src/main.rs": "8a52f74d719069a0053d6d8b3017bbf9a8f96000b4af4aebc232209d28bc646e",
+    "Cargo.toml": "325ebf8c5a0fcb84a8450ff6f7092f7f21ac70adf1ea670b2d9d5e6a6accd9ff",
+    "src/backup.rs": "3c4bd5dfd3e894848b879bbff87546a5f77d0bed7d6287171f3d25921051182f",
+    "src/main.rs": "bcf7a130e40a6017090563dd7196ce7584410ef333bcd3f2f1f57cc3fe168966",
     "src/mcp.rs": "53f49d2ecfbe3e2ee1f85f7728d2176c2b23e02e803b01553b1f132177acf3f6",
-    "src/store.rs": "4e6e7b08eb131dbc601c83a78d6c61e4ec78756f38809850403aec973caa97ee"
+    "src/platform/unix.rs": "f50470b5d3744436c731c837c2ad4c89dcf849cdd15e9d1722bb0c0e34a1b8c8",
+    "src/platform/windows.rs": "397d7cc1f32cca318024edb00c6fa52ba28156c4bfa43e1b0350c16162305f6b",
+    "src/platform.rs": "c2ce90c7fd9fe2ccce7d9a9a2524265e1d8c749fac4d98579f418e9bbbf914e1",
+    "src/store.rs": "8f9017873b8dda5b058af3d2bbf36d1e1cf985a265b1e90bc6216547d26f5bd9"
   },
-  "acceptance_fixture_sha256": "c2e294302751e7e64f698342e23e5b403dd628bca7c5fb60dfca71fafc273707",
-  "binary_sha256": "8ff4c74ec71eccf2c08b7d780c522d151fcf4c2a1dfd1c50f8687e5b317149ca",
-  "cargo_lock_sha256": "d253745d878bbeaefbc6fc68451a38dd85e21d6a24ebbf824d70a4cb7991b8f3",
+  "acceptance_fixture_sha256": "2394cb0f5924bba8bd637b12db2e30ac2c7c4f6697308242d3d68fc0ff0fd942",
+  "binary_sha256": "d7d69007a2ad6eeb81d8e2c8fe9098320f7431f40e57c17876860f8d7601ebcc",
+  "cargo_lock_sha256": "d0d960396d7fe40633c8c73262e473ddc874521943bd56b7462e49a4537358ac",
   "helix_base": "5be60bdaa13ea8890ae35b65a0780ec8cce80dc8",
   "helix_patched_tree": "a7c7e3b97d5797686fcddb48d52bf6cb03533839",
   "normal_build_packages": 389,
@@ -40,6 +43,6 @@
   "telemetry_level_during_cli_tests": "basic",
   "denial_positive_control": "EPERM",
   "internet_socket_or_connect_attempts": 0,
-  "network_trace_sha256": "1841877b7fb9162421f85c86a647d98486e5a0e820ee31ae15f29836ed744683",
+  "network_trace_sha256": "e28b3c33799c0d3e439f3f2af1034e92b21b5db7e227f8f09b4fb2e21654c6bd",
   "binary_marker_check": "endpoint, level variable and upstream transport starter absent"
 }

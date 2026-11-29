@@ -2,7 +2,9 @@
 
 ## Development on `v4/development`
 
-The owner authorized continued local implementation and a new remote v4 branch. The Linux implementation lives in [the v4 directory](../../v4/README.md). It uses embedded Rust Helix v3.7.0 with a compile-time exclusion for its query telemetry. The source preparation script checks upstream commit `5be60bdaa13ea8890ae35b65a0780ec8cce80dc8` and patched Git tree `a7c7e3b97d5797686fcddb48d52bf6cb03533839`. A clean second preparation produced the same tree. The application version is `4.0.0-dev.1`.
+The owner authorized continued local implementation and a new remote v4 branch. The Rust implementation lives in [the v4 directory](../../v4/README.md). It uses embedded Rust Helix v3.7.0 with a compile-time exclusion for its query telemetry. The source preparation script checks upstream commit `5be60bdaa13ea8890ae35b65a0780ec8cce80dc8` and patched Git tree `a7c7e3b97d5797686fcddb48d52bf6cb03533839`. A clean second preparation produced the same tree. The application version is `4.0.0-dev.1`.
+
+The [native Actions workflow](../../.github/workflows/v4.yml) builds the real release binary on Linux, macOS and Windows runners for both x64 and ARM64. Each job checks the host triple and pinned Helix tree, then runs the evidence, stdio MCP, isolation and restore fixture. Successful jobs upload a target-specific ZIP, its checksum and the build and test record. The [Actions runs](https://github.com/rainmana/tinybrain/actions/workflows/v4.yml) identify which targets passed at each commit. Linux CI also traces the network-denied test processes. Windows uses owner-and-SYSTEM NTFS permissions, a no-delete-share directory handle and a process-lifetime lock keyed by file identity. macOS uses advisory directory locks and exclusive rename. A trusted local parent is required.
 
 | Requirement from the phase-zero matrix | Implemented behavior and verification boundary |
 |---|---|
