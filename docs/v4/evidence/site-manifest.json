@@ -1,0 +1,537 @@
+{
+  "retrieved_at_utc": "2026-11-29T05:59:40.520825+00:00",
+  "sitemap_sha256": "5b81a73fd02ea04c8b7b43a4c0abdb00afdb669ebf83ed02ca6ff8fc00d403e0",
+  "pages": [
+    {
+      "url": "https://rainmana.github.io/tinybrain/",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/",
+      "in_sitemap": true,
+      "bytes": 23714,
+      "sha256": "fae67d032abb12878affdcb47170bfbac82d8ee42c99336b7d7fe7f957d2aa4d",
+      "capture": "7ecd3ff2a8aadebb.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/ENHANCED_MEMORY_CATEGORIES.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/ENHANCED_MEMORY_CATEGORIES.html",
+      "in_sitemap": true,
+      "bytes": 30448,
+      "sha256": "1f92c5d48ce85fc89ae773e6ea2b3a7f70764dba4e130fe4233ffc0341003e0e",
+      "capture": "9edb13bbcca8d1b2.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/INSIGHT_MAPPING_FRAMEWORK.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/INSIGHT_MAPPING_FRAMEWORK.html",
+      "in_sitemap": true,
+      "bytes": 66728,
+      "sha256": "59fcb8909ef3bfdce850e7c2158233352a80a5206b0f4e07447af3cedad8cab9",
+      "capture": "9e1b6226472a026e.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/INTEGRATION_TEST_RESULTS.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/INTEGRATION_TEST_RESULTS.html",
+      "in_sitemap": true,
+      "bytes": 23474,
+      "sha256": "9f726014712d43c75115ab9c043c1a9452e3f574f7b4f4efd49cf5dcbe5411bc",
+      "capture": "316068133f5e3df1.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/INTELLIGENCE_RECON_FRAMEWORK.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/INTELLIGENCE_RECON_FRAMEWORK.html",
+      "in_sitemap": true,
+      "bytes": 37801,
+      "sha256": "ffc3ffb22b23eb47cb5d92cceb9a6c93e6870e264fa32788d4ff9bd6c83952e7",
+      "capture": "fba02f14c93bcb0b.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/INTELLIGENCE_SECURITY_TEMPLATES.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/INTELLIGENCE_SECURITY_TEMPLATES.html",
+      "in_sitemap": true,
+      "bytes": 92644,
+      "sha256": "a733b00588294603acaa068bc8facb1db77e912b5a3526ac404e1fb049073639",
+      "capture": "9b56277ea5391da1.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/MITRE_ATTACK_INTEGRATION.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/MITRE_ATTACK_INTEGRATION.html",
+      "in_sitemap": true,
+      "bytes": 34857,
+      "sha256": "50219386ffb9a998c5b72c9aebbf4129845b06240c4bcba3f38468bc8dbfcda5",
+      "capture": "c78fcb65245ff5f9.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/REVERSE_ENGINEERING_FRAMEWORK.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/REVERSE_ENGINEERING_FRAMEWORK.html",
+      "in_sitemap": true,
+      "bytes": 54002,
+      "sha256": "b5310e3c4d983102cd6ed472a57db72fb9e2a19b76a3e4579e0d1e383ac83a82",
+      "capture": "fa040ffa6c9c20ff.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/TEST_RESULTS.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/TEST_RESULTS.html",
+      "in_sitemap": true,
+      "bytes": 24290,
+      "sha256": "23c2578b02c0008249058dd37e47145c00746345880a898c92f10a4116941bf9",
+      "capture": "03d73f7403e6c90f.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/TEST_RESULTS_INTELLIGENCE_ENHANCEMENTS.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/TEST_RESULTS_INTELLIGENCE_ENHANCEMENTS.html",
+      "in_sitemap": true,
+      "bytes": 28004,
+      "sha256": "47dd18adad2c40c100b6461a903a3c496a9925f08ac446b5373dd3ab50424ef4",
+      "capture": "9a39fdaa11a18fc6.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/_docs/ADVANCED_FEATURES.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/_docs/ADVANCED_FEATURES.html",
+      "in_sitemap": true,
+      "bytes": 24453,
+      "sha256": "97c5774ae895779f75443830d1076bc7f51285996e8b2123a7394dec10f023a4",
+      "capture": "a8da6ca1de1301d3.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/_docs/ai-integration/AI_ASSISTANT_INTEGRATION.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/_docs/ai-integration/AI_ASSISTANT_INTEGRATION.html",
+      "in_sitemap": true,
+      "bytes": 32506,
+      "sha256": "4bcb6ed2e7819bb9fcfc499d3905851c949c01ba8a4128789b756100e95cd009",
+      "capture": "bd71baa8104cd676.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/_docs/ai-integration/CURSOR_SETUP.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/_docs/ai-integration/CURSOR_SETUP.html",
+      "in_sitemap": true,
+      "bytes": 24011,
+      "sha256": "294f3eccd605ae083719c88477db09132d2c82392cd194262dbdc2d7ceea2776",
+      "capture": "f12a060bf4bb8ed1.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/_docs/authorization/ENHANCED_AUTHORIZATION_TEMPLATES.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/_docs/authorization/ENHANCED_AUTHORIZATION_TEMPLATES.html",
+      "in_sitemap": true,
+      "bytes": 30572,
+      "sha256": "b31b90b098b1718907de77e75527f3c662f70be027645396bfbed6596e83a42b",
+      "capture": "f2a1d5f665f61c8d.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/_docs/security-patterns/CWE_SECURITY_PATTERNS.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/_docs/security-patterns/CWE_SECURITY_PATTERNS.html",
+      "in_sitemap": true,
+      "bytes": 71826,
+      "sha256": "d8c9261aad14e922e517136657ffe6eb399bff436ea7f74e60a4fc438d1abdbc",
+      "capture": "49ea5fc64282493f.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/_docs/security-patterns/CWE_TINYBRAIN_INTEGRATION.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/_docs/security-patterns/CWE_TINYBRAIN_INTEGRATION.html",
+      "in_sitemap": true,
+      "bytes": 29243,
+      "sha256": "c75da9734a3155d5e02aca19c7b1162bcf3aea7c16a9fa2a22117ff6d7a4400f",
+      "capture": "551fccac5256c8da.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/_docs/security-patterns/ENHANCED_LANGUAGE_LIBRARY_PATTERNS.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/_docs/security-patterns/ENHANCED_LANGUAGE_LIBRARY_PATTERNS.html",
+      "in_sitemap": true,
+      "bytes": 68238,
+      "sha256": "7289a4ac46ffa781ce3137a2167aba7766c75cd7cd7e9b109700d8b23a157a2b",
+      "capture": "659a774059b1abbd.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/_docs/security-patterns/MULTI_LANGUAGE_SECURITY_PATTERNS.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/_docs/security-patterns/MULTI_LANGUAGE_SECURITY_PATTERNS.html",
+      "in_sitemap": true,
+      "bytes": 65143,
+      "sha256": "711983ddaa61bec05fbfe1ee88657a43c4640b5474876507ce37e6cafc8a2161",
+      "capture": "f1ccd14e9e8e1372.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/_docs/security-patterns/SECURITY_CODE_REVIEW_DATASET.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/_docs/security-patterns/SECURITY_CODE_REVIEW_DATASET.html",
+      "in_sitemap": true,
+      "bytes": 67544,
+      "sha256": "b0e1afd7fafeb6dc2f7ff49b5669291aa95c5d18705bc21bf8b828464c64921b",
+      "capture": "b147154727bd78e4.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/_docs/security-patterns/TINYBRAIN_SECURITY_TEMPLATES.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/_docs/security-patterns/TINYBRAIN_SECURITY_TEMPLATES.html",
+      "in_sitemap": true,
+      "bytes": 45901,
+      "sha256": "80b3f8efc63022b137eb1e64728ae88a9774fc97ec93d61274e16943250d61eb",
+      "capture": "5bdb424c9f0cb0c5.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/_pages/release-log.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/_pages/release-log.html",
+      "in_sitemap": true,
+      "bytes": 27841,
+      "sha256": "6c527073a0292a09169d3288cbdb78171fdd60a8ff7416c328b372994b1cc527",
+      "capture": "ee9071b810747377.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/advanced-features/",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/advanced-features/",
+      "in_sitemap": true,
+      "bytes": 18710,
+      "sha256": "81b951f6283f79d96d5fe7ff3c74b03cde56c37ebcf37a5a3447bf1e4a60d58a",
+      "capture": "18a57681663fd2be.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/ai-integration/",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/ai-integration/",
+      "in_sitemap": true,
+      "bytes": 36974,
+      "sha256": "9010ead2084de3aa78b73882b9b4e28cb4d4fb8209a3857259cf5cf86cd7d1b2",
+      "capture": "cca3f1e1c9315570.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/api-reference/",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/api-reference/",
+      "in_sitemap": true,
+      "bytes": 80728,
+      "sha256": "84bad87581f5dfdefad5583e04ec8dac98accb882ad4685b6aa8894906ab73ac",
+      "capture": "4a6d67e6c4020dd3.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/authorization/",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/authorization/",
+      "in_sitemap": true,
+      "bytes": 28741,
+      "sha256": "b2dbb856778f5e8ee2c19e761df9098b93d2d2f10115d4ec84e9ccca9e1579ec",
+      "capture": "4f4a4fec5cc20113.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/claude-plugin/",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/claude-plugin/",
+      "in_sitemap": true,
+      "bytes": 17377,
+      "sha256": "e91d3f947b26739c23316b8688f5cad061e14472bf84d55e80eadeed04a7d23f",
+      "capture": "21c5d22fc58172e0.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/contributing/",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/contributing/",
+      "in_sitemap": true,
+      "bytes": 23982,
+      "sha256": "81ba6175044b782a4e491075633b860face26b8f9d2986b03b85d3ec078e5dd3",
+      "capture": "a6132c6fae97a6ed.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/contributing/api-reference/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/contributing/api-reference/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/contributing/core-features/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/contributing/core-features/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/contributing/getting-started/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/contributing/getting-started/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/contributing/integration/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/contributing/integration/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/core-features/",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/core-features/",
+      "in_sitemap": true,
+      "bytes": 18693,
+      "sha256": "5e475785c8415530334ac168e5d71811821eb2e9958ee0a521449dd18a006aed",
+      "capture": "11db53e449ca9c1e.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/",
+      "in_sitemap": true,
+      "bytes": 18281,
+      "sha256": "7d97d0dc10da4ab9a066458bca98c3036eb07b97d72e87c3f6f71e83576bea33",
+      "capture": "44c0ebfb4b4c585d.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/advanced-features/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/advanced-features/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/ai-integration/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/ai-integration/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/ai-integration/ai-assistant-integration/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/ai-integration/ai-assistant-integration/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/ai-integration/cursor-setup/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/ai-integration/cursor-setup/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/api-reference/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/api-reference/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/authorization/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/authorization/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/authorization/enhanced-authorization-templates/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/authorization/enhanced-authorization-templates/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/contributing/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/contributing/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/core-features/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/core-features/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/getting-started/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/getting-started/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/integration/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/integration/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/intelligence/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/intelligence/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/reverse-engineering/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/reverse-engineering/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/security-patterns/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/security-patterns/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/security-patterns/cwe-security-patterns/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/security-patterns/cwe-security-patterns/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/security-patterns/cwe-tinybrain-integration/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/security-patterns/cwe-tinybrain-integration/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/security-patterns/enhanced-language-library-patterns/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/security-patterns/enhanced-language-library-patterns/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/security-patterns/multi-language-security-patterns/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/security-patterns/multi-language-security-patterns/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/security-patterns/security-code-review-dataset/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/security-patterns/security-code-review-dataset/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/documentation/security-patterns/tinybrain-security-templates/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/documentation/security-patterns/tinybrain-security-templates/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/getting-started/",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/getting-started/",
+      "in_sitemap": true,
+      "bytes": 23323,
+      "sha256": "2984abde8b4c0209b62d339621bbbab5831b7f26f722fd9e3d21261fbf9f13f2",
+      "capture": "5bff56677a13bc83.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/getting-started/api-reference/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/getting-started/api-reference/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/getting-started/core-features/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/getting-started/core-features/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/getting-started/intelligence/",
+      "status": 404,
+      "final_url": "https://rainmana.github.io/tinybrain/getting-started/intelligence/",
+      "in_sitemap": false,
+      "bytes": 0,
+      "sha256": null
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/integration/",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/integration/",
+      "in_sitemap": true,
+      "bytes": 36696,
+      "sha256": "1be97fc52eaf6b05b37210213c2e9db1942424cebd5f8d59bade93729ded46b1",
+      "capture": "206532c1b186e32e.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/intelligence/",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/intelligence/",
+      "in_sitemap": true,
+      "bytes": 22375,
+      "sha256": "ebc2ce4ba36f51c55fd04932b3dc9b11bc99d3d1a87ac051ac5415ab31f723ae",
+      "capture": "5e617b6f190532c9.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/reverse-engineering/",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/reverse-engineering/",
+      "in_sitemap": true,
+      "bytes": 23151,
+      "sha256": "8ec7340f938481979fa0a8252f48052280c5a675e223add84f76ece4a635abae",
+      "capture": "c360e88033b0b757.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/security-patterns/",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/security-patterns/",
+      "in_sitemap": true,
+      "bytes": 25279,
+      "sha256": "44d87d7150f5a46ffaa218da2febb3f39bbb3979bf44c14f79ecec0a41958c5c",
+      "capture": "e83cb2980858778c.html"
+    },
+    {
+      "url": "https://rainmana.github.io/tinybrain/test-layout.html",
+      "status": 200,
+      "final_url": "https://rainmana.github.io/tinybrain/test-layout.html",
+      "in_sitemap": true,
+      "bytes": 12375,
+      "sha256": "452f8eac53486d1590100691d36831ac70a8fa4bb25bbb2c641f6b5c43fbd68d",
+      "capture": "789570410df61c91.html"
+    }
+  ]
+}

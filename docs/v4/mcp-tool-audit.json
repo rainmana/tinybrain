@@ -1,0 +1,3522 @@
+{
+  "tools": [
+    {
+      "name": "analyze_risk_correlation",
+      "profile": "ANALYSIS",
+      "input_schema": {
+        "properties": {
+          "session_id": {
+            "description": "ID of the session to analyze",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:2591\u20133030 uses tag rules, fixed risk multipliers and compliance mappings; no statistical/spatial/predictive engines.",
+      "notes": "Tag chains and constant risk/impact multipliers; not validated causal analysis.",
+      "acceptance_tests": [
+        "AT-ANALYSIS",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "skills/tinybrain-code-review/SKILL.md",
+          "line": 52,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-threat-intel/SKILL.md",
+          "line": 58,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 76,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "batch_create_memories",
+      "profile": "BATCH",
+      "input_schema": {
+        "properties": {
+          "memory_requests": {
+            "description": "JSON array of memory creation requests",
+            "type": "string"
+          },
+          "session_id": {
+            "description": "ID of the session",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "memory_requests"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:1134, :1202, :1288; repository tests exercise SQL-backed bulk operations.",
+      "notes": "Existing batch behavior does not establish resumable large import semantics.",
+      "acceptance_tests": [
+        "AT-BATCH",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 83,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 134,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 63,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "batch_delete_memories",
+      "profile": "BATCH",
+      "input_schema": {
+        "properties": {
+          "memory_ids": {
+            "description": "JSON array of memory IDs to delete",
+            "type": "string"
+          }
+        },
+        "required": [
+          "memory_ids"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:1134, :1202, :1288; repository tests exercise SQL-backed bulk operations.",
+      "notes": "Existing batch behavior does not establish resumable large import semantics.",
+      "acceptance_tests": [
+        "AT-BATCH",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 85,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 136,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 65,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "batch_update_memories",
+      "profile": "BATCH",
+      "input_schema": {
+        "properties": {
+          "memory_updates": {
+            "description": "JSON array of memory update requests",
+            "type": "string"
+          }
+        },
+        "required": [
+          "memory_updates"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:1134, :1202, :1288; repository tests exercise SQL-backed bulk operations.",
+      "notes": "Existing batch behavior does not establish resumable large import semantics.",
+      "acceptance_tests": [
+        "AT-BATCH",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 84,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 135,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 64,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "calculate_similarity",
+      "profile": "SEMANTIC",
+      "input_schema": {
+        "properties": {
+          "embedding1": {
+            "description": "JSON array of first embedding vector",
+            "type": "string"
+          },
+          "embedding2": {
+            "description": "JSON array of second embedding vector",
+            "type": "string"
+          }
+        },
+        "required": [
+          "embedding1",
+          "embedding2"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:1835\u20131938; GenerateEmbedding uses FNV-1a bytes; SemanticSearch delegates to lexical search.",
+      "notes": "Cosine arithmetic exists; meaningful results require valid embeddings, provenance and dimensions.",
+      "acceptance_tests": [
+        "AT-SEMANTIC",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 97,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 148,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 107,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "check_duplicate_memories",
+      "profile": "FUZZY",
+      "input_schema": {
+        "properties": {
+          "session_id": {
+            "description": "ID of the session to check for duplicate memories",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:326, FindSimilarMemories, CheckDuplicates and :2105; lexical/title/tag heuristics.",
+      "notes": "Heuristic scan caps candidates at 1000; alert behavior is not exhaustive deduplication.",
+      "acceptance_tests": [
+        "AT-FUZZY",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 103,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 154,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 97,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "check_duplicates",
+      "profile": "FUZZY",
+      "input_schema": {
+        "properties": {
+          "content": {
+            "description": "Content of the memory entry",
+            "type": "string"
+          },
+          "session_id": {
+            "description": "ID of the session",
+            "type": "string"
+          },
+          "title": {
+            "description": "Title of the memory entry",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "title",
+          "content"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:326, FindSimilarMemories, CheckDuplicates and :2105; lexical/title/tag heuristics.",
+      "notes": "Legacy fuzzy search is FTS, and heuristic similarity does not establish duplicate identity.",
+      "acceptance_tests": [
+        "AT-FUZZY",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 59,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 110,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-code-review/SKILL.md",
+          "line": 60,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 106,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 32,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "check_high_priority_memories",
+      "profile": "NOTIFY",
+      "input_schema": {
+        "properties": {
+          "session_id": {
+            "description": "ID of the session to check for high-priority memories",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:1940\u20132210 has persisted notifications and fixed high-priority/duplicate triggers; GetNotifications includes session-null rows and MarkNotificationRead checks no principal.",
+      "notes": "No generic monitoring or remote alert integration follows from this local table; duplicate scans currently cap at 1000 memories.",
+      "acceptance_tests": [
+        "AT-NOTIFY",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 102,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 153,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-code-review/SKILL.md",
+          "line": 54,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-code-review/SKILL.md",
+          "line": 68,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 68,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/memory-hygiene.md",
+          "line": 72,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 96,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "cleanup_low_priority_memories",
+      "profile": "DELETE",
+      "input_schema": {
+        "properties": {
+          "dry_run": {
+            "description": "If true, only show what would be deleted without actually deleting",
+            "type": "boolean"
+          },
+          "max_confidence": {
+            "description": "Maximum confidence level to consider for deletion (0.0-1.0)",
+            "type": "number"
+          },
+          "max_priority": {
+            "description": "Maximum priority level to consider for deletion (0-10)",
+            "type": "number"
+          }
+        },
+        "required": [
+          "max_priority",
+          "max_confidence"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:1288, :1323, :1400, :1479; SQL deletes and global cleanup filters.",
+      "notes": "No secure-erasure guarantee on SSDs, journals or backups.",
+      "acceptance_tests": [
+        "AT-DELETE",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 90,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 141,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/memory-hygiene.md",
+          "line": 72,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 67,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "cleanup_old_memories",
+      "profile": "DELETE",
+      "input_schema": {
+        "properties": {
+          "dry_run": {
+            "description": "If true, only show what would be deleted without actually deleting",
+            "type": "boolean"
+          },
+          "max_age_days": {
+            "description": "Maximum age in days for memories to keep",
+            "type": "number"
+          }
+        },
+        "required": [
+          "max_age_days"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:1288, :1323, :1400, :1479; SQL deletes and global cleanup filters.",
+      "notes": "No secure-erasure guarantee on SSDs, journals or backups.",
+      "acceptance_tests": [
+        "AT-DELETE",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 89,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 140,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 66,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "cleanup_unused_memories",
+      "profile": "DELETE",
+      "input_schema": {
+        "properties": {
+          "dry_run": {
+            "description": "If true, only show what would be deleted without actually deleting",
+            "type": "boolean"
+          },
+          "max_unused_days": {
+            "description": "Maximum days since last access to consider for deletion",
+            "type": "number"
+          }
+        },
+        "required": [
+          "max_unused_days"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:1288, :1323, :1400, :1479; SQL deletes and global cleanup filters.",
+      "notes": "No secure-erasure guarantee on SSDs, journals or backups.",
+      "acceptance_tests": [
+        "AT-DELETE",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 91,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 142,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 68,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "create_context_snapshot",
+      "profile": "CONTEXT",
+      "input_schema": {
+        "properties": {
+          "context_data": {
+            "description": "JSON string containing context data",
+            "type": "string"
+          },
+          "description": {
+            "description": "Description of the context snapshot",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the context snapshot",
+            "type": "string"
+          },
+          "session_id": {
+            "description": "ID of the session",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go context snapshot methods and :2212 summary; context_snapshot_test.go; executable flow.",
+      "notes": "Legacy previews/truncation and high-priority selection cannot stand in for complete evidence.",
+      "acceptance_tests": [
+        "AT-CONTEXT",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "INTEGRATION_TEST_RESULTS.md",
+          "line": 102,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 73,
+          "kind": "published"
+        },
+        {
+          "path": "_docs/ADVANCED_FEATURES.md",
+          "line": 19,
+          "kind": "published"
+        },
+        {
+          "path": "_docs/ADVANCED_FEATURES.md",
+          "line": 26,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 205,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 217,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 124,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 47,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 46,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "create_memory",
+      "profile": "MEM",
+      "input_schema": {
+        "properties": {
+          "category": {
+            "description": "Category: finding, vulnerability, exploit, payload, technique, tool, reference, context, hypothesis, evidence, recommendation, note, intelligence, osint, humint, sigint, geoint, masint, techint, finint, cybint, threat_actor, attack_campaign, ioc, ttp, pattern, correlation, target_analysis, infrastructure_mapping, vulnerability_assessment, malware_analysis, binary_analysis, vulnerability_research",
+            "type": "string"
+          },
+          "confidence": {
+            "description": "Confidence level 0.0-1.0 (default: 0.5)",
+            "type": "number"
+          },
+          "content": {
+            "description": "Content of the memory",
+            "type": "string"
+          },
+          "content_type": {
+            "description": "Content type: text, code, json, yaml, markdown, binary_ref (default: text)",
+            "type": "string"
+          },
+          "intelligence_type": {
+            "description": "Intelligence gathering type: osint, humint, sigint, geoint, masint, techint, finint, cybint (stored as intel:<type> tag)",
+            "type": "string"
+          },
+          "mitre_tactic": {
+            "description": "MITRE ATT&CK tactic ID, e.g. TA0001 (stored as mitre_tactic:<id> tag)",
+            "type": "string"
+          },
+          "mitre_technique": {
+            "description": "MITRE ATT&CK technique ID, e.g. T1055 (stored as mitre_technique:<id> tag)",
+            "type": "string"
+          },
+          "priority": {
+            "description": "Priority level 0-10 (default: 5)",
+            "type": "number"
+          },
+          "session_id": {
+            "description": "ID of the session this memory belongs to",
+            "type": "string"
+          },
+          "source": {
+            "description": "Source of this information",
+            "type": "string"
+          },
+          "tags": {
+            "description": "JSON array of tags",
+            "type": "string"
+          },
+          "threat_level": {
+            "description": "Threat level: low, medium, high, critical (stored as threat:<level> tag)",
+            "type": "string"
+          },
+          "title": {
+            "description": "Title/summary of the memory",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "title",
+          "content",
+          "category"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:164 (create), :231 (get), :1202 (batch update); internal/app/server.go:2498 (single update); executable legacy probe and assessment-flow test.",
+      "notes": "Discovered alias of store_memory; preserve explicitly.",
+      "acceptance_tests": [
+        "AT-MEM",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "_pages/ai-integration.md",
+          "line": 61,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 79,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 99,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/integration.md",
+          "line": 57,
+          "kind": "published"
+        },
+        {
+          "path": "docs/IMPLEMENTATION_PARITY.md",
+          "line": 25,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-code-review/SKILL.md",
+          "line": 29,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-ctf/SKILL.md",
+          "line": 28,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 42,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/memory-hygiene.md",
+          "line": 31,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/memory-hygiene.md",
+          "line": 115,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 19,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "create_memory_from_template",
+      "profile": "TEMPLATE",
+      "input_schema": {
+        "properties": {
+          "replacements": {
+            "description": "JSON string containing placeholder replacements",
+            "type": "string"
+          },
+          "session_id": {
+            "description": "ID of the session",
+            "type": "string"
+          },
+          "template_name": {
+            "description": "Name of the template to use",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "template_name"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "CWE_LLM_DATASET.json; internal/repository/memory_repository.go:970\u20131133 returns hardcoded templates; documentation contains broader pattern examples.",
+      "notes": "Documented examples and author-authored patterns are not complete CWE/OWASP databases or executable detection engines.",
+      "acceptance_tests": [
+        "AT-TEMPLATE",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 82,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 133,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 75,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "create_relationship",
+      "profile": "GRAPH",
+      "input_schema": {
+        "properties": {
+          "description": {
+            "description": "Description of the relationship",
+            "type": "string"
+          },
+          "relationship_type": {
+            "description": "Type of relationship",
+            "type": "string"
+          },
+          "source_memory_id": {
+            "description": "ID of the source memory entry",
+            "type": "string"
+          },
+          "strength": {
+            "description": "Strength of relationship 0.0-1.0 (default: 0.5)",
+            "type": "number"
+          },
+          "target_memory_id": {
+            "description": "ID of the target memory entry",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_memory_id",
+          "target_memory_id",
+          "relationship_type"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:419 and GetRelatedMemoryEntries; schema relationships; legacy probe creates a cross-session edge.",
+      "notes": "Schema uses source_memory_id/target_memory_id; handler also accepts source_entry_id/target_entry_id. Cross-session link accepted in probe.",
+      "acceptance_tests": [
+        "AT-GRAPH",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "INTEGRATION_TEST_RESULTS.md",
+          "line": 99,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 71,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 294,
+          "kind": "published"
+        },
+        {
+          "path": "TEST_RESULTS.md",
+          "line": 24,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 159,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 172,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 59,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 122,
+          "kind": "repository"
+        },
+        {
+          "path": "README.md",
+          "line": 486,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 59,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-code-review/SKILL.md",
+          "line": 41,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 45,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 86,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/memory-hygiene.md",
+          "line": 91,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 39,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "create_session",
+      "profile": "SESSION",
+      "input_schema": {
+        "properties": {
+          "classification": {
+            "description": "Classification level (e.g., unclassified, confidential, secret)",
+            "type": "string"
+          },
+          "description": {
+            "description": "Description of the session",
+            "type": "string"
+          },
+          "intelligence_type": {
+            "description": "Intelligence gathering type: osint, humint, sigint, geoint, masint, techint, finint, cybint",
+            "type": "string"
+          },
+          "metadata": {
+            "description": "JSON metadata for the session",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of the session",
+            "type": "string"
+          },
+          "task_type": {
+            "description": "Type of security task: security_review, penetration_test, exploit_dev, vulnerability_analysis, threat_modeling, incident_response, intelligence_analysis, reverse_engineering, malware_analysis, general",
+            "type": "string"
+          },
+          "threat_level": {
+            "description": "Threat level: low, medium, high, critical",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "task_type"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/database/schema.sql sessions; internal/app/server.go create/get/list handlers; no principal or engagement boundary.",
+      "notes": "Classification labels in metadata currently do not enforce permissions.",
+      "acceptance_tests": [
+        "AT-SESSION",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "INTEGRATION_TEST_RESULTS.md",
+          "line": 88,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 63,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 214,
+          "kind": "published"
+        },
+        {
+          "path": "TEST_RESULTS.md",
+          "line": 19,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/ai-integration.md",
+          "line": 42,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 15,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 29,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/getting-started.md",
+          "line": 88,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/integration.md",
+          "line": 38,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 11,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 76,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 146,
+          "kind": "published"
+        },
+        {
+          "path": "index.md",
+          "line": 112,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 114,
+          "kind": "repository"
+        },
+        {
+          "path": "README.md",
+          "line": 339,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 11,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 76,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 146,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-code-review/SKILL.md",
+          "line": 26,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-ctf/SKILL.md",
+          "line": 23,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-threat-intel/SKILL.md",
+          "line": 25,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 39,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/memory-hygiene.md",
+          "line": 9,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 11,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "create_task_progress",
+      "profile": "TASK",
+      "input_schema": {
+        "properties": {
+          "notes": {
+            "description": "Notes about the current progress",
+            "type": "string"
+          },
+          "progress_percentage": {
+            "description": "Progress percentage 0-100",
+            "type": "number"
+          },
+          "session_id": {
+            "description": "ID of the session",
+            "type": "string"
+          },
+          "stage": {
+            "description": "Current stage of the task",
+            "type": "string"
+          },
+          "status": {
+            "description": "Status: pending, in_progress, completed, failed, blocked",
+            "type": "string"
+          },
+          "task_name": {
+            "description": "Name of the task",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "task_name",
+          "stage",
+          "status"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:2262\u20132480; task_progress tests; internal/app/server.go update_task_progress schema differs from task-ID handler.",
+      "notes": "Current task CRUD is tested but milestones and transition history are missing.",
+      "acceptance_tests": [
+        "AT-TASK",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "INTEGRATION_TEST_RESULTS.md",
+          "line": 108,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 66,
+          "kind": "published"
+        },
+        {
+          "path": "_docs/ADVANCED_FEATURES.md",
+          "line": 48,
+          "kind": "published"
+        },
+        {
+          "path": "_docs/ADVANCED_FEATURES.md",
+          "line": 55,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 245,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 259,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 117,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-ctf/SKILL.md",
+          "line": 58,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 49,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 54,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "delete_memory",
+      "profile": "DELETE",
+      "input_schema": {
+        "properties": {
+          "memory_id": {
+            "description": "ID of the memory entry to delete",
+            "type": "string"
+          }
+        },
+        "required": [
+          "memory_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:1288, :1323, :1400, :1479; SQL deletes and global cleanup filters.",
+      "notes": "No secure-erasure guarantee on SSDs, journals or backups.",
+      "acceptance_tests": [
+        "AT-DELETE",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 57,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 108,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 22,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "download_security_data",
+      "profile": "DATASET",
+      "input_schema": {
+        "properties": {
+          "data_source": {
+            "description": "Data source to download (nvd, attack, owasp, all)",
+            "type": "string"
+          },
+          "force_update": {
+            "description": "Force update even if data is recent (default: false)",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/services/security_data_downloader.go and security_update_service.go; internal/repository/security_repository.go; OWASP storage TODO; query_nvd ignores documented filters.",
+      "notes": "Real network fetch paths exist; OWASP parsing/storage incomplete. No live feed integration certified.",
+      "acceptance_tests": [
+        "AT-DATASET",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "skills/tinybrain-threat-intel/SKILL.md",
+          "line": 66,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 87,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "export_session_data",
+      "profile": "BACKUP",
+      "input_schema": {
+        "properties": {
+          "session_id": {
+            "description": "ID of the session to export",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "No complete backup/restore/migration CLI or end-to-end backup tests in current tree; session export/import truncates and drops data.",
+      "notes": "Each collection capped at 1000; not a lossless backup/migration format.",
+      "acceptance_tests": [
+        "AT-BACKUP",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 77,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 128,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 100,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "find_similar_memories",
+      "profile": "FUZZY",
+      "input_schema": {
+        "properties": {
+          "content": {
+            "description": "Content to find similar memories for",
+            "type": "string"
+          },
+          "session_id": {
+            "description": "ID of the session",
+            "type": "string"
+          },
+          "threshold": {
+            "description": "Similarity threshold (0.0-1.0, default: 0.7)",
+            "type": "number"
+          }
+        },
+        "required": [
+          "session_id",
+          "content"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:326, FindSimilarMemories, CheckDuplicates and :2105; lexical/title/tag heuristics.",
+      "notes": "Legacy fuzzy search is FTS, and heuristic similarity does not establish duplicate identity.",
+      "acceptance_tests": [
+        "AT-FUZZY",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 58,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 109,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 106,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 31,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "generate_embedding",
+      "profile": "SEMANTIC",
+      "input_schema": {
+        "properties": {
+          "text": {
+            "description": "Text to generate embedding for",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:1835\u20131938; GenerateEmbedding uses FNV-1a bytes; SemanticSearch delegates to lexical search.",
+      "notes": "Eight FNV hash values; not a semantic model. Do not preserve fabricated semantics.",
+      "acceptance_tests": [
+        "AT-SEMANTIC",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 96,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 147,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 106,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "get_context_snapshot",
+      "profile": "CONTEXT",
+      "input_schema": {
+        "properties": {
+          "snapshot_id": {
+            "description": "ID of the context snapshot to retrieve",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshot_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go context snapshot methods and :2212 summary; context_snapshot_test.go; executable flow.",
+      "notes": "Legacy previews/truncation and high-priority selection cannot stand in for complete evidence.",
+      "acceptance_tests": [
+        "AT-CONTEXT",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "INTEGRATION_TEST_RESULTS.md",
+          "line": 103,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 74,
+          "kind": "published"
+        },
+        {
+          "path": "_docs/ADVANCED_FEATURES.md",
+          "line": 20,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 227,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 236,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 125,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 47,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "get_context_summary",
+      "profile": "CONTEXT",
+      "input_schema": {
+        "properties": {
+          "current_task": {
+            "description": "Description of current task for context relevance",
+            "type": "string"
+          },
+          "max_memories": {
+            "description": "Maximum number of memories to include (default: 20)",
+            "type": "number"
+          },
+          "session_id": {
+            "description": "ID of the session to get context for",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go context snapshot methods and :2212 summary; context_snapshot_test.go; executable flow.",
+      "notes": "Legacy previews/truncation and high-priority selection cannot stand in for complete evidence.",
+      "acceptance_tests": [
+        "AT-CONTEXT",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "INTEGRATION_TEST_RESULTS.md",
+          "line": 105,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 76,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 312,
+          "kind": "published"
+        },
+        {
+          "path": "TEST_RESULTS.md",
+          "line": 26,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 213,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 127,
+          "kind": "repository"
+        },
+        {
+          "path": "README.md",
+          "line": 504,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 213,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-code-review/SKILL.md",
+          "line": 25,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-code-review/SKILL.md",
+          "line": 67,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-ctf/SKILL.md",
+          "line": 25,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-ctf/SKILL.md",
+          "line": 63,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-threat-intel/SKILL.md",
+          "line": 71,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 37,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 104,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 113,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 33,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "get_database_stats",
+      "profile": "AUDIT",
+      "input_schema": {
+        "properties": {},
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "Memory access_count/accessed_at and local logger exist; no append-only access/permission/change audit ledger in schema.",
+      "notes": "Actual local SQL statistics, not a global observability/remote monitoring service.",
+      "acceptance_tests": [
+        "AT-AUDIT",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "INTEGRATION_TEST_RESULTS.md",
+          "line": 115,
+          "kind": "published"
+        },
+        {
+          "path": "TEST_RESULTS.md",
+          "line": 28,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 299,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 299,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 98,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "get_detailed_memory_info",
+      "profile": "MEM",
+      "input_schema": {
+        "properties": {
+          "memory_id": {
+            "description": "ID of the memory entry to get detailed info for",
+            "type": "string"
+          }
+        },
+        "required": [
+          "memory_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:164 (create), :231 (get), :1202 (batch update); internal/app/server.go:2498 (single update); executable legacy probe and assessment-flow test.",
+      "notes": "Existing text storage is real; immutable revisions, original byte preservation and attributed judgments are absent.",
+      "acceptance_tests": [
+        "AT-MEM",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 86,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 137,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 23,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "get_memory",
+      "profile": "MEM",
+      "input_schema": {
+        "properties": {
+          "memory_id": {
+            "description": "ID of the memory entry to retrieve",
+            "type": "string"
+          }
+        },
+        "required": [
+          "memory_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:164 (create), :231 (get), :1202 (batch update); internal/app/server.go:2498 (single update); executable legacy probe and assessment-flow test.",
+      "notes": "Existing text storage is real; immutable revisions, original byte preservation and attributed judgments are absent.",
+      "acceptance_tests": [
+        "AT-MEM",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "INTEGRATION_TEST_RESULTS.md",
+          "line": 94,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 54,
+          "kind": "published"
+        },
+        {
+          "path": "TEST_RESULTS.md",
+          "line": 22,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 141,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 150,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 105,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 20,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "get_memory_stats",
+      "profile": "AUDIT",
+      "input_schema": {
+        "properties": {},
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "Memory access_count/accessed_at and local logger exist; no append-only access/permission/change audit ledger in schema.",
+      "notes": "Actual SQL aggregates lack engagement-bound authorization.",
+      "acceptance_tests": [
+        "AT-AUDIT",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 60,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 111,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 98,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "get_notifications",
+      "profile": "NOTIFY",
+      "input_schema": {
+        "properties": {
+          "limit": {
+            "description": "Maximum number of notifications to return (default: 20)",
+            "type": "number"
+          },
+          "offset": {
+            "description": "Number of notifications to skip (default: 0)",
+            "type": "number"
+          },
+          "session_id": {
+            "description": "ID of the session to get notifications for",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:1940\u20132210 has persisted notifications and fixed high-priority/duplicate triggers; GetNotifications includes session-null rows and MarkNotificationRead checks no principal.",
+      "notes": "SQL selects requested session OR NULL; no principal scope. Local notifications only.",
+      "acceptance_tests": [
+        "AT-NOTIFY",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 100,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 151,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 94,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "get_related_entries",
+      "profile": "GRAPH",
+      "input_schema": {
+        "properties": {
+          "limit": {
+            "description": "Maximum number of related memories (default: 10)",
+            "type": "number"
+          },
+          "memory_id": {
+            "description": "ID of the memory entry to find related memories for",
+            "type": "string"
+          },
+          "relationship_type": {
+            "description": "Type of relationship: depends_on, causes, mitigates, exploits, references, contradicts, supports, related_to, parent_of, child_of",
+            "type": "string"
+          }
+        },
+        "required": [
+          "memory_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:419 and GetRelatedMemoryEntries; schema relationships; legacy probe creates a cross-session edge.",
+      "notes": "Discovered alias of get_related_memories; preserve explicitly.",
+      "acceptance_tests": [
+        "AT-GRAPH",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "_pages/api-reference.md",
+          "line": 183,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 194,
+          "kind": "published"
+        },
+        {
+          "path": "docs/IMPLEMENTATION_PARITY.md",
+          "line": 27,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-code-review/SKILL.md",
+          "line": 69,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-ctf/SKILL.md",
+          "line": 52,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-ctf/SKILL.md",
+          "line": 64,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-threat-intel/SKILL.md",
+          "line": 59,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 52,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 92,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 103,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 40,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "get_related_memories",
+      "profile": "GRAPH",
+      "input_schema": {
+        "properties": {
+          "limit": {
+            "description": "Maximum number of related memories (default: 10)",
+            "type": "number"
+          },
+          "memory_id": {
+            "description": "ID of the memory entry to find related memories for",
+            "type": "string"
+          },
+          "relationship_type": {
+            "description": "Type of relationship: depends_on, causes, mitigates, exploits, references, contradicts, supports, related_to, parent_of, child_of",
+            "type": "string"
+          }
+        },
+        "required": [
+          "memory_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:419 and GetRelatedMemoryEntries; schema relationships; legacy probe creates a cross-session edge.",
+      "notes": "Legacy traversal is SQL-backed and lacks authorization; similar names are not identity evidence.",
+      "acceptance_tests": [
+        "AT-GRAPH",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "INTEGRATION_TEST_RESULTS.md",
+          "line": 96,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 72,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 280,
+          "kind": "published"
+        },
+        {
+          "path": "TEST_RESULTS.md",
+          "line": 25,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 226,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 123,
+          "kind": "repository"
+        },
+        {
+          "path": "README.md",
+          "line": 472,
+          "kind": "repository"
+        },
+        {
+          "path": "docs/IMPLEMENTATION_PARITY.md",
+          "line": 27,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 226,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 40,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "get_security_data_summary",
+      "profile": "DATASET",
+      "input_schema": {
+        "properties": {},
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/services/security_data_downloader.go and security_update_service.go; internal/repository/security_repository.go; OWASP storage TODO; query_nvd ignores documented filters.",
+      "notes": "Current download tests include local fixtures; they do not prove live feed coverage, licenses or correct OWASP ingestion.",
+      "acceptance_tests": [
+        "AT-DATASET",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "skills/tinybrain-threat-intel/SKILL.md",
+          "line": 66,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 88,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "get_security_templates",
+      "profile": "TEMPLATE",
+      "input_schema": {
+        "properties": {},
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "CWE_LLM_DATASET.json; internal/repository/memory_repository.go:970\u20131133 returns hardcoded templates; documentation contains broader pattern examples.",
+      "notes": "Documented examples and author-authored patterns are not complete CWE/OWASP databases or executable detection engines.",
+      "acceptance_tests": [
+        "AT-TEMPLATE",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 81,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 132,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 74,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "get_session",
+      "profile": "SESSION",
+      "input_schema": {
+        "properties": {
+          "session_id": {
+            "description": "ID of the session to retrieve",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/database/schema.sql sessions; internal/app/server.go create/get/list handlers; no principal or engagement boundary.",
+      "notes": "Classification labels in metadata currently do not enforce permissions.",
+      "acceptance_tests": [
+        "AT-SESSION",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "INTEGRATION_TEST_RESULTS.md",
+          "line": 89,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 64,
+          "kind": "published"
+        },
+        {
+          "path": "TEST_RESULTS.md",
+          "line": 20,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 41,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 50,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 115,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 12,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "get_system_diagnostics",
+      "profile": "CLI",
+      "input_schema": {
+        "properties": {},
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/app/app.go supports default stdio, serve, version/help and flags; .goreleaser.yml/Dockerfile exist.",
+      "notes": "Several reported values are hardcoded (Go version/FTS support/build time); replace with observed build/runtime facts.",
+      "acceptance_tests": [
+        "AT-CLI",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 92,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 143,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 98,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "get_task_progress",
+      "profile": "TASK",
+      "input_schema": {
+        "properties": {
+          "task_id": {
+            "description": "ID of the task progress entry",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:2262\u20132480; task_progress tests; internal/app/server.go update_task_progress schema differs from task-ID handler.",
+      "notes": "Current task CRUD is tested but milestones and transition history are missing.",
+      "acceptance_tests": [
+        "AT-TASK",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "INTEGRATION_TEST_RESULTS.md",
+          "line": 109,
+          "kind": "published"
+        },
+        {
+          "path": "_docs/ADVANCED_FEATURES.md",
+          "line": 49,
+          "kind": "published"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 56,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "health_check",
+      "profile": "CLI",
+      "input_schema": {
+        "properties": {},
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/app/app.go supports default stdio, serve, version/help and flags; .goreleaser.yml/Dockerfile exist.",
+      "notes": "Single binary and platform support remain contingent on actual Helix native build and dependency audit.",
+      "acceptance_tests": [
+        "AT-CLI",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "INTEGRATION_TEST_RESULTS.md",
+          "line": 114,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 106,
+          "kind": "published"
+        },
+        {
+          "path": "TEST_RESULTS.md",
+          "line": 29,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 290,
+          "kind": "published"
+        },
+        {
+          "path": "test_scenarios/quick_test_guide.md",
+          "line": 92,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 157,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 290,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 99,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "import_session_data",
+      "profile": "BACKUP",
+      "input_schema": {
+        "properties": {
+          "import_data": {
+            "description": "JSON string containing the session data to import",
+            "type": "string"
+          }
+        },
+        "required": [
+          "import_data"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "No complete backup/restore/migration CLI or end-to-end backup tests in current tree; session export/import truncates and drops data.",
+      "notes": "Only memories/tasks imported, new IDs/timestamps, relationships/snapshots dropped; partial failures warn and continue.",
+      "acceptance_tests": [
+        "AT-BACKUP",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 78,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 129,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 100,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "list_context_snapshots",
+      "profile": "CONTEXT",
+      "input_schema": {
+        "properties": {
+          "limit": {
+            "description": "Maximum number of snapshots to return (default: 20)",
+            "type": "number"
+          },
+          "offset": {
+            "description": "Number of snapshots to skip (default: 0)",
+            "type": "number"
+          },
+          "session_id": {
+            "description": "ID of the session",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go context snapshot methods and :2212 summary; context_snapshot_test.go; executable flow.",
+      "notes": "Legacy previews/truncation and high-priority selection cannot stand in for complete evidence.",
+      "acceptance_tests": [
+        "AT-CONTEXT",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "INTEGRATION_TEST_RESULTS.md",
+          "line": 104,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 75,
+          "kind": "published"
+        },
+        {
+          "path": "_docs/ADVANCED_FEATURES.md",
+          "line": 21,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 126,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 48,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "list_sessions",
+      "profile": "SESSION",
+      "input_schema": {
+        "properties": {
+          "limit": {
+            "description": "Maximum number of sessions to return (default: 50)",
+            "type": "number"
+          },
+          "offset": {
+            "description": "Number of sessions to skip (default: 0)",
+            "type": "number"
+          },
+          "status": {
+            "description": "Filter by status: active, paused, completed, archived",
+            "type": "string"
+          },
+          "task_type": {
+            "description": "Filter by task type",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/database/schema.sql sessions; internal/app/server.go create/get/list handlers; no principal or engagement boundary.",
+      "notes": "Classification labels in metadata currently do not enforce permissions.",
+      "acceptance_tests": [
+        "AT-SESSION",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "INTEGRATION_TEST_RESULTS.md",
+          "line": 90,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 65,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 229,
+          "kind": "published"
+        },
+        {
+          "path": "TEST_RESULTS.md",
+          "line": 27,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 57,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 68,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 116,
+          "kind": "repository"
+        },
+        {
+          "path": "README.md",
+          "line": 421,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-code-review/SKILL.md",
+          "line": 24,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 37,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 112,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 13,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "list_task_progress",
+      "profile": "TASK",
+      "input_schema": {
+        "properties": {
+          "limit": {
+            "description": "Maximum number of tasks to return (default: 20)",
+            "type": "number"
+          },
+          "offset": {
+            "description": "Number of tasks to skip (default: 0)",
+            "type": "number"
+          },
+          "session_id": {
+            "description": "ID of the session",
+            "type": "string"
+          },
+          "status": {
+            "description": "Filter by status: pending, in_progress, completed, failed, blocked",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:2262\u20132480; task_progress tests; internal/app/server.go update_task_progress schema differs from task-ID handler.",
+      "notes": "Current task CRUD is tested but milestones and transition history are missing.",
+      "acceptance_tests": [
+        "AT-TASK",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "INTEGRATION_TEST_RESULTS.md",
+          "line": 110,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 68,
+          "kind": "published"
+        },
+        {
+          "path": "_docs/ADVANCED_FEATURES.md",
+          "line": 50,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 119,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 57,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "map_to_compliance",
+      "profile": "ANALYSIS",
+      "input_schema": {
+        "properties": {
+          "session_id": {
+            "description": "ID of the session",
+            "type": "string"
+          },
+          "standard": {
+            "description": "Compliance standard to map to (OWASP, NIST, ISO27001, PCIDSS)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "standard"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:2591\u20133030 uses tag rules, fixed risk multipliers and compliance mappings; no statistical/spatial/predictive engines.",
+      "notes": "Preset mapping logic; no proof of control effectiveness or compliance certification.",
+      "acceptance_tests": [
+        "AT-ANALYSIS",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "skills/tinybrain-code-review/SKILL.md",
+          "line": 49,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 78,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "map_to_cve",
+      "profile": "CVEMAP",
+      "input_schema": {
+        "properties": {
+          "cwe_id": {
+            "description": "CWE ID to map to CVEs (e.g., CWE-89, CWE-79)",
+            "type": "string"
+          },
+          "session_id": {
+            "description": "ID of the session",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "cwe_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:2481\u20132547 hardcodes example CVEs and source=nvd; legacy probe reproduces unknown CWE\u2192CVE-2023-0000.",
+      "notes": "Hardcoded mappings; unknown CWE produced CVE-2023-0000 labeled nvd. Must use real source references.",
+      "acceptance_tests": [
+        "AT-CVEMAP",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "skills/tinybrain-code-review/SKILL.md",
+          "line": 48,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-threat-intel/SKILL.md",
+          "line": 65,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 77,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "mark_notification_read",
+      "profile": "NOTIFY",
+      "input_schema": {
+        "properties": {
+          "notification_id": {
+            "description": "ID of the notification to mark as read",
+            "type": "string"
+          }
+        },
+        "required": [
+          "notification_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:1940\u20132210 has persisted notifications and fixed high-priority/duplicate triggers; GetNotifications includes session-null rows and MarkNotificationRead checks no principal.",
+      "notes": "Updates by ID without ownership or affected-row check.",
+      "acceptance_tests": [
+        "AT-NOTIFY",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 101,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 152,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 95,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "query_attack",
+      "profile": "DATASET",
+      "input_schema": {
+        "properties": {
+          "limit": {
+            "description": "Maximum number of results (default: 10)",
+            "type": "number"
+          },
+          "platform": {
+            "description": "Target platform (e.g., windows, linux)",
+            "type": "string"
+          },
+          "query": {
+            "description": "Text search query",
+            "type": "string"
+          },
+          "tactic": {
+            "description": "ATT&CK tactic (e.g., persistence)",
+            "type": "string"
+          },
+          "technique_id": {
+            "description": "ATT&CK technique ID (e.g., T1055.001)",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/services/security_data_downloader.go and security_update_service.go; internal/repository/security_repository.go; OWASP storage TODO; query_nvd ignores documented filters.",
+      "notes": "Handler passes query/limit, ignoring other advertised filters.",
+      "acceptance_tests": [
+        "AT-DATASET",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "skills/tinybrain-threat-intel/SKILL.md",
+          "line": 43,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-threat-intel/SKILL.md",
+          "line": 64,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 85,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "query_nvd",
+      "profile": "DATASET",
+      "input_schema": {
+        "properties": {
+          "component": {
+            "description": "Affected component or technology",
+            "type": "string"
+          },
+          "cwe_id": {
+            "description": "CWE identifier (e.g., CWE-89)",
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum number of results (default: 10)",
+            "type": "number"
+          },
+          "min_cvss": {
+            "description": "Minimum CVSS score threshold",
+            "type": "number"
+          },
+          "severity": {
+            "description": "Minimum severity level (LOW, MEDIUM, HIGH, CRITICAL)",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/services/security_data_downloader.go and security_update_service.go; internal/repository/security_repository.go; OWASP storage TODO; query_nvd ignores documented filters.",
+      "notes": "SQL query handler passes query/limit; advertised component/CWE/severity/min-CVSS filters are ignored.",
+      "acceptance_tests": [
+        "AT-DATASET",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "skills/tinybrain-threat-intel/SKILL.md",
+          "line": 64,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 84,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "query_owasp",
+      "profile": "DATASET",
+      "input_schema": {
+        "properties": {
+          "category": {
+            "description": "Testing category (e.g., authentication)",
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum number of results (default: 10)",
+            "type": "number"
+          },
+          "query": {
+            "description": "Text search query",
+            "type": "string"
+          },
+          "testing_phase": {
+            "description": "Testing phase (e.g., static, dynamic)",
+            "type": "string"
+          },
+          "vulnerability_type": {
+            "description": "Type of vulnerability",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "legacy_state": "Missing",
+      "evidence": "internal/services/security_data_downloader.go and security_update_service.go; internal/repository/security_repository.go; OWASP storage TODO; query_nvd ignores documented filters.",
+      "notes": "Returns not_implemented in successful content; missing query functionality.",
+      "acceptance_tests": [
+        "AT-DATASET",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "skills/tinybrain-threat-intel/SKILL.md",
+          "line": 64,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 86,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "search_memories",
+      "profile": "SEARCH",
+      "input_schema": {
+        "properties": {
+          "categories": {
+            "description": "JSON array of categories to filter by",
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum number of results (default: 20)",
+            "type": "number"
+          },
+          "min_confidence": {
+            "description": "Minimum confidence level (0.0-1.0)",
+            "type": "number"
+          },
+          "min_priority": {
+            "description": "Minimum priority level (0-10)",
+            "type": "number"
+          },
+          "offset": {
+            "description": "Number of results to skip (default: 0)",
+            "type": "number"
+          },
+          "query": {
+            "description": "Search query",
+            "type": "string"
+          },
+          "search_type": {
+            "description": "Search type: semantic, exact, fuzzy, tag, category, relationship (default: semantic)",
+            "type": "string"
+          },
+          "session_id": {
+            "description": "Limit search to specific session",
+            "type": "string"
+          },
+          "tags": {
+            "description": "JSON array of tags to filter by",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:283\u2013417 and :3068; FTS5/LIKE, optional session filter and relevance ordering.",
+      "notes": "Exact is LIKE substring/wildcards; semantic/fuzzy are lexical; requested tags not applied; omitted session leaks across sessions.",
+      "acceptance_tests": [
+        "AT-SEARCH",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "INTEGRATION_TEST_RESULTS.md",
+          "line": 95,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 55,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 263,
+          "kind": "published"
+        },
+        {
+          "path": "TEST_RESULTS.md",
+          "line": 23,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 198,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 259,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 274,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 106,
+          "kind": "repository"
+        },
+        {
+          "path": "README.md",
+          "line": 455,
+          "kind": "repository"
+        },
+        {
+          "path": "docs/IMPLEMENTATION_PARITY.md",
+          "line": 26,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 198,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 259,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 274,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-code-review/SKILL.md",
+          "line": 59,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-ctf/SKILL.md",
+          "line": 52,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-threat-intel/SKILL.md",
+          "line": 58,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 50,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 101,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 29,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 109,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "search_memory",
+      "profile": "SEARCH",
+      "input_schema": {
+        "properties": {
+          "categories": {
+            "description": "JSON array of categories to filter by",
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum number of results (default: 20)",
+            "type": "number"
+          },
+          "min_confidence": {
+            "description": "Minimum confidence level (0.0-1.0)",
+            "type": "number"
+          },
+          "min_priority": {
+            "description": "Minimum priority level (0-10)",
+            "type": "number"
+          },
+          "offset": {
+            "description": "Number of results to skip (default: 0)",
+            "type": "number"
+          },
+          "query": {
+            "description": "Search query",
+            "type": "string"
+          },
+          "search_type": {
+            "description": "Search type: semantic, exact, fuzzy, tag, category, relationship (default: semantic)",
+            "type": "string"
+          },
+          "session_id": {
+            "description": "Limit search to specific session",
+            "type": "string"
+          },
+          "tags": {
+            "description": "JSON array of tags to filter by",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:283\u2013417 and :3068; FTS5/LIKE, optional session filter and relevance ordering.",
+      "notes": "Discovered alias of search_memories; preserve explicitly.",
+      "acceptance_tests": [
+        "AT-SEARCH",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "_pages/api-reference.md",
+          "line": 117,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 130,
+          "kind": "published"
+        },
+        {
+          "path": "docs/IMPLEMENTATION_PARITY.md",
+          "line": 26,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 29,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "semantic_search",
+      "profile": "SEMANTIC",
+      "input_schema": {
+        "properties": {
+          "limit": {
+            "description": "Maximum number of results to return (default: 20)",
+            "type": "number"
+          },
+          "query": {
+            "description": "Search query for semantic matching",
+            "type": "string"
+          },
+          "session_id": {
+            "description": "ID of the session to search within",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "session_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:1835\u20131938; GenerateEmbedding uses FNV-1a bytes; SemanticSearch delegates to lexical search.",
+      "notes": "Delegates to lexical search; no actual semantic retrieval.",
+      "acceptance_tests": [
+        "AT-SEMANTIC",
+        "AT-MCP"
+      ],
+      "documented_sources": [],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "store_memory",
+      "profile": "MEM",
+      "input_schema": {
+        "properties": {
+          "category": {
+            "description": "Category: finding, vulnerability, exploit, payload, technique, tool, reference, context, hypothesis, evidence, recommendation, note, intelligence, osint, humint, sigint, geoint, masint, techint, finint, cybint, threat_actor, attack_campaign, ioc, ttp, pattern, correlation, target_analysis, infrastructure_mapping, vulnerability_assessment, malware_analysis, binary_analysis, vulnerability_research",
+            "type": "string"
+          },
+          "confidence": {
+            "description": "Confidence level 0.0-1.0 (default: 0.5)",
+            "type": "number"
+          },
+          "content": {
+            "description": "Content of the memory",
+            "type": "string"
+          },
+          "content_type": {
+            "description": "Content type: text, code, json, yaml, markdown, binary_ref (default: text)",
+            "type": "string"
+          },
+          "intelligence_type": {
+            "description": "Intelligence gathering type: osint, humint, sigint, geoint, masint, techint, finint, cybint (stored as intel:<type> tag)",
+            "type": "string"
+          },
+          "mitre_tactic": {
+            "description": "MITRE ATT&CK tactic ID, e.g. TA0001 (stored as mitre_tactic:<id> tag)",
+            "type": "string"
+          },
+          "mitre_technique": {
+            "description": "MITRE ATT&CK technique ID, e.g. T1055 (stored as mitre_technique:<id> tag)",
+            "type": "string"
+          },
+          "priority": {
+            "description": "Priority level 0-10 (default: 5)",
+            "type": "number"
+          },
+          "session_id": {
+            "description": "ID of the session this memory belongs to",
+            "type": "string"
+          },
+          "source": {
+            "description": "Source of this information",
+            "type": "string"
+          },
+          "tags": {
+            "description": "JSON array of tags",
+            "type": "string"
+          },
+          "threat_level": {
+            "description": "Threat level: low, medium, high, critical (stored as threat:<level> tag)",
+            "type": "string"
+          },
+          "title": {
+            "description": "Title/summary of the memory",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "title",
+          "content",
+          "category"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:164 (create), :231 (get), :1202 (batch update); internal/app/server.go:2498 (single update); executable legacy probe and assessment-flow test.",
+      "notes": "Actual SQLite insertion/restart observed; intelligence fields become namespaced tags. No immutable evidence model.",
+      "acceptance_tests": [
+        "AT-MEM",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "INTEGRATION_TEST_RESULTS.md",
+          "line": 93,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 53,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 243,
+          "kind": "published"
+        },
+        {
+          "path": "TEST_RESULTS.md",
+          "line": 21,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/getting-started.md",
+          "line": 105,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 25,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 41,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 90,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 108,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 126,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 160,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 178,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 104,
+          "kind": "repository"
+        },
+        {
+          "path": "README.md",
+          "line": 435,
+          "kind": "repository"
+        },
+        {
+          "path": "docs/IMPLEMENTATION_PARITY.md",
+          "line": 25,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 25,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 41,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 90,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 108,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 126,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 160,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 178,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 19,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "update_memory",
+      "profile": "MEM",
+      "input_schema": {
+        "properties": {
+          "category": {
+            "description": "New category",
+            "type": "string"
+          },
+          "confidence": {
+            "description": "New confidence 0.0-1.0",
+            "type": "number"
+          },
+          "content": {
+            "description": "New content",
+            "type": "string"
+          },
+          "memory_id": {
+            "description": "ID of the memory entry to update",
+            "type": "string"
+          },
+          "priority": {
+            "description": "New priority 0-10",
+            "type": "number"
+          },
+          "source": {
+            "description": "New source",
+            "type": "string"
+          },
+          "tags": {
+            "description": "JSON array of tags (replaces existing tags)",
+            "type": "string"
+          },
+          "title": {
+            "description": "New title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "memory_id"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:164 (create), :231 (get), :1202 (batch update); internal/app/server.go:2498 (single update); executable legacy probe and assessment-flow test.",
+      "notes": "Existing text storage is real; immutable revisions, original byte preservation and attributed judgments are absent.",
+      "acceptance_tests": [
+        "AT-MEM",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "README.md",
+          "line": 56,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 107,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-ctf/SKILL.md",
+          "line": 33,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 21,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    },
+    {
+      "name": "update_task_progress",
+      "profile": "TASK",
+      "input_schema": {
+        "properties": {
+          "notes": {
+            "description": "Notes about the current progress",
+            "type": "string"
+          },
+          "progress_percentage": {
+            "description": "Progress percentage 0-100",
+            "type": "number"
+          },
+          "session_id": {
+            "description": "ID of the session",
+            "type": "string"
+          },
+          "stage": {
+            "description": "Current stage of the task",
+            "type": "string"
+          },
+          "status": {
+            "description": "Status: pending, in_progress, completed, failed, blocked",
+            "type": "string"
+          },
+          "task_name": {
+            "description": "Name of the task",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "task_name",
+          "stage",
+          "status"
+        ],
+        "type": "object"
+      },
+      "legacy_state": "Partial",
+      "evidence": "internal/repository/memory_repository.go:2262\u20132480; task_progress tests; internal/app/server.go update_task_progress schema differs from task-ID handler.",
+      "notes": "Handler accepts task_id OR session_id+task_name; schema requires session_id/task_name/stage/status. Name lookup searches first 100 tasks.",
+      "acceptance_tests": [
+        "AT-TASK",
+        "AT-MCP"
+      ],
+      "documented_sources": [
+        {
+          "path": "INTEGRATION_TEST_RESULTS.md",
+          "line": 111,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 67,
+          "kind": "published"
+        },
+        {
+          "path": "TEST_RESULTS.md",
+          "line": 30,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 271,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 284,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 241,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 118,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 241,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/tinybrain-ctf/SKILL.md",
+          "line": 58,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/SKILL.md",
+          "line": 49,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 55,
+          "kind": "repository"
+        }
+      ],
+      "v4_state": "Missing"
+    }
+  ],
+  "excluded_non_tools": {
+    "search_type": {
+      "reason": "Search argument, not a tool name.",
+      "sources": [
+        {
+          "path": "MITRE_ATTACK_INTEGRATION.md",
+          "line": 258,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 267,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 124,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 135,
+          "kind": "published"
+        },
+        {
+          "path": "_pages/api-reference.md",
+          "line": 443,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 203,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 264,
+          "kind": "published"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 277,
+          "kind": "published"
+        },
+        {
+          "path": "README.md",
+          "line": 459,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 203,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 264,
+          "kind": "repository"
+        },
+        {
+          "path": "examples/basic_usage.md",
+          "line": 277,
+          "kind": "repository"
+        },
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 29,
+          "kind": "repository"
+        }
+      ]
+    },
+    "search_history": {
+      "reason": "Database table named in a historical test report.",
+      "sources": [
+        {
+          "path": "TEST_RESULTS.md",
+          "line": 132,
+          "kind": "published"
+        }
+      ]
+    },
+    "context_snapshots": {
+      "reason": "Example data-structure heading.",
+      "sources": [
+        {
+          "path": "_docs/ADVANCED_FEATURES.md",
+          "line": 89,
+          "kind": "published"
+        }
+      ]
+    },
+    "task_progress": {
+      "reason": "Example data-structure heading.",
+      "sources": [
+        {
+          "path": "_docs/ADVANCED_FEATURES.md",
+          "line": 98,
+          "kind": "published"
+        }
+      ]
+    },
+    "import_data": {
+      "reason": "Argument to import_session_data.",
+      "sources": [
+        {
+          "path": "skills/using-tinybrain/references/tool-reference.md",
+          "line": 100,
+          "kind": "repository"
+        }
+      ]
+    }
+  },
+  "unmatched_documented_candidates": {}
+}

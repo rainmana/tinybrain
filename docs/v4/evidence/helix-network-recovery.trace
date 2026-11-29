@@ -1,0 +1,37 @@
+18738 +++ exited with 0 +++
+18736 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=18738, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+18736 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+18754 +++ exited with 0 +++
+18773 +++ exited with 0 +++
+18767 +++ exited with 0 +++
+18783 +++ exited with 0 +++
+18768 +++ exited with 0 +++
+18765 +++ exited with 0 +++
+18762 +++ exited with 0 +++
+18776 +++ exited with 0 +++
+18764 +++ exited with 0 +++
+18775 +++ exited with 0 +++
+18771 +++ exited with 0 +++
+18780 +++ exited with 0 +++
+18759 +++ exited with 0 +++
+18758 +++ exited with 0 +++
+18756 +++ exited with 0 +++
+18778 +++ exited with 0 +++
+18772 +++ exited with 0 +++
+18757 +++ exited with 0 +++
+18755 +++ exited with 0 +++
+18774 +++ exited with 0 +++
+18781 +++ exited with 0 +++
+18769 +++ exited with 0 +++
+18760 +++ exited with 0 +++
+18779 +++ exited with 0 +++
+18777 +++ exited with 0 +++
+18782 +++ exited with 0 +++
+18763 +++ exited with 0 +++
+18770 +++ exited with 0 +++
+18766 +++ exited with 0 +++
+18751 +++ exited with 0 +++
+18753 +++ exited with 0 +++
+18750 +++ exited with 0 +++
+18752 +++ exited with 0 +++
+18736 +++ exited with 0 +++

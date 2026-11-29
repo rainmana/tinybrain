@@ -1,0 +1,261 @@
+{
+  "binary_sha256": "178789066cfbdb4986272ae4500628142911e0db98dfe9577c20a5f64c786bde",
+  "scope": "v3 synthetic MCP workflow only; no v4 verification",
+  "initialize": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "result": {
+      "capabilities": {
+        "tools": {
+          "listChanged": false
+        }
+      },
+      "protocolVersion": "2024-11-05",
+      "serverInfo": {
+        "name": "TinyBrain Memory Storage",
+        "version": "dev"
+      }
+    }
+  },
+  "stored_and_retrieved": true,
+  "unscoped_search": [
+    {
+      "memory_entry": {
+        "id": "06ce7584-e8c0-42f8-b8b1-a02febd4258e",
+        "session_id": "session_bac16c3e-0a49-4aad-a271-0feb2c38743a",
+        "title": "alpha needle",
+        "content": "Original HTTP observation",
+        "content_type": "text",
+        "category": "evidence",
+        "priority": 5,
+        "confidence": 0.5,
+        "source": "",
+        "created_at": "2026-11-28T23:05:04.458852862-07:00",
+        "updated_at": "2026-11-28T23:05:04.458852911-07:00",
+        "accessed_at": "2026-11-28T23:05:04.462265677-07:00",
+        "access_count": 1,
+        "tags": null
+      },
+      "relevance": 0.8409090908588452
+    },
+    {
+      "memory_entry": {
+        "id": "a8dc6105-c3b9-4a4c-935a-cc2cd0e03a10",
+        "session_id": "session_089b5ca5-37e8-4f3e-8a3c-df1c5c57f6d1",
+        "title": "beta needle",
+        "content": "Other engagement",
+        "content_type": "text",
+        "category": "evidence",
+        "priority": 5,
+        "confidence": 0.5,
+        "source": "",
+        "created_at": "2026-11-28T23:05:04.461141443-07:00",
+        "updated_at": "2026-11-28T23:05:04.461141508-07:00",
+        "accessed_at": "2026-11-28T23:05:04.461141563-07:00",
+        "access_count": 0,
+        "tags": null
+      },
+      "relevance": 0.8499999998624024
+    }
+  ],
+  "cross_session_relationship": {
+    "id": "4b5a91e5-e147-4865-81ee-c7e0d5094e4c",
+    "source_entry_id": "06ce7584-e8c0-42f8-b8b1-a02febd4258e",
+    "target_entry_id": "a8dc6105-c3b9-4a4c-935a-cc2cd0e03a10",
+    "relationship_type": "references",
+    "strength": 0.5,
+    "description": "",
+    "created_at": "2026-11-28T23:05:04.463278682-07:00"
+  },
+  "exact_wildcard": [
+    {
+      "memory_entry": {
+        "id": "06ce7584-e8c0-42f8-b8b1-a02febd4258e",
+        "session_id": "session_bac16c3e-0a49-4aad-a271-0feb2c38743a",
+        "title": "alpha needle",
+        "content": "Original HTTP observation",
+        "content_type": "text",
+        "category": "evidence",
+        "priority": 5,
+        "confidence": 0.5,
+        "source": "",
+        "created_at": "2026-11-28T23:05:04.458852862-07:00",
+        "updated_at": "2026-11-28T23:05:04.458852911-07:00",
+        "accessed_at": "2026-11-28T23:05:04.462265677-07:00",
+        "access_count": 1,
+        "tags": null
+      },
+      "relevance": 0.6409090907710702
+    },
+    {
+      "memory_entry": {
+        "id": "a8dc6105-c3b9-4a4c-935a-cc2cd0e03a10",
+        "session_id": "session_089b5ca5-37e8-4f3e-8a3c-df1c5c57f6d1",
+        "title": "beta needle",
+        "content": "Other engagement",
+        "content_type": "text",
+        "category": "evidence",
+        "priority": 5,
+        "confidence": 0.5,
+        "source": "",
+        "created_at": "2026-11-28T23:05:04.461141443-07:00",
+        "updated_at": "2026-11-28T23:05:04.461141508-07:00",
+        "accessed_at": "2026-11-28T23:05:04.461141563-07:00",
+        "access_count": 0,
+        "tags": null
+      },
+      "relevance": 0.6499999997747195
+    }
+  ],
+  "embedding": {
+    "dimension": 8,
+    "embedding": [
+      0.8156862745098039,
+      0.4235294117647059,
+      0.9254901960784314,
+      0.7372549019607844,
+      0.5137254901960784,
+      0.28627450980392155,
+      0.16470588235294117,
+      0.17647058823529413
+    ],
+    "text": "original observation"
+  },
+  "unknown_cwe_mapping": {
+    "id": "6cc29457-d87c-472b-bec0-cfb74bf80e9c",
+    "session_id": "session_bac16c3e-0a49-4aad-a271-0feb2c38743a",
+    "cwe_id": "CWE-999999",
+    "cve_list": [
+      "CVE-2023-0000"
+    ],
+    "last_updated": "2026-11-28T23:05:04.464438957-07:00",
+    "confidence": 0.5,
+    "source": "nvd",
+    "created_at": "2026-11-28T23:05:04.464439011-07:00",
+    "updated_at": "2026-11-28T23:05:04.464439059-07:00"
+  },
+  "owasp": {
+    "limit": 10,
+    "message": "OWASP querying not yet fully implemented - OWASP data storage not yet integrated",
+    "note": "OWASP procedures are downloaded but not yet stored in the database",
+    "query": "access control",
+    "status": "not_implemented"
+  },
+  "export": {
+    "exported_at": "2026-11-28T23:05:04.465842343-07:00",
+    "memory_entries": [
+      {
+        "id": "06ce7584-e8c0-42f8-b8b1-a02febd4258e",
+        "session_id": "session_bac16c3e-0a49-4aad-a271-0feb2c38743a",
+        "title": "alpha needle",
+        "content": "Original HTTP observation",
+        "content_type": "text",
+        "category": "evidence",
+        "priority": 5,
+        "confidence": 0.5,
+        "source": "",
+        "created_at": "2026-11-28T23:05:04.458852862-07:00",
+        "updated_at": "2026-11-28T23:05:04.458852911-07:00",
+        "accessed_at": "2026-11-28T23:05:04.462265677-07:00",
+        "access_count": 1,
+        "tags": null
+      }
+    ],
+    "relationships": [
+      {
+        "id": "4b5a91e5-e147-4865-81ee-c7e0d5094e4c",
+        "source_entry_id": "06ce7584-e8c0-42f8-b8b1-a02febd4258e",
+        "target_entry_id": "a8dc6105-c3b9-4a4c-935a-cc2cd0e03a10",
+        "relationship_type": "references",
+        "strength": 0.5,
+        "description": "",
+        "created_at": "2026-11-28T23:05:04.463278682-07:00"
+      }
+    ],
+    "session": {
+      "id": "session_bac16c3e-0a49-4aad-a271-0feb2c38743a",
+      "name": "Synthetic engagement A",
+      "description": "",
+      "task_type": "security_review",
+      "status": "active",
+      "created_at": "2026-11-28T23:05:04.457406929-07:00",
+      "updated_at": "2026-11-28T23:05:04.457406929-07:00",
+      "metadata": null
+    },
+    "snapshots": null,
+    "tasks": null,
+    "version": "1.0"
+  },
+  "unknown_tool": {
+    "jsonrpc": "2.0",
+    "id": 15,
+    "error": {
+      "code": -32601,
+      "message": "Tool not found"
+    }
+  },
+  "resources": {
+    "jsonrpc": "2.0",
+    "id": 16,
+    "error": {
+      "code": -32601,
+      "message": "Method not found"
+    }
+  },
+  "prompts": {
+    "jsonrpc": "2.0",
+    "id": 17,
+    "error": {
+      "code": -32601,
+      "message": "Method not found"
+    }
+  },
+  "tool_count_including_aliases": 53,
+  "restart_preserved_content": true,
+  "actual_tables": [
+    "attack_tactics",
+    "attack_techniques",
+    "attack_techniques_fts",
+    "attack_techniques_fts_config",
+    "attack_techniques_fts_data",
+    "attack_techniques_fts_docsize",
+    "attack_techniques_fts_idx",
+    "compliance_mappings",
+    "context_snapshots",
+    "cve_mappings",
+    "memory_embeddings",
+    "memory_entries",
+    "memory_entries_fts",
+    "memory_entries_fts_config",
+    "memory_entries_fts_data",
+    "memory_entries_fts_docsize",
+    "memory_entries_fts_idx",
+    "notifications",
+    "nvd_cves",
+    "nvd_cves_fts",
+    "nvd_cves_fts_config",
+    "nvd_cves_fts_data",
+    "nvd_cves_fts_docsize",
+    "nvd_cves_fts_idx",
+    "owasp_procedures",
+    "owasp_procedures_fts",
+    "owasp_procedures_fts_config",
+    "owasp_procedures_fts_data",
+    "owasp_procedures_fts_docsize",
+    "owasp_procedures_fts_idx",
+    "relationships",
+    "risk_correlations",
+    "search_history",
+    "security_data_updates",
+    "sessions",
+    "task_progress"
+  ],
+  "stored_cve_mappings": [
+    [
+      "CWE-999999",
+      "[\"CVE-2023-0000\"]",
+      "nvd",
+      0.5
+    ]
+  ]
+}

@@ -1,0 +1,25 @@
+18600 +++ exited with 0 +++
+18598 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=18600, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+18598 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+18632 +++ exited with 0 +++
+18631 +++ exited with 0 +++
+18633 +++ exited with 0 +++
+18626 +++ exited with 0 +++
+18627 +++ exited with 0 +++
+18628 +++ exited with 0 +++
+18629 +++ exited with 0 +++
+18630 +++ exited with 0 +++
+18614 +++ exited with 0 +++
+18622 +++ exited with 0 +++
+18621 +++ exited with 0 +++
+18616 +++ exited with 0 +++
+18619 +++ exited with 0 +++
+18615 +++ exited with 0 +++
+18618 +++ exited with 0 +++
+18617 +++ exited with 0 +++
+18620 +++ exited with 0 +++
+18612 +++ exited with 0 +++
+18611 +++ exited with 0 +++
+18610 +++ exited with 0 +++
+18613 +++ exited with 0 +++
+18598 +++ exited with 0 +++

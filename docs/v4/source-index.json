@@ -1,0 +1,502 @@
+[
+  {
+    "id": "SRC-0521EB0CA9",
+    "path": "ENHANCED_MEMORY_CATEGORIES.md",
+    "url": "https://rainmana.github.io/tinybrain/ENHANCED_MEMORY_CATEGORIES.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "82fe09f28b166921697288872e13732b9d500dc1576f41bfa2feeb9c530ff285",
+    "sections": 49,
+    "claim_occurrences": 211
+  },
+  {
+    "id": "SRC-17D4484267",
+    "path": "INSIGHT_MAPPING_FRAMEWORK.md",
+    "url": "https://rainmana.github.io/tinybrain/INSIGHT_MAPPING_FRAMEWORK.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "13182dd769740f19d5dd7b77f43c321e234379a87fe44ba0e0392f174819a5fd",
+    "sections": 51,
+    "claim_occurrences": 187
+  },
+  {
+    "id": "SRC-57AE6DF5B1",
+    "path": "INTEGRATION_TEST_RESULTS.md",
+    "url": "https://rainmana.github.io/tinybrain/INTEGRATION_TEST_RESULTS.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "23cecf4d04a8361f5665c9960df3aa3814be79f8fd48130485935f60983bae0a",
+    "sections": 30,
+    "claim_occurrences": 110
+  },
+  {
+    "id": "SRC-FEAC9353F9",
+    "path": "INTELLIGENCE_RECON_FRAMEWORK.md",
+    "url": "https://rainmana.github.io/tinybrain/INTELLIGENCE_RECON_FRAMEWORK.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "1137fdf507bb78aa12845b0bd70f573373eb2179ff08efe7e6d78a7229eaa5bc",
+    "sections": 40,
+    "claim_occurrences": 307
+  },
+  {
+    "id": "SRC-613E125356",
+    "path": "INTELLIGENCE_SECURITY_TEMPLATES.md",
+    "url": "https://rainmana.github.io/tinybrain/INTELLIGENCE_SECURITY_TEMPLATES.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "73cadb26faa5c96627108d8b29e78401ea09a223c1c526178c0011cc0420a99d",
+    "sections": 29,
+    "claim_occurrences": 33
+  },
+  {
+    "id": "SRC-171A73BE8F",
+    "path": "MITRE_ATTACK_INTEGRATION.md",
+    "url": "https://rainmana.github.io/tinybrain/MITRE_ATTACK_INTEGRATION.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "5d53d1290931887ff807c65e912489eed8f7fa3cccb8eab910192e2872842435",
+    "sections": 48,
+    "claim_occurrences": 148
+  },
+  {
+    "id": "SRC-1C3D614117",
+    "path": "REVERSE_ENGINEERING_FRAMEWORK.md",
+    "url": "https://rainmana.github.io/tinybrain/REVERSE_ENGINEERING_FRAMEWORK.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "e34ef7ed5e08b3a7066d72bbcd58d8f56e1ed29bca5c58a3200cfe4df14db139",
+    "sections": 42,
+    "claim_occurrences": 131
+  },
+  {
+    "id": "SRC-FCBD43411A",
+    "path": "TEST_RESULTS.md",
+    "url": "https://rainmana.github.io/tinybrain/TEST_RESULTS.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "869e5731f54b322ddb0758ded7f88805808c452965dfdf1a6dbf18f6d8e94790",
+    "sections": 31,
+    "claim_occurrences": 121
+  },
+  {
+    "id": "SRC-6E9EF8543F",
+    "path": "TEST_RESULTS_INTELLIGENCE_ENHANCEMENTS.md",
+    "url": "https://rainmana.github.io/tinybrain/TEST_RESULTS_INTELLIGENCE_ENHANCEMENTS.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "138276a04b5e2662d7f747cd9dae29094c5963667a2d47be3c3e73f51bbf719a",
+    "sections": 43,
+    "claim_occurrences": 158
+  },
+  {
+    "id": "SRC-E956D66C06",
+    "path": "_docs/ADVANCED_FEATURES.md",
+    "url": "https://rainmana.github.io/tinybrain/_docs/ADVANCED_FEATURES.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "6acafacec18c015b0fb43520ab0bb5a4539c5910d452099f1dbd137393e53c8f",
+    "sections": 24,
+    "claim_occurrences": 74
+  },
+  {
+    "id": "SRC-01602F6FCE",
+    "path": "_docs/ai-integration/AI_ASSISTANT_INTEGRATION.md",
+    "url": "https://rainmana.github.io/tinybrain/_docs/ai-integration/AI_ASSISTANT_INTEGRATION.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "ff5f50a83341d1c30630655e38c925b03a9adf78e915e75be54968f7e2134ee5",
+    "sections": 51,
+    "claim_occurrences": 124
+  },
+  {
+    "id": "SRC-9F891B5C03",
+    "path": "_docs/ai-integration/CURSOR_SETUP.md",
+    "url": "https://rainmana.github.io/tinybrain/_docs/ai-integration/CURSOR_SETUP.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "7f734eda52120fe578e48489c41e7f1e57cf83a1b4ba2f517e369ef02e088379",
+    "sections": 27,
+    "claim_occurrences": 59
+  },
+  {
+    "id": "SRC-8C33399752",
+    "path": "_docs/authorization/ENHANCED_AUTHORIZATION_TEMPLATES.md",
+    "url": "https://rainmana.github.io/tinybrain/_docs/authorization/ENHANCED_AUTHORIZATION_TEMPLATES.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "0efa3533d179b0243b7569ec21f6d04ec63b738368679ca2f547f0cca3be1810",
+    "sections": 23,
+    "claim_occurrences": 44
+  },
+  {
+    "id": "SRC-7F3C4E3EBD",
+    "path": "_docs/security-patterns/CWE_SECURITY_PATTERNS.md",
+    "url": "https://rainmana.github.io/tinybrain/_docs/security-patterns/CWE_SECURITY_PATTERNS.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "17c7463cfdc319373fa56847f03c67dee408af6d244134e88cdddd45d1bf72db",
+    "sections": 40,
+    "claim_occurrences": 34
+  },
+  {
+    "id": "SRC-E71FBBC306",
+    "path": "_docs/security-patterns/CWE_TINYBRAIN_INTEGRATION.md",
+    "url": "https://rainmana.github.io/tinybrain/_docs/security-patterns/CWE_TINYBRAIN_INTEGRATION.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "6f24721b7e56346f0b2243958136dc9cd708bfabb70aeeb7109d7a4794fa841f",
+    "sections": 27,
+    "claim_occurrences": 26
+  },
+  {
+    "id": "SRC-5EDEBB3090",
+    "path": "_docs/security-patterns/ENHANCED_LANGUAGE_LIBRARY_PATTERNS.md",
+    "url": "https://rainmana.github.io/tinybrain/_docs/security-patterns/ENHANCED_LANGUAGE_LIBRARY_PATTERNS.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "e035433b65c84205c353233d4d516b00178fe4e56297acb99c6b15f61218535b",
+    "sections": 46,
+    "claim_occurrences": 32
+  },
+  {
+    "id": "SRC-8FE902248C",
+    "path": "_docs/security-patterns/MULTI_LANGUAGE_SECURITY_PATTERNS.md",
+    "url": "https://rainmana.github.io/tinybrain/_docs/security-patterns/MULTI_LANGUAGE_SECURITY_PATTERNS.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "babbab447d6fbddad4f44bd8bba03e0178a4ae7882e84ecfd45dc52483d1f60c",
+    "sections": 39,
+    "claim_occurrences": 26
+  },
+  {
+    "id": "SRC-6300CB0779",
+    "path": "_docs/security-patterns/SECURITY_CODE_REVIEW_DATASET.md",
+    "url": "https://rainmana.github.io/tinybrain/_docs/security-patterns/SECURITY_CODE_REVIEW_DATASET.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "bd6541302e51ada642a754321e8905a40c3375022daf0ca685aeb261224c2a28",
+    "sections": 62,
+    "claim_occurrences": 85
+  },
+  {
+    "id": "SRC-8478DF4E29",
+    "path": "_docs/security-patterns/TINYBRAIN_SECURITY_TEMPLATES.md",
+    "url": "https://rainmana.github.io/tinybrain/_docs/security-patterns/TINYBRAIN_SECURITY_TEMPLATES.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "11e6b98efc0785f8505155bd9b56b2118e28d970aa6ffb5daa17a10ca4081aed",
+    "sections": 29,
+    "claim_occurrences": 20
+  },
+  {
+    "id": "SRC-4DDB4D752D",
+    "path": "_pages/advanced-features.md",
+    "url": "https://rainmana.github.io/tinybrain/advanced-features/",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "69a95f6ad7de5c7ab9a114c0daf3389d551c554e8d437f56dd77075211494019",
+    "sections": 20,
+    "claim_occurrences": 70
+  },
+  {
+    "id": "SRC-98C849C8AA",
+    "path": "_pages/ai-integration.md",
+    "url": "https://rainmana.github.io/tinybrain/ai-integration/",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "effe25e09e4fb270a5506111390f93899595bd4bb481947839226a9570a6c191",
+    "sections": 39,
+    "claim_occurrences": 85
+  },
+  {
+    "id": "SRC-3B182DF873",
+    "path": "_pages/api-reference.md",
+    "url": "https://rainmana.github.io/tinybrain/api-reference/",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "963f0389954bed85fef2766d7f587d6666da58f37df1e3c7f966ce37c02932b4",
+    "sections": 49,
+    "claim_occurrences": 91
+  },
+  {
+    "id": "SRC-512D66C321",
+    "path": "_pages/authorization.md",
+    "url": "https://rainmana.github.io/tinybrain/authorization/",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "7d0b498e6b8e681dbcc3df4c5a52357d2c69454a61b418a2ec0cc65cefcabad4",
+    "sections": 33,
+    "claim_occurrences": 109
+  },
+  {
+    "id": "SRC-FA822EE376",
+    "path": "_pages/claude-plugin.md",
+    "url": "https://rainmana.github.io/tinybrain/claude-plugin/",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "57d23237c63f818e206e3621ac7111c90168e4a71498cb4c6bf35ad5bf506ec7",
+    "sections": 5,
+    "claim_occurrences": 9
+  },
+  {
+    "id": "SRC-D526E42491",
+    "path": "_pages/contributing.md",
+    "url": "https://rainmana.github.io/tinybrain/contributing/",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "cf7d35f1a9bd008b802756eb6145b86950af77c6807d789d813d5d4d631001ae",
+    "sections": 46,
+    "claim_occurrences": 133
+  },
+  {
+    "id": "SRC-0A53304B4C",
+    "path": "_pages/core-features.md",
+    "url": "https://rainmana.github.io/tinybrain/core-features/",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "635993f9454acff560beb0b5ebcbe7bb75e9ba4d99a51b46d0517fc35d63dd98",
+    "sections": 20,
+    "claim_occurrences": 70
+  },
+  {
+    "id": "SRC-DD35499330",
+    "path": "_pages/documentation.md",
+    "url": "https://rainmana.github.io/tinybrain/documentation/",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "6b3dfe38f5ee6c3600c2901e5e216ee86214b64f34ebb49f9f61c1cf1b5e1309",
+    "sections": 20,
+    "claim_occurrences": 18
+  },
+  {
+    "id": "SRC-3AB853662D",
+    "path": "_pages/getting-started.md",
+    "url": "https://rainmana.github.io/tinybrain/getting-started/",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "cb603fd105c8e0d31d334d9b91edcd782a19a176e836d31f8f6f0f54984ad349",
+    "sections": 19,
+    "claim_occurrences": 25
+  },
+  {
+    "id": "SRC-DACAFDDFCE",
+    "path": "_pages/integration.md",
+    "url": "https://rainmana.github.io/tinybrain/integration/",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "fe4768228e1555a95c159f07b5ab5f517b979e44f41db94beb018a3a5e58876c",
+    "sections": 39,
+    "claim_occurrences": 85
+  },
+  {
+    "id": "SRC-800D72BB80",
+    "path": "_pages/intelligence.md",
+    "url": "https://rainmana.github.io/tinybrain/intelligence/",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "29007561b97ba5ca27bf20241ff9332e38c9ec5113b5e669f12bf4505f7aedbc",
+    "sections": 28,
+    "claim_occurrences": 113
+  },
+  {
+    "id": "SRC-19FF72AEC2",
+    "path": "_pages/release-log.md",
+    "url": "https://rainmana.github.io/tinybrain/_pages/release-log.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "35bde6b39169fa2f80923a283cafb86be2f6434976a807029d20849ccfb56df3",
+    "sections": 38,
+    "claim_occurrences": 142
+  },
+  {
+    "id": "SRC-134B95FC84",
+    "path": "_pages/reverse-engineering.md",
+    "url": "https://rainmana.github.io/tinybrain/reverse-engineering/",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "2c93862800f489ce8b20a8ce920b27b23e63dfb83050a01cd8dad5d09e119194",
+    "sections": 34,
+    "claim_occurrences": 125
+  },
+  {
+    "id": "SRC-3B7E34222E",
+    "path": "_pages/security-patterns.md",
+    "url": "https://rainmana.github.io/tinybrain/security-patterns/",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "aa53c88eebb22d68c7f143790a2b0dbe9593d046f95875b792c5fa79edb57c02",
+    "sections": 36,
+    "claim_occurrences": 136
+  },
+  {
+    "id": "SRC-5718CAB6B9",
+    "path": "index.md",
+    "url": "https://rainmana.github.io/tinybrain/",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "79ffee9a5db64b25563ff7f26a3c7d80d26a68d0da4d1efd84dbd57b9823e2d3",
+    "sections": 20,
+    "claim_occurrences": 44
+  },
+  {
+    "id": "SRC-0E0E2F3E43",
+    "path": "test-layout.md",
+    "url": "https://rainmana.github.io/tinybrain/test-layout.html",
+    "revision": "3c697329479f22e6700ceab8f75c0ffe20f3595f",
+    "kind": "published",
+    "sha256": "f52fb6e0ef9452871a5678ce5a0f6ceeaf6c10bf3fa2414830d16b727c9358b2",
+    "sections": 3,
+    "claim_occurrences": 9
+  },
+  {
+    "id": "SRC-E4D946A330",
+    "path": "OFFICIAL_DATA_SOURCES.md",
+    "url": "https://github.com/rainmana/tinybrain/blob/baf594fc245f28ed1890d4bc105adfef007d5965/OFFICIAL_DATA_SOURCES.md",
+    "revision": "baf594fc245f28ed1890d4bc105adfef007d5965",
+    "kind": "repository",
+    "sha256": "53559c2e8877092aef6143b5941fb4191e8d822f115ada99447ecca7123b300b",
+    "sections": 23,
+    "claim_occurrences": 68
+  },
+  {
+    "id": "SRC-61ACAD07FC",
+    "path": "README.md",
+    "url": "https://github.com/rainmana/tinybrain/blob/baf594fc245f28ed1890d4bc105adfef007d5965/README.md",
+    "revision": "baf594fc245f28ed1890d4bc105adfef007d5965",
+    "kind": "repository",
+    "sha256": "38130884d5ae3b1f0cd11e0d25af6881cea5d9997f8681d699c0fc776e4671aa",
+    "sections": 74,
+    "claim_occurrences": 212
+  },
+  {
+    "id": "SRC-3298944AE0",
+    "path": "docs/IMPLEMENTATION_PARITY.md",
+    "url": "https://github.com/rainmana/tinybrain/blob/baf594fc245f28ed1890d4bc105adfef007d5965/docs/IMPLEMENTATION_PARITY.md",
+    "revision": "baf594fc245f28ed1890d4bc105adfef007d5965",
+    "kind": "repository",
+    "sha256": "ebe59b2f613c1afd5144b61fd9e495fa24d71080a3b89f28c484a9a4517cd70e",
+    "sections": 6,
+    "claim_occurrences": 27
+  },
+  {
+    "id": "SRC-CD06D1B9F7",
+    "path": "docs/TESTING.md",
+    "url": "https://github.com/rainmana/tinybrain/blob/baf594fc245f28ed1890d4bc105adfef007d5965/docs/TESTING.md",
+    "revision": "baf594fc245f28ed1890d4bc105adfef007d5965",
+    "kind": "repository",
+    "sha256": "917512ca8a75858b9b8ae93e2634e192dd05ccba0689ef8f34747f375e1e262d",
+    "sections": 4,
+    "claim_occurrences": 17
+  },
+  {
+    "id": "SRC-F058D816FB",
+    "path": "examples/basic_usage.md",
+    "url": "https://github.com/rainmana/tinybrain/blob/baf594fc245f28ed1890d4bc105adfef007d5965/examples/basic_usage.md",
+    "revision": "baf594fc245f28ed1890d4bc105adfef007d5965",
+    "kind": "repository",
+    "sha256": "ca092b05c1bdfccc3973157874db79c8d8b86e1ddaca4d577cb2ab290f706e2b",
+    "sections": 31,
+    "claim_occurrences": 41
+  },
+  {
+    "id": "SRC-BB4CD582F9",
+    "path": "skills/tinybrain-code-review/SKILL.md",
+    "url": "https://github.com/rainmana/tinybrain/blob/baf594fc245f28ed1890d4bc105adfef007d5965/skills/tinybrain-code-review/SKILL.md",
+    "revision": "baf594fc245f28ed1890d4bc105adfef007d5965",
+    "kind": "repository",
+    "sha256": "6d2da0ed4ed783c81cc5fe9c36d7bcd655becd92239ab3bce25647e5eed7cb0e",
+    "sections": 5,
+    "claim_occurrences": 17
+  },
+  {
+    "id": "SRC-9CBC5F1EB3",
+    "path": "skills/tinybrain-ctf/SKILL.md",
+    "url": "https://github.com/rainmana/tinybrain/blob/baf594fc245f28ed1890d4bc105adfef007d5965/skills/tinybrain-ctf/SKILL.md",
+    "revision": "baf594fc245f28ed1890d4bc105adfef007d5965",
+    "kind": "repository",
+    "sha256": "eda536c2b9d975e710d4f5f905b4578e2349fc8fb3e3db7f2f0d7a0a9028c8f6",
+    "sections": 6,
+    "claim_occurrences": 11
+  },
+  {
+    "id": "SRC-A534CC3969",
+    "path": "skills/tinybrain-threat-intel/SKILL.md",
+    "url": "https://github.com/rainmana/tinybrain/blob/baf594fc245f28ed1890d4bc105adfef007d5965/skills/tinybrain-threat-intel/SKILL.md",
+    "revision": "baf594fc245f28ed1890d4bc105adfef007d5965",
+    "kind": "repository",
+    "sha256": "6df0a627f3ec078b07bbb2c9afb09e2e43445a7d3041925c9c6f4226b11449e2",
+    "sections": 4,
+    "claim_occurrences": 18
+  },
+  {
+    "id": "SRC-BAC401F2F7",
+    "path": "skills/using-tinybrain/SKILL.md",
+    "url": "https://github.com/rainmana/tinybrain/blob/baf594fc245f28ed1890d4bc105adfef007d5965/skills/using-tinybrain/SKILL.md",
+    "revision": "baf594fc245f28ed1890d4bc105adfef007d5965",
+    "kind": "repository",
+    "sha256": "da0c6c345fe0b30ba473143adb40e366f844addfd1cefe1e8dc40c263e1064f2",
+    "sections": 8,
+    "claim_occurrences": 27
+  },
+  {
+    "id": "SRC-43276B9FE3",
+    "path": "skills/using-tinybrain/references/memory-hygiene.md",
+    "url": "https://github.com/rainmana/tinybrain/blob/baf594fc245f28ed1890d4bc105adfef007d5965/skills/using-tinybrain/references/memory-hygiene.md",
+    "revision": "baf594fc245f28ed1890d4bc105adfef007d5965",
+    "kind": "repository",
+    "sha256": "63aa990adceda3314776c333503a13f214f2effe896305c5eaa0154770ddd449",
+    "sections": 7,
+    "claim_occurrences": 42
+  },
+  {
+    "id": "SRC-CBF9FE3380",
+    "path": "skills/using-tinybrain/references/tool-reference.md",
+    "url": "https://github.com/rainmana/tinybrain/blob/baf594fc245f28ed1890d4bc105adfef007d5965/skills/using-tinybrain/references/tool-reference.md",
+    "revision": "baf594fc245f28ed1890d4bc105adfef007d5965",
+    "kind": "repository",
+    "sha256": "50ee38fdfbe456c9944c5647d6840182f42b1ad0ad69170dc71ebb11f4d9ffd2",
+    "sections": 12,
+    "claim_occurrences": 48
+  },
+  {
+    "id": "SRC-46B24F06B4",
+    "path": "test_scenarios/code_review_test.md",
+    "url": "https://github.com/rainmana/tinybrain/blob/baf594fc245f28ed1890d4bc105adfef007d5965/test_scenarios/code_review_test.md",
+    "revision": "baf594fc245f28ed1890d4bc105adfef007d5965",
+    "kind": "repository",
+    "sha256": "89ff46e27b5390437e679f06f7158d66d1642e2c8a606654ebdcd4eb634342d8",
+    "sections": 18,
+    "claim_occurrences": 31
+  },
+  {
+    "id": "SRC-D036308417",
+    "path": "test_scenarios/prompt_templates.md",
+    "url": "https://github.com/rainmana/tinybrain/blob/baf594fc245f28ed1890d4bc105adfef007d5965/test_scenarios/prompt_templates.md",
+    "revision": "baf594fc245f28ed1890d4bc105adfef007d5965",
+    "kind": "repository",
+    "sha256": "4ef552b497ff377e67e99b3e4aae207513faaed55a7a0496dec5f9827c60625a",
+    "sections": 19,
+    "claim_occurrences": 19
+  },
+  {
+    "id": "SRC-D0F74A4401",
+    "path": "test_scenarios/quick_test_guide.md",
+    "url": "https://github.com/rainmana/tinybrain/blob/baf594fc245f28ed1890d4bc105adfef007d5965/test_scenarios/quick_test_guide.md",
+    "revision": "baf594fc245f28ed1890d4bc105adfef007d5965",
+    "kind": "repository",
+    "sha256": "ca27bebd36a99c9f63592046d715399afbccfddc8100b489ece92fdb0fe541d0",
+    "sections": 15,
+    "claim_occurrences": 40
+  },
+  {
+    "id": "SRC-ACABE796F2",
+    "path": "docs/v4/SPECIFICATION.md",
+    "url": "SPECIFICATION.md",
+    "revision": "user-supplied",
+    "kind": "specification",
+    "sha256": "4ae8111530708adf4243b31b622bf0be2d359f52ed6ffe59589a8675caa0085d",
+    "sections": 38,
+    "claim_occurrences": 395
+  }
+]

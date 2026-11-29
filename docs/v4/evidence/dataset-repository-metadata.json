@@ -1,0 +1,74 @@
+[
+  {
+    "repo": "OWASP/ASVS",
+    "full_name": "OWASP/ASVS",
+    "default_branch": "master",
+    "license": "CC-BY-SA-4.0",
+    "pushed_at": "2026-11-27T08:48:55Z"
+  },
+  {
+    "repo": "OWASP/wstg",
+    "full_name": "OWASP/wstg",
+    "default_branch": "master",
+    "license": "CC-BY-SA-4.0",
+    "pushed_at": "2026-11-27T20:50:35Z"
+  },
+  {
+    "repo": "OWASP/owasp-masvs"
+  },
+  {
+    "repo": "OWASP/CheatSheetSeries",
+    "full_name": "OWASP/CheatSheetSeries",
+    "default_branch": "master",
+    "license": "CC-BY-SA-4.0",
+    "pushed_at": "2026-11-29T00:03:42Z"
+  },
+  {
+    "repo": "ossf/osv-schema",
+    "full_name": "ossf/osv-schema",
+    "default_branch": "main",
+    "license": "Apache-2.0",
+    "pushed_at": "2026-11-26T04:47:56Z"
+  },
+  {
+    "repo": "github/advisory-database",
+    "full_name": "github/advisory-database",
+    "default_branch": "main",
+    "license": "CC-BY-4.0",
+    "pushed_at": "2026-11-29T05:51:52Z"
+  },
+  {
+    "repo": "SigmaHQ/sigma",
+    "full_name": "SigmaHQ/sigma",
+    "default_branch": "master",
+    "license": "NOASSERTION",
+    "pushed_at": "2026-11-28T02:07:21Z"
+  },
+  {
+    "repo": "Yara-Rules/rules",
+    "full_name": "Yara-Rules/rules",
+    "default_branch": "master",
+    "license": "GPL-2.0",
+    "pushed_at": "2024-04-17T00:12:25Z"
+  },
+  {
+    "repo": "CVEProject/cvelistV5",
+    "full_name": "CVEProject/cvelistV5",
+    "default_branch": "main",
+    "pushed_at": "2026-11-29T06:00:46Z"
+  },
+  {
+    "repo": "cisagov/kev-data",
+    "full_name": "cisagov/kev-data",
+    "default_branch": "develop",
+    "license": "NOASSERTION",
+    "pushed_at": "2026-11-28T01:12:31Z"
+  },
+  {
+    "repo": "OWASP/Top10",
+    "full_name": "OWASP/Top10",
+    "default_branch": "master",
+    "license": "NOASSERTION",
+    "pushed_at": "2026-09-24T14:12:11Z"
+  }
+]

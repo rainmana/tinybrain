@@ -1,0 +1,62 @@
+{
+  "target": "Linux x86_64 execution workspace",
+  "kernel": "6.18.57",
+  "machine": "x86_64",
+  "cpu_count": 5,
+  "go": "go1.25.14",
+  "rust": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+  "tinybrain_commit": "baf594fc245f28ed1890d4bc105adfef007d5965",
+  "tests_command": "go test -json ./...",
+  "vet_command": "go vet ./...",
+  "test_scope": "existing v3 tests including real stdio executable and SQLite persistence; not Helix/v4 tests",
+  "helix_tag": "v3.7.0",
+  "helix_sha": "5be60bdaa13ea8890ae35b65a0780ec8cce80dc8",
+  "package_results": [
+    {
+      "Package": "github.com/rainmana/tinybrain/v3/cmd/server",
+      "Action": "pass",
+      "Elapsed": 0.97
+    },
+    {
+      "Package": "github.com/rainmana/tinybrain/v3/cmd/tinybrain",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "github.com/rainmana/tinybrain/v3/internal/mcp",
+      "Action": "skip",
+      "Elapsed": 0
+    },
+    {
+      "Package": "github.com/rainmana/tinybrain/v3/internal/models",
+      "Action": "pass",
+      "Elapsed": 0.013
+    },
+    {
+      "Package": "github.com/rainmana/tinybrain/v3/internal/app",
+      "Action": "pass",
+      "Elapsed": 0.105
+    },
+    {
+      "Package": "github.com/rainmana/tinybrain/v3/internal/services",
+      "Action": "pass",
+      "Elapsed": 0.014
+    },
+    {
+      "Package": "github.com/rainmana/tinybrain/v3/internal/database",
+      "Action": "pass",
+      "Elapsed": 0.195
+    },
+    {
+      "Package": "github.com/rainmana/tinybrain/v3/internal/repository",
+      "Action": "pass",
+      "Elapsed": 0.659
+    }
+  ],
+  "test_and_subtest_pass_events": 113,
+  "artifact_hashes": {
+    "legacy-tests.jsonl": "64686599f4676bbe94a5bed6fff223e5b2f13846548e5075080bbe6520fe01c1",
+    "legacy-probe.json": "c4565f7e5149ac1379edd48139747cbf977538a0f2fae645c8902e8a3fa11815",
+    "legacy-tools.json": "9d0e516df4cf64d37328245438ede845633606705f2f2053bb84e6259f386e57"
+  }
+}

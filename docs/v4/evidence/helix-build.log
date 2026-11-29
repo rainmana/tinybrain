@@ -1,0 +1,26 @@
+   Compiling helix-planner v0.1.0 (/workspace/references/helix-db/crates/planner)
+   Compiling sqlparser v0.63.0
+   Compiling insta v1.48.0
+   Compiling tantivy v0.26.1
+   Compiling dashmap v6.2.1
+   Compiling slatedb v0.17.0 (https://github.com/HelixDB/slatedb.git?rev=747f75d851c0105a204ef1b113597e62b752f82b#747f75d8)
+   Compiling divan v0.1.21
+   Compiling rkyv v0.8.17
+   Compiling object_store v0.12.5
+   Compiling helix-cypher v0.1.0 (/workspace/references/helix-db/crates/cypher)
+   Compiling helix-metrics v0.1.1 (/workspace/references/helix-db/crates/metrics)
+   Compiling roaring v0.11.3
+   Compiling range-cache v0.1.1
+   Compiling xxhash-rust v0.8.17
+   Compiling helix-graph-algorithms v0.1.0 (/workspace/references/helix-db/crates/graph-algorithms)
+   Compiling db v0.1.0 (/workspace/references/helix-db/crates/db)
+   Compiling helix-dsl-macros v0.3.0 (/workspace/references/helix-db/sdks/rust/helix-dsl-macros)
+   Compiling helix-db v3.0.0 (/workspace/references/helix-db/sdks/rust)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4m 26s
+     Running unittests src/lib.rs (target/debug/deps/helix_db-61bc649461cb3df4)
+
+running 1 test
+test client_tests::embedded_client_query_executes_against_in_memory_db ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 59 filtered out; finished in 0.07s
+
