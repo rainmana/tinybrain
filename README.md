@@ -1,6 +1,6 @@
 # TinyBrain 🧠
 
-**v4 development branch.** Build and run the Rust implementation with embedded HelixDB using the [v4 guide](v4/README.md). The [implementation ledger](docs/v4/IMPLEMENTATION_LEDGER.md) links verified behavior to the original requirements. The feature descriptions and Go instructions below describe v3.
+**Tinybrain v4 is an opt-in development preview.** The Go installation instructions below install v3. To try the Rust implementation with embedded HelixDB, create a new v4 engagement using the [preview guide](v4/README.md). Existing v3 databases still need the [planned migration tool](https://github.com/rainmana/tinybrain/issues/3).
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Go Version](https://img.shields.io/badge/Go-1.24+-blue.svg)](https://golang.org/)

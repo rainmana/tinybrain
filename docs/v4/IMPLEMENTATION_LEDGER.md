@@ -1,5 +1,7 @@
 # Persistent implementation ledger
 
+The [v4 release milestone](https://github.com/rainmana/tinybrain/milestone/1) tracks the remaining work against the original scope. The next priorities are [read-only legacy migration](https://github.com/rainmana/tinybrain/issues/3) and [schema upgrades and recovery](https://github.com/rainmana/tinybrain/issues/4). Record each implementation result here and link its build and acceptance evidence from the corresponding issue.
+
 ## Development on `v4/development`
 
 The owner authorized continued local implementation and a new remote v4 branch. The Rust implementation lives in [the v4 directory](../../v4/README.md). It uses embedded Rust Helix v3.7.0 with a compile-time exclusion for its query telemetry. The source preparation script checks upstream commit `5be60bdaa13ea8890ae35b65a0780ec8cce80dc8` and patched Git tree `a7c7e3b97d5797686fcddb48d52bf6cb03533839`. A clean second preparation produced the same tree. The application version is `4.0.0-dev.1`.
