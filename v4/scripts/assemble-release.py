@@ -1,0 +1,100 @@
+"""Verify and collect the six native ZIPs from a single workflow run."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import tomllib
+import zipfile
+
+TARGETS = {f'{arch}-{system}' for arch in ('x86_64', 'aarch64') for system in
+           ('unknown-linux-gnu', 'apple-darwin', 'pc-windows-msvc')}
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def require(value, message):
+    if not value:
+        raise ValueError(message)
+
+
+def verify(directory, target, commit, version):
+    archive = directory / f'tinybrain-{target}.zip'
+    with archive.open('rb') as stream:
+        checksum = hashlib.file_digest(stream, 'sha256').hexdigest()
+    line = f'{checksum}  {archive.name}'
+    require((directory / 'SHA256SUMS').read_text().splitlines() == [line], 'ZIP checksum mismatch')
+    with zipfile.ZipFile(archive) as bundle:
+        names = bundle.namelist()
+        require(len(set(names)) == len(names), 'Duplicate archive members')
+        require(bundle.testzip() is None, 'Damaged archive member')
+        report = json.loads(bundle.read('build.json'))
+        bom = json.loads(bundle.read('sbom.cdx.json'))
+        index = json.loads(bundle.read('notices/index.json'))
+        audit = json.loads(bundle.read('rustsec.json'))
+        with (ROOT / 'Cargo.lock').open('rb') as stream:
+            lock_digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+        require(audit['cargo_lock_sha256'] == lock_digest and audit == json.loads(
+            (ROOT / 'evidence/rustsec.json').read_bytes()), 'Advisory receipt mismatch')
+        require(report['target'] == target and report['commit'] == commit and report['version'] == version,
+                'Build identity mismatch')
+        check = report['acceptance']
+        require(check['cli_version'] == check['mcp_version'] == version and check['mcp_stdio'] == 'passed',
+                'CLI or MCP version mismatch')
+        require(report['helix_metrics_in_build_graph'] is False, 'Helix metrics present')
+        if 'linux' in target:
+            require(report['linux_network_check'] == {'socket_denial_control': 'EPERM',
+                    'internet_socket_or_connect_attempts': 0}, 'Missing Linux offline evidence')
+        exe = 'tinybrain.exe' if 'windows' in target else 'tinybrain'
+        with bundle.open(exe) as stream:
+            binary_hash = hashlib.file_digest(stream, 'sha256').hexdigest()
+        require(report['binary_sha256'] == binary_hash, 'Executable digest mismatch')
+        props = {p['name']: p['value'] for p in bom['metadata']['properties']}
+        root = bom['metadata']['component']
+        require(bom['bomFormat'] == 'CycloneDX' and props['tinybrain:target'] == target
+                and props['tinybrain:commit'] == commit and root['name'] == 'tinybrain'
+                and root['version'] == version and root['hashes'] == [{'alg': 'SHA-256', 'content': binary_hash}],
+                'SBOM identity mismatch')
+        components = [root, *bom['components']]
+        require(set(index) == {c['bom-ref'] for c in components}, 'Notice index differs from SBOM')
+        referenced = set()
+        for entry in index.values():
+            require(entry['files'], 'Missing notice')
+            referenced.update(entry['files'].values())
+        for path in referenced:
+            if path == 'notices/RUST-COPYRIGHT.html':
+                require(len(bundle.read(path)) > 0, 'Missing Rust library notices')
+            else:
+                digest = hashlib.sha256(bundle.read(path)).hexdigest()
+                require(path == f'notices/{digest}.txt', 'Notice digest mismatch')
+        require({'ALPHA.md', 'README.md', 'LICENSE', 'HELIX-LICENSE'} <= set(names), 'Missing guide or license')
+    return archive, line
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('artifacts', type=Path)
+    parser.add_argument('output', type=Path, help='new directory for the uploadable release assets')
+    parser.add_argument('--commit', required=True)
+    parser.add_argument('--tag', help='when building a Git tag, require it to match the package version')
+    args = parser.parse_args()
+    version = tomllib.loads((ROOT / 'Cargo.toml').read_text())['package']['version']
+    require(args.tag is None or args.tag == f'v{version}', 'Tag must match the version in Cargo.toml')
+    require({p.name for p in args.artifacts.iterdir()} == {'tinybrain-' + t for t in TARGETS},
+            'Expected the six native artifacts')
+    require(not args.output.exists(), 'Output directory already exists')
+    with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
+        staged = Path(temp) / 'release'
+        staged.mkdir()
+        lines = []
+        for target in sorted(TARGETS):
+            archive, line = verify(args.artifacts / ('tinybrain-' + target), target, args.commit, version)
+            shutil.copyfile(archive, staged / archive.name)
+            lines.append(line)
+            print(line)
+        (staged / 'SHA256SUMS').write_bytes(('\n'.join(lines) + '\n').encode())
+        staged.rename(args.output)
+
+
+if __name__ == '__main__':
+    main()
