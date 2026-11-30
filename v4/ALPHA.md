@@ -2,6 +2,14 @@
 
 This opt-in preview stores evidence in embedded HelixDB. Use a new engagement directory and keep your v3 installation and original databases. A ZIP contains one native executable. Extract the archive, run `./tinybrain --version` (PowerShell: `.\tinybrain.exe --version`) and follow the examples in the enclosed README.
 
+## Installation requirements
+
+| Platform | Alpha build and runtime |
+|---|---|
+| Linux x64 and ARM64 | Built and tested on Ubuntu 24.04. The executables import glibc symbols through 2.38 and use the system `libgcc_s.so.1`. |
+| macOS Intel and Apple silicon | Tested on macOS 15. The binaries use system frameworks including Security, CoreFoundation and IOKit. |
+| Windows x64 and ARM64 | Tested on Windows Server 2025 x64 and Windows 11 Arm. The executable uses `VCRUNTIME140.dll`. If Windows reports it missing, install the current Visual C++ v14 Redistributable for the executable's architecture. [Microsoft downloads](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) |
+
 ## What you can try
 
 - Capture, list, retrieve and search observations. The CLI and MCP stdio server can return the original bytes and verify their digest. Each inline artifact supports up to 1 MiB.
