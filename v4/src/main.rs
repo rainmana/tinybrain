@@ -73,7 +73,7 @@ enum Command {
 
 #[derive(Subcommand)]
 enum Migration {
-    /// Read a closed v3 SQLite database and print its inventory as JSON.
+    /// Read a closed legacy Tinybrain database and print its inventory as JSON.
     Inspect { source: PathBuf },
 }
 

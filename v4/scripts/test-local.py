@@ -218,6 +218,67 @@ def verify_migration_inventory(root, call, parsed):
     call(None, 'migration', 'inspect', source, failure='unrecognized v3 column')
 
 
+def verify_pocketbase_inventory(root, call, parsed):
+    folder = root / 'pb_data'
+    folder.mkdir()
+    source = folder / 'data.db'
+    fixture = Path(__file__).resolve().parents[1] / 'tests/fixtures/ff724f1-pb022.sqlite.gz'
+    original = gzip.decompress(fixture.read_bytes())
+    source.write_bytes(original)
+    report = parsed(None, 'migration', 'inspect', source)
+    assert report == parsed(None, 'migration', 'inspect', source)
+    assert report['source_sha256'] == hashlib.sha256(original).hexdigest() == '047c662635dfa719e609c9a438953168317199b8fffdfd6e718d614fb8544467'
+    assert report['source_bytes'] == len(original) and source.read_bytes() == original
+    assert list(folder.iterdir()) == [source]
+    assert report['report_format'] == 'tinybrain.v2-pocketbase-inventory.v1'
+    expected = {'sessions': ('f71sqb46zaec7iq', 2), 'memory_entries': ('zax22jw1k3yc6uq', 3),
+                'relationships': ('3igho1jletwtwzo', 2), 'context_snapshots': ('737tptrabao5nu8', 1),
+                'task_progress': ('ftio3w9hbo7pufo', 1)}
+    assert report['collections'] == {
+        name: dict(id=id_, rows=rows, extra_fields={}, unregistered_columns=[])
+        for name, (id_, rows) in expected.items()}
+    assert report['other_collections'] == {'users': 'auth'} and report['cross_session_relationships'] == 1
+    assert {(m['table'], m['column'], m['parent_table'], m['rows']) for m in report['missing_parents']} == {
+        ('memory_entries', 'session_id', 'sessions', 1), ('relationships', 'target_id', 'memory_entries', 1)}
+    assert 'Local notebook fixture' not in json.dumps(report)
+
+    with closing(sqlite3.connect(source)) as db:
+        fields = json.loads(db.execute("SELECT schema FROM _collections WHERE name='sessions'").fetchone()[0])
+        fields.append({'name': 'attachment', 'type': 'file', 'id': 'attachment', 'options': {'maxSelect': 1}})
+        db.execute("UPDATE _collections SET schema=? WHERE name='sessions'", (json.dumps(fields),))
+        db.execute("ALTER TABLE sessions ADD COLUMN attachment TEXT DEFAULT '' NOT NULL")
+        db.execute("ALTER TABLE sessions ADD COLUMN local_code TEXT")
+        db.execute("UPDATE context_snapshots SET session_id='missing'")
+        db.execute("UPDATE task_progress SET session_id='missing'")
+        db.execute("UPDATE relationships SET source_id='missing'")
+        db.commit()
+    changed = source.read_bytes()
+    extra = parsed(None, 'migration', 'inspect', source)
+    assert extra['collections']['sessions']['extra_fields'] == {'attachment': 'file'}
+    assert extra['collections']['sessions']['unregistered_columns'] == ['local_code']
+    assert extra['cross_session_relationships'] == 0
+    assert {(m['table'], m['column'], m['rows']) for m in extra['missing_parents']} == {
+        ('memory_entries', 'session_id', 1), ('relationships', 'target_id', 1), ('relationships', 'source_id', 2),
+        ('context_snapshots', 'session_id', 1), ('task_progress', 'session_id', 1)}
+    assert source.read_bytes() == changed and list(folder.iterdir()) == [source]
+
+    # Each case keeps the other half of the catalog/table pair intact.
+    for statement, error in [
+        ("UPDATE _collections SET type='view' WHERE name='sessions'", 'base collection sessions'),
+        ("UPDATE _collections SET schema='[]' WHERE name='sessions'", 'PocketBase field sessions.'),
+        ("ALTER TABLE sessions RENAME COLUMN name TO former_name", 'PocketBase column sessions.name'),
+        ("ALTER TABLE _collections RENAME COLUMN schema TO fields", 'PocketBase column _collections.schema'),
+        ("DELETE FROM _collections WHERE name='context_snapshots'", 'missing collection context_snapshots'),
+    ]:
+        source.write_bytes(original)
+        with closing(sqlite3.connect(source)) as db:
+            db.execute(statement)
+            db.commit()
+        before = source.read_bytes()
+        call(None, 'migration', 'inspect', source, failure=error)
+        assert source.read_bytes() == before and list(folder.iterdir()) == [source]
+
+
 def run_checks(binary, root):
     home = root / 'home'
     home.mkdir()
@@ -240,6 +301,7 @@ def run_checks(binary, root):
         return json.loads(call(path, *command, **options))
 
     verify_migration_inventory(root, call, parsed)
+    verify_pocketbase_inventory(root, call, parsed)
     a, b = root / 'a', root / 'b'
     aid = parsed(a, 'init')['engagement_id']
     bid = parsed(b, 'init')['engagement_id']
@@ -471,6 +533,7 @@ def run_checks(binary, root):
     assert call(b,'observation','get','mcp-write') == b'feldspar'
     call(a,'observation','get','mcp-write',failure='not found')
     return {'schema': 1, 'v3_sqlite_inventory_and_orphans': True, 'v3_sqlite_source_preserved': True,
+            'v2_pocketbase_inventory_and_orphans': True, 'v2_pocketbase_metadata_and_source_verified': True,
             f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
             'retrieved_binary_bytes': len(evidence), 'counts': {'observations': 3, 'artifacts': 3},
             'distinct_engagements': 2, 'full_text_hit': 'report-a', 'idempotent_retry': True,

@@ -53,6 +53,8 @@ The historical `v2.0-pocketbase-clean` branch at `ff724f1999a97d86f0f2c0ea336752
 
 Migration must inspect actual SQLite schema/columns and PocketBase `_collections` metadata, original record IDs and associated storage files. A PocketBase version label alone cannot determine the record layout. The implementation plan requires fixtures for both actual schema families, including a PocketBase export/database from a known supported version. No user's database was opened or altered in this audit.
 
+Subsequent fixture work identified a separate [`v2.0/go.mod`](https://github.com/rainmana/tinybrain/blob/ff724f1999a97d86f0f2c0ea336752cdf1e26297/v2.0/go.mod) in that branch. It pins PocketBase 0.22.0. Its database client bootstraps five actual base collections, including `relationships.source_id` and `relationships.target_id`. The [implementation ledger](IMPLEMENTATION_LEDGER.md#legacy-migration-inventory) records the dry-run coverage for this layout.
+
 ## Coverage and remaining limits
 
 All 35 reachable published pages and the supplemental sources in the inventory are indexed. The large claim ledger groups individual bullets and prose/code-only sections into reviewed implementation families; it is intentionally conservative and requires architectural review before becoming a release contract. Detailed third-party integration behavior remains unverified until each actual target can be exercised. No live NVD/TAXII/SIEM/cloud synchronization, actual IDE install, proprietary reverse-engineering tool, PocketBase migration or v4 product operation is certified here.
