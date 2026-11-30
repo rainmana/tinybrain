@@ -49,6 +49,7 @@ for profile in ('debug', 'release'):
         'observation_list_mcp_isolation_and_restore': True,
         'v3_sqlite_inventory_and_orphans': True, 'v3_sqlite_source_preserved': True,
         'v2_pocketbase_inventory_and_orphans': True, 'v2_pocketbase_metadata_and_source_verified': True,
+        'legacy_session_import': True, 'session_crash_resume_verified': 1002,
         'legacy_schema_sha256': digest(ROOT.parent / 'internal/database/schema.sql'),
         'app_source_sha256': {str(p.relative_to(ROOT)): digest(p) for p in
                               [ROOT / 'Cargo.toml', *sorted((ROOT / 'src').rglob('*.rs'))]},

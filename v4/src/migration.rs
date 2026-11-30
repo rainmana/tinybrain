@@ -1,5 +1,6 @@
-//! Read-only inventory of legacy Tinybrain databases.
+//! Read-only access to source databases for legacy inspection and migration.
 mod pocketbase;
+pub(crate) mod sessions;
 use crate::platform;
 use anyhow::{Context, Result, ensure};
 use rusqlite::{Connection, OpenFlags, config::DbConfig};
@@ -129,32 +130,69 @@ fn columns(db: &Connection, table: &str) -> Result<BTreeMap<String, Column>> {
         .collect::<rusqlite::Result<_>>()?)
 }
 
-pub(crate) fn inspect(source: &Path) -> Result<Inventory> {
-    check_sidecars(source)?;
-    let mut input = platform::regular(source).context("opening legacy database")?;
-    let mut header = [0; 16];
-    input
-        .read_exact(&mut header)
-        .context("missing SQLite header")?;
-    ensure!(&header == b"SQLite format 3\0", "unrecognized SQLite file");
-    input.rewind()?;
+struct Snapshot {
+    // Drop SQLite before removing the private directory (including on Windows).
+    db: Connection,
+    _scratch: platform::Stage,
+    source_bytes: u64,
+    source_sha256: String,
+}
 
-    // SQLite only gets the private copy. Even reader-side WAL bookkeeping
-    // cannot create a file beside the user's original.
-    let scratch = platform::stage(&std::env::temp_dir(), ".tinybrain-inspect-")?;
-    let path = scratch.path().join("snapshot.db");
-    let (source_bytes, source_sha256) = copy_and_hash(input, File::create_new(&path)?)?;
-    check_sidecars(source)?;
-    let db = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-    db.set_db_config(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA, false)?;
-    db.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
-    db.execute_batch("PRAGMA query_only=ON; PRAGMA temp_store=MEMORY;")?;
-    let mut other_objects = objects(&db)?;
+impl Snapshot {
+    fn open(source: &Path) -> Result<Self> {
+        check_sidecars(source)?;
+        let mut input = platform::regular(source).context("opening legacy database")?;
+        let mut header = [0; 16];
+        input
+            .read_exact(&mut header)
+            .context("missing SQLite header")?;
+        ensure!(&header == b"SQLite format 3\0", "unrecognized SQLite file");
+        input.rewind()?;
+
+        // SQLite only gets the private copy. Even reader-side WAL bookkeeping
+        // cannot create a file beside the user's original.
+        let scratch = platform::stage(&std::env::temp_dir(), ".tinybrain-inspect-")?;
+        let path = scratch.path().join("snapshot.db");
+        let (source_bytes, source_sha256) = copy_and_hash(input, File::create_new(&path)?)?;
+        check_sidecars(source)?;
+        let db = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        db.set_db_config(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA, false)?;
+        db.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
+        db.execute_batch("PRAGMA query_only=ON; PRAGMA temp_store=MEMORY;")?;
+        Ok(Self {
+            db,
+            _scratch: scratch,
+            source_bytes,
+            source_sha256,
+        })
+    }
+
+    fn verify_source(&self, source: &Path) -> Result<()> {
+        let (bytes, hash) = copy_and_hash(platform::regular(source)?, io::sink())?;
+        check_sidecars(source)?;
+        ensure!(
+            bytes == self.source_bytes && hash == self.source_sha256,
+            "legacy source changed during inspection"
+        );
+        Ok(())
+    }
+}
+
+pub(crate) fn inspect(source: &Path) -> Result<Inventory> {
+    let snapshot = Snapshot::open(source)?;
+    let inventory = inventory(&snapshot)?;
+    snapshot.verify_source(source)?;
+    Ok(inventory)
+}
+
+fn inventory(snapshot: &Snapshot) -> Result<Inventory> {
+    let db = &snapshot.db;
+    let mut other_objects = objects(db)?;
     other_objects.remove("sqlite_schema");
     let (layout, mut missing_parents) = if other_objects.contains_key("_collections") {
-        pocketbase::inventory(&db, other_objects)?
+        pocketbase::inventory(db, other_objects)?
     } else {
-        v3_inventory(&db, other_objects)?
+        v3_inventory(db, other_objects)?
     };
     for key in &mut missing_parents {
         let sql = format!(
@@ -179,15 +217,9 @@ pub(crate) fn inspect(source: &Path) -> Result<Inventory> {
         [],
         |r| r.get(0),
     )?;
-    let final_source = copy_and_hash(platform::regular(source)?, io::sink())?;
-    check_sidecars(source)?;
-    ensure!(
-        final_source.0 == source_bytes && final_source.1 == source_sha256,
-        "legacy source changed during inspection"
-    );
     Ok(Inventory {
-        source_sha256,
-        source_bytes,
+        source_sha256: snapshot.source_sha256.clone(),
+        source_bytes: snapshot.source_bytes,
         layout,
         missing_parents,
         cross_session_relationships,

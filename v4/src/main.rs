@@ -26,7 +26,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Inspect legacy Tinybrain data before migration.
+    /// Inspect or import data from a legacy Tinybrain database.
     Migration {
         #[command(subcommand)]
         command: Migration,
@@ -59,6 +59,11 @@ enum Command {
         #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u32).range(1..=100))]
         limit: u32,
     },
+    /// Read an imported session by its original ID.
+    Session {
+        #[command(subcommand)]
+        command: Session,
+    },
     /// Record attributed interpretations and read their revision history.
     Annotation {
         #[command(subcommand)]
@@ -75,6 +80,23 @@ enum Command {
 enum Migration {
     /// Read a closed legacy Tinybrain database and print its inventory as JSON.
     Inspect { source: PathBuf },
+    /// Import session records into a new engagement or resume the same import.
+    ImportSessions {
+        source: PathBuf,
+        #[arg(long)]
+        into: PathBuf,
+        #[arg(long)]
+        resume: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum Session {
+    /// Print the original fields and source digest. Omit ID to read its exact UTF-8 bytes from stdin.
+    Show {
+        #[arg(allow_hyphen_values = true)]
+        id: Option<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -134,15 +156,30 @@ fn main() -> std::process::ExitCode {
 }
 
 async fn run(cli: Cli) -> Result<()> {
-    if let Command::Migration {
-        command: Migration::Inspect { source },
-    } = &cli.command
-    {
-        ensure!(
-            cli.data_dir.is_none(),
-            "migration inspect uses the source path only"
-        );
-        println!("{}", serde_json::to_string(&migration::inspect(source)?)?);
+    if let Command::Migration { command } = &cli.command {
+        let result = match command {
+            Migration::Inspect { source } => {
+                ensure!(
+                    cli.data_dir.is_none(),
+                    "migration inspect uses the source path only"
+                );
+                serde_json::to_string(&migration::inspect(source)?)?
+            }
+            Migration::ImportSessions {
+                source,
+                into,
+                resume,
+            } => {
+                ensure!(
+                    cli.data_dir.is_none(),
+                    "select the import destination with --into"
+                );
+                migration::sessions::import(source, into, *resume)
+                    .await?
+                    .to_string()
+            }
+        };
+        println!("{result}");
         return Ok(());
     }
     if let Command::VerifyBackup { path } = &cli.command {
@@ -171,6 +208,22 @@ async fn run(cli: Cli) -> Result<()> {
             // should not prevent another client from opening the engagement.
             let action = match command {
                 Command::Doctor => store::Action::Doctor,
+                Command::Session {
+                    command: Session::Show { id },
+                } => {
+                    let id = match id {
+                        Some(id) => id,
+                        None => {
+                            let mut input = String::new();
+                            std::io::stdin()
+                                .take(store::MAX_INLINE as u64 + 1)
+                                .read_to_string(&mut input)
+                                .context("session ID must be UTF-8")?;
+                            input
+                        }
+                    };
+                    store::Action::Session { id }
+                }
                 Command::Annotation { command } => match command {
                     Annotation::History(page) => store::Action::AnnotationHistory(page),
                     Annotation::List(page) => store::Action::ListAnnotations(page),
