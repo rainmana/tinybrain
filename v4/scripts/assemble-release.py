@@ -31,7 +31,7 @@ def verify(directory, target, commit, version):
         report = json.loads(bundle.read('build.json'))
         bom = json.loads(bundle.read('sbom.cdx.json'))
         index = json.loads(bundle.read('notices/index.json'))
-        audit = json.loads(bundle.read('rustsec.json'))
+        audit = json.loads(bundle.read('evidence/rustsec.json'))
         with (ROOT / 'Cargo.lock').open('rb') as stream:
             lock_digest = hashlib.file_digest(stream, 'sha256').hexdigest()
         require(audit['cargo_lock_sha256'] == lock_digest and audit == json.loads(
@@ -45,6 +45,8 @@ def verify(directory, target, commit, version):
         if 'linux' in target:
             require(report['linux_network_check'] == {'socket_denial_control': 'EPERM',
                     'internet_socket_or_connect_attempts': 0}, 'Missing Linux offline evidence')
+        notes = bundle.read('ALPHA.md').decode('utf-8').splitlines()
+        require(notes and notes[0] == f'# Tinybrain {version}', 'Alpha notes version mismatch')
         exe = 'tinybrain.exe' if 'windows' in target else 'tinybrain'
         with bundle.open(exe) as stream:
             binary_hash = hashlib.file_digest(stream, 'sha256').hexdigest()

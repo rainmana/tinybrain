@@ -1,6 +1,6 @@
 # Tinybrain 4.0.0-alpha.1
 
-This opt-in preview stores evidence in embedded HelixDB. Use a new engagement directory and keep your v3 installation and original databases. A ZIP contains one native executable. Extract the archive, run `./tinybrain --version` (PowerShell: `.\tinybrain.exe --version`) and follow the examples in the enclosed README. For those examples, set `TB` to the extracted executable.
+This opt-in preview stores evidence in embedded HelixDB. Use a new engagement directory and keep your v3 installation and original databases. A ZIP contains one native executable. Extract the archive, run `./tinybrain --version` (PowerShell: `.\tinybrain.exe --version`) and follow the examples in the enclosed README.
 
 ## What you can try
 
@@ -15,4 +15,4 @@ Each native runner executes the CLI and MCP acceptance suite on the binary extra
 
 `build.json` identifies the source commit, target and executable digest. `sbom.cdx.json` inventories the packages Cargo compiled, including host build dependencies, the Rust standard library and the identified native libraries. `notices/index.json` maps packages to the enclosed upstream notices. The Rust library copyright document also covers its bundled dependencies. Platform-provided libraries and external build tools are outside this inventory. The macOS bindings retain upstream's Apple SDK licensing note.
 
-`rustsec.json` records the advisory database revision, whole-lockfile results and dependency paths on Linux. It reports five unmaintained dependencies and one unsoundness warning. Tantivy 0.26.1 uses lru 0.16.4 in its document-store reader with integer cache keys and calls get and put. The reported pop issue involves a panicking key destructor. The warning remains open in the lockfile. Upgrading this dependency through Tantivy requires testing existing search indexes. The scan skips registry yank status.
+`evidence/rustsec.json` records the advisory database revision, whole-lockfile results and dependency paths on Linux. It reports five unmaintained dependencies and one unsoundness warning. Tantivy 0.26.1 uses lru 0.16.4 in its document-store reader with integer cache keys and calls get and put. The reported pop issue involves a panicking key destructor. The warning remains open in the lockfile. Upgrading this dependency through Tantivy requires testing existing search indexes. The scan skips registry yank status.
