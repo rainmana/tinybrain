@@ -84,7 +84,7 @@ A write-enabled agent can add evidence and append annotation revisions in the se
 
 ## Inspect a legacy v3 SQLite database
 
-Close v3 or prepare a consistent standalone SQLite backup. Then run the preview executable against the legacy database file. No engagement directory is needed.
+Close the legacy application or prepare a consistent standalone SQLite backup. Then run the preview executable against the legacy database file. No engagement directory is needed.
 
 ```sh
 "$TB" migration inspect "/path/to/memory.db"
@@ -94,7 +94,19 @@ The JSON inventory includes the source SHA-256 and byte length, row counts for t
 
 The command recognizes the table and column layout from the v3 Go application at `baf594f`. It requires a closed, standalone database with its committed contents. If SQLite sidecars are present, close the writer cleanly or use SQLite's backup facility. Keep the database and its sidecars together until that step is complete.
 
-Allow temporary disk space for a private copy the size of the database. The inspector opens that copy read-only, checks the source hash again before reporting and removes its scratch directory on normal exit, including handled errors. An abrupt process termination can leave the private directory in the OS temporary directory. This dry run ends with the inventory. Writing records to HelixDB, resuming an import, and inspecting PocketBase collections are tracked in [the migration issue](https://github.com/rainmana/tinybrain/issues/3).
+Allow temporary disk space for a private copy the size of the database. The inspector opens that copy read-only, checks the source hash again before reporting and removes its scratch directory on normal exit, including handled errors. An abrupt process termination can leave the private directory in the OS temporary directory. Writing and verifying records in HelixDB and resuming interrupted imports are tracked in [the migration issue](https://github.com/rainmana/tinybrain/issues/3).
+
+## Inspect a legacy PocketBase database
+
+For a Tinybrain v2 installation, pass the closed PocketBase database file to the same command.
+
+```sh
+"$TB" migration inspect "/path/to/pb_data/data.db"
+```
+
+The supported layout comes from Tinybrain's `v2.0` module at `ff724f1`, which used PocketBase 0.22.0. The inspector checks the field definitions in `_collections` and their SQLite columns for all five collections created by that module. The JSON report includes their collection IDs, record counts, additional fields with PocketBase types, and columns absent from the metadata. It also lists other collection names and kinds. It counts missing session and entry references and cross-session relationships using the text IDs stored by v2.
+
+This command reads the database file only. Keep the associated PocketBase storage directory with the original. A reported extra field of type `file` describes a reference to external storage. The report does not verify those files. Other PocketBase layouts, including the newer `fields` catalog, are currently unsupported. HelixDB remains the v4 storage engine.
 
 ## Backup and restore
 

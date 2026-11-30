@@ -1,4 +1,5 @@
-//! Read-only inventory of the SQLite schema used by the v3 Go application.
+//! Read-only inventory of legacy Tinybrain databases.
+mod pocketbase;
 use crate::platform;
 use anyhow::{Context, Result, ensure};
 use rusqlite::{Connection, OpenFlags, config::DbConfig};
@@ -15,13 +16,28 @@ const V3_SCHEMA: &str = include_str!("../../internal/database/schema.sql");
 
 #[derive(Serialize)]
 pub(crate) struct Inventory {
-    report_format: &'static str,
     source_sha256: String,
     source_bytes: u64,
-    tables: BTreeMap<String, Table>,
-    other_objects: BTreeMap<String, String>,
+    #[serde(flatten)]
+    layout: Layout,
     missing_parents: Vec<MissingParent>,
     cross_session_relationships: i64,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "report_format")]
+enum Layout {
+    #[serde(rename = "tinybrain.v3-sqlite-inventory.v1")]
+    V3 {
+        tables: BTreeMap<String, Table>,
+        other_objects: BTreeMap<String, String>,
+    },
+    #[serde(rename = "tinybrain.v2-pocketbase-inventory.v1")]
+    PocketBase {
+        collections: BTreeMap<String, pocketbase::Collection>,
+        other_collections: BTreeMap<String, String>,
+        other_objects: BTreeMap<String, String>,
+    },
 }
 
 #[derive(Serialize)]
@@ -45,7 +61,7 @@ fn check_sidecars(path: &Path) -> Result<()> {
         sidecar.push(suffix);
         match fs::symlink_metadata(sidecar) {
             Ok(_) => anyhow::bail!(
-                "SQLite {suffix} sidecar present. Close v3 or supply a consistent standalone SQLite backup."
+                "SQLite {suffix} sidecar present. Close the legacy application or supply a consistent standalone SQLite backup."
             ),
             Err(e) if e.kind() == io::ErrorKind::NotFound => (),
             Err(e) => return Err(e).context("checking SQLite sidecars"),
@@ -94,7 +110,7 @@ struct Column {
     hidden: i64,
 }
 
-// Every identifier interpolated into SQL comes from the embedded v3 schema.
+// SQL identifiers come from the embedded v3 schema or the known v2 collection layout.
 // Extra objects and columns from the input only appear as data in the report.
 fn columns(db: &Connection, table: &str) -> Result<BTreeMap<String, Column>> {
     let mut stmt = db.prepare(&format!("PRAGMA main.table_xinfo(\"{table}\")"))?;
@@ -134,11 +150,54 @@ pub(crate) fn inspect(source: &Path) -> Result<Inventory> {
     db.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
     db.execute_batch("PRAGMA query_only=ON; PRAGMA temp_store=MEMORY;")?;
     let mut other_objects = objects(&db)?;
-    ensure!(
-        !other_objects.contains_key("_collections"),
-        "PocketBase collection inspection is not supported yet"
-    );
     other_objects.remove("sqlite_schema");
+    let (layout, mut missing_parents) = if other_objects.contains_key("_collections") {
+        pocketbase::inventory(&db, other_objects)?
+    } else {
+        v3_inventory(&db, other_objects)?
+    };
+    for key in &mut missing_parents {
+        let sql = format!(
+            "SELECT count(*) FROM main.\"{}\" c WHERE c.\"{}\" IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM main.\"{}\" p WHERE p.\"{}\" = c.\"{}\")",
+            key.table, key.column, key.parent_table, key.parent_column, key.column
+        );
+        key.rows = db.query_row(&sql, [], |r| r.get(0))?;
+    }
+    missing_parents.retain(|key| key.rows > 0);
+    let (source_id, target_id) = match &layout {
+        Layout::V3 { .. } => ("source_entry_id", "target_entry_id"),
+        Layout::PocketBase { .. } => ("source_id", "target_id"),
+    };
+    let cross_session_relationships = db.query_row(
+        &format!(
+            "SELECT count(*) FROM main.relationships r
+         JOIN main.memory_entries a ON a.id = r.{source_id}
+         JOIN main.memory_entries b ON b.id = r.{target_id}
+         WHERE a.session_id <> b.session_id"
+        ),
+        [],
+        |r| r.get(0),
+    )?;
+    let final_source = copy_and_hash(platform::regular(source)?, io::sink())?;
+    check_sidecars(source)?;
+    ensure!(
+        final_source.0 == source_bytes && final_source.1 == source_sha256,
+        "legacy source changed during inspection"
+    );
+    Ok(Inventory {
+        source_sha256,
+        source_bytes,
+        layout,
+        missing_parents,
+        cross_session_relationships,
+    })
+}
+
+fn v3_inventory(
+    db: &Connection,
+    mut other_objects: BTreeMap<String, String>,
+) -> Result<(Layout, Vec<MissingParent>)> {
     let reference = Connection::open_in_memory()?;
     reference.execute_batch(V3_SCHEMA)?;
     let mut tables = BTreeMap::new();
@@ -151,7 +210,7 @@ pub(crate) fn inspect(source: &Path) -> Result<Inventory> {
             other_objects.remove(&table).as_deref() == Some("table"),
             "unrecognized v3 schema: missing ordinary table {table}"
         );
-        let mut actual = columns(&db, &table)?;
+        let mut actual = columns(db, &table)?;
         for (name, expected) in columns(&reference, &table)? {
             ensure!(
                 actual.remove(&name).as_ref() == Some(&expected),
@@ -189,36 +248,11 @@ pub(crate) fn inspect(source: &Path) -> Result<Inventory> {
             });
         }
     }
-    for key in &mut missing_parents {
-        let sql = format!(
-            "SELECT count(*) FROM main.\"{}\" c WHERE c.\"{}\" IS NOT NULL
-            AND NOT EXISTS (SELECT 1 FROM main.\"{}\" p WHERE p.\"{}\" = c.\"{}\")",
-            key.table, key.column, key.parent_table, key.parent_column, key.column
-        );
-        key.rows = db.query_row(&sql, [], |r| r.get(0))?;
-    }
-    missing_parents.retain(|key| key.rows > 0);
-    let cross_session_relationships = db.query_row(
-        "SELECT count(*) FROM main.relationships r
-         JOIN main.memory_entries a ON a.id = r.source_entry_id
-         JOIN main.memory_entries b ON b.id = r.target_entry_id
-         WHERE a.session_id <> b.session_id",
-        [],
-        |r| r.get(0),
-    )?;
-    let final_source = copy_and_hash(platform::regular(source)?, io::sink())?;
-    check_sidecars(source)?;
-    ensure!(
-        final_source.0 == source_bytes && final_source.1 == source_sha256,
-        "legacy source changed during inspection"
-    );
-    Ok(Inventory {
-        report_format: "tinybrain.v3-sqlite-inventory.v1",
-        source_sha256,
-        source_bytes,
-        tables,
-        other_objects,
+    Ok((
+        Layout::V3 {
+            tables,
+            other_objects,
+        },
         missing_parents,
-        cross_session_relationships,
-    })
+    ))
 }
