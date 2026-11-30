@@ -82,6 +82,20 @@ Configure an MCP client to launch the absolute path of the built binary with arg
 
 A write-enabled agent can add evidence and append annotation revisions in the selected engagement. Tool arguments cannot select a directory or engagement. The server checks the stored UUID before each operation and limits concurrency to one active storage call per session. The CLI and server use the same directory locks. A conflicting operation returns a busy error and can be retried. Cancellation during a started write can leave the caller unsure of the outcome. Reuse the original ID, source and bytes to reconcile it.
 
+## Inspect a legacy v3 SQLite database
+
+Close v3 or prepare a consistent standalone SQLite backup. Then run the preview executable against the legacy database file. No engagement directory is needed.
+
+```sh
+"$TB" migration inspect "/path/to/memory.db"
+```
+
+The JSON inventory includes the source SHA-256 and byte length, row counts for the v3 tables, extra columns on those tables, and the names and kinds of other tables and views. It counts missing parents per reference column and relationships whose two entries carry different session IDs. A relationship missing both endpoints contributes to two counts. The report contains schema names and counts. Evidence contents stay in the source database and the private inspection copy.
+
+The command recognizes the table and column layout from the v3 Go application at `baf594f`. It requires a closed, standalone database with its committed contents. If SQLite sidecars are present, close the writer cleanly or use SQLite's backup facility. Keep the database and its sidecars together until that step is complete.
+
+Allow temporary disk space for a private copy the size of the database. The inspector opens that copy read-only, checks the source hash again before reporting and removes its scratch directory on normal exit, including handled errors. An abrupt process termination can leave the private directory in the OS temporary directory. This dry run ends with the inventory. Writing records to HelixDB, resuming an import, and inspecting PocketBase collections are tracked in [the migration issue](https://github.com/rainmana/tinybrain/issues/3).
+
 ## Backup and restore
 
 ```sh

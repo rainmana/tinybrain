@@ -93,6 +93,8 @@ errno	v0.3.14	MIT OR Apache-2.0
 event-listener	v5.4.2	Apache-2.0 OR MIT
 event-listener-strategy	v0.5.4	Apache-2.0 OR MIT
 fail-parallel	v0.6.0	Apache-2.0
+fallible-iterator	v0.3.0	MIT/Apache-2.0
+fallible-streaming-iterator	v0.1.9	MIT/Apache-2.0
 fastant	v0.1.11	MIT
 fastdivide	v0.4.2	zlib-acknowledgement OR MIT
 fastrand	v2.5.0	Apache-2.0 OR MIT
@@ -175,6 +177,7 @@ jiff-core	v1.0.2	Unlicense OR MIT
 jobserver	v0.1.35	MIT OR Apache-2.0
 levenshtein_automata	v0.2.1	MIT
 libc	v0.2.186	MIT OR Apache-2.0
+libsqlite3-sys	v0.40.0	MIT
 linux-raw-sys	v0.12.1	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 litemap	v0.8.2	Unicode-3.0
 lock_api	v0.4.14	MIT OR Apache-2.0
@@ -258,6 +261,7 @@ rkyv_derive	v0.8.17	MIT
 rmcp	v3.12.0	Apache-2.0
 rmcp-macros	v3.12.0	Apache-2.0
 roaring	v0.11.3	MIT OR Apache-2.0
+rusqlite	v0.43.0	MIT
 rust-stemmers	v1.2.0	MIT/BSD-3-Clause
 rust_decimal	v1.42.1	MIT
 rustc-hash	v2.1.3	Apache-2.0 OR MIT
@@ -366,6 +370,7 @@ utf8_iter	v1.0.4	Apache-2.0 OR MIT
 utf8parse	v0.2.2	Apache-2.0 OR MIT
 uuid	v1.24.0	Apache-2.0 OR MIT
 value-trait	v0.12.2	Apache-2.0/MIT
+vcpkg	v0.2.15	MIT/Apache-2.0
 version_check	v0.9.5	MIT/Apache-2.0
 walkdir	v2.5.0	Unlicense/MIT
 want	v0.3.1	MIT
