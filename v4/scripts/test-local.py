@@ -279,6 +279,92 @@ def verify_pocketbase_inventory(root, call, parsed):
         assert source.read_bytes() == before and list(folder.iterdir()) == [source]
 
 
+def verify_session_import(binary, root, env, parsed, call):
+    fixtures = Path(__file__).resolve().parents[1] / 'tests/fixtures'
+    for archive in sorted(fixtures.glob('*.sqlite.gz')):
+        source = root / (archive.stem + '.db')
+        raw = gzip.decompress(archive.read_bytes())
+        source.write_bytes(raw)
+        dest = root / (archive.stem + '-engagement')
+        args = ('migration', 'import-sessions', source, '--into', dest)
+        digest = hashlib.sha256(raw).hexdigest()
+        receipt = parsed(None, *args)
+        retry = parsed(None, *args, '--resume')
+        assert receipt['verified_sessions'] == receipt['new_sessions'] == retry['already_committed'] == 2
+        assert receipt['source_sha256'] == digest and retry['new_sessions'] == 0
+        with closing(sqlite3.connect(source)) as db:
+            db.row_factory = sqlite3.Row
+            for row in db.execute('SELECT * FROM sessions'):
+                show = parsed(dest, 'session', 'show', row['id'])
+                assert show == dict(engagement_id=receipt['engagement_id'], source_sha256=digest,
+                                    session_id=row['id'], legacy_fields=dict(row))
+        assert source.read_bytes() == raw
+        call(None, *args, failure='already exists')
+        call(None, 'migration', 'import-sessions', source, '--into', str(source)+'-wal', failure='conflicts')
+        assert not Path(str(source)+'-wal').exists()
+
+    source = root/'session-batch.db'
+    schema = (Path(__file__).resolve().parents[2] / 'internal/database/schema.sql').read_text(encoding='utf-8')
+    with closing(sqlite3.connect(source)) as db:
+        db.executescript(schema)
+        db.execute('ALTER TABLE sessions ADD COLUMN notebook BLOB')
+        db.executemany("INSERT INTO sessions(id,name,task_type,notebook) VALUES (?,?,'general',?)",
+                       [(f's{i:04}', f'Notebook {i}', bytes([i % 256])) for i in range(1001)])
+        db.execute("UPDATE sessions SET id=? WHERE id='s0001'", ("s\0key",))
+        db.execute("INSERT INTO sessions(id,name,task_type) VALUES ('café / 1','Alpine','general')")
+        db.commit()
+    before = source.read_bytes()
+    dest = root/'batch-engagement'
+    args = ('migration', 'import-sessions', source, '--into', dest)
+    # Kill a real writer after Helix acknowledges the first committed batch.
+    started = queue.Queue()
+    crash_tmp = root / 'import-scratch'
+    crash_tmp.mkdir()
+    crash_env = dict(env, TMPDIR=str(crash_tmp), TEMP=str(crash_tmp), TMP=str(crash_tmp))
+    with subprocess.Popen([binary, *args], env=crash_env, stderr=subprocess.PIPE, stdout=subprocess.PIPE) as child:
+        threading.Thread(target=lambda: started.put(child.stderr.readline()), daemon=True).start()
+        try:
+            progress = started.get(timeout=60)
+            assert progress.startswith(b'Committed '), progress
+        finally:
+            child.kill()
+            child.communicate(timeout=20)
+    completed = parsed(None, *args, '--resume')
+    assert 0 < completed['already_committed'] < 1002
+    assert completed['new_sessions'] + completed['already_committed'] == completed['verified_sessions'] == 1002
+    assert source.read_bytes() == before
+    for i in [0, 15, 500, 1000]:
+        fields = parsed(dest, 'session', 'show', f's{i:04}')['legacy_fields']
+        assert fields['name'] == f'Notebook {i}' and fields['notebook'] == {
+            'sqlite_blob_base64': base64.b64encode(bytes([i % 256])).decode()}
+    assert parsed(dest, 'session', 'show', 'café / 1')['legacy_fields']['name'] == 'Alpine'
+    assert parsed(dest, 'session', 'show', body=b's\0key')['legacy_fields']['id'] == 's\0key'
+    backup, restored = root/'sessions-backup', root/'sessions-restored'
+    parsed(dest, 'backup', '--into', backup)
+    parsed(restored, 'restore', '--from', backup)
+    assert parsed(dest, 'session', 'show', 's0500') == parsed(restored, 'session', 'show', 's0500')
+    other = root/'other-engagement'
+    parsed(other, 'init')
+    call(None, 'migration', 'import-sessions', source, '--into', other, '--resume', failure='not a session import')
+    call(other, 'session', 'show', 's0000', failure='not found')
+    with closing(sqlite3.connect(source)) as db:
+        db.execute("UPDATE sessions SET name='changed' WHERE id='s0000'")
+        db.commit()
+    call(None, *args, '--resume', failure='digest differs')
+    assert parsed(dest, 'session', 'show', 's0000')['legacy_fields']['name'] == 'Notebook 0'
+    with closing(sqlite3.connect(source)) as db:
+        db.execute("INSERT INTO sessions(name,task_type) VALUES ('Missing key','general')")
+        db.commit()
+    rejected = root/'rejected-sessions'
+    call(None, 'migration', 'import-sessions', source, '--into', rejected, failure='session ID')
+    assert not rejected.exists()
+    with closing(sqlite3.connect(source)) as db:
+        db.execute('DELETE FROM sessions')
+        db.commit()
+    empty = parsed(None, 'migration', 'import-sessions', source, '--into', rejected)
+    assert empty['verified_sessions'] == empty['new_sessions'] == 0
+
+
 def run_checks(binary, root):
     home = root / 'home'
     home.mkdir()
@@ -302,6 +388,7 @@ def run_checks(binary, root):
 
     verify_migration_inventory(root, call, parsed)
     verify_pocketbase_inventory(root, call, parsed)
+    verify_session_import(binary, root, env, parsed, call)
     a, b = root / 'a', root / 'b'
     aid = parsed(a, 'init')['engagement_id']
     bid = parsed(b, 'init')['engagement_id']
@@ -534,6 +621,7 @@ def run_checks(binary, root):
     call(a,'observation','get','mcp-write',failure='not found')
     return {'schema': 1, 'v3_sqlite_inventory_and_orphans': True, 'v3_sqlite_source_preserved': True,
             'v2_pocketbase_inventory_and_orphans': True, 'v2_pocketbase_metadata_and_source_verified': True,
+            'legacy_session_import': True, 'session_crash_resume_verified': 1002,
             f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
             'retrieved_binary_bytes': len(evidence), 'counts': {'observations': 3, 'artifacts': 3},
             'distinct_engagements': 2, 'full_text_hit': 'report-a', 'idempotent_retry': True,

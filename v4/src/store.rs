@@ -11,7 +11,7 @@ use std::{path::Path, time::SystemTime};
 pub const MAX_INLINE: usize = 1024 * 1024;
 const SCHEMA: &str = "1";
 
-fn sha256_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()
         .map(|byte| format!("{byte:02x}"))
@@ -24,6 +24,9 @@ pub enum Action {
     AnnotationHistory(annotations::History),
     ListAnnotations(annotations::List),
     Doctor,
+    Session {
+        id: String,
+    },
     ReadArtifact {
         id: String,
     },
@@ -48,6 +51,13 @@ impl Action {
     fn validate(&self) -> Result<()> {
         match self {
             Self::Doctor => Ok(()),
+            Self::Session { id } => {
+                ensure!(
+                    !id.is_empty() && id.len() <= MAX_INLINE,
+                    "invalid legacy session ID length"
+                );
+                Ok(())
+            }
             Self::ListObservations(page) => page.validate(),
             Self::Annotate(edit) => edit.validate(),
             Self::AnnotationHistory(page) => page.validate(),
@@ -94,14 +104,14 @@ fn validate_source(source: &str) -> Result<()> {
     Ok(())
 }
 
-fn disk(root: &Path) -> HelixDbSource {
+pub(crate) fn disk(root: &Path) -> HelixDbSource {
     HelixDbSource::Disk {
         root: root.into(),
         database: "engagement".into(),
     }
 }
 
-async fn close_after<T>(client: Client, result: Result<T>) -> Result<T> {
+pub(crate) async fn close_after<T>(client: Client, result: Result<T>) -> Result<T> {
     let closed = client.close().await;
     match (result, closed) {
         (Ok(value), Ok(())) => Ok(value),
@@ -155,6 +165,10 @@ async fn create_index(client: &Client, spec: IndexSpec) -> Result<()> {
 }
 
 pub async fn init(path: &Path) -> Result<Value> {
+    init_with_source(path, None).await
+}
+
+pub(crate) async fn init_with_source(path: &Path, session_source: Option<&str>) -> Result<Value> {
     ensure!(
         path.file_name().is_some(),
         "select a new engagement directory"
@@ -163,16 +177,17 @@ pub async fn init(path: &Path) -> Result<Value> {
     let stage = platform::stage(platform::parent(path), ".tinybrain-init-")?;
     let client = Client::open(disk(stage.path())).await?;
     let id = uuid::Uuid::new_v4().to_string();
+    let mut fields = vec![("schema", SCHEMA), ("id", id.as_str())];
+    if let Some(source) = session_source {
+        fields.extend([
+            ("session_import_v1", source),
+            ("session_after", ""),
+            ("session_count", "0"),
+        ]);
+    }
     let write = QueryRequest::write(
         write_batch()
-            .var_as(
-                "created",
-                g().add_n(
-                    "TinybrainEngagement",
-                    vec![("schema", SCHEMA), ("id", id.as_str())],
-                )
-                .count(),
-            )
+            .var_as("created", g().add_n("TinybrainEngagement", fields).count())
             .returning(["created"]),
     );
     let result = async {
@@ -186,6 +201,9 @@ pub async fn init(path: &Path) -> Result<Value> {
             IndexSpec::node_unique_equality("Observation", "key"),
         )
         .await?;
+        if session_source.is_some() {
+            create_index(&client, IndexSpec::node_unique_equality("Session", "key")).await?;
+        }
         create_index(
             &client,
             IndexSpec::NodeText {
@@ -299,6 +317,9 @@ async fn run_action(client: &Client, engagement_id: &str, action: Action) -> Res
         Action::ListAnnotations(page) => Ok(serde_json::to_vec(
             &annotations::list(client, engagement_id, page).await?,
         )?),
+        Action::Session { id } => {
+            crate::migration::sessions::show(client, engagement_id, &id).await
+        }
         Action::Doctor => {
             let counts: Value = client
                 .query(QueryRequest::read(

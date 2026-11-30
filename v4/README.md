@@ -94,7 +94,7 @@ The JSON inventory includes the source SHA-256 and byte length, row counts for t
 
 The command recognizes the table and column layout from the v3 Go application at `baf594f`. It requires a closed, standalone database with its committed contents. If SQLite sidecars are present, close the writer cleanly or use SQLite's backup facility. Keep the database and its sidecars together until that step is complete.
 
-Allow temporary disk space for a private copy the size of the database. The inspector opens that copy read-only, checks the source hash again before reporting and removes its scratch directory on normal exit, including handled errors. An abrupt process termination can leave the private directory in the OS temporary directory. Writing and verifying records in HelixDB and resuming interrupted imports are tracked in [the migration issue](https://github.com/rainmana/tinybrain/issues/3).
+Allow temporary disk space for a private copy the size of the database. The inspector opens that copy read-only, checks the source hash again before reporting and removes its scratch directory on normal exit, including handled errors. An abrupt process termination can leave the private directory in the OS temporary directory. The session importer below uses the same private-copy and source-integrity checks.
 
 ## Inspect a legacy PocketBase database
 
@@ -107,6 +107,27 @@ For a Tinybrain v2 installation, pass the closed PocketBase database file to the
 The supported layout comes from Tinybrain's `v2.0` module at `ff724f1`, which used PocketBase 0.22.0. The inspector checks the field definitions in `_collections` and their SQLite columns for all five collections created by that module. The JSON report includes their collection IDs, record counts, additional fields with PocketBase types, and columns absent from the metadata. It also lists other collection names and kinds. It counts missing session and entry references and cross-session relationships using the text IDs stored by v2.
 
 This command reads the database file only. Keep the associated PocketBase storage directory with the original. A reported extra field of type `file` describes a reference to external storage. The report does not verify those files. Other PocketBase layouts, including the newer `fields` catalog, are currently unsupported. HelixDB remains the v4 storage engine.
+
+## Import legacy sessions into HelixDB
+
+Choose a new engagement directory under a trusted parent. These commands work with either supported legacy layout.
+
+```sh
+"$TB" migration import-sessions "/path/to/memory.db" --into "/path/to/new-engagement"
+"$TB" --data-dir "/path/to/new-engagement" session show "original-session-id"
+```
+
+The importer copies **session records**. Each becomes a Helix `Session` linked to the new engagement. The original ID remains the lookup ID. For an ID that cannot be passed as a command-line argument, omit it from `session show` and supply its exact UTF-8 bytes on stdin. `session show` returns the source database SHA-256 and all stored session fields, including original timestamps, status, metadata and extra columns. SQLite text stays text, including serialized JSON. Blobs and invalid UTF-8 text use a tagged base64 value. SQLite REAL values use `sqlite_real_bits` with 16 hexadecimal digits to preserve the IEEE 754 representation. A session must have a nonempty UTF-8 text ID and its encoded record must fit within 1 MiB.
+
+The importer commits each batch together with its last source ID and count. If the process stops after creating the destination, rerun it with the same source and destination.
+
+```sh
+"$TB" migration import-sessions "/path/to/memory.db" --into "/path/to/new-engagement" --resume
+```
+
+If the destination was never created, rerun the first command. Resume accepts the byte-identical source or a byte-identical copy. The final JSON receipt reports how many sessions were already committed, newly written and verified. Before success, the importer reopens Helix read-only, compares every stored record and its engagement link with the source snapshot, and hashes the original file again.
+
+To roll back, continue using the original legacy database. The import lives in its own engagement directory, which you can set aside as a unit. A hard kill can also leave a private `.tinybrain-inspect-*` snapshot in the OS temporary directory. Legacy memory entries, their evidence, relationships, and PocketBase storage files remain separate migration work. [Issue #3](https://github.com/rainmana/tinybrain/issues/3)
 
 ## Backup and restore
 

@@ -4,6 +4,8 @@
   "v3_sqlite_source_preserved": true,
   "v2_pocketbase_inventory_and_orphans": true,
   "v2_pocketbase_metadata_and_source_verified": true,
+  "legacy_session_import": true,
+  "session_crash_resume_verified": 1002,
   "linux_cli": "passed",
   "mcp_stdio": "passed",
   "mcp_identity_rebinding_rejected": true,
@@ -37,20 +39,21 @@
   "app_source_sha256": {
     "Cargo.toml": "2a3a06d4e1568210a6acba68e3dc95b7071a71a52a8b622173062a247967fc9e",
     "src/backup.rs": "3c4bd5dfd3e894848b879bbff87546a5f77d0bed7d6287171f3d25921051182f",
-    "src/main.rs": "268b8100d75dc28a498d2638992de0adac39107b9d3a0e4111278811691ecfa2",
+    "src/main.rs": "4d5212e646b1477ebcd5254c4e7e8631e1de3c10ecd304a96c38b8a134826a9a",
     "src/mcp.rs": "d5f04d98389638ec32ae5e947d5d977291e9639580e00bfd32d5a8b4d43b2cea",
     "src/migration/pocketbase.rs": "bce9c985bea5f680ae51bae7c188b7d8efc0c15e5d1ef7b4e72132b4b0ce0a42",
-    "src/migration.rs": "2f0a1ff260b88531b0fa845fbcddcb456b28153641419652b611ad2182250e1c",
+    "src/migration/sessions.rs": "29462387310c3d78f614c2678e484bee3e24a3da01ad5683f24c8a80b258c4da",
+    "src/migration.rs": "ede5657b4fd1e274936f86d95c2e82040dc97a2242a1fa11ce7c0152426fdc5b",
     "src/platform/unix.rs": "f50470b5d3744436c731c837c2ad4c89dcf849cdd15e9d1722bb0c0e34a1b8c8",
     "src/platform/windows.rs": "397d7cc1f32cca318024edb00c6fa52ba28156c4bfa43e1b0350c16162305f6b",
     "src/platform.rs": "c2ce90c7fd9fe2ccce7d9a9a2524265e1d8c749fac4d98579f418e9bbbf914e1",
     "src/store/annotations.rs": "407824e21560a249d6e0bc63bf6593e8dcbc34c049608bbc24540d2e3b4d6fdc",
     "src/store/catalog.rs": "a498938f733e34088c86adde5dcebff9781b9c391348769a52c1b744a32994b4",
-    "src/store.rs": "270fc08d778d0835295b2da0b890483a9bf3a77da34fb49010023240f91ba518"
+    "src/store.rs": "7bc2ccbcc1cb48a089473cf4ed79725a136681cd57a1ce194f2778c39758c2bb"
   },
-  "acceptance_fixture_sha256": "b1ebc066582533fdfe198c62b419a873ce2d9ed5498f49cc0da9b6b4113197db",
+  "acceptance_fixture_sha256": "3084805e017f966ef686b88e2823995dea83e1dca773352afdff8cff660d6be8",
   "legacy_schema_sha256": "0739910f7fd24736dc6de6f0cb409fd007f92d8aca33e188a8fe1710f927dbb5",
-  "binary_sha256": "9b546cd9e20d16364501061e153d1314d1aa6d9020f104e82041426b71550007",
+  "binary_sha256": "89719590d41e11761ad14dad161fe1cfffd78ef748987c0023caea1cfdd10df0",
   "cargo_lock_sha256": "8d3dbfa3184453a5e48d416da444cd5b207130b0b901338af9210cec5f7dbc63",
   "helix_base": "5be60bdaa13ea8890ae35b65a0780ec8cce80dc8",
   "helix_patched_tree": "a7c7e3b97d5797686fcddb48d52bf6cb03533839",
@@ -59,6 +62,6 @@
   "telemetry_level_during_cli_tests": "basic",
   "denial_positive_control": "EPERM",
   "internet_socket_or_connect_attempts": 0,
-  "network_trace_sha256": "1057bb868e92d3e75a4bc414949d389eec844fd6ee2da6a3350985f86a349d43",
+  "network_trace_sha256": "0f919c88fe5f7dfdd9c1d4cf71b968d06d9570df777a32c098b2485d92c146dd",
   "binary_marker_check": "endpoint, level variable and upstream transport starter absent"
 }
