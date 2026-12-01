@@ -1,16 +1,13 @@
 //! Resume a session import from a byte-identical source into its own Helix engagement.
-use super::{Snapshot, columns, inventory};
+use super::{Snapshot, columns, inventory, record};
 use crate::{platform, store};
 use anyhow::{Context, Result, ensure};
-use base64::{Engine, engine::general_purpose::STANDARD};
 use helix_db::{Client, dsl::prelude::*};
-use rusqlite::{Connection, Rows, types::ValueRef};
+use record::{BATCH, column_names};
+use rusqlite::{Connection, Rows};
 use serde::Deserialize;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use std::path::Path;
-
-// Bound both the size of one retained record and the payload per transaction.
-const BATCH: usize = 16;
 
 struct Session {
     id: String,
@@ -25,44 +22,12 @@ fn next_record(rows: &mut Rows<'_>, names: &[String]) -> Result<Option<Session>>
         .get("id")
         .context("legacy session ID must be UTF-8 text")?;
     ensure!(!id.is_empty(), "missing legacy session ID");
-    let mut record = Map::new();
-    let mut bytes = 0;
-    for (i, name) in names.iter().enumerate() {
-        let raw = row.get_ref(i)?;
-        bytes += name.len()
-            + match raw {
-                ValueRef::Text(s) | ValueRef::Blob(s) => s.len(),
-                _ => 8,
-            };
-        ensure!(
-            bytes <= store::MAX_INLINE,
-            "legacy session exceeds the 1 MiB record limit"
-        );
-        let value = match raw {
-            ValueRef::Null => Value::Null,
-            ValueRef::Integer(n) => json!(n),
-            ValueRef::Real(n) => json!({"sqlite_real_bits": format!("{:016x}", n.to_bits())}),
-            ValueRef::Blob(b) => json!({"sqlite_blob_base64": STANDARD.encode(b)}),
-            ValueRef::Text(b) => match std::str::from_utf8(b) {
-                Ok(text) => json!(text),
-                Err(_) => json!({"sqlite_text_base64": STANDARD.encode(b)}),
-            },
-        };
-        record.insert(name.clone(), value);
-    }
-    let fields = serde_json::to_string(&record)?;
-    ensure!(
-        fields.len() <= store::MAX_INLINE,
-        "legacy session exceeds the 1 MiB record limit"
-    );
+    let fields = record::fields(row, names, "session")?;
     Ok(Some(Session { id, fields }))
 }
 
 const SELECT: &str =
     "SELECT * FROM main.sessions WHERE id COLLATE BINARY > ?1 ORDER BY id COLLATE BINARY";
-fn column_names(stmt: &rusqlite::Statement<'_>) -> Vec<String> {
-    stmt.column_names().map(str::to_owned).collect()
-}
 
 fn next_batch(rows: &mut Rows<'_>, names: &[String]) -> Result<Vec<Session>> {
     let mut records = Vec::new();
@@ -77,7 +42,7 @@ fn next_batch(rows: &mut Rows<'_>, names: &[String]) -> Result<Vec<Session>> {
     Ok(records)
 }
 
-fn session_node(id: &str) -> Traversal<OnNodes, ReadOnly> {
+pub(super) fn session_node(id: &str) -> Traversal<OnNodes, ReadOnly> {
     g().n_with_label_where(
         "Session",
         SourcePredicate::eq("key", store::sha256_hex(id.as_bytes())),
@@ -114,7 +79,7 @@ struct Checkpoint {
     count: String,
 }
 
-async fn checkpoint(client: &Client, digest: &str) -> Result<(String, i64)> {
+pub(super) async fn checkpoint(client: &Client, digest: &str) -> Result<(String, i64)> {
     let result: Value = client
         .query(QueryRequest::read(
             read_batch()
@@ -204,7 +169,12 @@ async fn write_sessions(
 }
 
 // Reopen the destination read-only and compare each source record and its owning edge.
-async fn verify(client: &Client, db: &Connection, engagement: &str, total: i64) -> Result<()> {
+pub(super) async fn verify(
+    client: &Client,
+    db: &Connection,
+    engagement: &str,
+    total: i64,
+) -> Result<()> {
     let mut stmt = db.prepare(SELECT)?;
     let names = column_names(&stmt);
     let mut rows = stmt.query([""])?;

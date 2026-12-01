@@ -27,6 +27,9 @@ pub enum Action {
     Session {
         id: String,
     },
+    MemoryEntry {
+        id: String,
+    },
     ReadArtifact {
         id: String,
     },
@@ -51,10 +54,10 @@ impl Action {
     fn validate(&self) -> Result<()> {
         match self {
             Self::Doctor => Ok(()),
-            Self::Session { id } => {
+            Self::Session { id } | Self::MemoryEntry { id } => {
                 ensure!(
                     !id.is_empty() && id.len() <= MAX_INLINE,
-                    "invalid legacy session ID length"
+                    "invalid legacy record ID length"
                 );
                 Ok(())
             }
@@ -125,7 +128,7 @@ pub(crate) async fn close_after<T>(client: Client, result: Result<T>) -> Result<
     }
 }
 
-async fn create_index(client: &Client, spec: IndexSpec) -> Result<()> {
+pub(crate) async fn create_index(client: &Client, spec: IndexSpec) -> Result<()> {
     let reply: Value = client
         .query(QueryRequest::write(
             write_batch()
@@ -134,6 +137,9 @@ async fn create_index(client: &Client, spec: IndexSpec) -> Result<()> {
         ))
         .send()
         .await?;
+    if reply["operation"]["kind"] == "already_active" {
+        return Ok(());
+    }
     let id = reply["operation"]["operation_id"]
         .as_str()
         .context("index creation was not accepted")?;
@@ -319,6 +325,9 @@ async fn run_action(client: &Client, engagement_id: &str, action: Action) -> Res
         )?),
         Action::Session { id } => {
             crate::migration::sessions::show(client, engagement_id, &id).await
+        }
+        Action::MemoryEntry { id } => {
+            crate::migration::entries::show(client, engagement_id, &id).await
         }
         Action::Doctor => {
             let counts: Value = client

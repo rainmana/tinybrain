@@ -127,7 +127,20 @@ The importer commits each batch together with its last source ID and count. If t
 
 If the destination was never created, rerun the first command. Resume accepts the byte-identical source or a byte-identical copy. The final JSON receipt reports how many sessions were already committed, newly written and verified. Before success, the importer reopens Helix read-only, compares every stored record and its engagement link with the source snapshot, and hashes the original file again.
 
-To roll back, continue using the original legacy database. The import lives in its own engagement directory, which you can set aside as a unit. A hard kill can also leave a private `.tinybrain-inspect-*` snapshot in the OS temporary directory. Legacy memory entries, their evidence, relationships, and PocketBase storage files remain separate migration work. [Issue #3](https://github.com/rainmana/tinybrain/issues/3)
+To roll back, continue using the original legacy database. The import lives in its own engagement directory, which you can set aside as a unit. A hard kill can also leave a private `.tinybrain-inspect-*` snapshot in the OS temporary directory. For v3 memory entries, continue with the same source and destination below. PocketBase memory entries, stored files and entry-to-entry relationships remain separate migration work. [Issue #3](https://github.com/rainmana/tinybrain/issues/3)
+
+## Import v3 memory entries
+
+After importing sessions from v3 SQLite, run the following commands with the same source bytes and engagement. A session import created with v4.0.0-alpha.1 can serve as the destination. For a completed v2 PocketBase session import, keep using the legacy application for memory entries and files.
+
+```sh
+"$TB" migration import-entries "/path/to/memory.db" --into "/path/to/new-engagement"
+"$TB" --data-dir "/path/to/new-engagement" memory-entry show "original-entry-id"
+```
+
+Each memory entry retains its original fields, timestamps, extra columns and SQLite value types using the same encoding as sessions. The importer links it to the owning session and computes SHA-256 over the original content bytes. A lookup verifies the digest and the link before returning the fields. Omit the ID to supply its exact UTF-8 bytes on stdin. The encoded record limit is 1 MiB. Run `migration inspect` to find orphan counts. Entries with missing sessions, invalid IDs or unsupported record sizes cause the import to stop before adding entries.
+
+Rerun the same `import-entries` command after interruption. Each batch commits its entries, owning links and checkpoint together. Before reporting success, the importer reopens Helix read-only, compares every row and link against the source, and rechecks the source file digest. The receipt shows the previously committed, newly imported and verified counts. The legacy database remains available for rollback.
 
 ## Backup and restore
 
@@ -153,4 +166,4 @@ The Helix database dependency excludes its upstream query telemetry crate and an
 
 The [RustSec scan](evidence/rustsec.json) covers all locked Rust dependencies. It reports zero entries in the vulnerability category, five unmaintained packages and one memory-safety warning for `lru 0.16.4` through Tantivy. The fixed cache release falls outside Tantivy 0.26's version range. Tantivy's document-store cache uses integer keys. The reported failure requires a panicking key destructor. A Tantivy upgrade still requires checking existing search indexes. To reproduce the scan, install cargo-audit 0.23.0, check out the recorded RustSec advisory database commit and run `python3 scripts/audit-dependencies.py /path/to/advisory-db` from this directory. This offline scan skips registry yank checks.
 
-This slice supports private, local engagement directories under a trusted OS account. Shared multi-user authorization, migration of legacy memory entries and relationships, larger filesystem artifacts, a persistent writer service, semantic models, v3 MCP argument compatibility, remote interfaces and additional platforms remain planned. Use the existing v3 binary to access historical data. The architecture and broader contract are in the [phase-zero review](https://github.com/rainmana/tinybrain/blob/32aa9c25b1c31caea52b28ea9dbd214864e98514/docs/v4/README.md).
+This slice supports private, local engagement directories under a trusted OS account. Shared multi-user authorization, migration of PocketBase memory entries, legacy entry-to-entry relationships, larger filesystem artifacts, a persistent writer service, semantic models, v3 MCP argument compatibility, remote interfaces and additional platforms remain planned. Use the existing v3 binary to access historical data. The architecture and broader contract are in the [phase-zero review](https://github.com/rainmana/tinybrain/blob/32aa9c25b1c31caea52b28ea9dbd214864e98514/docs/v4/README.md).

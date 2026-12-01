@@ -332,7 +332,7 @@ thiserror-impl	v2.0.19	MIT OR Apache-2.0
 thread_local	v1.1.10	MIT OR Apache-2.0
 time	v0.3.54	MIT OR Apache-2.0
 time-core	v0.1.9	MIT OR Apache-2.0
-tinybrain	v4.0.0-alpha.1	MIT
+tinybrain	v4.0.0-alpha.1.dev.1	MIT
 tinystr	v0.8.3	Unicode-3.0
 tinyvec	v1.12.0	Zlib OR Apache-2.0 OR MIT
 tinyvec_macros	v0.1.1	MIT OR Apache-2.0 OR Zlib

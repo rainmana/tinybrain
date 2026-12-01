@@ -62,7 +62,12 @@ enum Command {
     /// Read an imported session by its original ID.
     Session {
         #[command(subcommand)]
-        command: Session,
+        command: LegacyRecord,
+    },
+    /// Read a migrated v3 memory entry and verify its content digest.
+    MemoryEntry {
+        #[command(subcommand)]
+        command: LegacyRecord,
     },
     /// Record attributed interpretations and read their revision history.
     Annotation {
@@ -80,6 +85,12 @@ enum Command {
 enum Migration {
     /// Read a closed legacy Tinybrain database and print its inventory as JSON.
     Inspect { source: PathBuf },
+    /// Add v3 memory entries to a completed session import. Rerun to resume.
+    ImportEntries {
+        source: PathBuf,
+        #[arg(long)]
+        into: PathBuf,
+    },
     /// Import session records into a new engagement or resume the same import.
     ImportSessions {
         source: PathBuf,
@@ -91,7 +102,7 @@ enum Migration {
 }
 
 #[derive(Subcommand)]
-enum Session {
+enum LegacyRecord {
     /// Print the original fields and source digest. Omit ID to read its exact UTF-8 bytes from stdin.
     Show {
         #[arg(allow_hyphen_values = true)]
@@ -165,6 +176,13 @@ async fn run(cli: Cli) -> Result<()> {
                 );
                 serde_json::to_string(&migration::inspect(source)?)?
             }
+            Migration::ImportEntries { source, into } => {
+                ensure!(
+                    cli.data_dir.is_none(),
+                    "select the import destination with --into"
+                );
+                migration::entries::import(source, into).await?.to_string()
+            }
             Migration::ImportSessions {
                 source,
                 into,
@@ -209,21 +227,11 @@ async fn run(cli: Cli) -> Result<()> {
             let action = match command {
                 Command::Doctor => store::Action::Doctor,
                 Command::Session {
-                    command: Session::Show { id },
-                } => {
-                    let id = match id {
-                        Some(id) => id,
-                        None => {
-                            let mut input = String::new();
-                            std::io::stdin()
-                                .take(store::MAX_INLINE as u64 + 1)
-                                .read_to_string(&mut input)
-                                .context("session ID must be UTF-8")?;
-                            input
-                        }
-                    };
-                    store::Action::Session { id }
-                }
+                    command: LegacyRecord::Show { id },
+                } => store::Action::Session { id: legacy_id(id)? },
+                Command::MemoryEntry {
+                    command: LegacyRecord::Show { id },
+                } => store::Action::MemoryEntry { id: legacy_id(id)? },
                 Command::Annotation { command } => match command {
                     Annotation::History(page) => store::Action::AnnotationHistory(page),
                     Annotation::List(page) => store::Action::ListAnnotations(page),
@@ -287,4 +295,16 @@ async fn run(cli: Cli) -> Result<()> {
         writeln!(stdout)?;
     }
     Ok(())
+}
+
+fn legacy_id(id: Option<String>) -> Result<String> {
+    if let Some(id) = id {
+        return Ok(id);
+    }
+    let mut input = String::new();
+    std::io::stdin()
+        .take(store::MAX_INLINE as u64 + 1)
+        .read_to_string(&mut input)
+        .context("legacy ID must be UTF-8")?;
+    Ok(input)
 }
