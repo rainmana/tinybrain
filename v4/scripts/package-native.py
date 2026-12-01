@@ -1,4 +1,4 @@
-"""Run the product checks before packing a native development build for Actions."""
+"""Package a native release build and exercise its extracted executable."""
 import hashlib
 import json
 import os
@@ -7,7 +7,10 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import tomllib
 import zipfile
+
+from distribution import build_inputs, write_inventory
 
 def check_machine(image, target):
     """Check the machine field in the executable that will enter the archive."""
@@ -38,13 +41,12 @@ def check_machine(image, target):
     return fmt
 
 
-target = sys.argv[1]
-binary = Path('target') / target / 'release' / ('tinybrain.exe' if os.name == 'nt' else 'tinybrain')
-command = [sys.executable, 'scripts/test-local.py', str(binary)]
-network = None
-if sys.platform.startswith('linux'):
-    launcher = [sys.executable, '../docs/v4/tools/deny_network.py']
-    control = """import errno, socket
+def acceptance(binary):
+    command = [sys.executable, 'scripts/test-local.py', str(binary.resolve())]
+    network = None
+    if sys.platform.startswith('linux'):
+        launcher = [sys.executable, '../docs/v4/tools/deny_network.py']
+        control = """import errno, socket
 try:
     socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 except OSError as error:
@@ -52,17 +54,22 @@ except OSError as error:
 else:
     raise RuntimeError('Internet socket denial failed')
 """
-    subprocess.run([*launcher, sys.executable, '-c', control], check=True)
-    with tempfile.TemporaryDirectory() as tmp:
-        trace = Path(tmp) / 'network.trace'
-        result = subprocess.check_output(['strace', '-f', '-qq', '-e', 'trace=network',
-                                          '-o', trace, *launcher, *command], text=True)
-        lines = trace.read_text()
-        if any(marker in lines for marker in ('AF_INET', 'AF_PACKET', 'connect(')):
-            raise SystemExit('Unexpected network attempt during acceptance tests')
-        network = {'socket_denial_control': 'EPERM', 'internet_socket_or_connect_attempts': 0}
-else:
-    result = subprocess.check_output(command, text=True)
+        subprocess.run([*launcher, sys.executable, '-c', control], check=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            trace = Path(tmp) / 'network.trace'
+            result = subprocess.check_output(['strace', '-f', '-qq', '-e', 'trace=network',
+                                              '-o', trace, *launcher, *command], text=True)
+            lines = trace.read_text()
+            if any(marker in lines for marker in ('AF_INET', 'AF_PACKET', 'connect(')):
+                raise SystemExit('Unexpected network attempt during acceptance tests')
+            network = {'socket_denial_control': 'EPERM', 'internet_socket_or_connect_attempts': 0}
+    else:
+        result = subprocess.check_output(command, text=True)
+    return json.loads(result), network
+
+
+target = sys.argv[1]
+binary, packages = build_inputs(Path(sys.argv[2]))
 deps = subprocess.check_output(['cargo', 'tree', '--target', target, '--locked', '--offline',
                                 '-e', 'normal,build', '--prefix', 'none'], text=True)
 if any(line.startswith('helix-metrics v') for line in deps.splitlines()):
@@ -75,14 +82,23 @@ with binary.open('rb') as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCE
         if image.find(marker) >= 0:
             raise SystemExit(f'Unexpected Helix telemetry marker {marker!r}')
     binary_hash = hashlib.sha256(image).hexdigest()
-report = {'target': target, 'binary_format': fmt, 'commit': os.environ['GITHUB_SHA'], 'binary_sha256': binary_hash,
-          'acceptance': json.loads(result), 'helix_metrics_in_build_graph': False,
-          'linux_network_check': network}
+commit = os.environ['GITHUB_SHA']
+version = tomllib.loads(Path('Cargo.toml').read_text())['package']['version']
 archive = dist / f'tinybrain-{target}.zip'
 with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as bundle:
     for path, name in [(binary, binary.name), (Path('README.md'), 'README.md'),
-                       (Path('../LICENSE'), 'LICENSE'), (Path('patches/HELIX-LICENSE'), 'HELIX-LICENSE')]:
+                       (Path('../LICENSE'), 'LICENSE'), (Path('patches/HELIX-LICENSE'), 'HELIX-LICENSE'),
+                       (Path('ALPHA.md'), 'ALPHA.md'), (Path('evidence/rustsec.json'), 'evidence/rustsec.json')]:
         bundle.write(path, name)
+    write_inventory(bundle, packages, target, commit, binary_hash)
+with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(archive) as bundle:
+    extracted = Path(bundle.extract(binary.name, tmp))
+    extracted.chmod(0o755)
+    checks, network = acceptance(extracted)
+report = {'target': target, 'version': version, 'binary_format': fmt, 'commit': commit,
+          'binary_sha256': binary_hash, 'acceptance': checks, 'helix_metrics_in_build_graph': False,
+          'linux_network_check': network}
+with zipfile.ZipFile(archive, 'a', zipfile.ZIP_DEFLATED) as bundle:
     bundle.writestr('build.json', json.dumps(report, indent=2) + '\n')
 with archive.open('rb') as stream:
     checksum = hashlib.file_digest(stream, 'sha256').hexdigest()

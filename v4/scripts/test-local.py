@@ -16,6 +16,11 @@ import stat
 import subprocess
 import tempfile
 import threading
+import tomllib
+
+
+MANIFEST = Path(__file__).resolve().parents[1] / "Cargo.toml"
+VERSION = tomllib.loads(MANIFEST.read_text())["package"]["version"]
 
 
 @contextmanager
@@ -57,6 +62,7 @@ def mcp_client(binary, directory, env, allow_write=False):
                 'protocolVersion':'2025-11-25', 'capabilities':{},
                 'clientInfo':{'name':'tinybrain-local-test','version':'1'}})['result']
             assert handshake['serverInfo']['name'] == 'tinybrain'
+            assert handshake['serverInfo']['version'] == VERSION, handshake['serverInfo']
             assert 'tools' in handshake['capabilities']
             send({'method':'notifications/initialized'})
             yield request
@@ -386,6 +392,7 @@ def run_checks(binary, root):
     def parsed(path, *command, **options):
         return json.loads(call(path, *command, **options))
 
+    assert call(None, '--version').decode().strip() == f'tinybrain {VERSION}'
     verify_migration_inventory(root, call, parsed)
     verify_pocketbase_inventory(root, call, parsed)
     verify_session_import(binary, root, env, parsed, call)
@@ -619,7 +626,8 @@ def run_checks(binary, root):
     assert parsed(b,'annotation','history','mcp-write','check')['revisions'][0]['author'] == 'MCP test model'
     assert call(b,'observation','get','mcp-write') == b'feldspar'
     call(a,'observation','get','mcp-write',failure='not found')
-    return {'schema': 1, 'v3_sqlite_inventory_and_orphans': True, 'v3_sqlite_source_preserved': True,
+    return {'schema': 1, 'cli_version': VERSION, 'mcp_version': VERSION,
+            'v3_sqlite_inventory_and_orphans': True, 'v3_sqlite_source_preserved': True,
             'v2_pocketbase_inventory_and_orphans': True, 'v2_pocketbase_metadata_and_source_verified': True,
             'legacy_session_import': True, 'session_crash_resume_verified': 1002,
             f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,

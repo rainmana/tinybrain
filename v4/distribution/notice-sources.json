@@ -1,0 +1,106 @@
+[
+  {
+    "packages": [
+      "pear@0.2.9",
+      "pear_codegen@0.2.9"
+    ],
+    "revision": "https://github.com/SergioBenitez/Pear/tree/f803fa9daf1a022f1a216a16da2a0778474ecd43",
+    "files": {},
+    "include_standard_apache_license": true
+  },
+  {
+    "packages": [
+      "datasketches@0.3.0"
+    ],
+    "revision": "https://github.com/apache/datasketches-rust/tree/9a80c604bec14b14000fc20d47f9f4b3c2baa5a1",
+    "files": {
+      "LICENSE": "datasketches-rust-9a80c604-LICENSE",
+      "NOTICE": "datasketches-rust-9a80c604-NOTICE"
+    }
+  },
+  {
+    "packages": [
+      "datasketches@0.2.0"
+    ],
+    "revision": "https://github.com/apache/datasketches-rust/tree/fdb38b85d22e6549ab283bf3b9b133659267d19f",
+    "files": {
+      "LICENSE": "datasketches-rust-9a80c604-LICENSE",
+      "NOTICE": "datasketches-rust-fdb38b85-NOTICE"
+    }
+  },
+  {
+    "packages": [
+      "duration-str@0.11.3"
+    ],
+    "revision": "https://github.com/baoyachi/duration-str/tree/797697a960d7581f7b1446988a913b136bdef6ca",
+    "files": {},
+    "include_standard_apache_license": true
+  },
+  {
+    "packages": [
+      "foyer-common@0.22.6",
+      "foyer-memory@0.22.6",
+      "foyer-storage@0.22.6",
+      "foyer-tokio@0.22.6",
+      "foyer@0.22.6"
+    ],
+    "revision": "https://github.com/foyer-rs/foyer/tree/dd46245c45071d1036331e4e2c48e15386017b96",
+    "files": {
+      "LICENSE": "foyer-dd46245c-LICENSE"
+    }
+  },
+  {
+    "packages": [
+      "flatbuffers@25.12.19"
+    ],
+    "revision": "https://github.com/google/flatbuffers/tree/7e163021e59cca4f8e1e35a7c828b5c6b7915953",
+    "files": {
+      "LICENSE": "flatbuffers-7e163021-LICENSE"
+    }
+  },
+  {
+    "packages": [
+      "objc2-core-foundation@0.3.2",
+      "objc2-io-kit@0.3.2"
+    ],
+    "revision": "https://github.com/madsmtm/objc2/tree/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b",
+    "files": {
+      "LICENSE.md": "objc2-7b1abfd7-LICENSE.md"
+    },
+    "include_standard_apache_license": true
+  },
+  {
+    "packages": [
+      "tantivy-bitpacker@0.10.0",
+      "tantivy-columnar@0.7.0",
+      "tantivy-common@0.11.0",
+      "tantivy-query-grammar@0.26.0",
+      "tantivy-sstable@0.7.0",
+      "tantivy-stacker@0.7.0",
+      "tantivy-tokenizer-api@0.7.0"
+    ],
+    "revision": "https://github.com/quickwit-oss/tantivy/tree/9e63fc508153ef770f9ff980c8fa2f11e8e2e6db",
+    "files": {
+      "AUTHORS": "tantivy-9e63fc50-AUTHORS",
+      "LICENSE": "tantivy-9e63fc50-LICENSE"
+    }
+  },
+  {
+    "packages": [
+      "ownedbytes@0.9.0"
+    ],
+    "revision": "https://github.com/quickwit-oss/tantivy/tree/c6e77d27c605cb3cea1a933fa7d68632aeb7865e",
+    "files": {
+      "AUTHORS": "tantivy-9e63fc50-AUTHORS",
+      "LICENSE": "tantivy-9e63fc50-LICENSE"
+    }
+  },
+  {
+    "packages": [
+      "htmlescape@0.3.1"
+    ],
+    "revision": "https://crates.io/crates/htmlescape/0.3.1",
+    "files": {},
+    "include_standard_apache_license": true
+  }
+]

@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - 'v4/**'
+      - 'LICENSE'
       - 'internal/database/schema.sql'
       - '.github/workflows/v4.yml'
       - 'docs/v4/probes/**'
@@ -66,11 +67,38 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends strace libseccomp2
       - name: Build the native release binary
-        run: cargo build --locked --release --target "$TARGET" --bin tinybrain
+        run: cargo build --locked --release --target "$TARGET" --bin tinybrain --message-format=json-render-diagnostics > build.jsonl
       - name: Exercise the release binary and package the verified build
-        run: python scripts/package-native.py "$TARGET"
+        run: python scripts/package-native.py "$TARGET" build.jsonl
       - uses: actions/upload-artifact@v4
         with:
           name: tinybrain-${{ matrix.target }}
           path: v4/dist/
+          if-no-files-found: error
+
+  release-assets:
+    needs: native
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tinybrain-*
+          path: native-artifacts
+      - name: Verify six packages from this build and assemble the release checksums
+        shell: bash
+        run: |
+          args=()
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then args+=(--tag "$GITHUB_REF_NAME"); fi
+          python v4/scripts/assemble-release.py native-artifacts release-assets --commit "$GITHUB_SHA" "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v4-release-assets
+          path: release-assets/
+          compression-level: 0
           if-no-files-found: error

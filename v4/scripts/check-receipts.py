@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,6 +22,7 @@ def read(name):
     return json.loads((EVIDENCE / name).read_text())
 
 
+version = tomllib.loads((ROOT / 'Cargo.toml').read_text())['package']['version']
 lock = digest(ROOT / 'Cargo.lock')
 probe = ROOT.parent / 'docs/v4/probes/helix_phase_zero.rs'
 prepare = (ROOT / 'scripts/prepare-helix.py').read_text()
@@ -36,6 +38,7 @@ for profile in ('debug', 'release'):
     report = read(f'linux-{profile}.json')
     trace = EVIDENCE / f'{profile}-network.trace'
     checks = {
+        'cli_version': version, 'mcp_version': version,
         'build_profile': profile, 'cargo_lock_sha256': lock, 'helix_base': expected['commit'],
         'helix_patched_tree': expected['tree'], 'network_trace_sha256': digest(trace),
         'normal_build_packages': len(deps), 'target': 'x86_64-Linux',

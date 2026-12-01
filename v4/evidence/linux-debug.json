@@ -1,5 +1,7 @@
 {
   "schema": 1,
+  "cli_version": "4.0.0-alpha.1",
+  "mcp_version": "4.0.0-alpha.1",
   "v3_sqlite_inventory_and_orphans": true,
   "v3_sqlite_source_preserved": true,
   "v2_pocketbase_inventory_and_orphans": true,
@@ -37,7 +39,7 @@
   "kernel": "6.18.57",
   "rust": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
   "app_source_sha256": {
-    "Cargo.toml": "2a3a06d4e1568210a6acba68e3dc95b7071a71a52a8b622173062a247967fc9e",
+    "Cargo.toml": "50e8e028f807619d36d9decc634b2bfd1276228c317a56bed51491a8558a7f28",
     "src/backup.rs": "3c4bd5dfd3e894848b879bbff87546a5f77d0bed7d6287171f3d25921051182f",
     "src/main.rs": "4d5212e646b1477ebcd5254c4e7e8631e1de3c10ecd304a96c38b8a134826a9a",
     "src/mcp.rs": "d5f04d98389638ec32ae5e947d5d977291e9639580e00bfd32d5a8b4d43b2cea",
@@ -51,10 +53,10 @@
     "src/store/catalog.rs": "a498938f733e34088c86adde5dcebff9781b9c391348769a52c1b744a32994b4",
     "src/store.rs": "7bc2ccbcc1cb48a089473cf4ed79725a136681cd57a1ce194f2778c39758c2bb"
   },
-  "acceptance_fixture_sha256": "3084805e017f966ef686b88e2823995dea83e1dca773352afdff8cff660d6be8",
+  "acceptance_fixture_sha256": "98f780f6349e2682f27557f9810278330b514bf823d9d344216d13bc85036b5b",
   "legacy_schema_sha256": "0739910f7fd24736dc6de6f0cb409fd007f92d8aca33e188a8fe1710f927dbb5",
-  "binary_sha256": "89719590d41e11761ad14dad161fe1cfffd78ef748987c0023caea1cfdd10df0",
-  "cargo_lock_sha256": "8d3dbfa3184453a5e48d416da444cd5b207130b0b901338af9210cec5f7dbc63",
+  "binary_sha256": "c2dd2aa6e3c2e09a31846183cddf05e1b62ec919f3c2129348693a36e70117a2",
+  "cargo_lock_sha256": "e96ce8395bc861b4907dbdd1d0a3ef81ea7f6fb30eebceeb2157c27f2641a1ca",
   "helix_base": "5be60bdaa13ea8890ae35b65a0780ec8cce80dc8",
   "helix_patched_tree": "a7c7e3b97d5797686fcddb48d52bf6cb03533839",
   "normal_build_packages": 394,
@@ -62,6 +64,6 @@
   "telemetry_level_during_cli_tests": "basic",
   "denial_positive_control": "EPERM",
   "internet_socket_or_connect_attempts": 0,
-  "network_trace_sha256": "0f919c88fe5f7dfdd9c1d4cf71b968d06d9570df777a32c098b2485d92c146dd",
+  "network_trace_sha256": "eb0577b88d2d26d741791d0f9bb079569f02e82c9a391c55968ef2b1f6318da3",
   "binary_marker_check": "endpoint, level variable and upstream transport starter absent"
 }
