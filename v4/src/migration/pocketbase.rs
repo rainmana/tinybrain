@@ -54,8 +54,10 @@ const COLLECTIONS: &[ExpectedCollection] = &[
 
 #[derive(Serialize)]
 pub(super) struct Collection {
-    id: String,
-    rows: i64,
+    pub(super) id: String,
+    pub(super) rows: i64,
+    #[serde(skip)]
+    pub(super) file_fields: BTreeMap<String, usize>,
     extra_fields: BTreeMap<String, String>,
     unregistered_columns: Vec<String>,
 }
@@ -65,6 +67,8 @@ struct Field {
     name: String,
     #[serde(rename = "type")]
     kind: String,
+    #[serde(default)]
+    options: serde_json::Value,
 }
 
 fn take_column(
@@ -99,7 +103,15 @@ fn inspect_collection(
     let fields: Vec<Field> = serde_json::from_str(&schema)
         .with_context(|| format!("invalid PocketBase field metadata for {table}"))?;
     let mut metadata = BTreeMap::new();
+    let mut file_fields = BTreeMap::new();
     for field in fields {
+        if field.kind == "file" {
+            let max = field.options["maxSelect"]
+                .as_u64()
+                .and_then(|n| usize::try_from(n).ok())
+                .unwrap_or(0);
+            file_fields.insert(field.name.clone(), max);
+        }
         ensure!(
             !field.name.is_empty()
                 && !field.kind.is_empty()
@@ -141,6 +153,7 @@ fn inspect_collection(
         id,
         rows,
         extra_fields: metadata,
+        file_fields,
         unregistered_columns: actual.into_keys().collect(),
     })
 }

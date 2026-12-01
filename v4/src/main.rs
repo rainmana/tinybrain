@@ -64,10 +64,10 @@ enum Command {
         #[command(subcommand)]
         command: LegacyRecord,
     },
-    /// Read a migrated v3 memory entry and verify its content digest.
+    /// Read a migrated memory entry and verify its content digest.
     MemoryEntry {
         #[command(subcommand)]
-        command: LegacyRecord,
+        command: EntryCommand,
     },
     /// Record attributed interpretations and read their revision history.
     Annotation {
@@ -85,9 +85,12 @@ enum Command {
 enum Migration {
     /// Read a closed legacy Tinybrain database and print its inventory as JSON.
     Inspect { source: PathBuf },
-    /// Add v3 memory entries to a completed session import. Rerun to resume.
+    /// Add legacy memory entries to a completed session import. Rerun to resume.
     ImportEntries {
         source: PathBuf,
+        /// PocketBase local storage directory (defaults to storage beside the database).
+        #[arg(long)]
+        storage: Option<PathBuf>,
         #[arg(long)]
         into: PathBuf,
     },
@@ -107,6 +110,21 @@ enum LegacyRecord {
     Show {
         #[arg(allow_hyphen_values = true)]
         id: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
+enum EntryCommand {
+    /// Print fields, content digest, and any imported file references.
+    Show {
+        #[arg(allow_hyphen_values = true)]
+        id: Option<String>,
+    },
+    /// Write one verified original attachment to stdout.
+    GetFile {
+        id: String,
+        field: String,
+        name: String,
     },
 }
 
@@ -176,12 +194,18 @@ async fn run(cli: Cli) -> Result<()> {
                 );
                 serde_json::to_string(&migration::inspect(source)?)?
             }
-            Migration::ImportEntries { source, into } => {
+            Migration::ImportEntries {
+                source,
+                into,
+                storage,
+            } => {
                 ensure!(
                     cli.data_dir.is_none(),
                     "select the import destination with --into"
                 );
-                migration::entries::import(source, into).await?.to_string()
+                migration::entries::import(source, into, storage.as_deref())
+                    .await?
+                    .to_string()
             }
             Migration::ImportSessions {
                 source,
@@ -216,6 +240,18 @@ async fn run(cli: Cli) -> Result<()> {
         }
     );
     let output = match cli.command {
+        Command::MemoryEntry {
+            command: EntryCommand::GetFile { id, field, name },
+        } => {
+            return migration::files::export(
+                &path,
+                &id,
+                &field,
+                &name,
+                &mut std::io::stdout().lock(),
+            )
+            .await;
+        }
         Command::Mcp { allow_write } => return mcp::serve(path, allow_write).await,
         Command::Backup { into } => serde_json::to_vec(&backup::create(&path, &into).await?)?,
         Command::Restore { from } => serde_json::to_vec(&backup::restore(&from, &path).await?)?,
@@ -230,7 +266,7 @@ async fn run(cli: Cli) -> Result<()> {
                     command: LegacyRecord::Show { id },
                 } => store::Action::Session { id: legacy_id(id)? },
                 Command::MemoryEntry {
-                    command: LegacyRecord::Show { id },
+                    command: EntryCommand::Show { id },
                 } => store::Action::MemoryEntry { id: legacy_id(id)? },
                 Command::Annotation { command } => match command {
                     Annotation::History(page) => store::Action::AnnotationHistory(page),
@@ -280,6 +316,9 @@ async fn run(cli: Cli) -> Result<()> {
                     store::Action::Put { id, source, bytes }
                 }
                 Command::Mcp { .. }
+                | Command::MemoryEntry {
+                    command: EntryCommand::GetFile { .. },
+                }
                 | Command::Migration { .. }
                 | Command::Init
                 | Command::Backup { .. }

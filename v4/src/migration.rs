@@ -1,5 +1,6 @@
 //! Read-only access to source databases for legacy inspection and migration.
 pub(crate) mod entries;
+pub(crate) mod files;
 mod pocketbase;
 mod record;
 pub(crate) mod sessions;
@@ -135,7 +136,7 @@ fn columns(db: &Connection, table: &str) -> Result<BTreeMap<String, Column>> {
 struct Snapshot {
     // Drop SQLite before removing the private directory (including on Windows).
     db: Connection,
-    _scratch: platform::Stage,
+    scratch: platform::Stage,
     source_bytes: u64,
     source_sha256: String,
 }
@@ -163,7 +164,7 @@ impl Snapshot {
         db.execute_batch("PRAGMA query_only=ON; PRAGMA temp_store=MEMORY;")?;
         Ok(Self {
             db,
-            _scratch: scratch,
+            scratch,
             source_bytes,
             source_sha256,
         })
