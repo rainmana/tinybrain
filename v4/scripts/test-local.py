@@ -13,6 +13,7 @@ import platform
 import queue
 import sqlite3
 import stat
+import struct
 import subprocess
 import tempfile
 import threading
@@ -285,6 +286,90 @@ def verify_pocketbase_inventory(root, call, parsed):
         assert source.read_bytes() == before and list(folder.iterdir()) == [source]
 
 
+def kill_after_batch(binary, args, env, crash_tmp):
+    # Kill a real writer after Helix acknowledges the first committed batch.
+    started = queue.Queue()
+    crash_env = dict(env, TMPDIR=str(crash_tmp), TEMP=str(crash_tmp), TMP=str(crash_tmp))
+    with subprocess.Popen([binary, *args], env=crash_env, stderr=subprocess.PIPE, stdout=subprocess.PIPE) as child:
+        threading.Thread(target=lambda: started.put(child.stderr.readline()), daemon=True).start()
+        try:
+            progress = started.get(timeout=60)
+            assert progress.startswith(b'Committed '), progress
+        finally:
+            child.kill()
+            child.communicate(timeout=20)
+
+
+def verify_entry_import(binary, root, env, parsed, call):
+    # Exercise the migration contract on the database produced by the actual v3 CLI.
+    source = root/'legacy/from-v3.db'
+    dest = root/'v3-entry-engagement'
+    original = source.read_bytes()
+    sessions = parsed(None, 'migration', 'import-sessions', source, '--into', dest)
+    args = ('migration', 'import-entries', source, '--into', dest)
+    assert parsed(None, *args)['new_entries'] == 2
+    assert parsed(None, *args)['already_committed'] == 2
+    with closing(sqlite3.connect(source)) as db:
+        db.row_factory = sqlite3.Row
+        for row in db.execute('SELECT * FROM memory_entries'):
+            fields = dict(row)
+            for field, value in fields.items():
+                if isinstance(value, float):
+                    fields[field] = {'sqlite_real_bits': struct.pack('>d', value).hex()}
+            show = parsed(dest, 'memory-entry', 'show', row['id'])
+            assert show == dict(legacy_fields=fields, memory_entry_id=row['id'], session_id=row['session_id'],
+                                content_sha256=hashlib.sha256(row['content'].encode()).hexdigest(),
+                                source_sha256=sessions['source_sha256'], engagement_id=sessions['engagement_id'])
+    assert source.read_bytes() == original
+
+    source = root/'batch-entries.db'
+    dest = root/'batch-entries'
+    schema = (Path(__file__).resolve().parents[2] / 'internal/database/schema.sql').read_text(encoding='utf-8')
+    with closing(sqlite3.connect(source)) as db:
+        db.executescript(schema)
+        db.execute("INSERT INTO sessions(id,name,task_type) VALUES ('one','Field notes','general')")
+        db.execute("ALTER TABLE memory_entries ADD COLUMN extra BLOB")
+        db.executemany("INSERT INTO memory_entries(id,session_id,title,content,category,extra) VALUES (?,'one','Sample',?,'note',?)",
+                       [(f'e{i:04}', f'Notebook {i}', bytes([i%256])) for i in range(1001)])
+        db.execute("INSERT INTO memory_entries(id,session_id,title,content,category) VALUES (?,'one','Binary',?,'note')",
+                   ('e\0key', b'\x00\xff'))
+        db.execute("UPDATE memory_entries SET content=CAST(X'80FF00' AS TEXT) WHERE id='e0000'")
+        db.commit()
+    raw = source.read_bytes()
+    parsed(None, 'migration', 'import-sessions', source, '--into', dest)
+    args = ('migration','import-entries',source,'--into',dest)
+    scratch = root/'entry-import-scratch'
+    scratch.mkdir()
+    kill_after_batch(binary, args, env, scratch)
+    resumed = parsed(None, *args)
+    assert 0 < resumed['already_committed'] < 1002
+    assert resumed['new_entries'] + resumed['already_committed'] == resumed['verified_entries'] == 1002
+    assert parsed(None, *args)['new_entries'] == 0
+    invalid = parsed(dest, 'memory-entry', 'show', 'e0000')
+    assert invalid['legacy_fields']['content'] == {'sqlite_text_base64': 'gP8A'}
+    assert invalid['content_sha256'] == hashlib.sha256(bytes.fromhex('80ff00')).hexdigest()
+    binary_entry = parsed(dest, 'memory-entry', 'show', body=b'e\0key')
+    assert binary_entry['legacy_fields']['content'] == {'sqlite_blob_base64': 'AP8='}
+    assert binary_entry['content_sha256'] == hashlib.sha256(b'\0\xff').hexdigest()
+    assert source.read_bytes() == raw
+    backup, restored = root/'entry-backup', root/'entry-restore'
+    parsed(dest,'backup','--into',backup)
+    parsed(restored,'restore','--from',backup)
+    assert parsed(restored,'memory-entry','show',body=b'e\0key') == binary_entry
+    assert parsed(None,'migration','import-entries',source,'--into',restored)['already_committed'] == 1002
+
+    orphan = root/'entry-orphan.db'
+    orphan.write_bytes(raw)
+    with closing(sqlite3.connect(orphan)) as db:
+        db.execute("UPDATE memory_entries SET session_id='absent' WHERE id='e0999'")
+        db.commit()
+    orphan_dest = root/'entry-orphans'
+    parsed(None, 'migration', 'import-sessions', orphan, '--into', orphan_dest)
+    call(None, 'migration','import-entries',orphan,'--into',orphan_dest,failure='no matching source session')
+    call(orphan_dest,'memory-entry','show','e0001',failure='not found')
+    call(None, 'migration','import-entries',source,'--into',orphan_dest,failure='digest differs')
+
+
 def verify_session_import(binary, root, env, parsed, call):
     fixtures = Path(__file__).resolve().parents[1] / 'tests/fixtures'
     for archive in sorted(fixtures.glob('*.sqlite.gz')):
@@ -304,6 +389,8 @@ def verify_session_import(binary, root, env, parsed, call):
                 show = parsed(dest, 'session', 'show', row['id'])
                 assert show == dict(engagement_id=receipt['engagement_id'], source_sha256=digest,
                                     session_id=row['id'], legacy_fields=dict(row))
+        if archive.name.startswith('ff724f1'):
+            call(None, 'migration', 'import-entries', source, '--into', dest, failure='requires a v3 SQLite')
         assert source.read_bytes() == raw
         call(None, *args, failure='already exists')
         call(None, 'migration', 'import-sessions', source, '--into', str(source)+'-wal', failure='conflicts')
@@ -322,19 +409,10 @@ def verify_session_import(binary, root, env, parsed, call):
     before = source.read_bytes()
     dest = root/'batch-engagement'
     args = ('migration', 'import-sessions', source, '--into', dest)
-    # Kill a real writer after Helix acknowledges the first committed batch.
-    started = queue.Queue()
     crash_tmp = root / 'import-scratch'
     crash_tmp.mkdir()
-    crash_env = dict(env, TMPDIR=str(crash_tmp), TEMP=str(crash_tmp), TMP=str(crash_tmp))
-    with subprocess.Popen([binary, *args], env=crash_env, stderr=subprocess.PIPE, stdout=subprocess.PIPE) as child:
-        threading.Thread(target=lambda: started.put(child.stderr.readline()), daemon=True).start()
-        try:
-            progress = started.get(timeout=60)
-            assert progress.startswith(b'Committed '), progress
-        finally:
-            child.kill()
-            child.communicate(timeout=20)
+    kill_after_batch(binary, args, env, crash_tmp)
+    call(None, 'migration', 'import-entries', source, '--into', dest, failure='complete the session import first')
     completed = parsed(None, *args, '--resume')
     assert 0 < completed['already_committed'] < 1002
     assert completed['new_sessions'] + completed['already_committed'] == completed['verified_sessions'] == 1002
@@ -396,6 +474,7 @@ def run_checks(binary, root):
     verify_migration_inventory(root, call, parsed)
     verify_pocketbase_inventory(root, call, parsed)
     verify_session_import(binary, root, env, parsed, call)
+    verify_entry_import(binary, root, env, parsed, call)
     a, b = root / 'a', root / 'b'
     aid = parsed(a, 'init')['engagement_id']
     bid = parsed(b, 'init')['engagement_id']
@@ -630,6 +709,7 @@ def run_checks(binary, root):
             'v3_sqlite_inventory_and_orphans': True, 'v3_sqlite_source_preserved': True,
             'v2_pocketbase_inventory_and_orphans': True, 'v2_pocketbase_metadata_and_source_verified': True,
             'legacy_session_import': True, 'session_crash_resume_verified': 1002,
+            'v3_memory_entry_content_and_owner_verified': True, 'entry_crash_resume_verified': 1002,
             f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
             'retrieved_binary_bytes': len(evidence), 'counts': {'observations': 3, 'artifacts': 3},
             'distinct_engagements': 2, 'full_text_hit': 'report-a', 'idempotent_retry': True,

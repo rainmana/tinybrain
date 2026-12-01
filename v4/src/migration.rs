@@ -1,5 +1,7 @@
 //! Read-only access to source databases for legacy inspection and migration.
+pub(crate) mod entries;
 mod pocketbase;
+mod record;
 pub(crate) mod sessions;
 use crate::platform;
 use anyhow::{Context, Result, ensure};
