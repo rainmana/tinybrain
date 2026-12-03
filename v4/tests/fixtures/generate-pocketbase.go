@@ -5,6 +5,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log"
@@ -12,8 +13,11 @@ import (
 	"path/filepath"
 
 	"github.com/pocketbase/dbx"
+	"github.com/pocketbase/pocketbase/forms"
 	"github.com/pocketbase/pocketbase/migrations"
 	"github.com/pocketbase/pocketbase/models"
+	"github.com/pocketbase/pocketbase/models/schema"
+	"github.com/pocketbase/pocketbase/tools/filesystem"
 	"github.com/pocketbase/pocketbase/tools/migrate"
 
 	"tinybrain-v2/internal/database"
@@ -26,8 +30,9 @@ func check(err error) {
 }
 
 func main() {
-	if len(os.Args) != 1 {
-		log.Fatal("usage: generate-pocketbase")
+	withFiles := len(os.Args) == 2 && os.Args[1] == "--entry-files"
+	if len(os.Args) != 1 && !withFiles {
+		log.Fatal("usage: generate-pocketbase [--entry-files]")
 	}
 	dir, err := os.MkdirTemp("", "tinybrain-v2-fixture-")
 	check(err)
@@ -60,7 +65,32 @@ func main() {
 	}
 	a, b := session("Alpine journal"), session("Meadow journal")
 	first, second := entry(a, "Granite"), entry(b, "Quartz")
-	entry("absentsession01", "Loose leaf")
+	if withFiles {
+		c, err := app.Dao().FindCollectionByNameOrId("memory_entries")
+		check(err)
+		for field, max := range map[string]int{"cover": 1, "pages": 3} {
+			c.Schema.AddField(&schema.SchemaField{Name: field, Type: schema.FieldTypeFile, Options: &schema.FileOptions{MaxSelect: max, MaxSize: 5000000}})
+		}
+		check(app.Dao().SaveCollection(c))
+		r, err := app.Dao().FindRecordById(c.Id, first)
+		check(err)
+		form := forms.NewRecordUpsert(app, r)
+		for _, item := range []struct {
+			field, name string
+			body        []byte
+		}{
+			{"cover", "cover.bin", []byte{0, 255, 10}},
+			{"pages", "first.bin", bytes.Repeat([]byte{0, 127, 128, 255}, 300000)},
+			{"pages", "second.bin", []byte{0, 255, 10}},
+		} {
+			file, err := filesystem.NewFileFromBytes(item.body, item.name)
+			check(err)
+			check(form.AddFiles(item.field, file))
+		}
+		check(form.Submit())
+	} else {
+		entry("absentsession01", "Loose leaf")
+	}
 	link(first, second)
 	link(first, "absententry0001")
 	save("context_snapshots", map[string]any{"session_id": a, "name": "Index", "context_data": map[string]any{"pages": 2}})

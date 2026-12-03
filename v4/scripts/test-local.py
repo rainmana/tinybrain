@@ -18,6 +18,7 @@ import subprocess
 import tempfile
 import threading
 import tomllib
+import zipfile
 
 
 MANIFEST = Path(__file__).resolve().parents[1] / "Cargo.toml"
@@ -370,6 +371,138 @@ def verify_entry_import(binary, root, env, parsed, call):
     call(None, 'migration','import-entries',source,'--into',orphan_dest,failure='digest differs')
 
 
+
+def verify_entry_files(binary, root, env, parsed, call):
+    archive = Path(__file__).resolve().parents[1] / 'tests/fixtures/ff724f1-pb022-entry-files.zip'
+    folder = root / 'pb-uploads'
+    with zipfile.ZipFile(archive) as z:
+        z.extractall(folder)
+    source, storage = folder/'data.db', folder/'storage'
+    original = source.read_bytes()
+    with closing(sqlite3.connect(source)) as db:
+        db.row_factory = sqlite3.Row
+        collection = db.execute("SELECT id FROM _collections WHERE name='memory_entries'").fetchone()[0]
+        row = db.execute("SELECT * FROM memory_entries WHERE cover != ''").fetchone()
+        plain = db.execute("SELECT id FROM memory_entries WHERE cover = ''").fetchone()[0]
+    entry = row['id']
+    folder = storage/collection/entry
+    paths = [('cover', folder/row['cover']), *(('pages', folder/n) for n in json.loads(row['pages']))]
+    assert [p.stat().st_size for _,p in paths] == [3, 1200000, 3]
+    expected = [dict(field=f, name=p.name, bytes=p.stat().st_size, sha256=hashlib.sha256(p.read_bytes()).hexdigest(),
+                     storage_attrs_base64=base64.b64encode(p.with_suffix('.bin.attrs').read_bytes()).decode())
+                for f,p in paths]
+    dest = root/'pb-with-files'
+    args = ('migration','import-entries',source,'--into',dest)
+    session = parsed(None,'migration','import-sessions',source,'--into',dest)
+    # A partly missing storage tree never publishes a row or a blob.
+    last = paths[-1][1]
+    saved = last.read_bytes()
+    last.unlink()
+    call(None,*args,failure='opening PocketBase attachment')
+    assert not (dest/'artifacts').exists()
+    call(dest,'memory-entry','show',entry,failure='not found')
+    last.write_bytes(saved)
+    outside = root/'original-pb-uploads'
+    folder.rename(outside)
+    directory_link(folder, outside)
+    call(None,*args,failure='opening PocketBase attachment')
+    folder.rmdir() if os.name == 'nt' else folder.unlink()
+    outside.rename(folder)
+    private = dest/'artifacts'
+    private.mkdir()
+    reserved = private/'.import-part'
+    reserved.write_bytes(b'existing user file')
+    call(None,*args,failure='artifact directory exists before file import')
+    assert reserved.read_bytes() == b'existing user file'
+    reserved.unlink()
+    private.rmdir()
+    receipt = parsed(None,*args)
+    assert receipt['verified_entries'] == receipt['new_entries'] == 2 and receipt['verified_attachments'] == 3
+    assert receipt['source_sha256'] == hashlib.sha256(original).hexdigest()
+    show = parsed(dest,'memory-entry','show',entry)
+    assert show['engagement_id'] == session['engagement_id'] and show['session_id'] == row['session_id']
+    assert show['legacy_fields']['pages'] == row['pages'] and show['attachments'] == expected
+    assert 'attachments' not in parsed(dest,'memory-entry','show',plain)
+    assert sorted(p.name for p in (dest/'artifacts').iterdir()) == sorted({f['sha256'] for f in expected})
+    for field,path in paths:
+        assert call(dest,'memory-entry','get-file',entry,field,path.name) == path.read_bytes()
+    call(dest,'memory-entry','get-file',entry,'pages',paths[0][1].name,failure='attachment not found')
+    assert parsed(None,*args,'--storage',storage)['new_entries'] == 0
+    last.write_bytes(b'different')
+    call(None,*args,failure='attachment source differs')
+    last.write_bytes(saved)
+    attrs = last.with_suffix('.bin.attrs')
+    attributes = attrs.read_bytes()
+    attrs.unlink()
+    call(None,*args,failure='attachment source differs')
+    attrs.write_bytes(attributes)
+    assert source.read_bytes() == original
+
+    backup, restored = root/'pb-file-backup',root/'pb-file-restored'
+    assert parsed(dest,'backup','--into',backup)['format'] == 'tinybrain.backup.v2'
+    parsed(None,'verify-backup',backup)
+    parsed(restored,'restore','--from',backup)
+    assert parsed(restored,'memory-entry','show',entry) == show
+    for field,path in paths:
+        assert call(restored,'memory-entry','get-file',entry,field,path.name) == path.read_bytes()
+    blob = restored/'artifacts'/expected[0]['sha256']
+    blob.write_bytes(b'corrupt')
+    call(restored,'memory-entry','get-file',entry,paths[0][0],paths[0][1].name,failure='digest mismatch')
+    call(restored,'backup','--into',root/'corrupt-file-backup',failure='artifact SHA-256 mismatch')
+    blob.unlink()
+    call(restored,'backup','--into',root/'missing-file-backup',failure='differs from import checkpoint')
+
+    (restored/'artifacts'/'.import-part').write_bytes(b'incomplete')
+    assert parsed(None,'migration','import-entries',source,'--into',restored)['new_entries'] == 0
+    assert blob.read_bytes() == saved and not (restored/'artifacts'/'.import-part').exists()
+
+    # The historical standard schema has no file fields. Empty configured fields also work offline.
+    fileless = root/'no-pb-files.db'
+    fileless.write_bytes(original)
+    with closing(sqlite3.connect(fileless)) as db:
+        db.execute("UPDATE memory_entries SET cover='',pages='[]'")
+        db.commit()
+    plain_dest = root/'no-pb-files'
+    parsed(None,'migration','import-sessions',fileless,'--into',plain_dest)
+    no_files = parsed(None,'migration','import-entries',fileless,'--into',plain_dest)
+    assert no_files['verified_entries'] == 2 and no_files['verified_attachments'] == 0
+    assert not (plain_dest/'artifacts').exists()
+
+    # Grow a copy of the actual PB database and interrupt its writer, after publishing the files.
+    source = root/'pb-resume.db'
+    source.write_bytes(original)
+    with closing(sqlite3.connect(source)) as db:
+        db.executemany('INSERT INTO memory_entries (id,session_id,title,content) VALUES (?,?,?,?)',
+                       [(f'n{i:014}', row['session_id'], 'Notebook', str(i)) for i in range(1000)])
+        db.commit()
+    dest = root/'pb-file-resume'
+    parsed(None,'migration','import-sessions',source,'--into',dest)
+    args = ('migration','import-entries',source,'--storage',storage,'--into',dest)
+    scratch = root/'pb-file-crash'
+    scratch.mkdir()
+    kill_after_batch(binary,args,env,scratch)
+    last.write_bytes(b'changed since checkpoint')
+    call(None,*args,failure='attachment source differs')
+    last.write_bytes(saved)
+    resumed = parsed(None,*args)
+    assert 0 < resumed['already_committed'] < resumed['verified_entries'] == 1002
+    assert resumed['verified_attachments'] == 3
+    assert parsed(dest,'memory-entry','show',entry)['attachments'] == expected
+    assert parsed(None,*args)['new_entries'] == 0
+
+    for index, (field, value, err) in enumerate([
+        ('cover','../escape','unsafe PocketBase storage path'),
+        ('cover','C:relative','unsafe PocketBase storage path'),
+        ('pages','{}','invalid PocketBase file list'),
+    ]):
+        bad = root/f'bad-pb-{index}.db'
+        bad.write_bytes(original)
+        with closing(sqlite3.connect(bad)) as db:
+            db.execute(f'UPDATE memory_entries SET {field}=? WHERE id=?',(value,entry))
+            db.commit()
+        call(None,'migration','import-entries',bad,'--storage',storage,'--into',dest,failure=err)
+
+
 def verify_session_import(binary, root, env, parsed, call):
     fixtures = Path(__file__).resolve().parents[1] / 'tests/fixtures'
     for archive in sorted(fixtures.glob('*.sqlite.gz')):
@@ -390,7 +523,7 @@ def verify_session_import(binary, root, env, parsed, call):
                 assert show == dict(engagement_id=receipt['engagement_id'], source_sha256=digest,
                                     session_id=row['id'], legacy_fields=dict(row))
         if archive.name.startswith('ff724f1'):
-            call(None, 'migration', 'import-entries', source, '--into', dest, failure='requires a v3 SQLite')
+            call(None, 'migration', 'import-entries', source, '--into', dest, failure='no matching source session')
         assert source.read_bytes() == raw
         call(None, *args, failure='already exists')
         call(None, 'migration', 'import-sessions', source, '--into', str(source)+'-wal', failure='conflicts')
@@ -475,6 +608,7 @@ def run_checks(binary, root):
     verify_pocketbase_inventory(root, call, parsed)
     verify_session_import(binary, root, env, parsed, call)
     verify_entry_import(binary, root, env, parsed, call)
+    verify_entry_files(binary, root, env, parsed, call)
     a, b = root / 'a', root / 'b'
     aid = parsed(a, 'init')['engagement_id']
     bid = parsed(b, 'init')['engagement_id']
@@ -710,6 +844,7 @@ def run_checks(binary, root):
             'v2_pocketbase_inventory_and_orphans': True, 'v2_pocketbase_metadata_and_source_verified': True,
             'legacy_session_import': True, 'session_crash_resume_verified': 1002,
             'v3_memory_entry_content_and_owner_verified': True, 'entry_crash_resume_verified': 1002,
+            'pocketbase_entry_files_and_restore': True, 'pocketbase_file_import_resume_verified': 1002,
             f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
             'retrieved_binary_bytes': len(evidence), 'counts': {'observations': 3, 'artifacts': 3},
             'distinct_engagements': 2, 'full_text_hit': 'report-a', 'idempotent_retry': True,

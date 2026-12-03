@@ -127,11 +127,11 @@ The importer commits each batch together with its last source ID and count. If t
 
 If the destination was never created, rerun the first command. Resume accepts the byte-identical source or a byte-identical copy. The final JSON receipt reports how many sessions were already committed, newly written and verified. Before success, the importer reopens Helix read-only, compares every stored record and its engagement link with the source snapshot, and hashes the original file again.
 
-To roll back, continue using the original legacy database. The import lives in its own engagement directory, which you can set aside as a unit. A hard kill can also leave a private `.tinybrain-inspect-*` snapshot in the OS temporary directory. For v3 memory entries, continue with the same source and destination below. PocketBase memory entries, stored files and entry-to-entry relationships remain separate migration work. [Issue #3](https://github.com/rainmana/tinybrain/issues/3)
+To roll back, continue using the original legacy database. The import lives in its own engagement directory, which you can set aside as a unit. A hard kill can also leave a private `.tinybrain-inspect-*` snapshot in the OS temporary directory. Continue with the same source and destination to import memory entries. Legacy entry-to-entry relationships and assessments remain open. [Issue #3](https://github.com/rainmana/tinybrain/issues/3)
 
-## Import v3 memory entries
+## Import legacy memory entries
 
-After importing sessions from v3 SQLite, run the following commands with the same source bytes and engagement. A session import created with v4.0.0-alpha.1 can serve as the destination. For a completed v2 PocketBase session import, keep using the legacy application for memory entries and files.
+After importing v3 SQLite or v2 PocketBase sessions, run the following commands with the same database bytes and engagement. A session import created with the published v4.0.0-alpha.1 works as the destination.
 
 ```sh
 "$TB" migration import-entries "/path/to/memory.db" --into "/path/to/new-engagement"
@@ -142,6 +142,20 @@ Each memory entry retains its original fields, timestamps, extra columns and SQL
 
 Rerun the same `import-entries` command after interruption. Each batch commits its entries, owning links and checkpoint together. Before reporting success, the importer reopens Helix read-only, compares every row and link against the source, and rechecks the source file digest. The receipt shows the previously committed, newly imported and verified counts. The legacy database remains available for rollback.
 
+### PocketBase file attachments
+
+For a closed PocketBase 0.22 installation the importer reads the local `storage` directory beside `data.db`. Supply `--storage` when the storage tree resides elsewhere. Preserve the database and storage tree together for retries.
+
+```sh
+"$TB" migration import-entries "/archive/pb_data/data.db" --storage "/archive/pb_data/storage" --into "$D"
+"$TB" --data-dir "$D" memory-entry show "original-entry-id"
+"$TB" --data-dir "$D" memory-entry get-file "original-entry-id" "file-field" "stored-filename" > original.bin
+```
+
+Use the field and filename reported in `attachments`. Each reference includes its field, stored filename, original byte length and SHA-256. Multiple files keep their order within each field. When the local store has a `.attrs` sidecar, `storage_attrs_base64` contains its exact bytes, including any original upload filename. File bytes stream to the engagement's private `artifacts` directory. References to identical content share one copy. The per-entry file manifest limit is 1 MiB and each attributes sidecar can contain up to 64 KiB.
+
+The importer resolves file references from the collection schema, rejects links and reparse points in the storage tree, and verifies the source files before reporting success. A retry requires the same source database, file contents and sidecars. If interrupted while copying files, rerun the import before backing up. The receipt counts individual file references. This command covers files referenced by memory entries. Other collections, unreferenced files, thumbnails and remote object stores are outside its scope.
+
 ## Backup and restore
 
 ```sh
@@ -151,7 +165,7 @@ Rerun the same `import-entries` command after interruption. Each batch commits i
 "$TB" --data-dir "$PWD/assessment-restored" observation get sample-1
 ```
 
-Backup holds an exclusive Tinybrain lock and copies the closed engine tree into a new private directory. Its manifest records the engagement UUID and SHA-256 of every engine file. Verification hashes the file set without opening the archived engine. Restore verifies the copied files and opens the staged copy to check its identity and schema before publishing at a new path. The manifest provides integrity checking relative to a trusted copy and contains no signature. The backup is plaintext. Current limits are 50,000 files, 50,000 directories and a 16 MiB manifest. Use separate backup destinations and keep them on protected storage.
+Backup holds an exclusive Tinybrain lock and copies the closed engine tree into a new private directory. Its manifest records the engagement UUID and SHA-256 of every engine file. Backups containing imported attachment bytes use the v2 backup format and also check the content-addressed file set against the Helix import checkpoint. Use this build or a compatible newer build to restore them. Engagements without attachments continue to produce v1 backups. Verification hashes the file set without opening the archived engine. Restore verifies the copied files and opens the staged copy to check its identity and schema before publishing at a new path. The manifest provides integrity checking relative to a trusted copy and contains no signature. The backup is plaintext. Current limits are 50,000 files, 50,000 directories and a 16 MiB manifest. Use separate backup destinations and keep them on protected storage.
 
 ## Verification and scope
 
@@ -166,4 +180,4 @@ The Helix database dependency excludes its upstream query telemetry crate and an
 
 The [RustSec scan](evidence/rustsec.json) covers all locked Rust dependencies. It reports zero entries in the vulnerability category, five unmaintained packages and one memory-safety warning for `lru 0.16.4` through Tantivy. The fixed cache release falls outside Tantivy 0.26's version range. Tantivy's document-store cache uses integer keys. The reported failure requires a panicking key destructor. A Tantivy upgrade still requires checking existing search indexes. To reproduce the scan, install cargo-audit 0.23.0, check out the recorded RustSec advisory database commit and run `python3 scripts/audit-dependencies.py /path/to/advisory-db` from this directory. This offline scan skips registry yank checks.
 
-This slice supports private, local engagement directories under a trusted OS account. Shared multi-user authorization, migration of PocketBase memory entries, legacy entry-to-entry relationships, larger filesystem artifacts, a persistent writer service, semantic models, v3 MCP argument compatibility, remote interfaces and additional platforms remain planned. Use the existing v3 binary to access historical data. The architecture and broader contract are in the [phase-zero review](https://github.com/rainmana/tinybrain/blob/32aa9c25b1c31caea52b28ea9dbd214864e98514/docs/v4/README.md).
+This slice supports private, local engagement directories under a trusted OS account. Shared multi-user authorization, legacy entry-to-entry relationships and assessments, general-purpose large artifact ingestion, a persistent writer service, semantic models, v3 MCP argument compatibility, remote interfaces and additional platforms remain planned. Use the existing v3 binary to access historical data. The architecture and broader contract are in the [phase-zero review](https://github.com/rainmana/tinybrain/blob/32aa9c25b1c31caea52b28ea9dbd214864e98514/docs/v4/README.md).

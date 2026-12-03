@@ -1,7 +1,8 @@
 //! Quiesced, local directory backups of the v1 engagement layout.
 use crate::{
+    migration::files::{ARTIFACTS, is_digest, recorded_binding, set_digest},
     platform::{self, install_new, lock_engagement, locked_root, regular},
-    store::inspect_closed,
+    store::{self, inspect_closed},
 };
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
@@ -14,6 +15,7 @@ use std::{
 };
 
 const FORMAT: &str = "tinybrain.backup.v1";
+const WITH_ARTIFACTS: &str = "tinybrain.backup.v2";
 const MANIFEST: &str = "manifest.json";
 const MAX_MANIFEST: u64 = 16 * 1024 * 1024;
 const MAX_FILES: usize = 50_000;
@@ -23,6 +25,22 @@ type Files = BTreeMap<String, String>;
 /// become paths. The optional destination is a private empty staging tree.
 fn inventory(root: &Path, destination: Option<&Path>) -> Result<Files> {
     let mut pending = vec![PathBuf::from("engagement")];
+    for entry in fs::read_dir(root)? {
+        let entry = entry?;
+        if entry.file_name() == ARTIFACTS {
+            let meta = entry.path().symlink_metadata()?;
+            ensure!(
+                meta.is_dir() && !platform::is_link(&meta),
+                "invalid artifact directory"
+            );
+            pending.push(PathBuf::from(ARTIFACTS));
+        } else {
+            ensure!(
+                entry.file_name() == "engagement",
+                "unexpected additional files in engagement"
+            );
+        }
+    }
     let mut files = Files::new();
     let mut directories = 0;
     while let Some(relative) = pending.pop() {
@@ -33,6 +51,16 @@ fn inventory(root: &Path, destination: Option<&Path>) -> Result<Files> {
             !platform::is_link(&metadata),
             "backup contains a link or special file"
         );
+        let artifact = relative
+            .strip_prefix(ARTIFACTS)
+            .ok()
+            .filter(|p| !p.as_os_str().is_empty());
+        if let Some(name) = artifact {
+            ensure!(
+                name.to_str().is_some_and(is_digest) && metadata.is_file(),
+                "unexpected artifact file"
+            );
+        }
         if metadata.is_dir() {
             directories += 1;
             ensure!(directories <= MAX_FILES, "backup directory limit exceeded");
@@ -64,11 +92,17 @@ fn inventory(root: &Path, destination: Option<&Path>) -> Result<Files> {
         if let Some(file) = output {
             file.sync_all()?;
         }
-        let hash = digest
+        let hash: String = digest
             .finalize()
             .iter()
             .map(|byte| format!("{byte:02x}"))
             .collect();
+        if let Some(name) = artifact {
+            ensure!(
+                name.to_str() == Some(hash.as_str()),
+                "artifact SHA-256 mismatch"
+            );
+        }
         files.insert(
             relative
                 .iter()
@@ -122,7 +156,7 @@ fn payload(root: &Path) -> Result<PathBuf> {
         "invalid backup payload directory"
     );
     ensure!(
-        fs::read_dir(root)?.count() == 2 && fs::read_dir(&dir)?.count() == 1,
+        fs::read_dir(root)?.count() == 2,
         "unexpected backup entries"
     );
     Ok(dir)
@@ -138,25 +172,51 @@ fn read_manifest(root: &Path) -> Result<Value> {
         "oversized backup manifest"
     );
     let manifest: Value = serde_json::from_slice(&data)?;
-    ensure!(manifest["format"] == FORMAT, "unsupported backup format");
+    ensure!(
+        manifest["format"] == FORMAT || manifest["format"] == WITH_ARTIFACTS,
+        "unsupported backup format"
+    );
     Ok(manifest)
 }
 
 fn compare_manifest(manifest: &Value, files: &Files) -> Result<()> {
     ensure!(
-        manifest["files"] == serde_json::to_value(files)?,
+        manifest["files"] == serde_json::to_value(files)? && manifest["format"] == format(files),
         "backup file set or SHA-256 mismatch"
     );
+    Ok(())
+}
+
+fn format(files: &Files) -> &'static str {
+    if files.keys().any(|key| key.starts_with("artifacts/")) {
+        WITH_ARTIFACTS
+    } else {
+        FORMAT
+    }
+}
+
+async fn verify_graph_files(root: &Path, files: &Files) -> Result<()> {
+    let reader = helix_db::Client::open_reader(store::disk(root)).await?;
+    let result = recorded_binding(&reader).await;
+    let binding = store::close_after(reader, result).await?;
+    if let Some(binding) = binding {
+        let data: Value = serde_json::from_str(&binding)?;
+        ensure!(
+            data["blobs"] == set_digest(files.keys().filter_map(|k| k.strip_prefix("artifacts/"))),
+            "attachment file set differs from import checkpoint"
+        );
+    } else {
+        ensure!(
+            format(files) == FORMAT,
+            "artifact files without an import checkpoint"
+        );
+    }
     Ok(())
 }
 
 pub async fn create(source: &Path, destination: &Path) -> Result<Value> {
     let guard = lock_engagement(source, true)?;
     let root = locked_root(&guard)?;
-    ensure!(
-        fs::read_dir(&root)?.count() == 1,
-        "engagement contains additional files; cannot make a complete backup"
-    );
     let stage = new_stage(&root, destination)?;
     let id = inspect_closed(&root).await?;
     let dest = stage.path().join("payload");
@@ -166,7 +226,9 @@ pub async fn create(source: &Path, destination: &Path) -> Result<Value> {
         files == inventory(&dest, None)?,
         "copied backup failed verification"
     );
-    let manifest = json!({"format":FORMAT,"engagement_id":id,"files":files});
+    verify_graph_files(&root, &files).await?;
+    let format = format(&files);
+    let manifest = json!({"format":format,"engagement_id":id,"files":files});
     let data = serde_json::to_vec_pretty(&manifest)?;
     ensure!(
         data.len() as u64 <= MAX_MANIFEST,
@@ -177,7 +239,7 @@ pub async fn create(source: &Path, destination: &Path) -> Result<Value> {
     file.sync_all()?;
     drop(file);
     publish(stage, destination)?;
-    Ok(json!({"engagement_id":id,"files":files.len(),"format":FORMAT}))
+    Ok(json!({"engagement_id":id,"files":files.len(),"format":manifest["format"]}))
 }
 
 pub fn verify(source: &Path) -> Result<Value> {
@@ -193,7 +255,7 @@ pub fn verify(source: &Path) -> Result<Value> {
         .as_str()
         .context("missing backup identity")?;
     uuid::Uuid::parse_str(id).context("invalid backup identity")?;
-    Ok(json!({"engagement_id":id,"files":files.len(),"format":FORMAT}))
+    Ok(json!({"engagement_id":id,"files":files.len(),"format":manifest["format"]}))
 }
 
 pub async fn restore(source: &Path, destination: &Path) -> Result<Value> {
@@ -205,10 +267,11 @@ pub async fn restore(source: &Path, destination: &Path) -> Result<Value> {
     compare_manifest(&manifest, &files)?;
     compare_manifest(&manifest, &inventory(stage.path(), None)?)?;
     let id = inspect_closed(stage.path()).await?;
+    verify_graph_files(stage.path(), &files).await?;
     ensure!(
         manifest["engagement_id"] == id,
         "restored identity mismatch"
     );
     publish(stage, destination)?;
-    Ok(json!({"engagement_id":id,"files":files.len(),"format":FORMAT}))
+    Ok(json!({"engagement_id":id,"files":files.len(),"format":manifest["format"]}))
 }

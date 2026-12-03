@@ -274,3 +274,27 @@ pub(crate) fn regular(path: &Path) -> Result<File> {
     ensure!(meta.is_file() && !is_link(&meta), "expected a regular file");
     Ok(file)
 }
+
+/// Hold every checked directory without delete sharing until the leaf is open.
+pub(crate) fn child_file(root: &Path, dirs: &[&str], name: &str) -> Result<File> {
+    let mut path = root.to_path_buf();
+    let mut guards = Vec::new();
+    for part in std::iter::once(None).chain(dirs.iter().map(Some)) {
+        if let Some(part) = part {
+            path.push(part);
+        }
+        let dir = OpenOptions::new()
+            .access_mode(FILE_READ_ATTRIBUTES)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(&path)?;
+        let meta = dir.metadata()?;
+        ensure!(
+            meta.is_dir() && !is_link(&meta),
+            "invalid attachment directory"
+        );
+        path = directory_path(&dir)?;
+        guards.push(dir);
+    }
+    regular(&path.join(name))
+}

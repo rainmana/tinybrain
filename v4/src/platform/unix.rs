@@ -97,3 +97,30 @@ pub(crate) fn regular(path: &Path) -> Result<File> {
 pub(crate) fn is_link(meta: &Metadata) -> bool {
     meta.file_type().is_symlink()
 }
+
+/// Resolve each untrusted component relative to a pinned directory handle.
+pub(crate) fn child_file(root: &Path, dirs: &[&str], name: &str) -> Result<File> {
+    use std::os::fd::FromRawFd;
+    let flags = libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK;
+    let mut dir = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
+        .open(root)?;
+    let open = |parent: &File, part: &str, mode| -> Result<File> {
+        let part = CString::new(part)?;
+        let fd = unsafe { libc::openat(parent.as_raw_fd(), part.as_ptr(), mode) };
+        if fd < 0 {
+            return Err(std::io::Error::last_os_error().into());
+        }
+        Ok(unsafe { File::from_raw_fd(fd) })
+    };
+    for part in dirs {
+        dir = open(&dir, part, flags | libc::O_DIRECTORY)?;
+    }
+    let file = open(&dir, name, flags)?;
+    ensure!(
+        file.metadata()?.is_file(),
+        "expected a regular attachment file"
+    );
+    Ok(file)
+}
