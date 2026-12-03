@@ -19,6 +19,8 @@ On Windows use `python scripts/prepare-helix.py` and `target\release\tinybrain.e
 
 Open **v4 native builds** for the commit you want. Each runner checks the architecture and runs the CLI and MCP acceptance suite against the executable extracted from its native ZIP. Linux also denies Internet sockets and traces network calls. The final job checks all six ZIPs against the same commit and package version, then stages them with a single `SHA256SUMS` in the **v4-release-assets** artifact. On Linux, use `sha256sum -c SHA256SUMS` in the extracted artifact directory. The ZIP includes the CLI guide, alpha notes, licenses and notices, CycloneDX SBOM, advisory receipt and build results. V4 tags must match the package version. Publication is a separate release action. [Workflow runs](https://github.com/rainmana/tinybrain/actions/workflows/v4.yml)
 
+Pull requests from `release/v4.*` branches and builds of v4 tags also check upgrades from the published alpha.1 on each platform. Both an existing engagement and a restored alpha.1 backup must import the original entries, attachment bytes and directed relationships.
+
 ## Local CLI
 
 Run the examples from the extracted ZIP directory. For a source build, set `TB=./target/release/tinybrain` first. Use an existing private parent directory. Pick a **new** engagement path. The CLI refuses to overwrite an existing directory.

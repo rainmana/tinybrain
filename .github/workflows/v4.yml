@@ -70,6 +70,18 @@ jobs:
         run: cargo build --locked --release --target "$TARGET" --bin tinybrain --message-format=json-render-diagnostics > build.jsonl
       - name: Exercise the release binary and package the verified build
         run: python scripts/package-native.py "$TARGET" build.jsonl
+      - name: Rehearse the published alpha.1 upgrade on release PRs and tags
+        if: startsWith(github.head_ref, 'release/v4.') || startsWith(github.ref, 'refs/tags/v4.')
+        run: |
+          previous="$RUNNER_TEMP/tinybrain-alpha1.zip"
+          curl --fail --location --silent --show-error --retry 3 --output "$previous" \
+            "https://github.com/rainmana/tinybrain/releases/download/v4.0.0-alpha.1/tinybrain-$TARGET.zip"
+          command=(python scripts/test-alpha1-upgrade.py "$TARGET" "$previous" "dist/tinybrain-$TARGET.zip")
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python ../docs/v4/tools/deny_network.py "${command[@]}"
+          else
+            "${command[@]}"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: tinybrain-${{ matrix.target }}
