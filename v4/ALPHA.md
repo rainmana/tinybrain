@@ -1,6 +1,23 @@
-# Tinybrain 4.0.0-alpha.1.dev.1
+# Tinybrain 4.0.0-alpha.2
 
-This development build following v4.0.0-alpha.1 stores evidence in embedded HelixDB. Use a new engagement directory and keep your v3 installation and original databases. A ZIP contains one native executable. Extract the archive, run `./tinybrain --version` (PowerShell: `.\tinybrain.exe --version`) and follow the examples in the enclosed README.
+This prerelease extends the session importer from alpha.1. It brings memory entries, local PocketBase attachments and directed relationships into a private HelixDB engagement. Keep the original database and its storage directory for recovery.
+
+## Upgrade from alpha.1
+
+Extract the ZIP for your platform and run `./tinybrain --version` (PowerShell users can run `.\tinybrain.exe --version`). The expected version is `4.0.0-alpha.2`.
+
+Start with an engagement whose session import is complete. An existing alpha.1 engagement or a restored copy of its backup works. For a fresh engagement, first run `migration import-sessions` as described in the enclosed README. Set `SOURCE` to the original, closed SQLite database and `D` to that engagement directory.
+
+```sh
+./tinybrain migration import-entries "$SOURCE" --into "$D"
+./tinybrain migration import-relationships "$SOURCE" --into "$D"
+```
+
+- **Memory entries** retain their original IDs, fields, content hashes and owning sessions. Use `memory-entry show ID` to inspect an entry.
+- **PocketBase 0.22 attachments** are read from the local `storage` directory beside `data.db`. Add `--storage DIR` to `import-entries` if the storage tree was moved. Use the field and stored filename from `memory-entry show` with `memory-entry get-file ID FIELD NAME` to write the verified bytes to stdout.
+- **Relationships** keep their direction and can connect different sessions. `relationship show ID` lists the original ID and owning session for each endpoint. If an entry is missing, the original reference survives and the receipt identifies how many source and target endpoints are missing.
+
+Rerun either command with the same source bytes after an interruption. Use alpha.2 to restore backups that include imported attachment files. Legacy assessments, context snapshots, tasks and files belonging to other collections still require the legacy installation. The enclosed README covers supported layouts, size limits and rollback.
 
 ## Installation requirements
 
@@ -15,11 +32,10 @@ This development build following v4.0.0-alpha.1 stores evidence in embedded Heli
 - Capture, list, retrieve and search observations. The CLI and MCP stdio server can return the original bytes and verify their digest. Each inline artifact supports up to 1 MiB.
 - Keep attributed, revisioned annotations on an observation. MCP reads are available by default. Writes require the explicit write option.
 - Back up and restore a closed engagement. The backup is plaintext. Keep a trusted copy on protected storage.
-- Inspect a closed Tinybrain v3 SQLite database or supported v2 PocketBase database and import its **sessions** into a fresh engagement. Follow with `migration import-entries` to copy memory entries, their owning session links and referenced local PocketBase files. Use `memory-entry get-file` to export a verified attachment. Run `migration import-relationships` to preserve directed links, including original IDs for missing endpoints. Use `relationship show` to inspect each link and its owning sessions. Legacy assessments still require the legacy installation. Resume an interrupted import with the same source bytes. A hard kill can leave a temporary private snapshot. To roll back, reopen the original legacy database. The README lists the schema, commands and recovery limits.
 
 ## What was checked
 
-Each native runner executes the CLI and MCP acceptance suite on the binary extracted from its ZIP, including backup, restore and interrupted session, memory-entry, PocketBase file and relationship imports. Linux also runs under Internet socket denial and a network syscall trace. The native targets are x64 and ARM64 for Linux (glibc), macOS and Windows (MSVC). Use trusted local storage. The release workflow produces a SHA-256 manifest for checking the downloaded ZIPs.
+Each native runner executes the CLI and MCP acceptance suite on the binary extracted from its ZIP, including backup, restore and interrupted session, memory-entry, PocketBase file and relationship imports. On release pull requests and tags, each runner also uses the published alpha.1 binary to create a session import and a v1 backup, then exercises both upgrade paths with the candidate ZIP. Linux also runs under Internet socket denial and a network syscall trace. The native targets are x64 and ARM64 for Linux (glibc), macOS and Windows (MSVC). Use trusted local storage. The release workflow produces a SHA-256 manifest for checking the downloaded ZIPs.
 
 `build.json` identifies the source commit, target and executable digest. `sbom.cdx.json` inventories the packages Cargo compiled, including host build dependencies, the Rust standard library and the identified native libraries. `notices/index.json` maps packages to the enclosed upstream notices. The Rust library copyright document also covers its bundled dependencies. Platform-provided libraries and external build tools are outside this inventory. The macOS bindings retain upstream's Apple SDK licensing note.
 
