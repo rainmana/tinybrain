@@ -503,6 +503,121 @@ def verify_entry_files(binary, root, env, parsed, call):
         call(None,'migration','import-entries',bad,'--storage',storage,'--into',dest,failure=err)
 
 
+def verify_relationship_import(binary, root, env, parsed, call):
+    def encoded(value):
+        if isinstance(value, float):
+            return {'sqlite_real_bits': struct.pack('>d', value).hex()}
+        if isinstance(value, bytes):
+            return {'sqlite_blob_base64': base64.b64encode(value).decode()}
+        return value
+
+    def compare(db, dest, row, source_field, target_field, receipt):
+        fields = {k: encoded(v) for k,v in dict(row).items()}
+        args = ('relationship', 'show')
+        show = parsed(dest,*args,body=row['id'].encode())
+        assert show['legacy_fields'] == fields and show['relationship_id'] == row['id']
+        assert show['engagement_id'] == receipt['engagement_id'] and show['source_sha256'] == receipt['source_sha256']
+        missing = []
+        for role,col in [('source',source_field),('target',target_field)]:
+            ref = row[col]
+            owner = db.execute('SELECT session_id FROM memory_entries WHERE id=? COLLATE BINARY',(ref,)).fetchone()
+            if owner is None:
+                missing.append(role)
+            assert show[role]['entry_id'] == ref and show[role]['session_id'] == (owner[0] if owner else None)
+        assert show['missing_endpoints'] == missing
+        return show
+
+    for source, dest, left, right in [
+        (root/'legacy/from-v3.db',root/'v3-entry-engagement','source_entry_id','target_entry_id'),
+        (root/'pb-uploads/data.db',root/'pb-with-files','source_id','target_id'),
+    ]:
+        original = source.read_bytes()
+        args = ('migration','import-relationships',source,'--into',dest)
+        receipt = parsed(None,*args)
+        assert receipt['source_sha256'] == hashlib.sha256(original).hexdigest()
+        with closing(sqlite3.connect(source)) as db:
+            db.row_factory = sqlite3.Row
+            records = db.execute('SELECT * FROM relationships').fetchall()
+            assert receipt['verified_relationships'] == receipt['new_relationships'] == len(records)
+            assert receipt['cross_session_relationships'] == receipt['resolved_relationships'] == 1
+            assert receipt['missing_source_endpoints'] == 0
+            assert receipt['missing_target_endpoints'] == len(records)-1
+            for row in records:
+                compare(db,dest,row,left,right,receipt)
+        retry = parsed(None,*args)
+        assert retry['new_relationships'] == 0 and retry['already_committed'] == len(records)
+        assert source.read_bytes() == original
+    call(None,'migration','import-relationships',source,'--into',root/'v3-entry-engagement',failure='digest differs')
+
+    source = root/'relationship-batch.db'
+    dest = root/'relationship-batch'
+    schema = (Path(__file__).resolve().parents[2]/'internal/database/schema.sql').read_text(encoding='utf-8')
+    with closing(sqlite3.connect(source)) as db:
+        db.executescript(schema)
+        db.execute('PRAGMA foreign_keys=OFF')
+        db.executemany("INSERT INTO sessions(id,name,task_type) VALUES (?,'Notebook','general')",[('s0',),('s1',)])
+        db.executemany("INSERT INTO memory_entries(id,session_id,title,content,category) VALUES (?,?,'Page','Sketch','note')",
+                       [(f'e{i:02}',f's{i%2}') for i in range(40)])
+        db.execute('ALTER TABLE relationships ADD COLUMN provenance BLOB')
+        db.execute('ALTER TABLE relationships ADD COLUMN target_id TEXT')
+        rows = [(f'r{i:04}',f'e{i//40:02}',f'e{i%40:02}','references') for i in range(998)]
+        rows += [('parallel','e00','e01','supports'), ('orphan-source','unknown','e00','references'),
+                 ('orphan-target','e00','','references'), ('r\x00both','absent-a','absent-b','references')]
+        db.executemany("INSERT INTO relationships(id,source_entry_id,target_entry_id,relationship_type,provenance,target_id) VALUES (?,?,?,?,X'00FF','extra')",rows)
+        db.commit()
+    original = source.read_bytes()
+    parsed(None,'migration','import-sessions',source,'--into',dest)
+    args = ('migration','import-relationships',source,'--into',dest)
+    call(None,*args,failure='complete the memory entry import first')
+    parsed(None,'migration','import-entries',source,'--into',dest)
+    scratch = root/'relationship-crash'
+    scratch.mkdir()
+    kill_after_batch(binary,args,env,scratch)
+    # Debug builds under syscall tracing traverse both roles and their session owners for every row.
+    receipt = parsed(None,*args,timeout=180)
+    assert 0 < receipt['already_committed'] < 1002
+    assert receipt['new_relationships'] + receipt['already_committed'] == receipt['verified_relationships'] == 1002
+    assert receipt['resolved_relationships'] == 999 and receipt['relationships_with_missing_endpoints'] == 3
+    assert receipt['missing_target_endpoints'] == receipt['missing_source_endpoints'] == 2
+    assert receipt['source_sha256'] == hashlib.sha256(original).hexdigest()
+    retry = parsed(None,*args,timeout=180)
+    assert retry['new_relationships'] == 0 and retry['already_committed'] == 1002
+    with closing(sqlite3.connect(source)) as db:
+        db.row_factory = sqlite3.Row
+        cross = db.execute('SELECT count(*) FROM relationships r JOIN memory_entries a ON a.id=r.source_entry_id JOIN memory_entries b ON b.id=r.target_entry_id WHERE a.session_id!=b.session_id').fetchone()[0]
+        assert receipt['cross_session_relationships'] == cross
+        for id_ in ['r0000','r0001','r0040','r0997','parallel','orphan-source','orphan-target','r\x00both']:
+            row = db.execute('SELECT * FROM relationships WHERE id=?',(id_,)).fetchone()
+            compare(db,dest,row,'source_entry_id','target_entry_id',receipt)
+    backup, restored = root/'relationship-backup',root/'restored-relationships'
+    parsed(dest,'backup','--into',backup)
+    parsed(restored,'restore','--from',backup)
+    for id_ in ['r0001','r\x00both']:
+        assert parsed(dest,'relationship','show',body=id_.encode()) == parsed(restored,'relationship','show',body=id_.encode())
+    assert source.read_bytes() == original
+
+    invalid, empty_dest = root/'invalid-relations.db', root/'invalid-relations'
+    invalid.write_bytes(original)
+    with closing(sqlite3.connect(invalid)) as db:
+        db.execute("UPDATE relationships SET target_entry_id=X'FF' WHERE id='r0997'")
+        db.commit()
+    parsed(None,'migration','import-sessions',invalid,'--into',empty_dest)
+    parsed(None,'migration','import-entries',invalid,'--into',empty_dest)
+    call(None,'migration','import-relationships',invalid,'--into',empty_dest,failure='endpoint ID must be UTF-8')
+    call(empty_dest,'relationship','show','r0000',failure='not found')
+    call(empty_dest,'relationship','show','orphan-target',failure='not found')
+
+    empty = root/'no-relationships.db'
+    with closing(sqlite3.connect(empty)) as db:
+        db.executescript(schema)
+    empty_dest = root/'no-relationships'
+    parsed(None,'migration','import-sessions',empty,'--into',empty_dest)
+    parsed(None,'migration','import-entries',empty,'--into',empty_dest)
+    empty_receipt = parsed(None,'migration','import-relationships',empty,'--into',empty_dest)
+    assert all(empty_receipt[k] == 0 for k in ('new_relationships','verified_relationships','resolved_relationships',
+               'relationships_with_missing_endpoints','missing_source_endpoints','missing_target_endpoints','cross_session_relationships'))
+
+
 def verify_session_import(binary, root, env, parsed, call):
     fixtures = Path(__file__).resolve().parents[1] / 'tests/fixtures'
     for archive in sorted(fixtures.glob('*.sqlite.gz')):
@@ -589,10 +704,10 @@ def run_checks(binary, root):
            'HELIX_TELEMETRY_LEVEL': 'basic'}
     env.pop('DO_NOT_TRACK', None)
 
-    def call(path, *command, body=b'', failure=None):
+    def call(path, *command, body=b'', failure=None, timeout=45):
         prefix = [binary, '--data-dir', path] if path is not None else [binary]
         proc = subprocess.run([*prefix, *command], input=body,
-                              capture_output=True, env=env, timeout=45)
+                              capture_output=True, env=env, timeout=timeout)
         if failure is not None:
             assert proc.returncode != 0 and not proc.stdout, command
             assert failure in proc.stderr.decode(), (command, proc.stderr)
@@ -609,6 +724,7 @@ def run_checks(binary, root):
     verify_session_import(binary, root, env, parsed, call)
     verify_entry_import(binary, root, env, parsed, call)
     verify_entry_files(binary, root, env, parsed, call)
+    verify_relationship_import(binary, root, env, parsed, call)
     a, b = root / 'a', root / 'b'
     aid = parsed(a, 'init')['engagement_id']
     bid = parsed(b, 'init')['engagement_id']
@@ -845,6 +961,7 @@ def run_checks(binary, root):
             'legacy_session_import': True, 'session_crash_resume_verified': 1002,
             'v3_memory_entry_content_and_owner_verified': True, 'entry_crash_resume_verified': 1002,
             'pocketbase_entry_files_and_restore': True, 'pocketbase_file_import_resume_verified': 1002,
+            'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
             f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
             'retrieved_binary_bytes': len(evidence), 'counts': {'observations': 3, 'artifacts': 3},
             'distinct_engagements': 2, 'full_text_hit': 'report-a', 'idempotent_retry': True,

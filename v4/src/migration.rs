@@ -3,6 +3,7 @@ pub(crate) mod entries;
 pub(crate) mod files;
 mod pocketbase;
 mod record;
+pub(crate) mod relationships;
 pub(crate) mod sessions;
 use crate::platform;
 use anyhow::{Context, Result, ensure};
@@ -42,6 +43,22 @@ enum Layout {
         other_collections: BTreeMap<String, String>,
         other_objects: BTreeMap<String, String>,
     },
+}
+
+impl Layout {
+    fn relationship_columns(&self) -> (&'static str, &'static str) {
+        match self {
+            Self::V3 { .. } => ("source_entry_id", "target_entry_id"),
+            Self::PocketBase { .. } => ("source_id", "target_id"),
+        }
+    }
+
+    fn rows(&self, table: &str) -> i64 {
+        match self {
+            Self::V3 { tables, .. } => tables[table].rows,
+            Self::PocketBase { collections, .. } => collections[table].rows,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -200,22 +217,19 @@ fn inventory(snapshot: &Snapshot) -> Result<Inventory> {
     for key in &mut missing_parents {
         let sql = format!(
             "SELECT count(*) FROM main.\"{}\" c WHERE c.\"{}\" IS NOT NULL
-            AND NOT EXISTS (SELECT 1 FROM main.\"{}\" p WHERE p.\"{}\" = c.\"{}\")",
+            AND NOT EXISTS (SELECT 1 FROM main.\"{}\" p WHERE p.\"{}\" COLLATE BINARY = c.\"{}\")",
             key.table, key.column, key.parent_table, key.parent_column, key.column
         );
         key.rows = db.query_row(&sql, [], |r| r.get(0))?;
     }
     missing_parents.retain(|key| key.rows > 0);
-    let (source_id, target_id) = match &layout {
-        Layout::V3 { .. } => ("source_entry_id", "target_entry_id"),
-        Layout::PocketBase { .. } => ("source_id", "target_id"),
-    };
+    let (source_id, target_id) = layout.relationship_columns();
     let cross_session_relationships = db.query_row(
         &format!(
             "SELECT count(*) FROM main.relationships r
-         JOIN main.memory_entries a ON a.id = r.{source_id}
-         JOIN main.memory_entries b ON b.id = r.{target_id}
-         WHERE a.session_id <> b.session_id"
+         JOIN main.memory_entries a ON a.id COLLATE BINARY = r.{source_id}
+         JOIN main.memory_entries b ON b.id COLLATE BINARY = r.{target_id}
+         WHERE a.session_id COLLATE BINARY <> b.session_id"
         ),
         [],
         |r| r.get(0),

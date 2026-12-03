@@ -55,6 +55,7 @@ for profile in ('debug', 'release'):
         'legacy_session_import': True, 'session_crash_resume_verified': 1002,
         'v3_memory_entry_content_and_owner_verified': True, 'entry_crash_resume_verified': 1002,
         'pocketbase_entry_files_and_restore': True, 'pocketbase_file_import_resume_verified': 1002,
+        'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
         'legacy_schema_sha256': digest(ROOT.parent / 'internal/database/schema.sql'),
         'app_source_sha256': {str(p.relative_to(ROOT)): digest(p) for p in
                               [ROOT / 'Cargo.toml', *sorted((ROOT / 'src').rglob('*.rs'))]},
