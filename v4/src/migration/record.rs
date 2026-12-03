@@ -1,7 +1,8 @@
 //! Lossless encoding for ordinary stored SQLite columns in imported records.
 use crate::store;
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
+use helix_db::{Client, dsl::prelude::*};
 use rusqlite::{Row, types::ValueRef};
 use serde_json::{Map, Value, json};
 
@@ -43,4 +44,37 @@ pub(super) fn fields(row: &Row<'_>, names: &[String], kind: &str) -> Result<Stri
         "legacy {kind} exceeds the 1 MiB record limit"
     );
     Ok(fields)
+}
+
+pub(super) async fn checkpoint(
+    client: &Client,
+    label: &'static str,
+    after_key: &'static str,
+    count_key: &'static str,
+) -> Result<(String, i64)> {
+    let result: Value = client
+        .query(QueryRequest::read(
+            read_batch()
+                .var_as(
+                    "header",
+                    g().n_with_label("TinybrainEngagement")
+                        .values(vec!["id", after_key, count_key]),
+                )
+                .var_as("total", g().n_with_label(label).count())
+                .returning(["header", "total"]),
+        ))
+        .send()
+        .await?;
+    let [header]: [Value; 1] = serde_json::from_value(result["header"].clone())
+        .context("missing or ambiguous engagement header")?;
+    let total = result["total"].as_i64().context("invalid import count")?;
+    match (header[after_key].as_str(), header[count_key].as_str()) {
+        (None, None) if total == 0 => Ok((String::new(), 0)),
+        (Some(after), Some(count))
+            if !after.is_empty() && total > 0 && count.parse::<i64>()? == total =>
+        {
+            Ok((after.to_owned(), total))
+        }
+        _ => anyhow::bail!("{label} count differs from checkpoint"),
+    }
 }

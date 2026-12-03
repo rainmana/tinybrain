@@ -85,37 +85,8 @@ fn preflight(db: &Connection, mut files: Option<&mut files::Files<'_>>) -> Resul
     Ok(())
 }
 
-async fn checkpoint(client: &Client) -> Result<(String, i64)> {
-    let result: Value = client
-        .query(QueryRequest::read(
-            read_batch()
-                .var_as(
-                    "header",
-                    g().n_with_label("TinybrainEngagement").values(vec![
-                        "id",
-                        "entry_after",
-                        "entry_count",
-                    ]),
-                )
-                .var_as("total", g().n_with_label("LegacyMemoryEntry").count())
-                .returning(["header", "total"]),
-        ))
-        .send()
-        .await?;
-    let header = one(&result["header"])?;
-    let total = result["total"].as_i64().context("invalid entry count")?;
-    match (
-        header["entry_after"].as_str(),
-        header["entry_count"].as_str(),
-    ) {
-        (None, None) if total == 0 => Ok((String::new(), 0)),
-        (Some(after), Some(count))
-            if !after.is_empty() && total > 0 && count.parse::<i64>()? == total =>
-        {
-            Ok((after.to_owned(), total))
-        }
-        _ => anyhow::bail!("entry count differs from checkpoint"),
-    }
+pub(super) async fn checkpoint(client: &Client) -> Result<(String, i64)> {
+    record::checkpoint(client, "LegacyMemoryEntry", "entry_after", "entry_count").await
 }
 
 async fn append(

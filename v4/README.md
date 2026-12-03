@@ -127,7 +127,7 @@ The importer commits each batch together with its last source ID and count. If t
 
 If the destination was never created, rerun the first command. Resume accepts the byte-identical source or a byte-identical copy. The final JSON receipt reports how many sessions were already committed, newly written and verified. Before success, the importer reopens Helix read-only, compares every stored record and its engagement link with the source snapshot, and hashes the original file again.
 
-To roll back, continue using the original legacy database. The import lives in its own engagement directory, which you can set aside as a unit. A hard kill can also leave a private `.tinybrain-inspect-*` snapshot in the OS temporary directory. Continue with the same source and destination to import memory entries. Legacy entry-to-entry relationships and assessments remain open. [Issue #3](https://github.com/rainmana/tinybrain/issues/3)
+To roll back, continue using the original legacy database. The import lives in its own engagement directory, which you can set aside as a unit. A hard kill can also leave a private `.tinybrain-inspect-*` snapshot in the OS temporary directory. Continue with the same source and destination to import memory entries. Follow the relationship import below to preserve links between entries. Legacy assessments remain open. [Issue #3](https://github.com/rainmana/tinybrain/issues/3)
 
 ## Import legacy memory entries
 
@@ -156,6 +156,21 @@ Use the field and filename reported in `attachments`. Each reference includes it
 
 The importer resolves file references from the collection schema, rejects links and reparse points in the storage tree, and verifies the source files before reporting success. A retry requires the same source database, file contents and sidecars. If interrupted while copying files, rerun the import before backing up. The receipt counts individual file references. This command covers files referenced by memory entries. Other collections, unreferenced files, thumbnails and remote object stores are outside its scope.
 
+## Import relationships between legacy entries
+
+After importing sessions and entries, use the **same database bytes and engagement**. This step works with both v3 SQLite and the supported v2 PocketBase layout. A completed PocketBase entry import already contains what this step needs from local file storage.
+
+```sh
+"$TB" migration import-relationships "/path/to/legacy.db" --into "$D"
+"$TB" --data-dir "$D" relationship show "original-relationship-id"
+```
+
+Each relationship keeps its original ID and fields, including its type, strength, description, timestamps and extra columns. The Helix graph connects the source entry to the relationship record and the relationship record to the target entry. This preserves direction for self-links, reverse links and multiple links between the same entries. Each endpoint in a lookup shows its original entry ID and owning session ID. You can also pass the exact relationship ID on stdin.
+
+When a referenced entry is missing from the source, the relationship retains that ID, returns a null session for that endpoint, and lists its role in `missing_endpoints`. The receipt counts fully resolved relationships, cross-session links, relationships with missing endpoints, and missing sources and targets separately. Cross-session links count toward the resolved total. A relationship with two absent endpoints counts once as a relationship and once in each missing-endpoint count.
+
+Rerun the same command after interruption. A batch commits the relationship records, their graph links and the checkpoint together. Before extending a partial import, the importer verifies every previously committed relationship against the source. Before returning a successful receipt, it checks the original fields, directed links, session ownership, engagement and source digest. The original database remains available for rollback.
+
 ## Backup and restore
 
 ```sh
@@ -180,4 +195,4 @@ The Helix database dependency excludes its upstream query telemetry crate and an
 
 The [RustSec scan](evidence/rustsec.json) covers all locked Rust dependencies. It reports zero entries in the vulnerability category, five unmaintained packages and one memory-safety warning for `lru 0.16.4` through Tantivy. The fixed cache release falls outside Tantivy 0.26's version range. Tantivy's document-store cache uses integer keys. The reported failure requires a panicking key destructor. A Tantivy upgrade still requires checking existing search indexes. To reproduce the scan, install cargo-audit 0.23.0, check out the recorded RustSec advisory database commit and run `python3 scripts/audit-dependencies.py /path/to/advisory-db` from this directory. This offline scan skips registry yank checks.
 
-This slice supports private, local engagement directories under a trusted OS account. Shared multi-user authorization, legacy entry-to-entry relationships and assessments, general-purpose large artifact ingestion, a persistent writer service, semantic models, v3 MCP argument compatibility, remote interfaces and additional platforms remain planned. Use the existing v3 binary to access historical data. The architecture and broader contract are in the [phase-zero review](https://github.com/rainmana/tinybrain/blob/32aa9c25b1c31caea52b28ea9dbd214864e98514/docs/v4/README.md).
+This slice supports private, local engagement directories under a trusted OS account. Shared multi-user authorization, migration of legacy assessments, general-purpose large artifact ingestion, a persistent writer service, semantic models, v3 MCP argument compatibility, remote interfaces and additional platforms remain planned. Use the existing v3 binary to access historical data. The architecture and broader contract are in the [phase-zero review](https://github.com/rainmana/tinybrain/blob/32aa9c25b1c31caea52b28ea9dbd214864e98514/docs/v4/README.md).

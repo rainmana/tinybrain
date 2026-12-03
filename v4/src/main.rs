@@ -64,6 +64,11 @@ enum Command {
         #[command(subcommand)]
         command: LegacyRecord,
     },
+    /// Read an imported relationship and its directed endpoints.
+    Relationship {
+        #[command(subcommand)]
+        command: LegacyRecord,
+    },
     /// Read a migrated memory entry and verify its content digest.
     MemoryEntry {
         #[command(subcommand)]
@@ -85,6 +90,12 @@ enum Command {
 enum Migration {
     /// Read a closed legacy Tinybrain database and print its inventory as JSON.
     Inspect { source: PathBuf },
+    /// Add directed relationships from the original database after importing its entries.
+    ImportRelationships {
+        source: PathBuf,
+        #[arg(long)]
+        into: PathBuf,
+    },
     /// Add legacy memory entries to a completed session import. Rerun to resume.
     ImportEntries {
         source: PathBuf,
@@ -194,6 +205,15 @@ async fn run(cli: Cli) -> Result<()> {
                 );
                 serde_json::to_string(&migration::inspect(source)?)?
             }
+            Migration::ImportRelationships { source, into } => {
+                ensure!(
+                    cli.data_dir.is_none(),
+                    "select the import destination with --into"
+                );
+                migration::relationships::import(source, into)
+                    .await?
+                    .to_string()
+            }
             Migration::ImportEntries {
                 source,
                 into,
@@ -262,6 +282,9 @@ async fn run(cli: Cli) -> Result<()> {
             // should not prevent another client from opening the engagement.
             let action = match command {
                 Command::Doctor => store::Action::Doctor,
+                Command::Relationship {
+                    command: LegacyRecord::Show { id },
+                } => store::Action::Relationship { id: legacy_id(id)? },
                 Command::Session {
                     command: LegacyRecord::Show { id },
                 } => store::Action::Session { id: legacy_id(id)? },
