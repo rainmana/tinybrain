@@ -1,10 +1,10 @@
-# Tinybrain 4.0.0-alpha.2
+# Tinybrain 4.0.0-alpha.2.dev.1
 
-This prerelease extends the session importer from alpha.1. It brings memory entries, local PocketBase attachments and directed relationships into a private HelixDB engagement. Keep the original database and its storage directory for recovery.
+This development build follows the published alpha.2. Use `memory-entry show` or `relationship show` on an existing import to read priority, confidence and relationship strength with their original database, table and record ID. Keep the original database and its storage directory for recovery.
 
 ## Upgrade from alpha.1
 
-Extract the ZIP for your platform and run `./tinybrain --version` (PowerShell users can run `.\tinybrain.exe --version`). The expected version is `4.0.0-alpha.2`.
+Extract the ZIP for your platform and run `./tinybrain --version` (PowerShell users can run `.\tinybrain.exe --version`). The expected version is `4.0.0-alpha.2.dev.1`.
 
 Start with an engagement whose session import is complete. An existing alpha.1 engagement or a restored copy of its backup works. For a fresh engagement, first run `migration import-sessions` as described in the enclosed README. Set `SOURCE` to the original, closed SQLite database and `D` to that engagement directory.
 
@@ -17,7 +17,7 @@ Start with an engagement whose session import is complete. An existing alpha.1 e
 - **PocketBase 0.22 attachments** are read from the local `storage` directory beside `data.db`. Add `--storage DIR` to `import-entries` if the storage tree was moved. Use the field and stored filename from `memory-entry show` with `memory-entry get-file ID FIELD NAME` to write the verified bytes to stdout.
 - **Relationships** keep their direction and can connect different sessions. `relationship show ID` lists the original ID and owning session for each endpoint. If an entry is missing, the original reference survives and the receipt identifies how many source and target endpoints are missing.
 
-Rerun either command with the same source bytes after an interruption. Use alpha.2 to restore backups that include imported attachment files. Legacy assessments, context snapshots, tasks and files belonging to other collections still require the legacy installation. The enclosed README covers supported layouts, size limits and rollback.
+Rerun either command with the same source bytes after an interruption. Use alpha.2 to restore backups that include imported attachment files. Assessments in other record types, context snapshots, tasks and files belonging to other collections still require the legacy installation. The enclosed README covers supported layouts, size limits and rollback.
 
 ## Installation requirements
 

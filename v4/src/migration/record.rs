@@ -8,6 +8,38 @@ use serde_json::{Map, Value, json};
 
 pub(super) const BATCH: usize = 16;
 
+/// Present evaluative columns from the stored row, including imports created by earlier builds.
+pub(super) fn source_assessments(
+    fields: &Value,
+    digest: &Value,
+    table: &str,
+    columns: &[&str],
+) -> Result<Value> {
+    let digest = digest.as_str().context("missing import source digest")?;
+    let mut values = Map::new();
+    for &column in columns {
+        let raw = &fields[column];
+        if raw.is_null() {
+            continue;
+        }
+        // Keep the original tagged encoding for values without a finite JSON number.
+        let value = match raw.get("sqlite_real_bits").and_then(Value::as_str) {
+            Some(bits) => {
+                let number = f64::from_bits(u64::from_str_radix(bits, 16)?);
+                serde_json::Number::from_f64(number)
+                    .map(Value::Number)
+                    .unwrap_or_else(|| raw.clone())
+            }
+            None => raw.clone(),
+        };
+        values.insert(column.to_owned(), value);
+    }
+    Ok(
+        json!({"attribution": {"kind": "source_record", "source_sha256": digest,
+        "table": table, "record_id": fields["id"]}, "values": values}),
+    )
+}
+
 pub(super) fn column_names(stmt: &rusqlite::Statement<'_>) -> Vec<String> {
     stmt.column_names().map(str::to_owned).collect()
 }
