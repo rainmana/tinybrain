@@ -27,6 +27,9 @@ pub enum Action {
     Session {
         id: String,
     },
+    TaskProgress {
+        id: String,
+    },
     ContextSnapshot {
         id: String,
     },
@@ -61,6 +64,7 @@ impl Action {
         match self {
             Self::Doctor => Ok(()),
             Self::Session { id }
+            | Self::TaskProgress { id }
             | Self::ContextSnapshot { id }
             | Self::MemoryEntry { id }
             | Self::Relationship { id } => {
@@ -335,8 +339,15 @@ async fn run_action(client: &Client, engagement_id: &str, action: Action) -> Res
         Action::Session { id } => {
             crate::migration::sessions::show(client, engagement_id, &id).await
         }
+        Action::TaskProgress { id } => {
+            crate::migration::session_records::TASK_PROGRESS
+                .show(client, engagement_id, &id)
+                .await
+        }
         Action::ContextSnapshot { id } => {
-            crate::migration::context_snapshots::show(client, engagement_id, &id).await
+            crate::migration::session_records::CONTEXT_SNAPSHOTS
+                .show(client, engagement_id, &id)
+                .await
         }
         Action::Relationship { id } => {
             crate::migration::relationships::show(client, engagement_id, &id).await
