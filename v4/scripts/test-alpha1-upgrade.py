@@ -1,43 +1,15 @@
 """Check a native release ZIP against session imports and backups made by the published alpha.1."""
 import argparse
 from contextlib import closing
-import hashlib
 import json
 from pathlib import Path
 import sqlite3
-import subprocess
 import tempfile
-import tomllib
 import zipfile
 
-ROOT = Path(__file__).resolve().parents[1]
-FIXTURES = ROOT / 'tests' / 'fixtures'
+from upgrade_packages import FIXTURES, digest, read, run, unpack
+
 BASELINE = '4.0.0-alpha.1'
-
-
-def digest(path):
-    with path.open('rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
-
-
-def run(binary, *args):
-    return subprocess.check_output([binary, *args], timeout=60)
-
-
-def read(binary, *args):
-    return json.loads(run(binary, *args))
-
-
-def extract_binary(archive, directory, target, version):
-    name = 'tinybrain.exe' if 'windows' in target else 'tinybrain'
-    with zipfile.ZipFile(archive) as package:
-        build = json.loads(package.read('build.json'))
-        assert build['target'] == target and build['version'] == version, 'Unexpected package identity'
-        binary = Path(package.extract(name, directory))
-    assert digest(binary) == build['binary_sha256'], 'Executable digest mismatch'
-    binary.chmod(0o700)
-    assert run(binary, '--version').decode().strip() == f'tinybrain {version}'
-    return binary
 
 
 def upgrade(binary, source, engagement, identity):
@@ -69,12 +41,7 @@ def upgrade(binary, source, engagement, identity):
 
 
 def check(target, previous, candidate, work):
-    sums = (FIXTURES / f'v{BASELINE}-SHA256SUMS').read_text().splitlines()
-    published = {name: checksum for checksum, name in (line.split() for line in sums)}
-    assert digest(previous) == published[f'tinybrain-{target}.zip'], 'Published alpha.1 ZIP digest mismatch'
-    version = tomllib.loads((ROOT / 'Cargo.toml').read_text())['package']['version']
-    old = extract_binary(previous, work / 'previous', target, BASELINE)
-    new = extract_binary(candidate, work / 'candidate', target, version)
+    old, new = unpack(target, previous, candidate, work, BASELINE)
     source_dir = work / 'pb_data'
     with zipfile.ZipFile(FIXTURES / 'ff724f1-pb022-entry-files.zip') as fixture:
         fixture.extractall(source_dir)
@@ -87,7 +54,7 @@ def check(target, previous, candidate, work):
     for destination in (engagement, restored):
         upgrade(new, source, destination, identity)
     assert originals == {p.relative_to(source_dir): digest(p) for p in source_dir.rglob('*') if p.is_file()}
-    print(f'{target} upgraded an alpha.1 engagement and its v1 backup to {version}. '
+    print(f'{target} upgraded an alpha.1 engagement and its v1 backup to the candidate. '
           'Entries, original attachment bytes, directed relationships and source preservation verified.')
 
 

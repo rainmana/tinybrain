@@ -644,18 +644,20 @@ def verify_relationship_import(binary, root, env, parsed, call):
                'relationships_with_missing_endpoints','missing_source_endpoints','missing_target_endpoints','cross_session_relationships'))
 
 
-def verify_context_snapshots(binary, root, env, parsed, call):
-    def compare(dest, row, digest, engagement):
-        fields = dict(row)
-        for key, value in fields.items():
-            if isinstance(value, bytes):
-                fields[key] = {'sqlite_blob_base64': base64.b64encode(value).decode()}
-            elif isinstance(value, float):
-                fields[key] = {'sqlite_real_bits': struct.pack('>d', value).hex()}
-        shown = parsed(dest, 'context-snapshot', 'show', body=row['id'].encode())
-        assert shown == {'context_snapshot_id': row['id'], 'engagement_id': engagement,
-                         'session_id': row['session_id'], 'source_sha256': digest, 'legacy_fields': fields}
+def compare_session_record(parsed, dest, command, row, digest, engagement):
+    fields = dict(row)
+    for key, value in fields.items():
+        if isinstance(value, bytes):
+            fields[key] = {'sqlite_blob_base64': base64.b64encode(value).decode()}
+        elif isinstance(value, float):
+            fields[key] = {'sqlite_real_bits': struct.pack('>d', value).hex()}
+    shown = parsed(dest, command, 'show', body=row['id'].encode())
+    id_field = command.replace('-', '_') + '_id'
+    assert shown == {id_field: row['id'], 'engagement_id': engagement, 'session_id': row['session_id'],
+                     'source_sha256': digest, 'legacy_fields': fields}
 
+
+def verify_context_snapshots(binary, root, env, parsed, call):
     command = ('migration', 'import-context-snapshots')
     empty = root/'legacy/from-v3.db'
     assert parsed(None, *command, empty, '--into', root/'v3-entry-engagement')['verified_snapshots'] == 0
@@ -672,7 +674,7 @@ def verify_context_snapshots(binary, root, env, parsed, call):
         for row in db.execute('SELECT * FROM context_snapshots'):
             location = json.loads(row['context_data'])['location']
             assert location + ' sample' in row['memory_summary']
-            compare(v3_dest, row, v3_digest, v3_receipt['engagement_id'])
+            compare_session_record(parsed, v3_dest, 'context-snapshot', row, v3_digest, v3_receipt['engagement_id'])
 
     # The source is a real PocketBase fixture, including its SQLite JSON column and both timestamps.
     pb = root/'pb-uploads/data.db'
@@ -682,7 +684,7 @@ def verify_context_snapshots(binary, root, env, parsed, call):
     with closing(sqlite3.connect(pb)) as db:
         db.row_factory = sqlite3.Row
         row = db.execute('SELECT * FROM context_snapshots').fetchone()
-    compare(pb_dest, row, hashlib.sha256(pb.read_bytes()).hexdigest(), receipt['engagement_id'])
+    compare_session_record(parsed, pb_dest, 'context-snapshot', row, hashlib.sha256(pb.read_bytes()).hexdigest(), receipt['engagement_id'])
 
     custom = root/'pb-custom-snapshot.db'
     custom.write_bytes(pb.read_bytes())
@@ -699,7 +701,7 @@ def verify_context_snapshots(binary, root, env, parsed, call):
     parsed(None, 'migration', 'import-sessions', custom, '--into', custom_dest)
     custom_receipt = parsed(None, *command, custom, '--into', custom_dest)
     assert custom_receipt['file_reference_only_fields'] == ['photo']
-    compare(custom_dest, custom_row, hashlib.sha256(custom.read_bytes()).hexdigest(), custom_receipt['engagement_id'])
+    compare_session_record(parsed, custom_dest, 'context-snapshot', custom_row, hashlib.sha256(custom.read_bytes()).hexdigest(), custom_receipt['engagement_id'])
 
     source = root/'v3-snapshots.db'
     source.write_bytes(empty.read_bytes())
@@ -733,14 +735,14 @@ def verify_context_snapshots(binary, root, env, parsed, call):
                             ('snapshot\0é',)).fetchall()
     assert len(sample) == 4 and hashlib.sha256(source.read_bytes()).hexdigest() == digest
     for row in sample:
-        compare(dest, row, digest, identity)
+        compare_session_record(parsed, dest, 'context-snapshot', row, digest, identity)
     backup, restored = root/'snapshots-backup', root/'snapshots-restored'
     parsed(dest, 'backup', '--into', backup)
     parsed(restored, 'restore', '--from', backup)
     call(None, *command, empty, '--into', dest, failure='digest differs')
     source.rename(root/'snapshot-source-archived.db')
     for row in sample:
-        compare(restored, row, digest, identity)
+        compare_session_record(parsed, restored, 'context-snapshot', row, digest, identity)
 
     # A bad row late in the source must leave the destination without even the first snapshot.
     bad = root/'unmappable-snapshots.db'
@@ -752,6 +754,82 @@ def verify_context_snapshots(binary, root, env, parsed, call):
     parsed(None, 'migration', 'import-sessions', bad, '--into', bad_dest)
     call(None, *command, bad, '--into', bad_dest, failure='no matching source session')
     call(bad_dest, 'context-snapshot', 'show', 'snap0000', failure='not found')
+
+
+def verify_task_progress(binary, root, env, parsed, call):
+    command = ('migration', 'import-task-progress')
+    for fixture, expected in [('baf594f-v3-task-progress', 2), ('ff724f1-pb022', 1), ('baf594f-v3', 0)]:
+        source = root / (fixture + '.sqlite.db')
+        dest = root / (fixture + '.sqlite-engagement')
+        receipt = parsed(None, *command, source, '--into', dest)
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        assert receipt['format'] == 'tinybrain.task-progress-import.v1' and receipt['source_sha256'] == digest
+        assert receipt['already_committed'] == 0 and receipt['new_tasks'] == receipt['verified_tasks'] == expected
+        with closing(sqlite3.connect(source)) as db:
+            db.row_factory = sqlite3.Row
+            for row in db.execute('SELECT * FROM task_progress'):
+                compare_session_record(parsed, dest, 'task-progress', row, digest, receipt['engagement_id'])
+
+    # PocketBase permits fractional progress and user-defined statuses. Reuse a snapshot ID to
+    # check that the two record types keep independent Helix indexes, ownership and checkpoints.
+    source = root/'task-batch.db'
+    source.write_bytes((root/'ff724f1-pb022.sqlite.db').read_bytes())
+    with closing(sqlite3.connect(source)) as db:
+        owners = [r[0] for r in db.execute('SELECT id FROM sessions ORDER BY id')]
+        snap_id, snap_owner = db.execute('SELECT id,session_id FROM context_snapshots').fetchone()
+        other_owner = next(owner for owner in owners if owner != snap_owner)
+        schema = json.loads(db.execute("SELECT schema FROM _collections WHERE name='task_progress'").fetchone()[0])
+        schema.append({'name':'receipt', 'type':'file', 'id':'receipt', 'options':{'maxSelect':1}})
+        db.execute("UPDATE _collections SET schema=? WHERE name='task_progress'", (json.dumps(schema),))
+        db.execute("ALTER TABLE task_progress ADD COLUMN receipt TEXT NOT NULL DEFAULT ''")
+        db.execute("UPDATE task_progress SET id=?,session_id=?,receipt='catalogue.pdf'", (snap_id,other_owner))
+        db.executemany('INSERT INTO task_progress(id,session_id,task_name,stage,status,progress_percentage,notes) '
+                       'VALUES (?,?,?,?,?,?,?)',
+                       [(f'task{i:04}', owners[i % 2], 'Catalogue', 'review', 'awaiting-signoff', 37.5, 'page '+str(i))
+                        for i in range(1000)])
+        db.execute('INSERT INTO task_progress(id,session_id,notes) VALUES (?,?,?)', ('task\0é',owners[0],b'\xff\0'))
+        db.commit()
+    dest = root/'tasks'
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    identity = parsed(None, 'migration', 'import-sessions', source, '--into', dest)['engagement_id']
+    parsed(None, 'migration', 'import-context-snapshots', source, '--into', dest)
+    snap = parsed(dest, 'context-snapshot', 'show', snap_id)
+    args = (*command, source, '--into', dest)
+    scratch = root/'interrupted-tasks'
+    scratch.mkdir()
+    kill_after_batch(binary, args, env, scratch)
+    receipt = parsed(None, *args, timeout=180)
+    assert receipt['engagement_id'] == identity and receipt['file_reference_only_fields'] == ['receipt']
+    assert 0 < receipt['already_committed'] < 1002
+    assert receipt['new_tasks'] + receipt['already_committed'] == receipt['verified_tasks'] == 1002
+    again = parsed(None, *args, timeout=180)
+    assert again['new_tasks'] == 0 and again['already_committed'] == again['verified_tasks'] == 1002
+    with closing(sqlite3.connect(source)) as db:
+        db.row_factory = sqlite3.Row
+        rows = db.execute('SELECT * FROM task_progress WHERE id IN (?,?,?,?)',
+                          (snap_id,'task0000','task0999','task\0é')).fetchall()
+    assert len(rows) == 4 and hashlib.sha256(source.read_bytes()).hexdigest() == digest
+    for row in rows:
+        compare_session_record(parsed, dest, 'task-progress', row, digest, identity)
+    assert parsed(dest, 'context-snapshot', 'show', snap_id) == snap and snap['session_id'] == snap_owner
+    call(None, *command, root/'ff724f1-pb022.sqlite.db', '--into', dest, failure='digest differs')
+    backup, restored = root/'task-backup', root/'tasks-restored'
+    parsed(dest, 'backup', '--into', backup)
+    parsed(restored, 'restore', '--from', backup)
+    archived = root/'archived-tasks.db'
+    source.rename(archived)
+    for row in rows:
+        compare_session_record(parsed, restored, 'task-progress', row, digest, identity)
+
+    # One unmappable task late in the source must prevent every task write.
+    bad, bad_dest = root/'orphan-task.db', root/'orphan-task-engagement'
+    bad.write_bytes(archived.read_bytes())
+    with closing(sqlite3.connect(bad)) as db:
+        db.execute("UPDATE task_progress SET session_id='absent' WHERE id='task0999'")
+        db.commit()
+    parsed(None, 'migration', 'import-sessions', bad, '--into', bad_dest)
+    call(None, *command, bad, '--into', bad_dest, failure='no matching source session')
+    call(bad_dest, 'task-progress', 'show', snap_id, failure='not found')
 
 
 def verify_session_import(binary, root, env, parsed, call):
@@ -862,6 +940,7 @@ def run_checks(binary, root):
     verify_entry_files(binary, root, env, parsed, call)
     verify_relationship_import(binary, root, env, parsed, call)
     verify_context_snapshots(binary, root, env, parsed, call)
+    verify_task_progress(binary, root, env, parsed, call)
     a, b = root / 'a', root / 'b'
     aid = parsed(a, 'init')['engagement_id']
     bid = parsed(b, 'init')['engagement_id']
@@ -1101,6 +1180,7 @@ def run_checks(binary, root):
             'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
             'legacy_entry_and_relationship_source_assessments': True,
             'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,
+            'task_progress_crash_resume_verified': 1002, 'both_task_progress_layouts_verified': True,
             f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
             'retrieved_binary_bytes': len(evidence), 'counts': {'observations': 3, 'artifacts': 3},
             'distinct_engagements': 2, 'full_text_hit': 'report-a', 'idempotent_retry': True,

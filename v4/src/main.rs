@@ -59,6 +59,11 @@ enum Command {
         #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u32).range(1..=100))]
         limit: u32,
     },
+    /// Read an imported task progress record by its original ID.
+    TaskProgress {
+        #[command(subcommand)]
+        command: LegacyRecord,
+    },
     /// Read an imported context snapshot by its original ID.
     ContextSnapshot {
         #[command(subcommand)]
@@ -95,6 +100,12 @@ enum Command {
 enum Migration {
     /// Read a closed legacy Tinybrain database and print its inventory as JSON.
     Inspect { source: PathBuf },
+    /// Add task progress records to a completed session import. Rerun to resume.
+    ImportTaskProgress {
+        source: PathBuf,
+        #[arg(long)]
+        into: PathBuf,
+    },
     /// Add context snapshots to a completed session import. Rerun to resume.
     ImportContextSnapshots {
         source: PathBuf,
@@ -208,28 +219,29 @@ fn main() -> std::process::ExitCode {
 
 async fn run(cli: Cli) -> Result<()> {
     if let Command::Migration { command } = &cli.command {
-        let result = match command {
-            Migration::Inspect { source } => {
-                ensure!(
-                    cli.data_dir.is_none(),
-                    "migration inspect uses the source path only"
-                );
-                serde_json::to_string(&migration::inspect(source)?)?
+        if cli.data_dir.is_some() {
+            match command {
+                Migration::Inspect { .. } => {
+                    anyhow::bail!("migration inspect uses the source path only")
+                }
+                _ => anyhow::bail!("select the import destination with --into"),
             }
+        }
+        let result = match command {
+            Migration::Inspect { source } => serde_json::to_string(&migration::inspect(source)?)?,
             Migration::ImportContextSnapshots { source, into } => {
-                ensure!(
-                    cli.data_dir.is_none(),
-                    "select the import destination with --into"
-                );
-                migration::context_snapshots::import(source, into)
+                migration::session_records::CONTEXT_SNAPSHOTS
+                    .import(source, into)
+                    .await?
+                    .to_string()
+            }
+            Migration::ImportTaskProgress { source, into } => {
+                migration::session_records::TASK_PROGRESS
+                    .import(source, into)
                     .await?
                     .to_string()
             }
             Migration::ImportRelationships { source, into } => {
-                ensure!(
-                    cli.data_dir.is_none(),
-                    "select the import destination with --into"
-                );
                 migration::relationships::import(source, into)
                     .await?
                     .to_string()
@@ -238,28 +250,16 @@ async fn run(cli: Cli) -> Result<()> {
                 source,
                 into,
                 storage,
-            } => {
-                ensure!(
-                    cli.data_dir.is_none(),
-                    "select the import destination with --into"
-                );
-                migration::entries::import(source, into, storage.as_deref())
-                    .await?
-                    .to_string()
-            }
+            } => migration::entries::import(source, into, storage.as_deref())
+                .await?
+                .to_string(),
             Migration::ImportSessions {
                 source,
                 into,
                 resume,
-            } => {
-                ensure!(
-                    cli.data_dir.is_none(),
-                    "select the import destination with --into"
-                );
-                migration::sessions::import(source, into, *resume)
-                    .await?
-                    .to_string()
-            }
+            } => migration::sessions::import(source, into, *resume)
+                .await?
+                .to_string(),
         };
         println!("{result}");
         return Ok(());
@@ -302,6 +302,9 @@ async fn run(cli: Cli) -> Result<()> {
             // should not prevent another client from opening the engagement.
             let action = match command {
                 Command::Doctor => store::Action::Doctor,
+                Command::TaskProgress {
+                    command: LegacyRecord::Show { id },
+                } => store::Action::TaskProgress { id: legacy_id(id)? },
                 Command::ContextSnapshot {
                     command: LegacyRecord::Show { id },
                 } => store::Action::ContextSnapshot { id: legacy_id(id)? },

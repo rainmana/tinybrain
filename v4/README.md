@@ -19,7 +19,7 @@ On Windows use `python scripts/prepare-helix.py` and `target\release\tinybrain.e
 
 Open **v4 native builds** for the commit you want. Each runner checks the architecture and runs the CLI and MCP acceptance suite against the executable extracted from its native ZIP. Linux also denies Internet sockets and traces network calls. The final job checks all six ZIPs against the same commit and package version, then stages them with a single `SHA256SUMS` in the **v4-release-assets** artifact. On Linux, use `sha256sum -c SHA256SUMS` in the extracted artifact directory. The ZIP includes the CLI guide, alpha notes, licenses and notices, CycloneDX SBOM, advisory receipt and build results. V4 tags must match the package version. Publication is a separate release action. [Workflow runs](https://github.com/rainmana/tinybrain/actions/workflows/v4.yml)
 
-Pull requests from `release/v4.*` branches and builds of v4 tags also check upgrades from the published alpha.1 on each platform. Both an existing engagement and a restored alpha.1 backup must import the original entries, attachment bytes and directed relationships.
+Each native runner also upgrades a live engagement and a backup made by the published alpha.2. It checks original tasks, context snapshots, memory entries and PocketBase files for the two supported source layouts. Pull requests from `release/v4.*` branches and builds of v4 tags also check upgrades from the published alpha.1 on each platform. Both an existing engagement and a restored alpha.1 backup must import the original entries, attachment bytes and directed relationships.
 
 ## Local CLI
 
@@ -187,6 +187,19 @@ Start with a completed session import and the same closed source database. You c
 The importer checks that every snapshot has a matching source session and fits the 1 MiB encoded-record limit before writing. Rerun the same command after an interruption. The receipt reports `already_committed`, `new_snapshots` and `verified_snapshots`. Verification checks each stored row and its links to the session and engagement. A backup of the completed engagement includes the snapshots and can be read with this build after restore.
 
 If the PocketBase collection declares custom file fields, the receipt lists their names in `file_reference_only_fields`. The stored filenames survive migration. Keep the original database and storage tree to recover those files or roll back to the legacy installation.
+
+## Import legacy task progress
+
+Use the same closed v3 SQLite or v2 PocketBase 0.22 database that supplied the engagement’s sessions. The session import must be complete. You can import tasks before memory entries or context snapshots.
+
+```sh
+"$TB" migration import-task-progress "$SOURCE" --into "$D"
+"$TB" --data-dir "$D" task-progress show "original-task-id"
+```
+
+The read returns `task_progress_id`, `session_id`, `engagement_id`, `source_sha256` and every original column in `legacy_fields`. Look up tasks by ID even when two sessions used the same task name. Omit the ID argument to supply its exact UTF-8 bytes on stdin. SQLite start and completion times can be null. PocketBase uses its own status strings and can store fractional percentages. The importer preserves their stored representations, including extra columns, using the encoding described under session import.
+
+After an interruption, rerun the same import. The receipt reports `already_committed`, `new_tasks` and `verified_tasks`. Each verified task has its original session link. A missing source session or a record over the 1 MiB encoded limit stops the import before any tasks are written. A backup taken after import includes the task records. Keep the original database and PocketBase storage tree for rollback and for any custom task file fields listed in `file_reference_only_fields`, which retain the stored filenames.
 
 ## Read assessments from a legacy record
 
