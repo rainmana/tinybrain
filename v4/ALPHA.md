@@ -1,12 +1,25 @@
-# Tinybrain 4.0.0-alpha.2.dev.1
+# Tinybrain 4.0.0-alpha.3
 
-This development build follows the published alpha.2. Use `memory-entry show` or `relationship show` on an existing import to read priority, confidence and relationship strength with their original database, table and record ID. Keep the original database and its storage directory for recovery.
+Alpha.3 brings legacy context snapshots and task progress into local HelixDB engagements. Both imports work with v3 SQLite and v2 PocketBase 0.22. They preserve original fields, timestamps and owning sessions. You can also read the original priority, confidence and relationship strength from an existing alpha.2 import. Keep the legacy database and its storage directory for recovery.
 
-## Upgrade an existing session import
+Extract the ZIP for your platform and run `./tinybrain --version` (PowerShell users can run `.\tinybrain.exe --version`). The expected version is `4.0.0-alpha.3`.
 
-Extract the ZIP for your platform and run `./tinybrain --version` (PowerShell users can run `.\tinybrain.exe --version`). The expected version is `4.0.0-alpha.2.dev.1`.
+## Upgrade from alpha.2
 
-Start with an engagement whose session import is complete. An existing alpha.1 or alpha.2 session import, including one restored from backup, works. For a fresh engagement, first run `migration import-sessions` as described in the enclosed README. Set `SOURCE` to the original, closed SQLite database and `D` to that engagement directory.
+Use the same closed source database and the engagement directory where you imported its sessions. A restored alpha.2 backup also works, including one containing PocketBase attachments. Set `SOURCE` and `D` to those paths.
+
+```sh
+./tinybrain migration import-context-snapshots "$SOURCE" --into "$D"
+./tinybrain migration import-task-progress "$SOURCE" --into "$D"
+./tinybrain --data-dir "$D" context-snapshot show "original-snapshot-id"
+./tinybrain --data-dir "$D" task-progress show "original-task-id"
+```
+
+Rerun either import after an interruption. The receipt reports the records already committed, newly written and verified. For existing entries and relationships, their `show` commands now identify the original database, table and row for each assessment.
+
+## Start with a fresh engagement or an alpha.1 import
+
+For a fresh engagement, first run `migration import-sessions` as described in the enclosed README. An existing alpha.1 session import or its restored backup is also ready for these commands. Set `SOURCE` to the original closed database and `D` to the engagement directory.
 
 ```sh
 ./tinybrain migration import-entries "$SOURCE" --into "$D"
