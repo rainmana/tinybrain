@@ -395,7 +395,14 @@ pub(crate) async fn show(client: &Client, engagement: &str, id: &str) -> Result<
         data["content_sha256"] == digest,
         "memory entry content digest mismatch"
     );
+    let assessments = record::source_assessments(
+        &fields,
+        &owner["session_import_v1"],
+        "memory_entries",
+        &["priority", "confidence"],
+    )?;
     let mut entry = json!({"engagement_id":engagement,"memory_entry_id":id,"session_id":session,
+        "source_assessments":assessments,
         "source_sha256":owner["session_import_v1"],"content_sha256":digest,"legacy_fields":fields});
     if let Some(list) = data.get("attachments_v1") {
         entry["attachments"] =

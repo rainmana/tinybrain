@@ -467,8 +467,15 @@ pub(crate) async fn show(client: &Client, engagement: &str, id: &str) -> Result<
     if ends.target.session_id.is_none() {
         missing.push("target");
     }
+    let assessments = record::source_assessments(
+        &fields,
+        &owner["session_import_v1"],
+        "relationships",
+        &["strength"],
+    )?;
     Ok(serde_json::to_vec(
         &json!({"engagement_id":engagement,"relationship_id":id,"source_sha256":owner["session_import_v1"],
+        "source_assessments":assessments,
         "source":ends.source,"target":ends.target,"missing_endpoints":missing,"legacy_fields":fields}),
     )?)
 }

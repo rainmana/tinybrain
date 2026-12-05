@@ -129,7 +129,7 @@ The importer commits each batch together with its last source ID and count. If t
 
 If the destination was never created, rerun the first command. Resume accepts the byte-identical source or a byte-identical copy. The final JSON receipt reports how many sessions were already committed, newly written and verified. Before success, the importer reopens Helix read-only, compares every stored record and its engagement link with the source snapshot, and hashes the original file again.
 
-To roll back, continue using the original legacy database. The import lives in its own engagement directory, which you can set aside as a unit. A hard kill can also leave a private `.tinybrain-inspect-*` snapshot in the OS temporary directory. Continue with the same source and destination to import memory entries. Follow the relationship import below to preserve links between entries. Legacy assessments remain open. [Issue #3](https://github.com/rainmana/tinybrain/issues/3)
+To roll back, continue using the original legacy database. The import lives in its own engagement directory, which you can set aside as a unit. A hard kill can also leave a private `.tinybrain-inspect-*` snapshot in the OS temporary directory. Continue with the same source and destination to import memory entries. Follow the relationship import below to preserve links between entries. See the source-attributed values returned by the entry and relationship commands below. [Issue #3](https://github.com/rainmana/tinybrain/issues/3)
 
 ## Import legacy memory entries
 
@@ -173,6 +173,12 @@ When a referenced entry is missing from the source, the relationship retains tha
 
 Rerun the same command after interruption. A batch commits the relationship records, their graph links and the checkpoint together. Before extending a partial import, the importer verifies every previously committed relationship against the source. Before returning a successful receipt, it checks the original fields, directed links, session ownership, engagement and source digest. The original database remains available for rollback.
 
+## Read assessments from a legacy record
+
+`memory-entry show ID` and `relationship show ID` return a `source_assessments` object. For entries, `values` contains the stored `priority` and `confidence`. For relationships it contains `strength`. Each field name is its original column name. The `attribution` object identifies the source database by SHA-256, the table and the original record ID. Its `kind` is `source_record`. Neither supported layout records the person who assigned these values. An entry’s `source` column describes the origin of its information and remains in `legacy_fields`.
+
+Zero is retained and SQL NULL is omitted. Finite SQLite REALs are displayed as JSON numbers. The original bit representation remains in `legacy_fields`. Non-finite REALs and binary values keep their tagged encoding. These reads also work on existing alpha.2 imports and restored backups. They require only the engagement directory.
+
 ## Backup and restore
 
 ```sh
@@ -197,4 +203,4 @@ The Helix database dependency excludes its upstream query telemetry crate and an
 
 The [RustSec scan](evidence/rustsec.json) covers all locked Rust dependencies. It reports zero entries in the vulnerability category, five unmaintained packages and one memory-safety warning for `lru 0.16.4` through Tantivy. The fixed cache release falls outside Tantivy 0.26's version range. Tantivy's document-store cache uses integer keys. The reported failure requires a panicking key destructor. A Tantivy upgrade still requires checking existing search indexes. To reproduce the scan, install cargo-audit 0.23.0, check out the recorded RustSec advisory database commit and run `python3 scripts/audit-dependencies.py /path/to/advisory-db` from this directory. This offline scan skips registry yank checks.
 
-This slice supports private, local engagement directories under a trusted OS account. Shared multi-user authorization, migration of legacy assessments, general-purpose large artifact ingestion, a persistent writer service, semantic models, v3 MCP argument compatibility, remote interfaces and additional platforms remain planned. Use the existing v3 binary to access historical data. The architecture and broader contract are in the [phase-zero review](https://github.com/rainmana/tinybrain/blob/32aa9c25b1c31caea52b28ea9dbd214864e98514/docs/v4/README.md).
+This slice supports private, local engagement directories under a trusted OS account. Shared multi-user authorization, migration of assessments in other record types, general-purpose large artifact ingestion, a persistent writer service, semantic models, v3 MCP argument compatibility, remote interfaces and additional platforms remain planned. Use the existing v3 binary to access historical data. The architecture and broader contract are in the [phase-zero review](https://github.com/rainmana/tinybrain/blob/32aa9c25b1c31caea52b28ea9dbd214864e98514/docs/v4/README.md).

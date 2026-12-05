@@ -301,6 +301,12 @@ def kill_after_batch(binary, args, env, crash_tmp):
             child.communicate(timeout=20)
 
 
+def source_assessments(digest, table, record_id, **values):
+    return {'attribution': {'kind': 'source_record', 'source_sha256': digest,
+                            'table': table, 'record_id': record_id},
+            'values': {name: value for name, value in values.items() if value is not None}}
+
+
 def verify_entry_import(binary, root, env, parsed, call):
     # Exercise the migration contract on the database produced by the actual v3 CLI.
     source = root/'legacy/from-v3.db'
@@ -318,7 +324,10 @@ def verify_entry_import(binary, root, env, parsed, call):
                 if isinstance(value, float):
                     fields[field] = {'sqlite_real_bits': struct.pack('>d', value).hex()}
             show = parsed(dest, 'memory-entry', 'show', row['id'])
-            assert show == dict(legacy_fields=fields, memory_entry_id=row['id'], session_id=row['session_id'],
+            assessments = source_assessments(hashlib.sha256(original).hexdigest(), 'memory_entries', row['id'],
+                                             priority=row['priority'], confidence=row['confidence'])
+            assert show == dict(legacy_fields=fields, source_assessments=assessments,
+                                memory_entry_id=row['id'], session_id=row['session_id'],
                                 content_sha256=hashlib.sha256(row['content'].encode()).hexdigest(),
                                 source_sha256=sessions['source_sha256'], engagement_id=sessions['engagement_id'])
     assert source.read_bytes() == original
@@ -335,6 +344,8 @@ def verify_entry_import(binary, root, env, parsed, call):
         db.execute("INSERT INTO memory_entries(id,session_id,title,content,category) VALUES (?,'one','Binary',?,'note')",
                    ('e\0key', b'\x00\xff'))
         db.execute("UPDATE memory_entries SET content=CAST(X'80FF00' AS TEXT) WHERE id='e0000'")
+        db.execute("UPDATE memory_entries SET priority=0, confidence=NULL, source='Notebook A' WHERE id='e0000'")
+        db.execute("UPDATE memory_entries SET priority=NULL, confidence=NULL WHERE id='e0001'")
         db.commit()
     raw = source.read_bytes()
     parsed(None, 'migration', 'import-sessions', source, '--into', dest)
@@ -349,6 +360,9 @@ def verify_entry_import(binary, root, env, parsed, call):
     invalid = parsed(dest, 'memory-entry', 'show', 'e0000')
     assert invalid['legacy_fields']['content'] == {'sqlite_text_base64': 'gP8A'}
     assert invalid['content_sha256'] == hashlib.sha256(bytes.fromhex('80ff00')).hexdigest()
+    assert invalid['source_assessments'] == source_assessments(hashlib.sha256(raw).hexdigest(),
+                                                              'memory_entries', 'e0000', priority=0)
+    assert parsed(dest, 'memory-entry', 'show', 'e0001')['source_assessments']['values'] == {}
     binary_entry = parsed(dest, 'memory-entry', 'show', body=b'e\0key')
     assert binary_entry['legacy_fields']['content'] == {'sqlite_blob_base64': 'AP8='}
     assert binary_entry['content_sha256'] == hashlib.sha256(b'\0\xff').hexdigest()
@@ -422,6 +436,8 @@ def verify_entry_files(binary, root, env, parsed, call):
     show = parsed(dest,'memory-entry','show',entry)
     assert show['engagement_id'] == session['engagement_id'] and show['session_id'] == row['session_id']
     assert show['legacy_fields']['pages'] == row['pages'] and show['attachments'] == expected
+    assert show['source_assessments'] == source_assessments(receipt['source_sha256'], 'memory_entries',
+            entry, priority=row['priority'], confidence=row['confidence'])
     assert 'attachments' not in parsed(dest,'memory-entry','show',plain)
     assert sorted(p.name for p in (dest/'artifacts').iterdir()) == sorted({f['sha256'] for f in expected})
     for field,path in paths:
@@ -516,6 +532,11 @@ def verify_relationship_import(binary, root, env, parsed, call):
         args = ('relationship', 'show')
         show = parsed(dest,*args,body=row['id'].encode())
         assert show['legacy_fields'] == fields and show['relationship_id'] == row['id']
+        strength = row['strength']
+        if isinstance(strength, bytes) or strength == float('inf'):
+            strength = encoded(strength)
+        assert show['source_assessments'] == source_assessments(receipt['source_sha256'],
+                'relationships', row['id'], strength=strength)
         assert show['engagement_id'] == receipt['engagement_id'] and show['source_sha256'] == receipt['source_sha256']
         missing = []
         for role,col in [('source',source_field),('target',target_field)]:
@@ -564,6 +585,11 @@ def verify_relationship_import(binary, root, env, parsed, call):
         rows += [('parallel','e00','e01','supports'), ('orphan-source','unknown','e00','references'),
                  ('orphan-target','e00','','references'), ('r\x00both','absent-a','absent-b','references')]
         db.executemany("INSERT INTO relationships(id,source_entry_id,target_entry_id,relationship_type,provenance,target_id) VALUES (?,?,?,?,X'00FF','extra')",rows)
+        db.execute("UPDATE relationships SET strength=NULL WHERE id='orphan-target'")
+        # Imported sources may contain values written with constraint checking disabled.
+        db.execute('PRAGMA ignore_check_constraints=ON')
+        db.execute("UPDATE relationships SET strength=X'00FF' WHERE id='parallel'")
+        db.execute("UPDATE relationships SET strength=? WHERE id='r0001'", (float('inf'),))
         db.commit()
     original = source.read_bytes()
     parsed(None,'migration','import-sessions',source,'--into',dest)
@@ -962,6 +988,7 @@ def run_checks(binary, root):
             'v3_memory_entry_content_and_owner_verified': True, 'entry_crash_resume_verified': 1002,
             'pocketbase_entry_files_and_restore': True, 'pocketbase_file_import_resume_verified': 1002,
             'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
+            'legacy_entry_and_relationship_source_assessments': True,
             f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
             'retrieved_binary_bytes': len(evidence), 'counts': {'observations': 3, 'artifacts': 3},
             'distinct_engagements': 2, 'full_text_hit': 'report-a', 'idempotent_retry': True,
