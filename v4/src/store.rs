@@ -27,6 +27,9 @@ pub enum Action {
     Session {
         id: String,
     },
+    ContextSnapshot {
+        id: String,
+    },
     Relationship {
         id: String,
     },
@@ -57,7 +60,10 @@ impl Action {
     fn validate(&self) -> Result<()> {
         match self {
             Self::Doctor => Ok(()),
-            Self::Session { id } | Self::MemoryEntry { id } | Self::Relationship { id } => {
+            Self::Session { id }
+            | Self::ContextSnapshot { id }
+            | Self::MemoryEntry { id }
+            | Self::Relationship { id } => {
                 ensure!(
                     !id.is_empty() && id.len() <= MAX_INLINE,
                     "invalid legacy record ID length"
@@ -328,6 +334,9 @@ async fn run_action(client: &Client, engagement_id: &str, action: Action) -> Res
         )?),
         Action::Session { id } => {
             crate::migration::sessions::show(client, engagement_id, &id).await
+        }
+        Action::ContextSnapshot { id } => {
+            crate::migration::context_snapshots::show(client, engagement_id, &id).await
         }
         Action::Relationship { id } => {
             crate::migration::relationships::show(client, engagement_id, &id).await

@@ -173,6 +173,21 @@ When a referenced entry is missing from the source, the relationship retains tha
 
 Rerun the same command after interruption. A batch commits the relationship records, their graph links and the checkpoint together. Before extending a partial import, the importer verifies every previously committed relationship against the source. Before returning a successful receipt, it checks the original fields, directed links, session ownership, engagement and source digest. The original database remains available for rollback.
 
+## Import legacy context snapshots
+
+Start with a completed session import and the same closed source database. You can also use an engagement restored from that import’s backup. Each snapshot links directly to its owning session, so this command can run before importing memory entries.
+
+```sh
+"$TB" migration import-context-snapshots "$SOURCE" --into "$D"
+"$TB" --data-dir "$D" context-snapshot show "original-snapshot-id"
+```
+
+`context-snapshot show` returns the snapshot ID, owning session ID, engagement ID, source database SHA-256 and original columns in `legacy_fields`. The v3 layout includes the stored memory summary and `created_at`. PocketBase 0.22 includes `created` and `updated`. The importer preserves the SQLite representation of `context_data`, including whitespace in JSON text. Extra stored columns use the same lossless encoding as session fields. To look up an ID containing a NUL, omit the argument and send its exact UTF-8 bytes on stdin.
+
+The importer checks that every snapshot has a matching source session and fits the 1 MiB encoded-record limit before writing. Rerun the same command after an interruption. The receipt reports `already_committed`, `new_snapshots` and `verified_snapshots`. Verification checks each stored row and its links to the session and engagement. A backup of the completed engagement includes the snapshots and can be read with this build after restore.
+
+If the PocketBase collection declares custom file fields, the receipt lists their names in `file_reference_only_fields`. The stored filenames survive migration. Keep the original database and storage tree to recover those files or roll back to the legacy installation.
+
 ## Read assessments from a legacy record
 
 `memory-entry show ID` and `relationship show ID` return a `source_assessments` object. For entries, `values` contains the stored `priority` and `confidence`. For relationships it contains `strength`. Each field name is its original column name. The `attribution` object identifies the source database by SHA-256, the table and the original record ID. Its `kind` is `source_record`. Neither supported layout records the person who assigned these values. An entry’s `source` column describes the origin of its information and remains in `legacy_fields`.
