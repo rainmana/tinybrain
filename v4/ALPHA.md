@@ -2,22 +2,24 @@
 
 This development build follows the published alpha.2. Use `memory-entry show` or `relationship show` on an existing import to read priority, confidence and relationship strength with their original database, table and record ID. Keep the original database and its storage directory for recovery.
 
-## Upgrade from alpha.1
+## Upgrade an existing session import
 
 Extract the ZIP for your platform and run `./tinybrain --version` (PowerShell users can run `.\tinybrain.exe --version`). The expected version is `4.0.0-alpha.2.dev.1`.
 
-Start with an engagement whose session import is complete. An existing alpha.1 engagement or a restored copy of its backup works. For a fresh engagement, first run `migration import-sessions` as described in the enclosed README. Set `SOURCE` to the original, closed SQLite database and `D` to that engagement directory.
+Start with an engagement whose session import is complete. An existing alpha.1 or alpha.2 session import, including one restored from backup, works. For a fresh engagement, first run `migration import-sessions` as described in the enclosed README. Set `SOURCE` to the original, closed SQLite database and `D` to that engagement directory.
 
 ```sh
 ./tinybrain migration import-entries "$SOURCE" --into "$D"
 ./tinybrain migration import-relationships "$SOURCE" --into "$D"
+./tinybrain migration import-context-snapshots "$SOURCE" --into "$D"
 ```
 
 - **Memory entries** retain their original IDs, fields, content hashes and owning sessions. Use `memory-entry show ID` to inspect an entry.
 - **PocketBase 0.22 attachments** are read from the local `storage` directory beside `data.db`. Add `--storage DIR` to `import-entries` if the storage tree was moved. Use the field and stored filename from `memory-entry show` with `memory-entry get-file ID FIELD NAME` to write the verified bytes to stdout.
 - **Relationships** keep their direction and can connect different sessions. `relationship show ID` lists the original ID and owning session for each endpoint. If an entry is missing, the original reference survives and the receipt identifies how many source and target endpoints are missing.
+- **Context snapshots** can be imported as soon as their sessions are present. Use `context-snapshot show ID` to read the original payload, timestamps, session ID and any stored memory summary.
 
-Rerun either command with the same source bytes after an interruption. Use alpha.2 to restore backups that include imported attachment files. Assessments in other record types, context snapshots, tasks and files belonging to other collections still require the legacy installation. The enclosed README covers supported layouts, size limits and rollback.
+Rerun the relevant import command with the same source bytes after an interruption. Use this build to read imported snapshots from a restored engagement. Task progress, assessments in other record types and file contents from collections other than memory entries still require the legacy installation. The enclosed README covers supported layouts, size limits and rollback.
 
 ## Installation requirements
 
@@ -35,7 +37,7 @@ Rerun either command with the same source bytes after an interruption. Use alpha
 
 ## What was checked
 
-Each native runner executes the CLI and MCP acceptance suite on the binary extracted from its ZIP, including backup, restore and interrupted session, memory-entry, PocketBase file and relationship imports. On release pull requests and tags, each runner also uses the published alpha.1 binary to create a session import and a v1 backup, then exercises both upgrade paths with the candidate ZIP. Linux also runs under Internet socket denial and a network syscall trace. The native targets are x64 and ARM64 for Linux (glibc), macOS and Windows (MSVC). Use trusted local storage. The release workflow produces a SHA-256 manifest for checking the downloaded ZIPs.
+Each native runner executes the CLI and MCP acceptance suite on the binary extracted from its ZIP, including backup, restore and interrupted session, memory-entry, PocketBase file, relationship and context snapshot imports. On release pull requests and tags, each runner also uses the published alpha.1 binary to create a session import and a v1 backup, then exercises both upgrade paths with the candidate ZIP. Linux also runs under Internet socket denial and a network syscall trace. The native targets are x64 and ARM64 for Linux (glibc), macOS and Windows (MSVC). Use trusted local storage. The release workflow produces a SHA-256 manifest for checking the downloaded ZIPs.
 
 `build.json` identifies the source commit, target and executable digest. `sbom.cdx.json` inventories the packages Cargo compiled, including host build dependencies, the Rust standard library and the identified native libraries. `notices/index.json` maps packages to the enclosed upstream notices. The Rust library copyright document also covers its bundled dependencies. Platform-provided libraries and external build tools are outside this inventory. The macOS bindings retain upstream's Apple SDK licensing note.
 

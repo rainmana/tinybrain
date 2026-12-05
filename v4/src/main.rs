@@ -59,6 +59,11 @@ enum Command {
         #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u32).range(1..=100))]
         limit: u32,
     },
+    /// Read an imported context snapshot by its original ID.
+    ContextSnapshot {
+        #[command(subcommand)]
+        command: LegacyRecord,
+    },
     /// Read an imported session by its original ID.
     Session {
         #[command(subcommand)]
@@ -90,6 +95,12 @@ enum Command {
 enum Migration {
     /// Read a closed legacy Tinybrain database and print its inventory as JSON.
     Inspect { source: PathBuf },
+    /// Add context snapshots to a completed session import. Rerun to resume.
+    ImportContextSnapshots {
+        source: PathBuf,
+        #[arg(long)]
+        into: PathBuf,
+    },
     /// Add directed relationships from the original database after importing its entries.
     ImportRelationships {
         source: PathBuf,
@@ -205,6 +216,15 @@ async fn run(cli: Cli) -> Result<()> {
                 );
                 serde_json::to_string(&migration::inspect(source)?)?
             }
+            Migration::ImportContextSnapshots { source, into } => {
+                ensure!(
+                    cli.data_dir.is_none(),
+                    "select the import destination with --into"
+                );
+                migration::context_snapshots::import(source, into)
+                    .await?
+                    .to_string()
+            }
             Migration::ImportRelationships { source, into } => {
                 ensure!(
                     cli.data_dir.is_none(),
@@ -282,6 +302,9 @@ async fn run(cli: Cli) -> Result<()> {
             // should not prevent another client from opening the engagement.
             let action = match command {
                 Command::Doctor => store::Action::Doctor,
+                Command::ContextSnapshot {
+                    command: LegacyRecord::Show { id },
+                } => store::Action::ContextSnapshot { id: legacy_id(id)? },
                 Command::Relationship {
                     command: LegacyRecord::Show { id },
                 } => store::Action::Relationship { id: legacy_id(id)? },

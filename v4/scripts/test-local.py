@@ -644,6 +644,116 @@ def verify_relationship_import(binary, root, env, parsed, call):
                'relationships_with_missing_endpoints','missing_source_endpoints','missing_target_endpoints','cross_session_relationships'))
 
 
+def verify_context_snapshots(binary, root, env, parsed, call):
+    def compare(dest, row, digest, engagement):
+        fields = dict(row)
+        for key, value in fields.items():
+            if isinstance(value, bytes):
+                fields[key] = {'sqlite_blob_base64': base64.b64encode(value).decode()}
+            elif isinstance(value, float):
+                fields[key] = {'sqlite_real_bits': struct.pack('>d', value).hex()}
+        shown = parsed(dest, 'context-snapshot', 'show', body=row['id'].encode())
+        assert shown == {'context_snapshot_id': row['id'], 'engagement_id': engagement,
+                         'session_id': row['session_id'], 'source_sha256': digest, 'legacy_fields': fields}
+
+    command = ('migration', 'import-context-snapshots')
+    empty = root/'legacy/from-v3.db'
+    assert parsed(None, *command, empty, '--into', root/'v3-entry-engagement')['verified_snapshots'] == 0
+
+    # The v3 MCP server produced these snapshots and summaries from two separate notebooks.
+    v3 = root/'baf594f-v3-context-snapshots.sqlite.db'
+    v3_dest = root/'baf594f-v3-context-snapshots.sqlite-engagement'
+    v3_digest = hashlib.sha256(v3.read_bytes()).hexdigest()
+    assert v3_digest == '3d5baaaf580e0f5e2908cd2b34d5673cb7a709864179e2ef480d3df6e5a49877'
+    v3_receipt = parsed(None, *command, v3, '--into', v3_dest)
+    assert v3_receipt['new_snapshots'] == v3_receipt['verified_snapshots'] == 2
+    with closing(sqlite3.connect(v3)) as db:
+        db.row_factory = sqlite3.Row
+        for row in db.execute('SELECT * FROM context_snapshots'):
+            location = json.loads(row['context_data'])['location']
+            assert location + ' sample' in row['memory_summary']
+            compare(v3_dest, row, v3_digest, v3_receipt['engagement_id'])
+
+    # The source is a real PocketBase fixture, including its SQLite JSON column and both timestamps.
+    pb = root/'pb-uploads/data.db'
+    pb_dest = root/'pb-with-files'
+    receipt = parsed(None, *command, pb, '--into', pb_dest)
+    assert receipt['new_snapshots'] == receipt['verified_snapshots'] == 1
+    with closing(sqlite3.connect(pb)) as db:
+        db.row_factory = sqlite3.Row
+        row = db.execute('SELECT * FROM context_snapshots').fetchone()
+    compare(pb_dest, row, hashlib.sha256(pb.read_bytes()).hexdigest(), receipt['engagement_id'])
+
+    custom = root/'pb-custom-snapshot.db'
+    custom.write_bytes(pb.read_bytes())
+    with closing(sqlite3.connect(custom)) as db:
+        db.row_factory = sqlite3.Row
+        fields = json.loads(db.execute("SELECT schema FROM _collections WHERE name='context_snapshots'").fetchone()[0])
+        fields.append({'name': 'photo', 'type': 'file', 'id': 'photo', 'options': {'maxSelect': 1}})
+        db.execute("UPDATE _collections SET schema=? WHERE name='context_snapshots'", (json.dumps(fields),))
+        db.execute("ALTER TABLE context_snapshots ADD COLUMN photo TEXT NOT NULL DEFAULT ''")
+        db.execute("UPDATE context_snapshots SET photo='notebook-cover.jpg',context_data=NULL")
+        db.commit()
+        custom_row = db.execute('SELECT * FROM context_snapshots').fetchone()
+    custom_dest = root/'pb-custom-snapshot-engagement'
+    parsed(None, 'migration', 'import-sessions', custom, '--into', custom_dest)
+    custom_receipt = parsed(None, *command, custom, '--into', custom_dest)
+    assert custom_receipt['file_reference_only_fields'] == ['photo']
+    compare(custom_dest, custom_row, hashlib.sha256(custom.read_bytes()).hexdigest(), custom_receipt['engagement_id'])
+
+    source = root/'v3-snapshots.db'
+    source.write_bytes(empty.read_bytes())
+    with closing(sqlite3.connect(source)) as db:
+        owners = [r[0] for r in db.execute('SELECT id FROM sessions ORDER BY id')]
+        db.execute('ALTER TABLE context_snapshots ADD COLUMN legacy_value BLOB')
+        db.executemany('INSERT INTO context_snapshots(id,session_id,name,description,context_data,memory_summary,created_at,legacy_value) VALUES (?,?,?,?,?,?,?,?)',
+                       [(f'snap{i:04}', owners[i%2], 'Field notes', None, f' {{ "page" : {i} }}\n',
+                         'original summary', '2025-01-02T03:04:05.006Z', b'\x00\xff') for i in range(1001)])
+        db.execute('INSERT INTO context_snapshots(id,session_id,name,context_data,legacy_value) VALUES (?,?,?,?,?)',
+                   ('snapshot\0é', owners[1], 'Raw payload', b'\xff\0', 0.25))
+        db.commit()
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    dest = root/'snapshot-engagement'
+    # Deliberately import only sessions. Snapshot ownership is independent of memory entries.
+    identity = parsed(None, 'migration', 'import-sessions', source, '--into', dest)['engagement_id']
+    args = (*command, source, '--into', dest)
+    tmp = root/'interrupted-snapshots'
+    tmp.mkdir()
+    kill_after_batch(binary, args, env, tmp)
+    receipt = parsed(None, *args, timeout=180)
+    assert receipt['format'] == 'tinybrain.context-snapshot-import.v1'
+    assert receipt['source_sha256'] == digest and receipt['engagement_id'] == identity
+    assert 0 < receipt['already_committed'] < 1002
+    assert receipt['already_committed'] + receipt['new_snapshots'] == receipt['verified_snapshots'] == 1002
+    retry = parsed(None, *args, timeout=180)
+    assert retry['already_committed'] == 1002 and retry['new_snapshots'] == 0
+    with closing(sqlite3.connect(source)) as db:
+        db.row_factory = sqlite3.Row
+        sample = db.execute("SELECT * FROM context_snapshots WHERE id IN ('snap0000','snap0001','snap1000',?)",
+                            ('snapshot\0é',)).fetchall()
+    assert len(sample) == 4 and hashlib.sha256(source.read_bytes()).hexdigest() == digest
+    for row in sample:
+        compare(dest, row, digest, identity)
+    backup, restored = root/'snapshots-backup', root/'snapshots-restored'
+    parsed(dest, 'backup', '--into', backup)
+    parsed(restored, 'restore', '--from', backup)
+    call(None, *command, empty, '--into', dest, failure='digest differs')
+    source.rename(root/'snapshot-source-archived.db')
+    for row in sample:
+        compare(restored, row, digest, identity)
+
+    # A bad row late in the source must leave the destination without even the first snapshot.
+    bad = root/'unmappable-snapshots.db'
+    bad.write_bytes((root/'snapshot-source-archived.db').read_bytes())
+    with closing(sqlite3.connect(bad)) as db:
+        db.execute("UPDATE context_snapshots SET session_id='missing' WHERE id='snap1000'")
+        db.commit()
+    bad_dest = root/'bad-snapshot-engagement'
+    parsed(None, 'migration', 'import-sessions', bad, '--into', bad_dest)
+    call(None, *command, bad, '--into', bad_dest, failure='no matching source session')
+    call(bad_dest, 'context-snapshot', 'show', 'snap0000', failure='not found')
+
+
 def verify_session_import(binary, root, env, parsed, call):
     fixtures = Path(__file__).resolve().parents[1] / 'tests/fixtures'
     for archive in sorted(fixtures.glob('*.sqlite.gz')):
@@ -751,6 +861,7 @@ def run_checks(binary, root):
     verify_entry_import(binary, root, env, parsed, call)
     verify_entry_files(binary, root, env, parsed, call)
     verify_relationship_import(binary, root, env, parsed, call)
+    verify_context_snapshots(binary, root, env, parsed, call)
     a, b = root / 'a', root / 'b'
     aid = parsed(a, 'init')['engagement_id']
     bid = parsed(b, 'init')['engagement_id']
@@ -989,6 +1100,7 @@ def run_checks(binary, root):
             'pocketbase_entry_files_and_restore': True, 'pocketbase_file_import_resume_verified': 1002,
             'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
             'legacy_entry_and_relationship_source_assessments': True,
+            'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,
             f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
             'retrieved_binary_bytes': len(evidence), 'counts': {'observations': 3, 'artifacts': 3},
             'distinct_engagements': 2, 'full_text_hit': 'report-a', 'idempotent_retry': True,

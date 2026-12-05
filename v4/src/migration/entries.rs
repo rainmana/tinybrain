@@ -1,5 +1,8 @@
 //! Extend a completed legacy session import with its original memory records.
-use super::{Layout, Snapshot, columns, files, inventory, record, sessions};
+use super::{
+    Layout, Snapshot, columns, files, inventory, record, session_children::SessionChildren,
+    sessions,
+};
 use crate::{platform, store};
 use anyhow::{Context, Result, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -7,6 +10,12 @@ use helix_db::{Client, dsl::prelude::*};
 use rusqlite::{Connection, Row, Rows, types::ValueRef};
 use serde_json::{Value, json};
 use std::path::Path;
+
+const GRAPH: SessionChildren = SessionChildren {
+    label: "LegacyMemoryEntry",
+    edge: "HAS_MEMORY_ENTRY",
+    properties: &["legacy_fields", "content_sha256", "attachments_v1"],
+};
 
 const SELECT: &str =
     "SELECT * FROM main.memory_entries WHERE id COLLATE BINARY > ?1 ORDER BY id COLLATE BINARY";
@@ -86,7 +95,7 @@ fn preflight(db: &Connection, mut files: Option<&mut files::Files<'_>>) -> Resul
 }
 
 pub(super) async fn checkpoint(client: &Client) -> Result<(String, i64)> {
-    record::checkpoint(client, "LegacyMemoryEntry", "entry_after", "entry_count").await
+    record::checkpoint(client, GRAPH.label, "entry_after", "entry_count").await
 }
 
 async fn append(
@@ -96,11 +105,7 @@ async fn append(
     mut count: i64,
     files: Option<&files::Files<'_>>,
 ) -> Result<()> {
-    store::create_index(
-        client,
-        IndexSpec::node_unique_equality("LegacyMemoryEntry", "key"),
-    )
-    .await?;
+    store::create_index(client, IndexSpec::node_unique_equality(GRAPH.label, "key")).await?;
     let mut stmt = db.prepare(SELECT)?;
     let names = record::column_names(&stmt);
     let mut rows = stmt.query([after])?;
@@ -111,8 +116,6 @@ async fn append(
         };
         let mut write = write_batch();
         for (i, e) in entries.iter().enumerate() {
-            let parent = format!("s{i}");
-            let node = format!("n{i}");
             let key = store::sha256_hex(e.id.as_bytes());
             let mut props = vec![
                 ("key", key.as_str()),
@@ -123,19 +126,7 @@ async fn append(
             if let Some(ref list) = manifest {
                 props.push(("attachments_v1", list));
             }
-            write = write
-                .var_as(&parent, sessions::session_node(&e.session))
-                .var_as(&node, g().add_n("LegacyMemoryEntry", props))
-                .var_as(
-                    &format!("edge{i}"),
-                    g().n(NodeRef::var(&parent))
-                        .add_e(
-                            "HAS_MEMORY_ENTRY",
-                            NodeRef::var(&node),
-                            Vec::<(&str, &str)>::new(),
-                        )
-                        .count(),
-                );
+            write = GRAPH.add(write, i, &e.session, props);
         }
         count += entries.len() as i64;
         let result: Value = client
@@ -155,53 +146,6 @@ async fn append(
         ensure!(result["saved"] == 1, "entry checkpoint write failed");
         eprintln!("Committed {count} memory entries");
     }
-}
-
-async fn fetch<'a>(client: &Client, ids: impl Iterator<Item = &'a str>) -> Result<Value> {
-    let mut read = read_batch();
-    let mut returns = Vec::new();
-    for (i, id) in ids.enumerate() {
-        let node = format!("n{i}");
-        let parent = format!("s{i}");
-        let fields = format!("d{i}");
-        let owner = format!("o{i}");
-        let header = format!("h{i}");
-        read = read
-            .var_as(
-                &node,
-                g().n_with_label_where(
-                    "LegacyMemoryEntry",
-                    SourcePredicate::eq("key", store::sha256_hex(id.as_bytes())),
-                ),
-            )
-            .var_as(
-                &fields,
-                g().n(NodeRef::var(&node)).values(vec![
-                    "legacy_fields",
-                    "content_sha256",
-                    "attachments_v1",
-                ]),
-            )
-            .var_as(
-                &parent,
-                g().n(NodeRef::var(&node))
-                    .in_(Some("HAS_MEMORY_ENTRY"))
-                    .has_label("Session"),
-            )
-            .var_as(&owner, g().n(NodeRef::var(&parent)).values(vec!["key"]))
-            .var_as(
-                &header,
-                g().n(NodeRef::var(&parent))
-                    .in_(Some("HAS_SESSION"))
-                    .has_label("TinybrainEngagement")
-                    .values(vec!["id", "session_import_v1"]),
-            );
-        returns.extend([fields, owner, header]);
-    }
-    Ok(client
-        .query(QueryRequest::read(read.returning(returns)))
-        .send()
-        .await?)
 }
 
 fn one(values: &Value) -> Result<&Value> {
@@ -228,7 +172,9 @@ async fn verify(
         if entries.is_empty() {
             break;
         }
-        let result = fetch(client, entries.iter().map(|e| e.id.as_str())).await?;
+        let result = GRAPH
+            .fetch(client, entries.iter().map(|e| e.id.as_str()))
+            .await?;
         for (i, e) in entries.iter().enumerate() {
             let data = one(&result[format!("d{i}")])?;
             ensure!(
@@ -363,7 +309,7 @@ pub(crate) async fn import(source: &Path, into: &Path, storage: Option<&Path>) -
 }
 
 pub(crate) async fn show(client: &Client, engagement: &str, id: &str) -> Result<Vec<u8>> {
-    let result = fetch(client, std::iter::once(id)).await?;
+    let result = GRAPH.fetch(client, std::iter::once(id)).await?;
     let data = one(&result["d0"])?;
     let fields: Value = serde_json::from_str(
         data["legacy_fields"]
