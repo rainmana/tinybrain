@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "cli_version": "4.0.0-alpha.2.dev.1",
-  "mcp_version": "4.0.0-alpha.2.dev.1",
+  "cli_version": "4.0.0-alpha.3",
+  "mcp_version": "4.0.0-alpha.3",
   "v3_sqlite_inventory_and_orphans": true,
   "v3_sqlite_source_preserved": true,
   "v2_pocketbase_inventory_and_orphans": true,
@@ -50,7 +50,7 @@
   "kernel": "6.18.64",
   "rust": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
   "app_source_sha256": {
-    "Cargo.toml": "2520da75bbd0536ae844083e21b3f9fda2e0c026a463e9cfa47be2decbe9c76b",
+    "Cargo.toml": "0432e0a19e649da6b28b0c9ab3262f0b648af33e84e6a00e7cb9fd0b759d2811",
     "src/backup.rs": "c75c4d64cefb1610d4f92ca448a54a193172c05804fed533daa8ac9e6df76842",
     "src/main.rs": "e9aea76acecced00eb702cf0e1799fba5166884eb0a246480b40e854602edd36",
     "src/mcp.rs": "d5f04d98389638ec32ae5e947d5d977291e9639580e00bfd32d5a8b4d43b2cea",
@@ -72,8 +72,8 @@
   },
   "acceptance_fixture_sha256": "fef2d8f6c7d5a72dbd49796272ec67482491c08b4788b44ea397ef035cb099d0",
   "legacy_schema_sha256": "0739910f7fd24736dc6de6f0cb409fd007f92d8aca33e188a8fe1710f927dbb5",
-  "binary_sha256": "0c968180a374e822d75df38e14d23d42f9fcab028a1e33b494a01c1a464ad2c6",
-  "cargo_lock_sha256": "3b21352630fe6879526fc9cb230f367904494552999d5e786ec1aba0fd087a65",
+  "binary_sha256": "a797f01ed18120d3bf53ba295057de87b3270beedb58ddd411a1a1ceab4f7b9e",
+  "cargo_lock_sha256": "795988d44fec0ff0709d5967341ab2e3cec0281aee72e8ebf9ba8833c2b7b34d",
   "helix_base": "5be60bdaa13ea8890ae35b65a0780ec8cce80dc8",
   "helix_patched_tree": "a7c7e3b97d5797686fcddb48d52bf6cb03533839",
   "normal_build_packages": 394,
@@ -81,6 +81,6 @@
   "telemetry_level_during_cli_tests": "basic",
   "denial_positive_control": "EPERM",
   "internet_socket_or_connect_attempts": 0,
-  "network_trace_sha256": "0d79ec9a72617defcccb2030f6e5751d1228c9e49a7afcf3d2ebac393a8f7a64",
+  "network_trace_sha256": "332476b3bb6ad5452a1bd421de14cc684b8af2bdc3481fc3789cc16ab8759c0d",
   "binary_marker_check": "endpoint, level variable and upstream transport starter absent"
 }
