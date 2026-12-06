@@ -85,9 +85,17 @@ def verify_mcp(binary, a, b, root, env, evidence):
     with mcp_client(binary, a, env) as request:
         tools = {t['name']:t for t in request('tools/list')['result']['tools']}
         assert set(tools) == {'get_observation','read_artifact','search_observations','list_observations',
-                              'list_annotations','get_annotation_history'}
+                              'list_annotations','get_annotation_history','get_context_snapshot','get_task_progress'}
         assert all(t['annotations']['readOnlyHint'] for t in tools.values())
         assert 'id' in tools['get_observation']['inputSchema']['required']
+        for name, field in [('get_context_snapshot', 'snapshot_id'), ('get_task_progress', 'task_id')]:
+            schema = tools[name]['inputSchema']
+            assert schema['required'] == [field] and set(schema['properties']) == {field}
+            assert schema['additionalProperties'] is False
+            for args in ({}, {'id': 'other'}, {field: 'other', 'data_dir': str(b)}):
+                reply = call(request, name, **args)
+                assert 'error' in reply or reply['result']['isError']
+            assert call(request, name, **{field: 'missing'})['result']['isError']
         artifact = call(request, 'read_artifact', id='obs.1')['result']['structuredContent']
         assert base64.b64decode(artifact['content_base64']) == evidence
         assert hashlib.sha256(evidence).hexdigest() == artifact['sha256']
@@ -130,6 +138,9 @@ def verify_mcp(binary, a, b, root, env, evidence):
             assert switched['isError'] and 'identity changed' in switched['structuredContent']['error']
             switched_page = call(request,'list_observations')['result']
             assert switched_page['isError'] and 'identity changed' in switched_page['structuredContent']['error']
+            for name, field in [('get_context_snapshot', 'snapshot_id'), ('get_task_progress', 'task_id')]:
+                reply = call(request, name, **{field: 'missing'})['result']
+                assert reply['isError'] and 'identity changed' in reply['structuredContent']['error']
         finally:
             a.rename(b)
             old.rename(a)
@@ -655,6 +666,7 @@ def compare_session_record(parsed, dest, command, row, digest, engagement):
     id_field = command.replace('-', '_') + '_id'
     assert shown == {id_field: row['id'], 'engagement_id': engagement, 'session_id': row['session_id'],
                      'source_sha256': digest, 'legacy_fields': fields}
+    return shown
 
 
 def verify_context_snapshots(binary, root, env, parsed, call):
@@ -832,6 +844,38 @@ def verify_task_progress(binary, root, env, parsed, call):
     call(bad_dest, 'task-progress', 'show', snap_id, failure='not found')
 
 
+def verify_mcp_import_reads(binary, root, env, parsed):
+    records = [('context_snapshots', 'context-snapshot', 'get_context_snapshot', 'snapshot_id'),
+               ('task_progress', 'task-progress', 'get_task_progress', 'task_id')]
+    for fixture in ('baf594f-v3-task-progress', 'ff724f1-pb022'):
+        source = root / (fixture + '.sqlite.db')
+        dest = root / (fixture + '.sqlite-engagement')
+        receipt = parsed(None, 'migration', 'import-context-snapshots', source, '--into', dest)
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()
+        with closing(sqlite3.connect(source)) as db, mcp_client(binary, dest, env) as request:
+            db.row_factory = sqlite3.Row
+            for table, command, name, field in records:
+                rows = db.execute(f'SELECT * FROM {table}').fetchall()
+                assert rows
+                for row in rows:
+                    expected = compare_session_record(parsed, dest, command, row, digest, receipt['engagement_id'])
+                    result = request('tools/call', {'name': name, 'arguments': {field: row['id']}})['result']
+                    assert result['structuredContent'] == expected
+
+    # This restored engagement contains a task and snapshot with the same ID in different
+    # sessions, as well as a task with an embedded NUL in its ID and binary notes.
+    dest = root / 'tasks-restored'
+    with closing(sqlite3.connect(root / 'archived-tasks.db')) as db:
+        shared_id = db.execute('SELECT id FROM context_snapshots').fetchone()[0]
+    with mcp_client(binary, dest, env) as request:
+        for command, name, field, key in [('context-snapshot', 'get_context_snapshot', 'snapshot_id', shared_id),
+                                          ('task-progress', 'get_task_progress', 'task_id', shared_id),
+                                          ('task-progress', 'get_task_progress', 'task_id', 'task\0é')]:
+            expected = parsed(dest, command, 'show', body=key.encode())
+            result = request('tools/call', {'name': name, 'arguments': {field: key}})['result']
+            assert result['structuredContent'] == expected
+
+
 def verify_session_import(binary, root, env, parsed, call):
     fixtures = Path(__file__).resolve().parents[1] / 'tests/fixtures'
     for archive in sorted(fixtures.glob('*.sqlite.gz')):
@@ -941,6 +985,7 @@ def run_checks(binary, root):
     verify_relationship_import(binary, root, env, parsed, call)
     verify_context_snapshots(binary, root, env, parsed, call)
     verify_task_progress(binary, root, env, parsed, call)
+    verify_mcp_import_reads(binary, root, env, parsed)
     a, b = root / 'a', root / 'b'
     aid = parsed(a, 'init')['engagement_id']
     bid = parsed(b, 'init')['engagement_id']
@@ -1181,6 +1226,7 @@ def run_checks(binary, root):
             'legacy_entry_and_relationship_source_assessments': True,
             'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,
             'task_progress_crash_resume_verified': 1002, 'both_task_progress_layouts_verified': True,
+            'mcp_imported_snapshots_and_tasks': True,
             f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
             'retrieved_binary_bytes': len(evidence), 'counts': {'observations': 3, 'artifacts': 3},
             'distinct_engagements': 2, 'full_text_hit': 'report-a', 'idempotent_retry': True,
