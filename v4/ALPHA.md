@@ -1,6 +1,6 @@
 # Tinybrain 4.0.0-alpha.3.dev.1
 
-This development build adds two read-only MCP tools for records imported with alpha.3. Call `get_context_snapshot` with the original `snapshot_id`, or `get_task_progress` with the original `task_id`. Both return the same fields and attribution as the CLI. You can use an existing alpha.3 engagement or restore its backup without repeating the import. [MCP examples](README.md#mcp-stdio)
+This development build adds read-only MCP access to records imported with alpha.3. Call `list_context_snapshots` or `list_task_progress` with the original `session_id` to discover records. Task lists accept an optional status filter, and both lists support pagination. For an individual record, call `get_context_snapshot` with the original `snapshot_id`, or `get_task_progress` with the original `task_id`. Both return the same fields and attribution as the CLI. You can use an existing alpha.3 engagement or restore its backup without repeating the import. [MCP examples](README.md#mcp-stdio)
 
 Alpha.3 brings legacy context snapshots and task progress into local HelixDB engagements. Both imports work with v3 SQLite and v2 PocketBase 0.22. They preserve original fields, timestamps and owning sessions. You can also read the original priority, confidence and relationship strength from an existing alpha.2 import. Keep the legacy database and its storage directory for recovery.
 

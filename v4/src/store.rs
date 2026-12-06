@@ -1,5 +1,6 @@
 pub(crate) mod annotations;
 pub(crate) mod catalog;
+use crate::migration::session_records::{SessionPage, SessionRecords};
 use crate::platform::{self, install_new, lock_engagement, locked_root};
 use anyhow::{Context, Result, bail, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -20,6 +21,11 @@ pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
 
 pub enum Action {
     ListObservations(catalog::List),
+    ListSessionRecords {
+        records: &'static SessionRecords,
+        page: SessionPage,
+        status: Option<String>,
+    },
     Annotate(annotations::Edit),
     AnnotationHistory(annotations::History),
     ListAnnotations(annotations::List),
@@ -75,6 +81,7 @@ impl Action {
                 Ok(())
             }
             Self::ListObservations(page) => page.validate(),
+            Self::ListSessionRecords { page, .. } => page.validate(),
             Self::Annotate(edit) => edit.validate(),
             Self::AnnotationHistory(page) => page.validate(),
             Self::ListAnnotations(page) => page.validate(),
@@ -336,9 +343,18 @@ async fn run_action(client: &Client, engagement_id: &str, action: Action) -> Res
         Action::ListAnnotations(page) => Ok(serde_json::to_vec(
             &annotations::list(client, engagement_id, page).await?,
         )?),
-        Action::Session { id } => {
-            crate::migration::sessions::show(client, engagement_id, &id).await
-        }
+        Action::ListSessionRecords {
+            records,
+            page,
+            status,
+        } => Ok(serde_json::to_vec(
+            &records
+                .list(client, engagement_id, page, status.as_deref())
+                .await?,
+        )?),
+        Action::Session { id } => Ok(serde_json::to_vec(
+            &crate::migration::sessions::show(client, engagement_id, &id).await?,
+        )?),
         Action::TaskProgress { id } => {
             crate::migration::session_records::TASK_PROGRESS
                 .show(client, engagement_id, &id)

@@ -295,7 +295,7 @@ pub(crate) async fn import(source: &Path, into: &Path, resume: bool) -> Result<V
     )
 }
 
-pub(crate) async fn show(client: &Client, engagement: &str, id: &str) -> Result<Vec<u8>> {
+pub(crate) async fn show(client: &Client, engagement: &str, id: &str) -> Result<Value> {
     let result: Value = client
         .query(QueryRequest::read(
             read_batch()
@@ -326,7 +326,7 @@ pub(crate) async fn show(client: &Client, engagement: &str, id: &str) -> Result<
             .context("missing session fields")?,
     )?;
     ensure!(fields["id"] == id, "legacy session ID mismatch");
-    Ok(serde_json::to_vec(
-        &json!({"engagement_id":engagement,"session_id":id,"source_sha256":owner["session_import_v1"],"legacy_fields":fields}),
-    )?)
+    Ok(
+        json!({"engagement_id":engagement,"session_id":id,"source_sha256":owner["session_import_v1"],"legacy_fields":fields}),
+    )
 }

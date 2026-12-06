@@ -85,7 +85,8 @@ def verify_mcp(binary, a, b, root, env, evidence):
     with mcp_client(binary, a, env) as request:
         tools = {t['name']:t for t in request('tools/list')['result']['tools']}
         assert set(tools) == {'get_observation','read_artifact','search_observations','list_observations',
-                              'list_annotations','get_annotation_history','get_context_snapshot','get_task_progress'}
+                              'list_annotations','get_annotation_history','get_context_snapshot','get_task_progress',
+                              'list_context_snapshots','list_task_progress'}
         assert all(t['annotations']['readOnlyHint'] for t in tools.values())
         assert 'id' in tools['get_observation']['inputSchema']['required']
         for name, field in [('get_context_snapshot', 'snapshot_id'), ('get_task_progress', 'task_id')]:
@@ -96,6 +97,19 @@ def verify_mcp(binary, a, b, root, env, evidence):
                 reply = call(request, name, **args)
                 assert 'error' in reply or reply['result']['isError']
             assert call(request, name, **{field: 'missing'})['result']['isError']
+        for name in ('list_context_snapshots', 'list_task_progress'):
+            schema = tools[name]['inputSchema']
+            fields = {'session_id', 'limit', 'offset'}
+            if name == 'list_task_progress':
+                fields.add('status')
+            assert schema['required'] == ['session_id'] and set(schema['properties']) == fields, schema
+            assert schema['additionalProperties'] is False
+            for args in ({}, {'session_id': 's', 'data_dir': str(b)}, {'session_id': 's', 'offset': -1}):
+                assert call(request, name, **args)['result']['isError']
+            for limit in (0, 101):
+                assert 'limit' in call(request, name, session_id='s', limit=limit)['result']['structuredContent']['error']
+            assert 'session not found' in call(request, name, session_id='missing')['result']['structuredContent']['error']
+        assert call(request, 'list_context_snapshots', session_id='s', status='active')['result']['isError']
         artifact = call(request, 'read_artifact', id='obs.1')['result']['structuredContent']
         assert base64.b64decode(artifact['content_base64']) == evidence
         assert hashlib.sha256(evidence).hexdigest() == artifact['sha256']
@@ -140,6 +154,9 @@ def verify_mcp(binary, a, b, root, env, evidence):
             assert switched_page['isError'] and 'identity changed' in switched_page['structuredContent']['error']
             for name, field in [('get_context_snapshot', 'snapshot_id'), ('get_task_progress', 'task_id')]:
                 reply = call(request, name, **{field: 'missing'})['result']
+                assert reply['isError'] and 'identity changed' in reply['structuredContent']['error']
+            for name in ('list_context_snapshots', 'list_task_progress'):
+                reply = call(request, name, session_id='s')['result']
                 assert reply['isError'] and 'identity changed' in reply['structuredContent']['error']
         finally:
             a.rename(b)
@@ -756,6 +773,21 @@ def verify_context_snapshots(binary, root, env, parsed, call):
     for row in sample:
         compare_session_record(parsed, restored, 'context-snapshot', row, digest, identity)
 
+    with mcp_client(binary, restored, env) as request:
+        session = owners[1]
+        with closing(sqlite3.connect(root/'snapshot-source-archived.db')) as db:
+            ids = [r[0] for r in db.execute('SELECT id FROM context_snapshots WHERE session_id=? '
+                                          'ORDER BY created_at DESC, id COLLATE BINARY ASC', (session,))]
+        offset = 0
+        # Follow the returned offset. The first page includes the snapshot with a NUL in its ID.
+        for _ in range(2):
+            args = {'session_id': session, 'limit': 2, 'offset': offset}
+            page = request('tools/call', {'name': 'list_context_snapshots', 'arguments': args})['result']['structuredContent']
+            assert [r['context_snapshot_id'] for r in page['context_snapshots']] == ids[offset:offset + 2]
+            assert all(r['session_id'] == session for r in page['context_snapshots'])
+            assert page['next_offset'] == offset + 2
+            offset = page['next_offset']
+
     # A bad row late in the source must leave the destination without even the first snapshot.
     bad = root/'unmappable-snapshots.db'
     bad.write_bytes((root/'snapshot-source-archived.db').read_bytes())
@@ -862,6 +894,15 @@ def verify_mcp_import_reads(binary, root, env, parsed):
                     result = request('tools/call', {'name': name, 'arguments': {field: row['id']}})['result']
                     assert result['structuredContent'] == expected
 
+            for session, in db.execute('SELECT id FROM sessions'):
+                for table, command, _, _ in records:
+                    ids = [row[0] for row in db.execute(f'SELECT id FROM {table} WHERE session_id=?', (session,))]
+                    args = {'name': 'list_' + table, 'arguments': {'session_id': session}}
+                    result = request('tools/call', args)['result']['structuredContent']
+                    assert result == {'engagement_id': receipt['engagement_id'], 'session_id': session,
+                                      'source_sha256': digest, 'next_offset': None,
+                                      table: [parsed(dest, command, 'show', body=key.encode()) for key in ids]}
+
     # This restored engagement contains a task and snapshot with the same ID in different
     # sessions, as well as a task with an embedded NUL in its ID and binary notes.
     dest = root / 'tasks-restored'
@@ -874,6 +915,31 @@ def verify_mcp_import_reads(binary, root, env, parsed):
             expected = parsed(dest, command, 'show', body=key.encode())
             result = request('tools/call', {'name': name, 'arguments': {field: key}})['result']
             assert result['structuredContent'] == expected
+
+        # The released PocketBase layout does not have separate status or creation-time indexes.
+        # Compare offset pages to SQLite with and without a case-sensitive status filter.
+        with closing(sqlite3.connect(root / 'archived-tasks.db')) as db:
+            session = db.execute("SELECT session_id FROM task_progress WHERE id='task0000'").fetchone()[0]
+            def task_page(**args):
+                result = request('tools/call', {'name': 'list_task_progress', 'arguments': {'session_id': session, **args}})['result']
+                assert not result.get('isError'), result
+                return result['structuredContent']
+            for status, limit, offset in [(None, 20, 0), ('', 2, 0), ('awaiting-signoff', 100, 99),
+                                          ('awaiting-signoff', 3, 497), ('AWAITING-SIGNOFF', 3, 0), (None, 1, 9999)]:
+                query = 'SELECT id FROM task_progress WHERE session_id=?'
+                params = [session]
+                if status:
+                    query += ' AND status=?'
+                    params.append(status)
+                ids = [r[0] for r in db.execute(query + ' ORDER BY created DESC, id COLLATE BINARY ASC', params)]
+                args = {} if status is None else {'status': status}
+                # Omit both pagination arguments once to exercise the documented defaults.
+                if (limit, offset) != (20, 0):
+                    args.update(limit=limit, offset=offset)
+                page = task_page(**args)
+                assert [r['task_progress_id'] for r in page['task_progress']] == ids[offset:offset + limit]
+                assert all(r['session_id'] == session for r in page['task_progress'])
+                assert page['next_offset'] == (offset + limit if offset + limit < len(ids) else None)
 
 
 def verify_session_import(binary, root, env, parsed, call):
@@ -1226,7 +1292,7 @@ def run_checks(binary, root):
             'legacy_entry_and_relationship_source_assessments': True,
             'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,
             'task_progress_crash_resume_verified': 1002, 'both_task_progress_layouts_verified': True,
-            'mcp_imported_snapshots_and_tasks': True,
+            'mcp_imported_snapshots_and_tasks': True, 'mcp_session_record_lists': True,
             f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
             'retrieved_binary_bytes': len(evidence), 'counts': {'observations': 3, 'artifacts': 3},
             'distinct_engagements': 2, 'full_text_hit': 'report-a', 'idempotent_retry': True,
