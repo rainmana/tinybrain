@@ -79,8 +79,19 @@ Configure an MCP client to launch the absolute path of the built binary with arg
 | `list_observations` | Optional `source`, `sha256`, `after`, `limit` | Observation IDs, sources and ingestion times in ID order, with the engagement ID and next cursor |
 | `list_annotations` | `observation_id`, optional `after`, `limit` | Named annotations and their latest revision numbers |
 | `get_annotation_history` | `observation_id`, `annotation_id`, optional `after`, `limit` | Attributed revisions, their hash links, original evidence digest and next cursor |
+| `get_context_snapshot` | `snapshot_id` | Imported snapshot, its owning session and original database digest |
+| `get_task_progress` | `task_id` | Imported task, its owning session and original database digest |
 | `append_annotation` | `observation_id`, `annotation_id`, `base`, `kind`, `author`, `text` | Revision and digest receipt. Requires `mcp --allow-write` |
 | `store_observation` | `id`, `source`, `content_base64` | Immutable write receipt. Requires launch flag `mcp --allow-write` |
+
+To read snapshots and tasks already imported with alpha.3, launch this build against the existing engagement or a restored backup. Pass the original record ID from the legacy database in an MCP `tools/call` request.
+
+```jsonl
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_context_snapshot","arguments":{"snapshot_id":"original-snapshot-id"}}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_task_progress","arguments":{"task_id":"original-task-id"}}}
+```
+
+Each tool returns the same JSON object as its CLI `show` command in `result.structuredContent`. It includes `context_snapshot_id` or `task_progress_id`, the owning `session_id`, the `engagement_id`, the original database's `source_sha256` and all imported columns in `legacy_fields`. A missing record returns a tool error with `isError: true`. Both tools are available in the default read-only session.
 
 A write-enabled agent can add evidence and append annotation revisions in the selected engagement. Tool arguments cannot select a directory or engagement. The server checks the stored UUID before each operation and limits concurrency to one active storage call per session. The CLI and server use the same directory locks. A conflicting operation returns a busy error and can be retried. Cancellation during a started write can leave the caller unsure of the outcome. Reuse the original ID, source and bytes to reconcile it.
 
@@ -231,4 +242,4 @@ The Helix database dependency excludes its upstream query telemetry crate and an
 
 The [RustSec scan](evidence/rustsec.json) covers all locked Rust dependencies. It reports zero entries in the vulnerability category, five unmaintained packages and one memory-safety warning for `lru 0.16.4` through Tantivy. The fixed cache release falls outside Tantivy 0.26's version range. Tantivy's document-store cache uses integer keys. The reported failure requires a panicking key destructor. A Tantivy upgrade still requires checking existing search indexes. To reproduce the scan, install cargo-audit 0.23.0, check out the recorded RustSec advisory database commit and run `python3 scripts/audit-dependencies.py /path/to/advisory-db` from this directory. This offline scan skips registry yank checks.
 
-This slice supports private, local engagement directories under a trusted OS account. Shared multi-user authorization, migration of assessments in other record types, general-purpose large artifact ingestion, a persistent writer service, semantic models, v3 MCP argument compatibility, remote interfaces and additional platforms remain planned. Use the existing v3 binary to access historical data. The architecture and broader contract are in the [phase-zero review](https://github.com/rainmana/tinybrain/blob/32aa9c25b1c31caea52b28ea9dbd214864e98514/docs/v4/README.md).
+This slice supports private, local engagement directories under a trusted OS account. Shared multi-user authorization, migration of assessments in other record types, general-purpose large artifact ingestion, a persistent writer service, semantic models, the remaining v3 MCP tools and arguments, remote interfaces and additional platforms remain planned. Use the existing v3 binary to access historical data. The architecture and broader contract are in the [phase-zero review](https://github.com/rainmana/tinybrain/blob/32aa9c25b1c31caea52b28ea9dbd214864e98514/docs/v4/README.md).

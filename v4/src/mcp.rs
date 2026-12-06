@@ -32,6 +32,20 @@ struct Lookup {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct SnapshotLookup {
+    /// Original context snapshot ID from the imported database.
+    snapshot_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct TaskLookup {
+    /// Original task progress ID from the imported database.
+    task_id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct Search {
     query: String,
     limit: Option<u32>,
@@ -88,6 +102,26 @@ impl Server {
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]
     async fn get_observation(&self, Parameters(input): Parameters<Lookup>) -> CallToolResult {
         result(self.query(Action::Show { id: input.id }).await)
+    }
+
+    /// Read an imported context snapshot with its original fields, owning session and source database digest.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn get_context_snapshot(
+        &self,
+        Parameters(input): Parameters<SnapshotLookup>,
+    ) -> CallToolResult {
+        result(
+            self.query(Action::ContextSnapshot {
+                id: input.snapshot_id,
+            })
+            .await,
+        )
+    }
+
+    /// Read an imported task progress record with its original fields, owning session and source database digest.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn get_task_progress(&self, Parameters(input): Parameters<TaskLookup>) -> CallToolResult {
+        result(self.query(Action::TaskProgress { id: input.task_id }).await)
     }
 
     /// Retrieve hash-verified original bytes as base64 with their source attribution.
