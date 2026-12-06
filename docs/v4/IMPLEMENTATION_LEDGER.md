@@ -8,6 +8,10 @@ The owner authorized continued local implementation and a new remote v4 branch. 
 
 The [native Actions workflow](../../.github/workflows/v4.yml) builds the real release binary on Linux, macOS and Windows runners for both x64 and ARM64. Each job checks the host triple and pinned Helix tree, then runs the evidence, stdio MCP, isolation and restore fixture. Successful jobs upload a target-specific ZIP, its checksum and the build and test record. The [Actions runs](https://github.com/rainmana/tinybrain/actions/workflows/v4.yml) identify which targets passed at each commit. Linux CI also traces the network-denied test processes. Windows uses owner-and-SYSTEM NTFS permissions, a no-delete-share directory handle and a process-lifetime lock keyed by file identity. macOS uses advisory directory locks and exclusive rename. A trusted local parent is required.
 
+### Alpha.4 release candidate
+
+The candidate packages the four read-only MCP tools for finding and retrieving imported tasks and snapshots. The native workflow checks existing engagements and backups created by published alpha.3 binaries. It compares MCP results with the source records and the original CLI, including task status filters and a page continued by offset. [Upgrade instructions](../../v4/ALPHA.md#upgrade-from-alpha3) · [Packaged upgrade test](../../v4/scripts/test-alpha3-upgrade.py) · [Release tracker](https://github.com/rainmana/tinybrain/issues/15)
+
 ### Legacy migration inventory
 
 The native `migration inspect` command implements the SQLite dry-run inventory for S12 and part of AT-MIGRATION. The bundled SQLite reader inspects a private copy of a closed legacy file. HelixDB continues to store v4 engagement data. The command compares the 16 ordinary v3 tables and their required column shapes against the embedded [Go schema](../../internal/database/schema.sql). It reports source hashes, counts, additional schema objects, missing parent references and cross-session relationships. Source access requires a standalone database. Unknown layouts and SQLite sidecars produce explicit errors.
