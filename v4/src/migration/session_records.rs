@@ -6,7 +6,10 @@ use crate::{platform, store};
 use anyhow::{Context, Result, ensure};
 use helix_db::{Client, dsl::prelude::*};
 use rusqlite::{Connection, Rows};
+use schemars::JsonSchema;
+use serde::Deserialize;
 use serde_json::{Value, json};
+use std::cmp::Reverse;
 use std::path::Path;
 
 pub(crate) struct SessionRecords {
@@ -49,6 +52,35 @@ pub(crate) const TASK_PROGRESS: SessionRecords = SessionRecords {
     format: "tinybrain.task-progress-import.v1",
     count_noun: "tasks",
 };
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SessionPage {
+    /// Original ID of the owning session.
+    pub(crate) session_id: String,
+    /// Maximum number of records to return (1 to 100, default 20).
+    #[serde(default = "default_limit")]
+    #[schemars(range(min = 1, max = 100))]
+    limit: u32,
+    /// Number of matching records to skip (default zero).
+    #[serde(default)]
+    offset: u32,
+}
+
+fn default_limit() -> u32 {
+    20
+}
+
+impl SessionPage {
+    pub(crate) fn validate(&self) -> Result<()> {
+        ensure!(
+            !self.session_id.is_empty() && self.session_id.len() <= store::MAX_INLINE,
+            "invalid legacy session ID length"
+        );
+        ensure!((1..=100).contains(&self.limit), "limit must be 1 to 100");
+        Ok(())
+    }
+}
 
 struct Row {
     id: String,
@@ -269,6 +301,93 @@ impl SessionRecords {
         Ok(receipt)
     }
 
+    pub(crate) async fn list(
+        &self,
+        client: &Client,
+        engagement: &str,
+        page: SessionPage,
+        status: Option<&str>,
+    ) -> Result<Value> {
+        let session = sessions::show(client, engagement, &page.session_id).await?;
+        let read = read_batch()
+            .var_as(
+                "children",
+                sessions::session_node(&page.session_id)
+                    .out(Some(self.graph.edge))
+                    .has_label(self.graph.label)
+                    .id(),
+            )
+            .returning(["children"]);
+        #[derive(Deserialize)]
+        struct Children {
+            children: Vec<u64>,
+        }
+        let found: Children = client.query(QueryRequest::read(read)).send().await?;
+        let mut order = Vec::new();
+        // Alpha.3 stores the creation time and status inside the lossless payload. Read
+        // bounded batches and retain only ordering keys while selecting a page.
+        for batch in found.children.chunks(16) {
+            let read = read_batch()
+                .var_as(
+                    "rows",
+                    g().n(NodeRef::ids(batch.iter().copied()))
+                        .values(vec!["key", "legacy_fields"]),
+                )
+                .returning(["rows"]);
+            #[derive(Deserialize)]
+            struct Stored {
+                key: String,
+                legacy_fields: String,
+            }
+            #[derive(Deserialize)]
+            struct Rows {
+                rows: Vec<Stored>,
+            }
+            let fields: Rows = client.query(QueryRequest::read(read)).send().await?;
+            ensure!(
+                fields.rows.len() == batch.len(),
+                "missing imported session record"
+            );
+            for stored in fields.rows {
+                let row: Value = serde_json::from_str(&stored.legacy_fields)?;
+                let id = row["id"].as_str().context("missing legacy record ID")?;
+                ensure!(
+                    row["session_id"] == page.session_id
+                        && store::sha256_hex(id.as_bytes()) == stored.key,
+                    "legacy record identity or ownership mismatch"
+                );
+                if status
+                    .is_some_and(|value| !value.is_empty() && row["status"].as_str() != Some(value))
+                {
+                    continue;
+                }
+                let time = row
+                    .get("created_at")
+                    .or_else(|| row.get("created"))
+                    .and_then(Value::as_str);
+                order.push((Reverse(time.map(str::to_owned)), id.to_owned()));
+            }
+        }
+        order.sort_unstable();
+        let start = (page.offset as usize).min(order.len());
+        let end = (start + page.limit as usize).min(order.len());
+        let keys = &order[start..end];
+        let mut records = Vec::with_capacity(keys.len());
+        if !keys.is_empty() {
+            let found = self
+                .graph
+                .fetch(client, keys.iter().map(|(_, id)| id.as_str()))
+                .await?;
+            for (i, (_, id)) in keys.iter().enumerate() {
+                records.push(self.result(&found, i, engagement, id)?);
+            }
+        }
+        Ok(json!({
+            "engagement_id": engagement, "session_id": page.session_id, "source_sha256": session["source_sha256"],
+            (self.table): records, "next_offset": (end < order.len()).then_some(end),
+        }))
+    }
+
     pub(crate) async fn show(
         &self,
         client: &Client,
@@ -276,7 +395,13 @@ impl SessionRecords {
         id: &str,
     ) -> Result<Vec<u8>> {
         let found = self.graph.fetch(client, std::iter::once(id)).await?;
-        let [data]: [Value; 1] = serde_json::from_value(found["d0"].clone())
+        Ok(serde_json::to_vec(
+            &self.result(&found, 0, engagement, id)?,
+        )?)
+    }
+
+    fn result(&self, found: &Value, i: usize, engagement: &str, id: &str) -> Result<Value> {
+        let [data]: [Value; 1] = serde_json::from_value(found[format!("d{i}")].clone())
             .with_context(|| format!("{} not found or ambiguous", self.name))?;
         let fields: Value = serde_json::from_str(
             data["legacy_fields"]
@@ -286,24 +411,24 @@ impl SessionRecords {
         let session = fields["session_id"]
             .as_str()
             .with_context(|| format!("missing {} session ID", self.name))?;
-        let [header]: [Value; 1] = serde_json::from_value(found["h0"].clone())
+        let [header]: [Value; 1] = serde_json::from_value(found[format!("h{i}")].clone())
             .with_context(|| format!("missing or ambiguous {} engagement", self.name))?;
         ensure!(
             fields["id"] == id
                 && header["id"] == engagement
-                && found["o0"] == json!([{"key":store::sha256_hex(session.as_bytes())}]),
+                && found[format!("o{i}")] == json!([{"key":store::sha256_hex(session.as_bytes())}]),
             "{} identity or ownership mismatch",
             self.name
         );
         let digest = header["session_import_v1"]
             .as_str()
             .context("missing import source digest")?;
-        Ok(serde_json::to_vec(&json!({
+        Ok(json!({
             "engagement_id": engagement,
             (self.id_field): id,
             "session_id": session,
             "source_sha256": digest,
             "legacy_fields": fields,
-        }))?)
+        }))
     }
 }

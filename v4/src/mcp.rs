@@ -1,4 +1,5 @@
 //! Stdio capabilities bound to the identity of the engagement selected at launch.
+use crate::migration::session_records::{CONTEXT_SNAPSHOTS, SessionPage, TASK_PROGRESS};
 use crate::store::{self, Action, MAX_INLINE, annotations};
 use anyhow::{Context, Result, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -28,6 +29,15 @@ struct Server {
 #[serde(deny_unknown_fields)]
 struct Lookup {
     id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct TaskList {
+    #[serde(flatten)]
+    page: SessionPage,
+    /// Exact task status. An omitted or empty status includes every status.
+    status: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -122,6 +132,35 @@ impl Server {
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]
     async fn get_task_progress(&self, Parameters(input): Parameters<TaskLookup>) -> CallToolResult {
         result(self.query(Action::TaskProgress { id: input.task_id }).await)
+    }
+
+    /// List one imported session's snapshots, newest stored creation time first.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn list_context_snapshots(
+        &self,
+        Parameters(page): Parameters<SessionPage>,
+    ) -> CallToolResult {
+        result(
+            self.query(Action::ListSessionRecords {
+                records: &CONTEXT_SNAPSHOTS,
+                page,
+                status: None,
+            })
+            .await,
+        )
+    }
+
+    /// List one imported session's tasks, optionally filtered by exact status, newest first.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn list_task_progress(&self, Parameters(args): Parameters<TaskList>) -> CallToolResult {
+        result(
+            self.query(Action::ListSessionRecords {
+                records: &TASK_PROGRESS,
+                page: args.page,
+                status: args.status,
+            })
+            .await,
+        )
     }
 
     /// Retrieve hash-verified original bytes as base64 with their source attribution.
