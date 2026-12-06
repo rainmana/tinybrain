@@ -79,6 +79,8 @@ Configure an MCP client to launch the absolute path of the built binary with arg
 | `list_observations` | Optional `source`, `sha256`, `after`, `limit` | Observation IDs, sources and ingestion times in ID order, with the engagement ID and next cursor |
 | `list_annotations` | `observation_id`, optional `after`, `limit` | Named annotations and their latest revision numbers |
 | `get_annotation_history` | `observation_id`, `annotation_id`, optional `after`, `limit` | Attributed revisions, their hash links, original evidence digest and next cursor |
+| `list_context_snapshots` | `session_id`, optional `limit`, `offset` | Page of imported snapshots from that session |
+| `list_task_progress` | `session_id`, optional `status`, `limit`, `offset` | Page of imported tasks from that session matching the requested status |
 | `get_context_snapshot` | `snapshot_id` | Imported snapshot, its owning session and original database digest |
 | `get_task_progress` | `task_id` | Imported task, its owning session and original database digest |
 | `append_annotation` | `observation_id`, `annotation_id`, `base`, `kind`, `author`, `text` | Revision and digest receipt. Requires `mcp --allow-write` |
@@ -92,6 +94,16 @@ To read snapshots and tasks already imported with alpha.3, launch this build aga
 ```
 
 Each tool returns the same JSON object as its CLI `show` command in `result.structuredContent`. It includes `context_snapshot_id` or `task_progress_id`, the owning `session_id`, the `engagement_id`, the original database's `source_sha256` and all imported columns in `legacy_fields`. A missing record returns a tool error with `isError: true`. Both tools are available in the default read-only session.
+
+To discover IDs, call `list_context_snapshots` or `list_task_progress` with the original session ID. For example, this request lists the first ten completed tasks.
+
+```json
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_task_progress","arguments":{"session_id":"original-session-id","status":"completed","limit":10}}}
+```
+
+The list result contains `engagement_id`, `session_id`, `source_sha256` and a `context_snapshots` or `task_progress` array. Each item is the complete record returned by its getter. Results sort by descending stored creation text (`created_at` or PocketBase's `created`), then by ascending original ID for ties. Missing or non-text creation times sort last. Task status is an exact, case-sensitive match. An omitted or empty status includes every task.
+
+Pages default to 20 records and accept limits from 1 to 100. Start with offset zero or omit it. For the next page, repeat the same session and filter and send the returned `next_offset` as `offset`. A null value marks the last page. An existing session with no matching records returns an empty array. An unknown session returns a tool error. Each call reads the current engagement, so completing an import between calls can change page boundaries.
 
 A write-enabled agent can add evidence and append annotation revisions in the selected engagement. Tool arguments cannot select a directory or engagement. The server checks the stored UUID before each operation and limits concurrency to one active storage call per session. The CLI and server use the same directory locks. A conflicting operation returns a busy error and can be retried. Cancellation during a started write can leave the caller unsure of the outcome. Reuse the original ID, source and bytes to reconcile it.
 
