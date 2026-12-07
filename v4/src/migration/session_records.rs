@@ -332,9 +332,25 @@ impl SessionRecords {
     ) -> Result<Value> {
         let session = sessions::show(client, engagement, &page.session_id).await?;
         let mut order = Vec::new();
-        collect_keys(client, &self.graph, &page.session_id, status, &mut order).await?;
+        collect_keys(
+            client,
+            &self.graph,
+            &page.session_id,
+            status,
+            None,
+            &mut order,
+        )
+        .await?;
         if self.native_tasks {
-            collect_keys(client, &tasks::GRAPH, &page.session_id, status, &mut order).await?;
+            collect_keys(
+                client,
+                &tasks::GRAPH,
+                &page.session_id,
+                status,
+                None,
+                &mut order,
+            )
+            .await?;
         }
         order.sort_unstable();
         let start = (page.offset as usize).min(order.len());
@@ -344,7 +360,7 @@ impl SessionRecords {
             .map(|(_, id)| id.as_str())
             .collect();
         let records: Vec<_> = self
-            .read_many(client, engagement, &keys)
+            .read_many(client, engagement, &keys, self.native_tasks)
             .await?
             .into_iter()
             .collect::<Option<_>>()
@@ -375,7 +391,20 @@ impl SessionRecords {
         id: &str,
     ) -> Result<Option<Value>> {
         Ok(self
-            .read_many(client, engagement, &[id])
+            .read_many(client, engagement, &[id], self.native_tasks)
+            .await?
+            .pop()
+            .flatten())
+    }
+
+    pub(super) async fn original(
+        &self,
+        client: &Client,
+        engagement: &str,
+        id: &str,
+    ) -> Result<Option<Value>> {
+        Ok(self
+            .read_many(client, engagement, &[id], false)
             .await?
             .pop()
             .flatten())
@@ -386,13 +415,22 @@ impl SessionRecords {
         client: &Client,
         engagement: &str,
         ids: &[&str],
+        with_progress: bool,
     ) -> Result<Vec<Option<Value>>> {
         if ids.is_empty() {
             return Ok(Vec::new());
         }
-        let legacy = self.graph.fetch(client, ids.iter().copied()).await?;
+        let mut graph = self.graph;
+        if with_progress {
+            graph.properties = &["legacy_fields", "progress_head"];
+        }
+        let legacy = graph.fetch(client, ids.iter().copied()).await?;
         let native = if self.native_tasks && ids.iter().any(|id| id.starts_with(tasks::PREFIX)) {
-            Some(tasks::GRAPH.fetch(client, ids.iter().copied()).await?)
+            let mut graph = tasks::GRAPH;
+            if with_progress {
+                graph.properties = &["task_fields", "progress_head"];
+            }
+            Some(graph.fetch(client, ids.iter().copied()).await?)
         } else {
             None
         };
@@ -446,22 +484,45 @@ impl SessionRecords {
             "{} identity or ownership mismatch",
             self.name
         );
-        if native {
-            return Ok(
-                json!({"engagement_id": engagement, "session_id": session, "task_progress_id": id, "origin": "native", "task": fields}),
-            );
+        let mut record = if native {
+            json!({"engagement_id": engagement, "session_id": session, "task_progress_id": id, "origin": "native", "task": fields})
+        } else {
+            let digest = header["session_import_v1"]
+                .as_str()
+                .context("missing import source digest")?;
+            json!({
+                "engagement_id": engagement,
+                (self.id_field): id,
+                "session_id": session,
+                "source_sha256": digest,
+                "legacy_fields": fields,
+            })
+        };
+        if let Some(head) = data["progress_head"].as_str() {
+            let head: tasks::Revision = serde_json::from_str(head)?;
+            let mut current = fields;
+            current
+                .as_object_mut()
+                .context("invalid task fields")?
+                .extend(head.progress);
+            record["task"] = current;
+            record["revision"] = json!(head.number);
         }
-        let digest = header["session_import_v1"]
-            .as_str()
-            .context("missing import source digest")?;
-        Ok(json!({
-            "engagement_id": engagement,
-            (self.id_field): id,
-            "session_id": session,
-            "source_sha256": digest,
-            "legacy_fields": fields,
-        }))
+        Ok(record)
     }
+}
+
+pub(super) async fn task_by_name(client: &Client, session: &str, name: &str) -> Result<String> {
+    let mut found = Vec::new();
+    for graph in [&TASK_PROGRESS.graph, &tasks::GRAPH] {
+        collect_keys(client, graph, session, None, Some(name), &mut found).await?;
+    }
+    ensure!(!found.is_empty(), "task not found in selected session");
+    ensure!(
+        found.len() == 1,
+        "ambiguous task name in selected session; use task_id"
+    );
+    Ok(found.pop().unwrap().1)
 }
 
 async fn collect_keys(
@@ -469,6 +530,7 @@ async fn collect_keys(
     graph: &SessionChildren,
     session: &str,
     status: Option<&str>,
+    name: Option<&str>,
     order: &mut Vec<(Reverse<Option<String>>, String)>,
 ) -> Result<()> {
     let field = graph.properties[0];
@@ -488,12 +550,16 @@ async fn collect_keys(
     let found: Children = client.query(QueryRequest::read(read)).send().await?;
     // Alpha.3 stores the creation time and status inside the lossless payload. Read
     // bounded batches and retain only ordering keys while selecting a page.
+    let mut properties = vec!["key", field];
+    if status.is_some() {
+        properties.push("progress_head");
+    }
     for batch in found.children.chunks(16) {
         let read = read_batch()
             .var_as(
                 "rows",
                 g().n(NodeRef::ids(batch.iter().copied()))
-                    .values(vec!["key", field]),
+                    .values(properties.clone()),
             )
             .returning(["rows"]);
         #[derive(Deserialize)]
@@ -516,10 +582,21 @@ async fn collect_keys(
                 row["session_id"] == session && stored["key"] == store::sha256_hex(id.as_bytes()),
                 "legacy record identity or ownership mismatch"
             );
-            if status
-                .is_some_and(|value| !value.is_empty() && row["status"].as_str() != Some(value))
-            {
+            if name.is_some_and(|value| row["task_name"].as_str() != Some(value)) {
                 continue;
+            }
+            if let Some(filter) = status.filter(|value| !value.is_empty()) {
+                let head = stored["progress_head"]
+                    .as_str()
+                    .map(serde_json::from_str::<tasks::Revision>)
+                    .transpose()?;
+                let current = head
+                    .as_ref()
+                    .and_then(|r| r.progress.get("status"))
+                    .unwrap_or(&row["status"]);
+                if current.as_str() != Some(filter) {
+                    continue;
+                }
             }
             let time = row
                 .get("created_at")

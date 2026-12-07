@@ -30,7 +30,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
         tools = {t['name']:t for t in request('tools/list')['result']['tools']}
         assert set(tools) == {'get_observation','read_artifact','search_observations','list_observations',
                               'list_annotations','get_annotation_history','get_context_snapshot','get_task_progress',
-                              'list_context_snapshots','list_task_progress'}
+                              'list_context_snapshots','list_task_progress','get_task_progress_history'}
         assert all(t['annotations']['readOnlyHint'] for t in tools.values())
         assert 'id' in tools['get_observation']['inputSchema']['required']
         for name, field in [('get_context_snapshot', 'snapshot_id'), ('get_task_progress', 'task_id')]:
@@ -958,6 +958,94 @@ def verify_native_tasks(binary, root, env, parsed):
             assert ok(request, 'create_task_progress', **create) == first
 
 
+
+def verify_task_updates(binary, root, env, parsed):
+    # Exercise a name beyond the legacy 100-row lookup cutoff, and duplicate names.
+    source = root / 'revision-source.db'
+    source.write_bytes((root / 'baf594f-v3-task-progress.sqlite.db').read_bytes())
+    with closing(sqlite3.connect(source)) as db:
+        session, other = [r[0] for r in db.execute('SELECT id FROM sessions ORDER BY id')]
+        imported, name = db.execute('SELECT id, task_name FROM task_progress WHERE session_id=?', (session,)).fetchone()
+        db.executemany("INSERT INTO task_progress(id,session_id,task_name,stage,status,created_at) VALUES(?,?,?,'test','pending','9999-12-31T00:00:00Z')",
+                       [(f'paged-{i}', session, 'Duplicate') for i in range(101)] + [('other-name', other, name)])
+        db.commit()
+    live = root / 'task-updates'
+    parsed(None, 'migration', 'import-sessions', source, '--into', live)
+    parsed(None, 'migration', 'import-task-progress', source, '--into', live)
+    payload = b'Notebook page 3'
+    subprocess.run([binary, '--data-dir', live, 'observation', 'put', 'page-3', '--source', 'notebook'], input=payload, check=True, stdout=subprocess.PIPE)
+    digest = hashlib.sha256(payload).hexdigest()
+    def call(request, tool, **args):
+        return request('tools/call', {'name':tool, 'arguments':args})
+    def ok(request, tool, **args):
+        result = call(request, tool, **args)['result']
+        assert not result.get('isError'), result
+        return result['structuredContent']
+    def reject(request, **args):
+        reply = call(request, 'update_task_progress', **args)
+        assert 'error' in reply or reply['result']['isError'], args
+
+    base = parsed(live, 'task-progress', 'show', imported)
+    with mcp_client(binary, live, env) as request:
+        assert 'update_task_progress' not in {t['name'] for t in request('tools/list')['result']['tools']}
+        reject(request, task_id=imported, stage='review', status='in_progress')
+        first_page = ok(request, 'list_task_progress', session_id=session, limit=100)
+        assert imported not in [r['task_progress_id'] for r in first_page['task_progress']]
+        assert ok(request, 'get_task_progress_history', task_id=imported) == {
+            'original':base,'latest_revision':0,'revisions':[],'next_after':None}
+    create = dict(session_id=session, task_name='Local task', stage='start', status='pending', request_id='local')
+    with mcp_client(binary, live, env, allow_write=True) as request:
+        common = dict(stage='review', status='in_progress', base_revision=0)
+        for selector in ({'session_id':session,'task_name':'Duplicate'}, {'session_id':session,'task_name':'missing'},
+                         {'session_id':other,'task_id':imported}, {}, {'task_id':'missing'}, {'task_id':imported,'observation_id':'missing'}):
+            reject(request, **selector, **common)
+        assert ok(request, 'get_task_progress_history', task_id=imported)['latest_revision'] == 0
+        edited = ok(request, 'update_task_progress', session_id=session, task_name=name, **common,
+                    observation_id='page-3', notes='Checked evidence', progress_percentage=55)
+        assert edited['task_progress_id'] == imported and edited['revision'] == 1
+        assert edited['legacy_fields'] == base['legacy_fields'] and edited['source_sha256'] == base['source_sha256']
+        assert edited['task']['status'] == 'in_progress' and edited['task']['progress_percentage'] == 55
+        assert ok(request, 'get_task_progress', task_id='other-name').get('revision') is None
+        reject(request, task_id=imported, **common)
+        native = ok(request, 'create_task_progress', **create)
+        task_id = native['task_progress_id']
+        states = []
+        for revision, status in enumerate(['in_progress','blocked','completed','in_progress'], 1):
+            updated = ok(request, 'update_task_progress', task_id=task_id, stage='review', status=status, base_revision=revision-1)
+            assert updated['revision'] == revision and updated['task']['status'] == status
+            states.append(updated['task'])
+            if status == 'completed':
+                reject(request, task_id=task_id, stage='review', status='blocked', base_revision=revision)
+        assert states[0]['started_at'] and all(row['started_at'] == states[0]['started_at'] for row in states)
+        assert states[2]['completed_at'] == states[2]['updated_at'] and states[3]['completed_at'] is None
+        assert ok(request, 'create_task_progress', **create) == native
+        assert ok(request, 'list_task_progress', session_id=session, status='completed')['task_progress'] == []
+        current = ok(request, 'list_task_progress', session_id=session, status='in_progress')['task_progress']
+        assert {r['task_progress_id'] for r in current} == {imported, task_id}
+    # Revalidating migration still compares original columns and ownership after edits.
+    assert parsed(None, 'migration', 'import-task-progress', source, '--into', live)['new_tasks'] == 0
+    backup, restored = root / 'revision-backup', root / 'revision-restored'
+    parsed(live, 'backup', '--into', backup)
+    parsed(restored, 'restore', '--from', backup)
+    source.rename(root / 'archived-revision-source.db')
+    for location in (live, restored):
+        assert parsed(location, 'task-progress', 'show', imported) == edited
+        with mcp_client(binary, location, env) as request:
+            history = ok(request, 'get_task_progress_history', task_id=imported)
+            assert history['original'] == base and history['latest_revision'] == 1
+            assert history['revisions'][0]['evidence'] == {'observation_id':'page-3','sha256':digest}
+            revisions = []
+            after = 0
+            while after is not None:
+                page = ok(request, 'get_task_progress_history', task_id=task_id, after=after, limit=2)
+                assert page['original'] == native and page['latest_revision'] == len(states)
+                revisions.extend(page['revisions'])
+                after = page['next_after']
+            assert [r['number'] for r in revisions] == [1,2,3,4]
+            assert [{**native['task'], **r['progress']} for r in revisions] == states
+            assert ok(request, 'get_task_progress_history', task_id=task_id, after=4)['revisions'] == []
+
+
 def verify_session_import(binary, root, env, parsed, call):
     fixtures = Path(__file__).resolve().parents[1] / 'tests/fixtures'
     for archive in sorted(fixtures.glob('*.sqlite.gz')):
@@ -1069,6 +1157,7 @@ def run_checks(binary, root):
     verify_task_progress(binary, root, env, parsed, call)
     verify_mcp_import_reads(binary, root, env, parsed)
     verify_native_tasks(binary, root, env, parsed)
+    verify_task_updates(binary, root, env, parsed)
     a, b = root / 'a', root / 'b'
     aid = parsed(a, 'init')['engagement_id']
     bid = parsed(b, 'init')['engagement_id']
@@ -1309,7 +1398,7 @@ def run_checks(binary, root):
             'legacy_entry_and_relationship_source_assessments': True,
             'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,
             'task_progress_crash_resume_verified': 1002, 'both_task_progress_layouts_verified': True,
-            'mcp_imported_snapshots_and_tasks': True, 'mcp_session_record_lists': True, 'native_task_creation_and_restore': True,
+            'mcp_imported_snapshots_and_tasks': True, 'mcp_session_record_lists': True, 'native_task_creation_and_restore': True, 'task_updates_and_history': True,
             f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
             'retrieved_binary_bytes': len(evidence), 'counts': {'observations': 3, 'artifacts': 3},
             'distinct_engagements': 2, 'full_text_hit': 'report-a', 'idempotent_retry': True,

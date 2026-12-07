@@ -1,18 +1,18 @@
-# Tinybrain 4.0.0-alpha.4.dev.1
+# Tinybrain 4.0.0-alpha.4.dev.2
 
-This development build adds task creation for an existing imported session. Start the MCP server with `--allow-write` and call `create_task_progress`. The default read-only server and the CLI can retrieve the new task after restart or backup restoration. [Task creation example](README.md#create-a-task-in-an-existing-session)
+This development build supports creating, updating and reopening tasks in an existing session. Write-enabled MCP clients can append progress with optional observation evidence. The default server can read the original task and its revision history. [Task commands and examples](README.md#update-and-reopen-a-task)
 
 Alpha.4 adds read-only MCP access to records imported with alpha.3. Call `list_context_snapshots` or `list_task_progress` with the original `session_id` to discover records. Task lists accept an optional status filter, and both lists support pagination. For an individual record, call `get_context_snapshot` with the original `snapshot_id`, or `get_task_progress` with the original `task_id`. Both return the same fields and attribution as the CLI. You can use an existing alpha.3 engagement or restore its backup without repeating the import. [MCP examples](README.md#mcp-stdio)
 
 Alpha.3 introduced legacy context snapshots and task progress into local HelixDB engagements. Both imports work with v3 SQLite and v2 PocketBase 0.22. They preserve original fields, timestamps and owning sessions. You can also read the original priority, confidence and relationship strength from an existing alpha.2 import. Keep the legacy database and its storage directory for recovery.
 
-Extract the ZIP for your platform and run `./tinybrain --version` (PowerShell users can run `.\tinybrain.exe --version`). The expected version for this build is `4.0.0-alpha.4.dev.1`.
+Extract the ZIP for your platform and run `./tinybrain --version` (PowerShell users can run `.\tinybrain.exe --version`). The expected version for this build is `4.0.0-alpha.4.dev.2`.
 
 ## Upgrade from alpha.3
 
 Point your MCP client at the alpha.4 executable and use the same engagement path. To open a backup, first restore it to a new directory with `tinybrain --data-dir NEW_DIR restore --from BACKUP`. Both workflows use the snapshots and tasks already stored in HelixDB.
 
-Launch `tinybrain --data-dir ENGAGEMENT_DIR mcp`. Call `list_task_progress` or `list_context_snapshots` with the original session ID. Follow `next_offset` until it is null. Use a returned record ID with the corresponding getter. The default read-only session supports all four tools. Alpha.4 supports reading imported tasks. The development build also supports creating tasks. Editing task progress remains on the roadmap.
+Launch `tinybrain --data-dir ENGAGEMENT_DIR mcp`. Call `list_task_progress` or `list_context_snapshots` with the original session ID. Follow `next_offset` until it is null. Use a returned record ID with the corresponding getter. The default read-only session supports all four tools. Alpha.4 supports reading imported tasks. The development build can also create tasks and append progress revisions to native and imported tasks.
 
 ## Upgrade from alpha.2
 

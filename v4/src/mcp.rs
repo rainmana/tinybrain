@@ -219,6 +219,35 @@ impl Server {
         )
     }
 
+    /// Update a task by ID or exact session-scoped name. A base revision guards against stale changes.
+    #[tool(annotations(
+        read_only_hint = false,
+        destructive_hint = false,
+        idempotent_hint = false,
+        open_world_hint = false
+    ))]
+    async fn update_task_progress(
+        &self,
+        Parameters(update): Parameters<crate::migration::tasks::Update>,
+    ) -> CallToolResult {
+        result(
+            async {
+                ensure!(self.allow_write, "write access is disabled");
+                self.query(Action::UpdateTask(update)).await
+            }
+            .await,
+        )
+    }
+
+    /// Read the original task and a page of progress revisions in creation order.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn get_task_progress_history(
+        &self,
+        Parameters(page): Parameters<crate::migration::tasks::History>,
+    ) -> CallToolResult {
+        result(self.query(Action::TaskHistory(page)).await)
+    }
+
     /// Append an attributed interpretation at a specified base revision; exact retries are idempotent.
     #[tool(annotations(
         read_only_hint = false,
@@ -287,6 +316,7 @@ pub async fn serve(path: PathBuf, allow_write: bool) -> Result<()> {
     let mut tool_router = Server::tool_router();
     if !allow_write {
         tool_router.remove_route("create_task_progress");
+        tool_router.remove_route("update_task_progress");
         tool_router.remove_route("store_observation");
         tool_router.remove_route("append_annotation");
     }

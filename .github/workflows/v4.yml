@@ -70,9 +70,9 @@ jobs:
         run: cargo build --locked --release --target "$TARGET" --bin tinybrain --message-format=json-render-diagnostics > build.jsonl
       - name: Exercise the release binary and package the verified build
         run: python scripts/package-native.py "$TARGET" build.jsonl
-      - name: Check live imports and restored backups from published alpha.2 and alpha.3
+      - name: Check live imports and restored backups from published alpha.2 through alpha.4
         run: |
-          for alpha in 2 3; do
+          for alpha in 2 3 4; do
             previous="$RUNNER_TEMP/tinybrain-alpha$alpha.zip"
             curl --fail --location --silent --show-error --retry 3 --output "$previous" \
               "https://github.com/rainmana/tinybrain/releases/download/v4.0.0-alpha.$alpha/tinybrain-$TARGET.zip"

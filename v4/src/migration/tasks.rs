@@ -1,8 +1,11 @@
 //! Native tasks in sessions that already exist in the selected Helix engagement.
 use super::{session_children::SessionChildren, session_records::TASK_PROGRESS, sessions};
+mod progress;
 use crate::store;
 use anyhow::{Context, Result, ensure};
 use helix_db::{Client, dsl::prelude::*};
+pub(super) use progress::Revision;
+pub(crate) use progress::{History, Update};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -15,9 +18,9 @@ pub(super) const GRAPH: SessionChildren = SessionChildren {
     properties: &["task_fields"],
 };
 
-#[derive(Deserialize, Serialize, JsonSchema)]
+#[derive(Clone, Copy, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-enum Status {
+pub(super) enum Status {
     Pending,
     InProgress,
     Completed,
@@ -81,7 +84,7 @@ impl Create {
         let key = store::sha256_hex(id.as_bytes());
         let mut fields = json!({"id":id, "session_id":self.session_id, "task_name":self.task_name,
             "stage":self.stage, "status":self.status, "progress_percentage":self.progress_percentage, "notes":self.notes});
-        let existing = TASK_PROGRESS.lookup(client, engagement, &id).await?;
+        let existing = TASK_PROGRESS.original(client, engagement, &id).await?;
         if let Some(record) = existing {
             ensure!(
                 record["origin"] == "native"
