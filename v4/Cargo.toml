@@ -1,6 +1,6 @@
 [package]
 name = "tinybrain"
-version = "4.0.0-alpha.4.dev.2"
+version = "4.0.0-alpha.4.dev.3"
 edition = "2024"
 rust-version = "1.97.1"
 publish = false

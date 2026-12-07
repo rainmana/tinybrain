@@ -60,7 +60,7 @@ pub(crate) const TASK_PROGRESS: SessionRecords = SessionRecords {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SessionPage {
-    /// Original ID of the owning session.
+    /// ID of the owning session.
     pub(crate) session_id: String,
     /// Maximum number of records to return (1 to 100, default 20).
     #[serde(default = "default_limit")]
@@ -76,6 +76,13 @@ fn default_limit() -> u32 {
 }
 
 impl SessionPage {
+    pub(super) fn first(id: &str) -> Self {
+        Self {
+            session_id: id.to_owned(),
+            limit: default_limit(),
+            offset: 0,
+        }
+    }
     pub(crate) fn validate(&self) -> Result<()> {
         ensure!(
             !self.session_id.is_empty() && self.session_id.len() <= store::MAX_INLINE,
@@ -331,6 +338,18 @@ impl SessionRecords {
         status: Option<&str>,
     ) -> Result<Value> {
         let session = sessions::show(client, engagement, &page.session_id).await?;
+        self.list_for_session(client, engagement, page, status, &session)
+            .await
+    }
+
+    pub(super) async fn list_for_session(
+        &self,
+        client: &Client,
+        engagement: &str,
+        page: SessionPage,
+        status: Option<&str>,
+        session: &Value,
+    ) -> Result<Value> {
         let mut order = Vec::new();
         collect_keys(
             client,

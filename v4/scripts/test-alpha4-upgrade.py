@@ -21,27 +21,41 @@ def verify(old, new, directory, pocketbase):
     else:
         source.write_bytes(gzip.decompress((FIXTURES / 'baf594f-v3-task-progress.sqlite.gz').read_bytes()))
     live, backup, restored = (directory / name for name in ('live', 'backup', 'restored'))
-    for command in ('import-sessions', 'import-entries', 'import-task-progress'):
+    for command in ('import-sessions', 'import-entries', 'import-task-progress', 'import-context-snapshots'):
         read(old, 'migration', command, source, '--into', live)
     with closing(sqlite3.connect(source.as_uri() + '?mode=ro&immutable=1', uri=True)) as db:
         task_id, = db.execute('SELECT id FROM task_progress ORDER BY id LIMIT 1').fetchone()
     original = read(old, '--data-dir', live, 'task-progress', 'show', task_id)
+    session = read(old, '--data-dir', live, 'session', 'show', original['session_id'])
+    with closing(sqlite3.connect(source.as_uri() + '?mode=ro&immutable=1', uri=True)) as db:
+        snapshot_ids = [r[0] for r in db.execute('SELECT id FROM context_snapshots WHERE session_id=?', (original['session_id'],))]
+    snapshots = [read(old, '--data-dir', live, 'context-snapshot','show',sid) for sid in snapshot_ids]
     read(old, '--data-dir', live, 'backup', '--into', backup)
     source.parent.rename(directory / 'archived')
     read(new, '--data-dir', restored, 'restore', '--from', backup)
     for dest in (live, restored):
         with mcp_client(new, dest, os.environ.copy(), allow_write=True) as request:
-            def tool(name, **arguments):
-                reply = request('tools/call', {'name': name, 'arguments': arguments})['result']
+            def tool(tool_name, **arguments):
+                reply = request('tools/call', {'name': tool_name, 'arguments': arguments})['result']
                 assert not reply.get('isError'), reply
                 return reply['structuredContent']
 
+            fresh = tool('create_session', name='New notebook session', task_type='general', request_id='new')
+            assert tool('get_session', session_id=original['session_id']) == session
+            assert session in tool('list_sessions')['sessions'] and fresh in tool('list_sessions')['sessions']
+            assert tool('resume_session', session_id=fresh['session_id'])['tasks']['task_progress'] == []
             current = tool('update_task_progress', task_id=task_id, base_revision=0, status='in_progress',
                            stage='checking notebook', notes='Page four')
             assert current['revision'] == 1 and current['task']['notes'] == 'Page four'
             assert current['legacy_fields'] == original['legacy_fields']
             assert current['source_sha256'] == original['source_sha256']
             assert current in tool('list_task_progress', session_id=original['session_id'], status='in_progress')['task_progress']
+            reopened = tool('resume_session', session_id=original['session_id'])
+            assert reopened['session'] == session and current in reopened['tasks']['task_progress']
+            assert sorted(reopened['snapshots']['context_snapshots'],key=lambda s:s['context_snapshot_id']) == sorted(snapshots,key=lambda s:s['context_snapshot_id'])
+        # Both kinds of sessions coexist. The old import checkpoint still verifies.
+        retry = read(new,'migration','import-sessions',directory/'archived'/'data.db','--into',dest,'--resume')
+        assert retry['new_sessions'] == 0 and retry['verified_sessions'] == 2
         with mcp_client(new, dest, os.environ.copy()) as request:
             history = request('tools/call', {'name':'get_task_progress_history','arguments':{'task_id':task_id}})['result']['structuredContent']
             assert history['original'] == original and history['latest_revision'] == 1

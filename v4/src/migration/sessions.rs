@@ -1,4 +1,5 @@
 //! Resume a session import from a byte-identical source into its own Helix engagement.
+pub(crate) mod notebook;
 use super::{Snapshot, columns, inventory, record};
 use crate::{platform, store};
 use anyhow::{Context, Result, ensure};
@@ -91,7 +92,10 @@ pub(super) async fn checkpoint(client: &Client, digest: &str) -> Result<(String,
                         "session_count",
                     ]),
                 )
-                .var_as("sessions", g().n_with_label("Session").count())
+                .var_as(
+                    "sessions",
+                    g().n_with_label("Session").has_key("legacy_fields").count(),
+                )
                 .returning(["header", "sessions"]),
         ))
         .send()
@@ -296,37 +300,7 @@ pub(crate) async fn import(source: &Path, into: &Path, resume: bool) -> Result<V
 }
 
 pub(crate) async fn show(client: &Client, engagement: &str, id: &str) -> Result<Value> {
-    let result: Value = client
-        .query(QueryRequest::read(
-            read_batch()
-                .var_as("session", session_node(id))
-                .var_as(
-                    "data",
-                    g().n(NodeRef::var("session")).values(vec!["legacy_fields"]),
-                )
-                .var_as(
-                    "owner",
-                    g().n(NodeRef::var("session"))
-                        .in_(Some("HAS_SESSION"))
-                        .has_label("TinybrainEngagement")
-                        .values(vec!["id", "session_import_v1"]),
-                )
-                .returning(["data", "owner"]),
-        ))
-        .send()
-        .await?;
-    let [record]: [Value; 1] =
-        serde_json::from_value(result["data"].clone()).context("session not found or ambiguous")?;
-    let [owner]: [Value; 1] =
-        serde_json::from_value(result["owner"].clone()).context("invalid session ownership")?;
-    ensure!(owner["id"] == engagement, "session ownership mismatch");
-    let fields: Value = serde_json::from_str(
-        record["legacy_fields"]
-            .as_str()
-            .context("missing session fields")?,
-    )?;
-    ensure!(fields["id"] == id, "legacy session ID mismatch");
-    Ok(
-        json!({"engagement_id":engagement,"session_id":id,"source_sha256":owner["session_import_v1"],"legacy_fields":fields}),
-    )
+    notebook::lookup(client, engagement, id)
+        .await?
+        .context("session not found or ambiguous")
 }
