@@ -80,9 +80,10 @@ Configure an MCP client to launch the absolute path of the built binary with arg
 | `list_annotations` | `observation_id`, optional `after`, `limit` | Named annotations and their latest revision numbers |
 | `get_annotation_history` | `observation_id`, `annotation_id`, optional `after`, `limit` | Attributed revisions, their hash links, original evidence digest and next cursor |
 | `list_context_snapshots` | `session_id`, optional `limit`, `offset` | Page of imported snapshots from that session |
-| `list_task_progress` | `session_id`, optional `status`, `limit`, `offset` | Page of imported tasks from that session matching the requested status |
+| `list_task_progress` | `session_id`, optional `status`, `limit`, `offset` | Page of native and imported tasks from that session matching the requested status |
 | `get_context_snapshot` | `snapshot_id` | Imported snapshot, its owning session and original database digest |
-| `get_task_progress` | `task_id` | Imported task, its owning session and original database digest |
+| `get_task_progress` | `task_id` | Task with its owning session and origin-specific fields |
+| `create_task_progress` | `session_id`, `task_name`, `stage`, `status`; optional `notes`, `progress_percentage`, `request_id` | Created native task and its ID. Requires `mcp --allow-write` |
 | `append_annotation` | `observation_id`, `annotation_id`, `base`, `kind`, `author`, `text` | Revision and digest receipt. Requires `mcp --allow-write` |
 | `store_observation` | `id`, `source`, `content_base64` | Immutable write receipt. Requires launch flag `mcp --allow-write` |
 
@@ -93,7 +94,7 @@ To read snapshots and tasks already imported with alpha.3, launch this build aga
 {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_task_progress","arguments":{"task_id":"original-task-id"}}}
 ```
 
-Each tool returns the same JSON object as its CLI `show` command in `result.structuredContent`. It includes `context_snapshot_id` or `task_progress_id`, the owning `session_id`, the `engagement_id`, the original database's `source_sha256` and all imported columns in `legacy_fields`. A missing record returns a tool error with `isError: true`. Both tools are available in the default read-only session.
+Each tool returns the same JSON object as its CLI `show` command in `result.structuredContent`. For an imported record it includes `context_snapshot_id` or `task_progress_id`, the owning `session_id`, the `engagement_id`, the original database's `source_sha256` and all imported columns in `legacy_fields`. A missing record returns a tool error with `isError: true`. Both tools are available in the default read-only session.
 
 To discover IDs, call `list_context_snapshots` or `list_task_progress` with the original session ID. For example, this request lists the first ten completed tasks.
 
@@ -103,9 +104,21 @@ To discover IDs, call `list_context_snapshots` or `list_task_progress` with the 
 
 The list result contains `engagement_id`, `session_id`, `source_sha256` and a `context_snapshots` or `task_progress` array. Each item is the complete record returned by its getter. Results sort by descending stored creation text (`created_at` or PocketBase's `created`), then by ascending original ID for ties. Missing or non-text creation times sort last. Task status is an exact, case-sensitive match. An omitted or empty status includes every task.
 
-Pages default to 20 records and accept limits from 1 to 100. Start with offset zero or omit it. For the next page, repeat the same session and filter and send the returned `next_offset` as `offset`. A null value marks the last page. An existing session with no matching records returns an empty array. An unknown session returns a tool error. Each call reads the current engagement, so completing an import between calls can change page boundaries.
+Pages default to 20 records and accept limits from 1 to 100. Start with offset zero or omit it. For the next page, repeat the same session and filter and send the returned `next_offset` as `offset`. A null value marks the last page. An existing session with no matching records returns an empty array. An unknown session returns a tool error. Each call reads the current engagement, so adding records between calls can change page boundaries.
 
-A write-enabled agent can add evidence and append annotation revisions in the selected engagement. Tool arguments cannot select a directory or engagement. The server checks the stored UUID before each operation and limits concurrency to one active storage call per session. The CLI and server use the same directory locks. A conflicting operation returns a busy error and can be retried. Cancellation during a started write can leave the caller unsure of the outcome. Reuse the original ID, source and bytes to reconcile it.
+A write-enabled agent can create tasks, add evidence and append annotation revisions in the selected engagement. Tool arguments cannot select a directory or engagement. The server checks the stored UUID before each operation and limits concurrency to one active storage call per session. The CLI and server use the same directory locks. A conflicting operation returns a busy error and can be retried. Cancellation during a started write can leave the caller unsure of the outcome. Reuse the original ID, source and bytes to reconcile it.
+
+### Create a task in an existing session
+
+Launch `tinybrain --data-dir ENGAGEMENT_DIR mcp --allow-write` and pass the original session ID from a completed session import. The session can already contain imported tasks. For example, the following MCP call creates a notebook review task.
+
+```json
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"create_task_progress","arguments":{"session_id":"original-session-id","task_name":"Review notebook","stage":"reading","status":"in_progress","progress_percentage":25,"notes":"Page 2","request_id":"notebook-review-1"}}}
+```
+
+Choose `pending`, `in_progress`, `completed`, `failed` or `blocked`. Progress accepts whole percentages from 0 to 100 and defaults to zero. A task created in progress records its start time. A task created complete records its completion time. To retry after an uncertain response, send the same fields and `request_id`. Reusing that key with different input in the same session returns a conflict. Omitting the key creates a fresh task on each call.
+
+The response contains `task_progress_id`, `session_id`, `engagement_id`, `origin: "native"` and the task in `task`. Use that ID with `get_task_progress` or the CLI's `task-progress show`. Native and imported tasks share session list pagination and the status filter. The list's top-level `source_sha256` identifies the session import. Each imported item retains its own source digest and `legacy_fields`. Native tasks survive a backup and restore. Native session creation, task edits and transition history remain in [issue #7](https://github.com/rainmana/tinybrain/issues/7).
 
 ## Inspect a legacy v3 SQLite database
 

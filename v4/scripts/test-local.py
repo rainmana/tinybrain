@@ -886,6 +886,78 @@ def verify_mcp_import_reads(binary, root, env, parsed):
                 assert page['next_offset'] == (offset + limit if offset + limit < len(ids) else None)
 
 
+def verify_native_tasks(binary, root, env, parsed):
+    source = root / 'baf594f-v3-task-progress.sqlite.db'
+    dest = root / 'native-tasks'
+    engagement = parsed(None, 'migration', 'import-sessions', source, '--into', dest)['engagement_id']
+    with closing(sqlite3.connect(source)) as db:
+        owners = [r[0] for r in db.execute('SELECT id FROM sessions ORDER BY id')]
+        imported = db.execute('SELECT id FROM task_progress WHERE session_id=?', (owners[0],)).fetchone()[0]
+    create = dict(session_id=owners[0], task_name='Review notebook', stage='reading', status='in_progress',
+                  notes='Page 2', progress_percentage=25, request_id='notebook-1')
+
+    def call(request, tool, **args):
+        return request('tools/call', {'name': tool, 'arguments': args})
+
+    def ok(request, tool, **args):
+        reply = call(request, tool, **args)['result']
+        assert not reply.get('isError'), reply
+        return reply['structuredContent']
+
+    with mcp_client(binary, dest, env) as request:
+        rejected = call(request, 'create_task_progress', **create)
+        assert 'error' in rejected or rejected['result']['isError']
+    with mcp_client(binary, dest, env, allow_write=True) as request:
+        tools = {t['name']:t for t in request('tools/list')['result']['tools']}
+        tool = tools['create_task_progress']
+        assert not tool['annotations']['readOnlyHint']
+        assert set(tool['inputSchema']['required']) == {'session_id', 'task_name', 'stage', 'status'}
+        for changes in ({'status':'unknown'}, {'session_id':'missing'}, {'progress_percentage':101},
+                        {'task_name':'   '}, {'request_id':''}, {'data_dir':'elsewhere'}):
+            reply = call(request, 'create_task_progress', **{**create, **changes})
+            assert 'error' in reply or reply['result']['isError'], changes
+        assert ok(request, 'list_task_progress', session_id=owners[0])['task_progress'] == []
+        first = ok(request, 'create_task_progress', **create)
+        assert first['engagement_id'] == engagement and first['session_id'] == owners[0]
+        assert first['origin'] == 'native' and 'legacy_fields' not in first and 'source_sha256' not in first
+        task = first['task']
+        assert all(task[key] == value for key, value in create.items() if key != 'request_id')
+        assert first['task_progress_id'] == task['id'] and task['created_at'] == task['started_at'] == task['updated_at']
+        assert task['completed_at'] is None
+        assert ok(request, 'create_task_progress', **create) == first
+        conflict = call(request, 'create_task_progress', **{**create, 'stage':'changed'})['result']
+        assert conflict['isError'] and 'retry key' in conflict['structuredContent']['error']
+        other = ok(request, 'create_task_progress', **{**create, 'session_id':owners[1]})
+        assert other['task_progress_id'] != task['id']
+        basic = {'session_id':owners[1], 'task_name':'Second', 'stage':'review', 'status':'completed'}
+        completed = ok(request, 'create_task_progress', **basic)
+        assert completed['task']['completed_at'] == completed['task']['created_at']
+        assert completed['task_progress_id'] != ok(request, 'create_task_progress', **basic)['task_progress_id']
+
+    # Import after native writes, then verify the original rows on retry alongside the native records.
+    assert parsed(None, 'migration', 'import-task-progress', source, '--into', dest)['new_tasks'] == 2
+    assert parsed(None, 'migration', 'import-task-progress', source, '--into', dest)['already_committed'] == 2
+    legacy = parsed(dest, 'task-progress', 'show', imported)
+    assert legacy['source_sha256'] == hashlib.sha256(source.read_bytes()).hexdigest()
+    backup, restored = root / 'native-task-backup', root / 'native-task-restored'
+    parsed(dest, 'backup', '--into', backup)
+    parsed(restored, 'restore', '--from', backup)
+    for location in (dest, restored):
+        assert parsed(location, 'task-progress', 'show', task['id']) == first
+        with mcp_client(binary, location, env) as request:
+            assert ok(request, 'get_task_progress', task_id=task['id']) == first
+            page1 = ok(request, 'list_task_progress', session_id=owners[0], limit=1)
+            assert page1['next_offset'] == 1
+            page2 = ok(request, 'list_task_progress', session_id=owners[0], limit=1, offset=page1['next_offset'])
+            assert page2['next_offset'] is None
+            both = page1['task_progress'] + page2['task_progress']
+            assert {r['task_progress_id']:r for r in both} == {task['id']:first, imported:legacy}
+            expected = [r for r in both if r.get('task', r.get('legacy_fields'))['status'] == 'in_progress']
+            assert ok(request, 'list_task_progress', session_id=owners[0], status='in_progress')['task_progress'] == expected
+        with mcp_client(binary, location, env, allow_write=True) as request:
+            assert ok(request, 'create_task_progress', **create) == first
+
+
 def verify_session_import(binary, root, env, parsed, call):
     fixtures = Path(__file__).resolve().parents[1] / 'tests/fixtures'
     for archive in sorted(fixtures.glob('*.sqlite.gz')):
@@ -996,6 +1068,7 @@ def run_checks(binary, root):
     verify_context_snapshots(binary, root, env, parsed, call)
     verify_task_progress(binary, root, env, parsed, call)
     verify_mcp_import_reads(binary, root, env, parsed)
+    verify_native_tasks(binary, root, env, parsed)
     a, b = root / 'a', root / 'b'
     aid = parsed(a, 'init')['engagement_id']
     bid = parsed(b, 'init')['engagement_id']
@@ -1236,7 +1309,7 @@ def run_checks(binary, root):
             'legacy_entry_and_relationship_source_assessments': True,
             'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,
             'task_progress_crash_resume_verified': 1002, 'both_task_progress_layouts_verified': True,
-            'mcp_imported_snapshots_and_tasks': True, 'mcp_session_record_lists': True,
+            'mcp_imported_snapshots_and_tasks': True, 'mcp_session_record_lists': True, 'native_task_creation_and_restore': True,
             f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
             'retrieved_binary_bytes': len(evidence), 'counts': {'observations': 3, 'artifacts': 3},
             'distinct_engagements': 2, 'full_text_hit': 'report-a', 'idempotent_retry': True,

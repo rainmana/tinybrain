@@ -128,7 +128,7 @@ impl Server {
         )
     }
 
-    /// Read an imported task progress record with its original fields, owning session and source database digest.
+    /// Read a native or imported task progress record with its original fields, owning session and source database digest.
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]
     async fn get_task_progress(&self, Parameters(input): Parameters<TaskLookup>) -> CallToolResult {
         result(self.query(Action::TaskProgress { id: input.task_id }).await)
@@ -150,7 +150,7 @@ impl Server {
         )
     }
 
-    /// List one imported session's tasks, optionally filtered by exact status, newest first.
+    /// List one session's native and imported tasks, optionally filtered by exact status, newest first.
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]
     async fn list_task_progress(&self, Parameters(args): Parameters<TaskList>) -> CallToolResult {
         result(
@@ -197,6 +197,26 @@ impl Server {
         Parameters(page): Parameters<annotations::History>,
     ) -> CallToolResult {
         result(self.query(Action::AnnotationHistory(page)).await)
+    }
+
+    /// Create a task in the selected engagement's session. Reuse request_id for a retry.
+    #[tool(annotations(
+        read_only_hint = false,
+        destructive_hint = false,
+        idempotent_hint = false,
+        open_world_hint = false
+    ))]
+    async fn create_task_progress(
+        &self,
+        Parameters(task): Parameters<crate::migration::tasks::Create>,
+    ) -> CallToolResult {
+        result(
+            async {
+                ensure!(self.allow_write, "write access is disabled");
+                self.query(Action::CreateTask(task)).await
+            }
+            .await,
+        )
     }
 
     /// Append an attributed interpretation at a specified base revision; exact retries are idempotent.
@@ -266,6 +286,7 @@ pub async fn serve(path: PathBuf, allow_write: bool) -> Result<()> {
         .to_owned();
     let mut tool_router = Server::tool_router();
     if !allow_write {
+        tool_router.remove_route("create_task_progress");
         tool_router.remove_route("store_observation");
         tool_router.remove_route("append_annotation");
     }
