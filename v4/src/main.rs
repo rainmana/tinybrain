@@ -35,7 +35,7 @@ enum Command {
     Init,
     /// Serve this engagement over MCP stdio.
     Mcp {
-        /// Allow the client to add observations, append annotation revisions and create tasks.
+        /// Allow the client to create sessions, capture observations, annotate and write task progress.
         #[arg(long)]
         allow_write: bool,
     },
@@ -69,10 +69,10 @@ enum Command {
         #[command(subcommand)]
         command: LegacyRecord,
     },
-    /// Read an imported session by its original ID.
+    /// Create, discover, or resume a session in this engagement.
     Session {
         #[command(subcommand)]
-        command: LegacyRecord,
+        command: SessionCommand,
     },
     /// Read an imported relationship and its directed endpoints.
     Relationship {
@@ -134,6 +134,24 @@ enum Migration {
         into: PathBuf,
         #[arg(long)]
         resume: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum SessionCommand {
+    /// Start an active session and print its stable ID.
+    Create(migration::sessions::notebook::Create),
+    /// Discover native and imported sessions.
+    List(migration::sessions::notebook::List),
+    /// Read session fields. Omit the ID to read its exact UTF-8 bytes from stdin.
+    Show {
+        #[arg(allow_hyphen_values = true)]
+        id: Option<String>,
+    },
+    /// Reopen a session with the first page of saved tasks and context snapshots.
+    Resume {
+        #[arg(allow_hyphen_values = true)]
+        id: Option<String>,
     },
 }
 
@@ -311,9 +329,14 @@ async fn run(cli: Cli) -> Result<()> {
                 Command::Relationship {
                     command: LegacyRecord::Show { id },
                 } => store::Action::Relationship { id: legacy_id(id)? },
-                Command::Session {
-                    command: LegacyRecord::Show { id },
-                } => store::Action::Session { id: legacy_id(id)? },
+                Command::Session { command } => match command {
+                    SessionCommand::Create(args) => store::Action::CreateSession(args),
+                    SessionCommand::List(args) => store::Action::ListSessions(args),
+                    SessionCommand::Show { id } => store::Action::Session { id: legacy_id(id)? },
+                    SessionCommand::Resume { id } => {
+                        store::Action::ResumeSession { id: legacy_id(id)? }
+                    }
+                },
                 Command::MemoryEntry {
                     command: EntryCommand::Show { id },
                 } => store::Action::MemoryEntry { id: legacy_id(id)? },

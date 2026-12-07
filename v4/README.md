@@ -38,6 +38,21 @@ printf 'Observed quartz in the sample.\n' | "$TB" --data-dir "$D" observation pu
 
 Each new `observation put` stores one Observation, one Artifact and a native `CAPTURED_AS` edge in one transaction. Stable IDs are scoped to the selected engagement. Retrying the same ID with identical bytes and source returns a receipt with `created: false`. Changing either returns a conflict. The original bytes can contain arbitrary binary data. The current inline limit is 1 MiB per artifact. A derived UTF-8 field supports native full-text search with a limit of 1–100 results. Source attribution is supplied by the caller. The recorded time is ingestion time.
 
+## Start and resume a session
+
+After `init`, create a session in the engagement and keep its returned `session_id`. You can also find it later by name in the session list.
+
+```sh
+"$TB" --data-dir "$D" session create --name "Field notes" --task-type general --request-id field-notes
+"$TB" --data-dir "$D" session list --task-type general --status active
+```
+
+Use the returned ID with `session show SESSION_ID` for the session record or `session resume SESSION_ID` for its current work. Resume reads the session and the first 20 tasks and 20 context snapshots under its ID. Each collection has its own `next_offset` for continuing with the MCP list tools. It works after restarting the process or restoring the engagement into a new directory.
+
+`create_session` on a write-enabled MCP server accepts the same fields as the CLI. Pass a name and a task type. A new session starts active, with a UTC creation time and a stable ID. Optional fields include a description, JSON object text in `metadata`, and the labels `classification`, `intelligence_type` and `threat_level`. These labels are descriptive metadata. A repeated `request_id` in the same engagement returns the original session for identical inputs and a conflict for different inputs. Omitting it creates a new session on every call.
+
+The default MCP server exposes `get_session`, `list_sessions` and `resume_session`. Session lists support exact `task_type` and `status` filters, `offset` and page sizes of 1–100 (default 50). They order by descending stored creation text, then ascending session ID. Native records contain `origin: "native"` and `session`. Imported records retain their original `legacy_fields` and source digest.
+
 ## Finding captured evidence
 
 Use `observation list` to discover IDs in the selected engagement, including IDs for binary evidence. Filter by the exact acquisition source, the SHA-256 of the captured bytes, or both. For the lab notebook example above, both commands return `sample-1`.
@@ -69,10 +84,23 @@ List and history default to 16 entries per page and accept limits of 1–32. Pas
 
 ## MCP stdio
 
+To register a writable notebook in Codex CLI or Claude Code, replace the binary and engagement paths below with absolute paths. Initialize the engagement once with `tinybrain --data-dir /absolute/path/to/notebook init`. Run the command for your client. Claude Code's local scope binds the registration to the current project.
+
+```sh
+codex mcp add tinybrain -- /absolute/path/to/tinybrain --data-dir /absolute/path/to/notebook mcp --allow-write
+claude mcp add --scope local --transport stdio tinybrain -- /absolute/path/to/tinybrain --data-dir /absolute/path/to/notebook mcp --allow-write
+```
+
+For read-only access, omit `--allow-write`. Open the client, list the tools for `tinybrain`, and use `list_sessions` to find saved work. With writes enabled, call `create_session` with `{"name":"Field notes","task_type":"general"}`. Pass its `session_id` to `resume_session` when you return.
+
 Configure an MCP client to launch the absolute path of the built binary with arguments `["--data-dir", "/absolute/path/to/assessment", "mcp"]`. The launch binds the session to the persisted engagement UUID. The official Rust MCP SDK negotiates the protocol and serves discovery over stdio. Search and retrieval return structured JSON. Artifact bytes are base64 in MCP results and raw on CLI stdout.
 
 | Tool | Input | Result |
 |---|---|---|
+| `create_session` | `name`, `task_type` and optional metadata and retry key | Session and stable ID. Requires `mcp --allow-write` |
+| `get_session` | `session_id` | Native or imported session with its engagement ID |
+| `list_sessions` | Optional `task_type`, `status`, `limit`, `offset` | Filtered page of sessions and next offset |
+| `resume_session` | `session_id` | Session with its first task and snapshot pages |
 | `get_observation` | `id` | Source, ingestion time, original size and verified digest |
 | `read_artifact` | `id` | Metadata plus original `content_base64` |
 | `search_observations` | `query`, optional `limit` | Matching IDs and attribution from the engagement's full-text index |
@@ -108,11 +136,11 @@ The list result contains `engagement_id`, `session_id`, `source_sha256` and a `c
 
 Pages default to 20 records and accept limits from 1 to 100. Start with offset zero or omit it. For the next page, repeat the same session and filter and send the returned `next_offset` as `offset`. A null value marks the last page. An existing session with no matching records returns an empty array. An unknown session returns a tool error. Each call reads the current engagement, so adding records between calls can change page boundaries.
 
-A write-enabled agent can create and update tasks, add evidence and append annotation revisions in the selected engagement. Tool arguments cannot select a directory or engagement. The server checks the stored UUID before each operation and limits concurrency to one active storage call per session. The CLI and server use the same directory locks. A conflicting operation returns a busy error and can be retried. Cancellation during a started write can leave the caller unsure of the outcome. For an observation write, retry with the original ID, source and bytes. For a task update, read its revision history to reconcile the outcome.
+A write-enabled agent can start sessions, create and update tasks, add evidence and append annotation revisions in the selected engagement. Tool arguments cannot select a directory or engagement. The server checks the stored UUID before each operation and limits concurrency to one active storage call per session. The CLI and server use the same directory locks. A conflicting operation returns a busy error and can be retried. Cancellation during a started write can leave the caller unsure of the outcome. For an observation write, retry with the original ID, source and bytes. For a task update, read its revision history to reconcile the outcome.
 
 ### Create a task in an existing session
 
-Launch `tinybrain --data-dir ENGAGEMENT_DIR mcp --allow-write` and pass the original session ID from a completed session import. The session can already contain imported tasks. For example, the following MCP call creates a notebook review task.
+Launch `tinybrain --data-dir ENGAGEMENT_DIR mcp --allow-write` and pass a session ID from `session create`, `list_sessions`, or a completed legacy import. The session can already contain imported tasks. For example, the following MCP call creates a notebook review task.
 
 ```json
 {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"create_task_progress","arguments":{"session_id":"original-session-id","task_name":"Review notebook","stage":"reading","status":"in_progress","progress_percentage":25,"notes":"Page 2","request_id":"notebook-review-1"}}}
@@ -120,7 +148,7 @@ Launch `tinybrain --data-dir ENGAGEMENT_DIR mcp --allow-write` and pass the orig
 
 Choose `pending`, `in_progress`, `completed`, `failed` or `blocked`. Progress accepts whole percentages from 0 to 100 and defaults to zero. A task created in progress records its start time. A task created complete records its completion time. To retry after an uncertain response, send the same fields and `request_id`. Reusing that key with different input in the same session returns a conflict. Omitting the key creates a fresh task on each call.
 
-The response contains `task_progress_id`, `session_id`, `engagement_id`, `origin: "native"` and the task in `task`. Use that ID with `get_task_progress` or the CLI's `task-progress show`. Native and imported tasks share session list pagination and the status filter. The list's top-level `source_sha256` identifies the session import. Each imported item retains its own source digest and `legacy_fields`. Native tasks survive a backup and restore. Fresh session creation is tracked in [issue #7](https://github.com/rainmana/tinybrain/issues/7).
+The response contains `task_progress_id`, `session_id`, `engagement_id`, `origin: "native"` and the task in `task`. Use that ID with `get_task_progress` or the CLI's `task-progress show`. Native and imported tasks share session list pagination and the status filter. The list's top-level `source_sha256` identifies the session import, or is null for a native session. Each imported item retains its own source digest and `legacy_fields`. Native tasks survive a backup and restore.
 
 ### Update and reopen a task
 

@@ -1,6 +1,7 @@
 pub(crate) mod annotations;
 pub(crate) mod catalog;
 use crate::migration::session_records::{SessionPage, SessionRecords};
+use crate::migration::sessions::notebook;
 use crate::platform::{self, install_new, lock_engagement, locked_root};
 use anyhow::{Context, Result, bail, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -20,6 +21,11 @@ pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 pub enum Action {
+    CreateSession(notebook::Create),
+    ListSessions(notebook::List),
+    ResumeSession {
+        id: String,
+    },
     CreateTask(crate::migration::tasks::Create),
     UpdateTask(crate::migration::tasks::Update),
     TaskHistory(crate::migration::tasks::History),
@@ -72,10 +78,13 @@ impl Action {
     fn validate(&self) -> Result<()> {
         match self {
             Self::Doctor => Ok(()),
+            Self::CreateSession(args) => args.validate(),
+            Self::ListSessions(args) => args.validate(),
             Self::CreateTask(task) => task.validate(),
             Self::UpdateTask(task) => task.validate(),
             Self::TaskHistory(history) => history.validate(),
             Self::Session { id }
+            | Self::ResumeSession { id }
             | Self::TaskProgress { id }
             | Self::ContextSnapshot { id }
             | Self::MemoryEntry { id }
@@ -265,7 +274,11 @@ pub(crate) async fn execute_scoped(
     action.validate()?;
     let writer = matches!(
         action,
-        Action::Put { .. } | Action::Annotate(_) | Action::CreateTask(_) | Action::UpdateTask(_)
+        Action::Put { .. }
+            | Action::Annotate(_)
+            | Action::CreateTask(_)
+            | Action::UpdateTask(_)
+            | Action::CreateSession(_)
     );
     let guard = lock_engagement(path, writer)?;
     let root = locked_root(&guard)?;
@@ -340,6 +353,15 @@ async fn read_engagement_id(client: &Client) -> Result<String> {
 
 async fn run_action(client: &Client, engagement_id: &str, action: Action) -> Result<Vec<u8>> {
     match action {
+        Action::CreateSession(args) => Ok(serde_json::to_vec(
+            &args.create(client, engagement_id).await?,
+        )?),
+        Action::ListSessions(args) => Ok(serde_json::to_vec(
+            &args.list(client, engagement_id).await?,
+        )?),
+        Action::ResumeSession { id } => Ok(serde_json::to_vec(
+            &notebook::resume(client, engagement_id, &id).await?,
+        )?),
         Action::TaskHistory(page) => Ok(serde_json::to_vec(
             &page.read(client, engagement_id).await?,
         )?),

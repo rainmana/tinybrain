@@ -60,13 +60,17 @@ The native AT-MCP, AT-CONTEXT and AT-TASK cases cover exact status filtering bef
 
 ### Create native tasks in an existing session
 
-The post-alpha.4 write-enabled MCP tool `create_task_progress` validates the owning session and stores the task and ownership edge together. An optional session-scoped request ID makes exact retries idempotent. Native records use a separate Helix node label so the migration checkpoint covers only imported rows. The CLI getter and the read-only MCP get/list tools expose native records alongside the original imports. The native process tests exercise disabled writes, default and invalid inputs, duplicate names, retry conflicts, mixed pagination, later import and restore. This covers the creation part of AT-TASK. Fresh native sessions remain open. [Usage](../../v4/README.md#create-a-task-in-an-existing-session) · [Task tracker](https://github.com/rainmana/tinybrain/issues/7)
+The post-alpha.4 write-enabled MCP tool `create_task_progress` validates the owning session and stores the task and ownership edge together. An optional session-scoped request ID makes exact retries idempotent. Native records use a separate Helix node label so the migration checkpoint covers only imported rows. The CLI getter and the read-only MCP get/list tools expose native records alongside the original imports. The native process tests exercise disabled writes, default and invalid inputs, duplicate names, retry conflicts, mixed pagination, later import and restore. This covers the creation part of AT-TASK. [Usage](../../v4/README.md#create-a-task-in-an-existing-session) · [Task tracker](https://github.com/rainmana/tinybrain/issues/7)
 
 ### Update and reopen tasks
 
 The write-enabled MCP tool `update_task_progress` appends a Helix revision and advances the task's current state in one transaction under the engagement writer lock. A caller can guard an edit with the revision it read and link a local observation. The default MCP server exposes paginated history. Imported rows retain all of their source fields, and an exact retry of native task creation retrieves the original creation receipt after an edit. Current state is visible through MCP and the CLI getter.
 
 The native acceptance fixture checks exact name matching beyond 100 rows, same-name ambiguity, stale revisions, invalid transitions, evidence digests and progression through completion and reopening. It compares every version after restart and restore. The alpha.4 upgrade test uses the published binary for each target to create live engagements and backups from both supported legacy layouts. [Usage](../../v4/README.md#update-and-reopen-a-task) · [Upgrade test](../../v4/scripts/test-alpha4-upgrade.py) · [Task tracker](https://github.com/rainmana/tinybrain/issues/7)
+
+### Start and resume sessions
+
+The CLI and MCP can create an active native session in an initialized notebook, discover sessions by type or status, and resume a session with its first task and snapshot pages. Native and imported sessions share the ownership edge used by existing tasks and snapshots. The migration checkpoint counts imported rows and remains valid after creating a native session during an interrupted import. The native acceptance suite exercises both entry points, isolated engagements, retries, pagination, restart and restore. The packaged alpha.4 upgrade test mixes old and new sessions in live imports and restored backups from SQLite and PocketBase. [Walkthrough](../../v4/README.md#start-and-resume-a-session) · [Session tracker](https://github.com/rainmana/tinybrain/issues/7)
 
 ### Observation discovery by source and digest
 

@@ -1,5 +1,6 @@
 //! Stdio capabilities bound to the identity of the engagement selected at launch.
 use crate::migration::session_records::{CONTEXT_SNAPSHOTS, SessionPage, TASK_PROGRESS};
+use crate::migration::sessions::notebook;
 use crate::store::{self, Action, MAX_INLINE, annotations};
 use anyhow::{Context, Result, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -29,6 +30,12 @@ struct Server {
 #[serde(deny_unknown_fields)]
 struct Lookup {
     id: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct SessionLookup {
+    session_id: String,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -123,6 +130,54 @@ impl Server {
         result(
             self.query(Action::ContextSnapshot {
                 id: input.snapshot_id,
+            })
+            .await,
+        )
+    }
+
+    /// Start an active local session. An optional request_id makes an uncertain creation retryable.
+    #[tool(annotations(
+        read_only_hint = false,
+        destructive_hint = false,
+        idempotent_hint = false,
+        open_world_hint = false
+    ))]
+    async fn create_session(
+        &self,
+        Parameters(args): Parameters<notebook::Create>,
+    ) -> CallToolResult {
+        result(
+            async {
+                ensure!(self.allow_write, "write access is disabled");
+                self.query(Action::CreateSession(args)).await
+            }
+            .await,
+        )
+    }
+
+    /// Get a native session or the original fields and provenance of an imported session.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn get_session(&self, Parameters(args): Parameters<SessionLookup>) -> CallToolResult {
+        result(
+            self.query(Action::Session {
+                id: args.session_id,
+            })
+            .await,
+        )
+    }
+
+    /// Find sessions in this engagement by task type and status, newest creation time first.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn list_sessions(&self, Parameters(args): Parameters<notebook::List>) -> CallToolResult {
+        result(self.query(Action::ListSessions(args)).await)
+    }
+
+    /// Reopen a session with its saved tasks and context snapshots, including continuation offsets.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn resume_session(&self, Parameters(args): Parameters<SessionLookup>) -> CallToolResult {
+        result(
+            self.query(Action::ResumeSession {
+                id: args.session_id,
             })
             .await,
         )
@@ -315,6 +370,7 @@ pub async fn serve(path: PathBuf, allow_write: bool) -> Result<()> {
         .to_owned();
     let mut tool_router = Server::tool_router();
     if !allow_write {
+        tool_router.remove_route("create_session");
         tool_router.remove_route("create_task_progress");
         tool_router.remove_route("update_task_progress");
         tool_router.remove_route("store_observation");

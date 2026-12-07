@@ -59,7 +59,7 @@ for profile in ('debug', 'release'):
         'legacy_entry_and_relationship_source_assessments': True,
         'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,
         'task_progress_crash_resume_verified': 1002, 'both_task_progress_layouts_verified': True,
-        'mcp_imported_snapshots_and_tasks': True, 'mcp_session_record_lists': True, 'native_task_creation_and_restore': True, 'task_updates_and_history': True,
+        'mcp_imported_snapshots_and_tasks': True, 'mcp_session_record_lists': True, 'native_task_creation_and_restore': True, 'task_updates_and_history': True, 'native_session_create_and_resume': True,
         'legacy_schema_sha256': digest(ROOT.parent / 'internal/database/schema.sql'),
         'app_source_sha256': {str(p.relative_to(ROOT)): digest(p) for p in
                               [ROOT / 'Cargo.toml', *sorted((ROOT / 'src').rglob('*.rs'))]},
