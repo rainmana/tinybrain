@@ -1,903 +1,900 @@
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48185, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48188, si_uid=1000, si_status=0, si_utime=1 /* 0.01 s */, si_stime=1 /* 0.01 s */} ---
-48190 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48190, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=1 /* 0.01 s */} ---
-48198 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48198, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=1 /* 0.01 s */} ---
-48203 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48203, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=1 /* 0.01 s */} ---
-48208 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48208, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=0} ---
-48213 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48213, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
-48218 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48218, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=0} ---
-48223 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48223, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=0} ---
-48228 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48228, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=1 /* 0.01 s */} ---
-48233 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48233, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
-48238 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48238, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=1 /* 0.01 s */} ---
-48243 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48243, si_uid=1000, si_status=0, si_utime=3 /* 0.03 s */, si_stime=0} ---
-48248 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48248, si_uid=1000, si_status=0, si_utime=2 /* 0.02 s */, si_stime=1 /* 0.01 s */} ---
-48253 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48253, si_uid=1000, si_status=0, si_utime=2 /* 0.02 s */, si_stime=1 /* 0.01 s */} ---
-48258 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48258, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=1 /* 0.01 s */} ---
-48263 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48263, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=0} ---
-48268 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48268, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=0} ---
-48273 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48273, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=0} ---
-48278 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48278, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=0} ---
-48283 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48283, si_uid=1000, si_status=0, si_utime=41 /* 0.41 s */, si_stime=19 /* 0.19 s */} ---
-48298 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48298, si_uid=1000, si_status=0, si_utime=17 /* 0.17 s */, si_stime=3 /* 0.03 s */} ---
-48310 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48310, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=1 /* 0.01 s */} ---
-48317 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48317, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=3 /* 0.03 s */} ---
-48325 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48325, si_uid=1000, si_status=1, si_utime=4 /* 0.04 s */, si_stime=1 /* 0.01 s */} ---
-48330 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48330, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=0} ---
-48335 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48335, si_uid=1000, si_status=0, si_utime=31 /* 0.31 s */, si_stime=11 /* 0.11 s */} ---
-48349 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48349, si_uid=1000, si_status=0, si_utime=13 /* 0.13 s */, si_stime=3 /* 0.03 s */} ---
-48360 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48360, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=2 /* 0.02 s */} ---
-48367 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48367, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
-48376 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48376, si_uid=1000, si_status=1, si_utime=5 /* 0.05 s */, si_stime=2 /* 0.02 s */} ---
-48381 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48381, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
-48386 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48386, si_uid=1000, si_status=0, si_utime=33 /* 0.33 s */, si_stime=12 /* 0.12 s */} ---
-48397 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48397, si_uid=1000, si_status=0, si_utime=17 /* 0.17 s */, si_stime=9 /* 0.09 s */} ---
-48405 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48405, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=4 /* 0.04 s */} ---
-48414 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48414, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=3 /* 0.03 s */} ---
-48422 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48422, si_uid=1000, si_status=1, si_utime=4 /* 0.04 s */, si_stime=2 /* 0.02 s */} ---
-48427 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48427, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=2 /* 0.02 s */} ---
-48432 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48432, si_uid=1000, si_status=0, si_utime=41 /* 0.41 s */, si_stime=22 /* 0.22 s */} ---
-48447 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48447, si_uid=1000, si_status=0, si_utime=14 /* 0.14 s */, si_stime=8 /* 0.08 s */} ---
-48455 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48455, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
-48465 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48465, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=2 /* 0.02 s */} ---
-48477 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48477, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=0} ---
-48482 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48482, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=1 /* 0.01 s */} ---
-48487 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48487, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
-48492 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48496 +++ killed by SIGKILL +++
-48505 +++ killed by SIGKILL +++
-48500 +++ killed by SIGKILL +++
-48501 +++ killed by SIGKILL +++
-48495 +++ killed by SIGKILL +++
-48499 +++ killed by SIGKILL +++
-48504 +++ killed by SIGKILL +++
-48502 +++ killed by SIGKILL +++
-48503 +++ killed by SIGKILL +++
-48497 +++ killed by SIGKILL +++
-48494 +++ killed by SIGKILL +++
-48492 +++ killed by SIGKILL +++
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_KILLED, si_pid=48492, si_uid=1000, si_status=SIGKILL, si_utime=31 /* 0.31 s */, si_stime=12 /* 0.12 s */} ---
-48506 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48506, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=2 /* 0.02 s */} ---
-48517 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48517, si_uid=1000, si_status=1, si_utime=7 /* 0.07 s */, si_stime=4 /* 0.04 s */} ---
-48530 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48530, si_uid=1000, si_status=0, si_utime=420 /* 4.20 s */, si_stime=33 /* 0.33 s */} ---
-48542 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48542, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=2 /* 0.02 s */} ---
-48553 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48553, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=2 /* 0.02 s */} ---
-48562 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48562, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=1 /* 0.01 s */} ---
-48570 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48570, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=2 /* 0.02 s */} ---
-48579 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48579, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
-48592 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48592, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=2 /* 0.02 s */} ---
-48599 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48599, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=2 /* 0.02 s */} ---
-48609 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48609, si_uid=1000, si_status=0, si_utime=17 /* 0.17 s */, si_stime=11 /* 0.11 s */} ---
-48619 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48619, si_uid=1000, si_status=0, si_utime=19 /* 0.19 s */, si_stime=14 /* 0.14 s */} ---
-48633 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48633, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=3 /* 0.03 s */} ---
-48640 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48640, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=4 /* 0.04 s */} ---
-48648 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48648, si_uid=1000, si_status=0, si_utime=14 /* 0.14 s */, si_stime=11 /* 0.11 s */} ---
-48661 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48661, si_uid=1000, si_status=1, si_utime=10 /* 0.10 s */, si_stime=2 /* 0.02 s */} ---
-48674 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48674, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=2 /* 0.02 s */} ---
-48680 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48680, si_uid=1000, si_status=1, si_utime=40 /* 0.40 s */, si_stime=8 /* 0.08 s */} ---
-48693 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48693, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=2 /* 0.02 s */} ---
-48706 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48706, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=0} ---
-48711 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48711, si_uid=1000, si_status=0, si_utime=20 /* 0.20 s */, si_stime=9 /* 0.09 s */} ---
-48724 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48724, si_uid=1000, si_status=0, si_utime=23 /* 0.23 s */, si_stime=9 /* 0.09 s */} ---
-48737 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48737, si_uid=1000, si_status=0, si_utime=22 /* 0.22 s */, si_stime=7 /* 0.07 s */} ---
-48748 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48748, si_uid=1000, si_status=0, si_utime=12 /* 0.12 s */, si_stime=6 /* 0.06 s */} ---
-48760 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48760, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=4 /* 0.04 s */} ---
-48772 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48772, si_uid=1000, si_status=0, si_utime=3 /* 0.03 s */, si_stime=3 /* 0.03 s */} ---
-48805 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48805, si_uid=1000, si_status=0, si_utime=35 /* 0.35 s */, si_stime=21 /* 0.21 s */} ---
-48831 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48860 +++ killed by SIGKILL +++
-48861 +++ killed by SIGKILL +++
-48858 +++ killed by SIGKILL +++
-48854 +++ killed by SIGKILL +++
-48837 +++ killed by SIGKILL +++
-48862 +++ killed by SIGKILL +++
-48859 +++ killed by SIGKILL +++
-48836 +++ killed by SIGKILL +++
-48835 +++ killed by SIGKILL +++
-48839 +++ killed by SIGKILL +++
-48855 +++ killed by SIGKILL +++
-48864 +++ killed by SIGKILL +++
-48856 +++ killed by SIGKILL +++
-48857 +++ killed by SIGKILL +++
-48865 +++ killed by SIGKILL +++
-48863 +++ killed by SIGKILL +++
-48834 +++ killed by SIGKILL +++
-48833 +++ killed by SIGKILL +++
-48831 +++ killed by SIGKILL +++
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_KILLED, si_pid=48831, si_uid=1000, si_status=SIGKILL, si_utime=23 /* 0.23 s */, si_stime=9 /* 0.09 s */} ---
-48866 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=48866, si_uid=1000, si_status=0, si_utime=996 /* 9.96 s */, si_stime=64 /* 0.64 s */} ---
-49001 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49001, si_uid=1000, si_status=0, si_utime=519 /* 5.19 s */, si_stime=52 /* 0.52 s */} ---
-49025 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49025, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=5 /* 0.05 s */} ---
-49033 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49033, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
-49044 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49044, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
-49053 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49053, si_uid=1000, si_status=0, si_utime=17 /* 0.17 s */, si_stime=17 /* 0.17 s */} ---
-49073 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49073, si_uid=1000, si_status=0, si_utime=18 /* 0.18 s */, si_stime=11 /* 0.11 s */} ---
-49096 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49096, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
-49105 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49105, si_uid=1000, si_status=0, si_utime=530 /* 5.30 s */, si_stime=103 /* 1.03 s */} ---
-49146 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49146, si_uid=1000, si_status=0, si_utime=32 /* 0.32 s */, si_stime=12 /* 0.12 s */} ---
-49167 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49167, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=1 /* 0.01 s */} ---
-49172 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49172, si_uid=1000, si_status=1, si_utime=4 /* 0.04 s */, si_stime=4 /* 0.04 s */} ---
-49190 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49190, si_uid=1000, si_status=1, si_utime=17 /* 0.17 s */, si_stime=5 /* 0.05 s */} ---
-49199 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49199, si_uid=1000, si_status=0, si_utime=31 /* 0.31 s */, si_stime=22 /* 0.22 s */} ---
-49234 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49234, si_uid=1000, si_status=1, si_utime=5 /* 0.05 s */, si_stime=2 /* 0.02 s */} ---
-49244 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49244, si_uid=1000, si_status=1, si_utime=4 /* 0.04 s */, si_stime=2 /* 0.02 s */} ---
-49263 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49263, si_uid=1000, si_status=1, si_utime=5 /* 0.05 s */, si_stime=1 /* 0.01 s */} ---
-49280 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49280, si_uid=1000, si_status=1, si_utime=13 /* 0.13 s */, si_stime=3 /* 0.03 s */} ---
-49313 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49313, si_uid=1000, si_status=0, si_utime=44 /* 0.44 s */, si_stime=24 /* 0.24 s */} ---
-49374 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49374, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=3 /* 0.03 s */} ---
-49383 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49383, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=4 /* 0.04 s */} ---
-49393 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49393, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=5 /* 0.05 s */} ---
-49402 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49402, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=4 /* 0.04 s */} ---
-49413 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49413, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=4 /* 0.04 s */} ---
-49422 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49422, si_uid=1000, si_status=1, si_utime=7 /* 0.07 s */, si_stime=2 /* 0.02 s */} ---
-49430 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49430, si_uid=1000, si_status=0, si_utime=22 /* 0.22 s */, si_stime=13 /* 0.13 s */} ---
-49439 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49439, si_uid=1000, si_status=1, si_utime=17 /* 0.17 s */, si_stime=8 /* 0.08 s */} ---
-49448 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49448, si_uid=1000, si_status=1, si_utime=12 /* 0.12 s */, si_stime=5 /* 0.05 s */} ---
-49459 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49459, si_uid=1000, si_status=0, si_utime=13 /* 0.13 s */, si_stime=13 /* 0.13 s */} ---
-49471 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49471, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=3 /* 0.03 s */} ---
-49477 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49477, si_uid=1000, si_status=0, si_utime=14 /* 0.14 s */, si_stime=13 /* 0.13 s */} ---
-49493 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49493, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=4 /* 0.04 s */} ---
-49503 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49503, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
-49517 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49517, si_uid=1000, si_status=0, si_utime=10 /* 0.10 s */, si_stime=5 /* 0.05 s */} ---
-49526 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49526, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=5 /* 0.05 s */} ---
-49537 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49537, si_uid=1000, si_status=1, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
-49575 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49575, si_uid=1000, si_status=1, si_utime=8 /* 0.08 s */, si_stime=1 /* 0.01 s */} ---
-49584 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49584, si_uid=1000, si_status=1, si_utime=13 /* 0.13 s */, si_stime=9 /* 0.09 s */} ---
-49603 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49603, si_uid=1000, si_status=0, si_utime=19 /* 0.19 s */, si_stime=10 /* 0.10 s */} ---
-49618 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49618, si_uid=1000, si_status=0, si_utime=37 /* 0.37 s */, si_stime=20 /* 0.20 s */} ---
-49634 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49634, si_uid=1000, si_status=0, si_utime=25 /* 0.25 s */, si_stime=14 /* 0.14 s */} ---
-49648 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49648, si_uid=1000, si_status=0, si_utime=36 /* 0.36 s */, si_stime=20 /* 0.20 s */} ---
-49662 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-49664 +++ killed by SIGKILL +++
-49673 +++ killed by SIGKILL +++
-49669 +++ killed by SIGKILL +++
-49668 +++ killed by SIGKILL +++
-49667 +++ killed by SIGKILL +++
-49666 +++ killed by SIGKILL +++
-49674 +++ killed by SIGKILL +++
-49675 +++ killed by SIGKILL +++
-49676 +++ killed by SIGKILL +++
-49671 +++ killed by SIGKILL +++
-49670 +++ killed by SIGKILL +++
-49665 +++ killed by SIGKILL +++
-49662 +++ killed by SIGKILL +++
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_KILLED, si_pid=49662, si_uid=1000, si_status=SIGKILL, si_utime=44 /* 0.44 s */, si_stime=26 /* 0.26 s */} ---
-49677 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49677, si_uid=1000, si_status=1, si_utime=16 /* 0.16 s */, si_stime=7 /* 0.07 s */} ---
-49696 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=49696, si_uid=1000, si_status=0, si_utime=905 /* 9.05 s */, si_stime=170 /* 1.70 s */} ---
-50142 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50142, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
-50162 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50162, si_uid=1000, si_status=0, si_utime=534 /* 5.34 s */, si_stime=115 /* 1.15 s */} ---
-50274 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50274, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=1 /* 0.01 s */} ---
-50279 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50279, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=2 /* 0.02 s */} ---
-50284 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50284, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=2 /* 0.02 s */} ---
-50289 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50289, si_uid=1000, si_status=0, si_utime=32 /* 0.32 s */, si_stime=12 /* 0.12 s */} ---
-50332 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50332, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=5 /* 0.05 s */} ---
-50341 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50341, si_uid=1000, si_status=0, si_utime=11 /* 0.11 s */, si_stime=8 /* 0.08 s */} ---
-50350 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50350, si_uid=1000, si_status=0, si_utime=26 /* 0.26 s */, si_stime=18 /* 0.18 s */} ---
-50362 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50362, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=5 /* 0.05 s */} ---
-50372 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50372, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=3 /* 0.03 s */} ---
-50385 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50385, si_uid=1000, si_status=0, si_utime=12 /* 0.12 s */, si_stime=7 /* 0.07 s */} ---
-50395 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50395, si_uid=1000, si_status=1, si_utime=8 /* 0.08 s */, si_stime=6 /* 0.06 s */} ---
-50405 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50405, si_uid=1000, si_status=0, si_utime=34 /* 0.34 s */, si_stime=17 /* 0.17 s */} ---
-50418 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50418, si_uid=1000, si_status=1, si_utime=10 /* 0.10 s */, si_stime=6 /* 0.06 s */} ---
-50427 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50427, si_uid=1000, si_status=0, si_utime=63 /* 0.63 s */, si_stime=16 /* 0.16 s */} ---
-50444 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-50458 +++ killed by SIGKILL +++
-50457 +++ killed by SIGKILL +++
-50455 +++ killed by SIGKILL +++
-50454 +++ killed by SIGKILL +++
-50451 +++ killed by SIGKILL +++
-50450 +++ killed by SIGKILL +++
-50449 +++ killed by SIGKILL +++
-50448 +++ killed by SIGKILL +++
-50447 +++ killed by SIGKILL +++
-50446 +++ killed by SIGKILL +++
-50459 +++ killed by SIGKILL +++
-50456 +++ killed by SIGKILL +++
-50453 +++ killed by SIGKILL +++
-50452 +++ killed by SIGKILL +++
-50444 +++ killed by SIGKILL +++
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_KILLED, si_pid=50444, si_uid=1000, si_status=SIGKILL, si_utime=36 /* 0.36 s */, si_stime=14 /* 0.14 s */} ---
-50460 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50460, si_uid=1000, si_status=0, si_utime=1938 /* 19.38 s */, si_stime=353 /* 3.53 s */} ---
-50503 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50503, si_uid=1000, si_status=0, si_utime=1359 /* 13.59 s */, si_stime=255 /* 2.55 s */} ---
-50546 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50546, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=5 /* 0.05 s */} ---
-50557 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50557, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=2 /* 0.02 s */} ---
-50569 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50569, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=1 /* 0.01 s */} ---
-50581 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50581, si_uid=1000, si_status=0, si_utime=10 /* 0.10 s */, si_stime=2 /* 0.02 s */} ---
-50592 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50592, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=3 /* 0.03 s */} ---
-50601 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50601, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
-50612 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50612, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=5 /* 0.05 s */} ---
-50621 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50621, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
-50632 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50632, si_uid=1000, si_status=0, si_utime=25 /* 0.25 s */, si_stime=19 /* 0.19 s */} ---
-50642 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50642, si_uid=1000, si_status=0, si_utime=25 /* 0.25 s */, si_stime=18 /* 0.18 s */} ---
-50652 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50652, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=4 /* 0.04 s */} ---
-50663 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50663, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
-50674 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50674, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
-50687 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50687, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=4 /* 0.04 s */} ---
-50698 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50698, si_uid=1000, si_status=0, si_utime=34 /* 0.34 s */, si_stime=22 /* 0.22 s */} ---
-50714 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50714, si_uid=1000, si_status=0, si_utime=60 /* 0.60 s */, si_stime=20 /* 0.20 s */} ---
-50730 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50730, si_uid=1000, si_status=1, si_utime=10 /* 0.10 s */, si_stime=6 /* 0.06 s */} ---
-50738 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50738, si_uid=1000, si_status=1, si_utime=5 /* 0.05 s */, si_stime=2 /* 0.02 s */} ---
-50745 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50745, si_uid=1000, si_status=1, si_utime=7 /* 0.07 s */, si_stime=3 /* 0.03 s */} ---
-50753 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50753, si_uid=1000, si_status=0, si_utime=29 /* 0.29 s */, si_stime=14 /* 0.14 s */} ---
-50764 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50764, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=7 /* 0.07 s */} ---
-50771 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50771, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=6 /* 0.06 s */} ---
-50778 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50778, si_uid=1000, si_status=0, si_utime=11 /* 0.11 s */, si_stime=7 /* 0.07 s */} ---
-50788 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50788, si_uid=1000, si_status=0, si_utime=27 /* 0.27 s */, si_stime=16 /* 0.16 s */} ---
-50802 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50802, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
-50811 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50811, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=2 /* 0.02 s */} ---
-50819 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50819, si_uid=1000, si_status=0, si_utime=34 /* 0.34 s */, si_stime=16 /* 0.16 s */} ---
-50838 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50838, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=4 /* 0.04 s */} ---
-50852 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50852, si_uid=1000, si_status=0, si_utime=34 /* 0.34 s */, si_stime=19 /* 0.19 s */} ---
-50867 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50867, si_uid=1000, si_status=0, si_utime=30 /* 0.30 s */, si_stime=14 /* 0.14 s */} ---
-50882 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50882, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=4 /* 0.04 s */} ---
-50890 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50890, si_uid=1000, si_status=0, si_utime=34 /* 0.34 s */, si_stime=17 /* 0.17 s */} ---
-50910 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-50920 +++ killed by SIGKILL +++
-50919 +++ killed by SIGKILL +++
-50918 +++ killed by SIGKILL +++
-50922 +++ killed by SIGKILL +++
-50921 +++ killed by SIGKILL +++
-50917 +++ killed by SIGKILL +++
-50913 +++ killed by SIGKILL +++
-50912 +++ killed by SIGKILL +++
-50914 +++ killed by SIGKILL +++
-50924 +++ killed by SIGKILL +++
-50923 +++ killed by SIGKILL +++
-50916 +++ killed by SIGKILL +++
-50915 +++ killed by SIGKILL +++
-50910 +++ killed by SIGKILL +++
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_KILLED, si_pid=50910, si_uid=1000, si_status=SIGKILL, si_utime=28 /* 0.28 s */, si_stime=15 /* 0.15 s */} ---
-50925 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50925, si_uid=1000, si_status=0, si_utime=809 /* 8.09 s */, si_stime=168 /* 1.68 s */} ---
-50981 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50981, si_uid=1000, si_status=0, si_utime=504 /* 5.04 s */, si_stime=115 /* 1.15 s */} ---
-50996 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=50996, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=2 /* 0.02 s */} ---
-51007 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51007, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
-51015 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51015, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
-51025 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51025, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=4 /* 0.04 s */} ---
-51035 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51035, si_uid=1000, si_status=0, si_utime=16 /* 0.16 s */, si_stime=16 /* 0.16 s */} ---
-51044 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51044, si_uid=1000, si_status=0, si_utime=16 /* 0.16 s */, si_stime=15 /* 0.15 s */} ---
-51053 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51053, si_uid=1000, si_status=1, si_utime=9 /* 0.09 s */, si_stime=4 /* 0.04 s */} ---
-51061 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51061, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
-51070 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51070, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=2 /* 0.02 s */} ---
-51078 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51078, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=3 /* 0.03 s */} ---
-51086 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51086, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=5 /* 0.05 s */} ---
-51095 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-51096 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51095, si_uid=1000, si_status=0, si_utime=64 /* 0.64 s */, si_stime=21 /* 0.21 s */} ---
-51115 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51115, si_uid=1000, si_status=0, si_utime=33 /* 0.33 s */, si_stime=16 /* 0.16 s */} ---
-51128 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51128, si_uid=1000, si_status=1, si_utime=4 /* 0.04 s */, si_stime=2 /* 0.02 s */} ---
-51133 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51133, si_uid=1000, si_status=1, si_utime=4 /* 0.04 s */, si_stime=2 /* 0.02 s */} ---
-51139 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51139, si_uid=1000, si_status=0, si_utime=26 /* 0.26 s */, si_stime=15 /* 0.15 s */} ---
-51154 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51154, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
-51163 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51163, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=2 /* 0.02 s */} ---
-51172 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51172, si_uid=1000, si_status=0, si_utime=20 /* 0.20 s */, si_stime=17 /* 0.17 s */} ---
-51183 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51183, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
-51192 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51192, si_uid=1000, si_status=0, si_utime=11 /* 0.11 s */, si_stime=7 /* 0.07 s */} ---
-51200 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51200, si_uid=1000, si_status=0, si_utime=33 /* 0.33 s */, si_stime=16 /* 0.16 s */} ---
-51221 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51221, si_uid=1000, si_status=0, si_utime=26 /* 0.26 s */, si_stime=15 /* 0.15 s */} ---
-51251 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51251, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
-51261 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-51277 +++ killed by SIGKILL +++
-51274 +++ killed by SIGKILL +++
-51272 +++ killed by SIGKILL +++
-51270 +++ killed by SIGKILL +++
-51268 +++ killed by SIGKILL +++
-51266 +++ killed by SIGKILL +++
-51280 +++ killed by SIGKILL +++
-51271 +++ killed by SIGKILL +++
-51269 +++ killed by SIGKILL +++
-51265 +++ killed by SIGKILL +++
-51264 +++ killed by SIGKILL +++
-51276 +++ killed by SIGKILL +++
-51279 +++ killed by SIGKILL +++
-51278 +++ killed by SIGKILL +++
-51275 +++ killed by SIGKILL +++
-51267 +++ killed by SIGKILL +++
-51263 +++ killed by SIGKILL +++
-51261 +++ killed by SIGKILL +++
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_KILLED, si_pid=51261, si_uid=1000, si_status=SIGKILL, si_utime=32 /* 0.32 s */, si_stime=16 /* 0.16 s */} ---
-51281 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51281, si_uid=1000, si_status=0, si_utime=964 /* 9.64 s */, si_stime=191 /* 1.91 s */} ---
-51395 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51395, si_uid=1000, si_status=0, si_utime=533 /* 5.33 s */, si_stime=107 /* 1.07 s */} ---
-51478 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51478, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=4 /* 0.04 s */} ---
-51487 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51487, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=2 /* 0.02 s */} ---
-51498 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51498, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=5 /* 0.05 s */} ---
-51512 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51512, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=2 /* 0.02 s */} ---
-51525 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51525, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=4 /* 0.04 s */} ---
-51535 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51535, si_uid=1000, si_status=1, si_utime=7 /* 0.07 s */, si_stime=6 /* 0.06 s */} ---
-51547 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51547, si_uid=1000, si_status=0, si_utime=21 /* 0.21 s */, si_stime=18 /* 0.18 s */} ---
-51559 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51559, si_uid=1000, si_status=0, si_utime=18 /* 0.18 s */, si_stime=21 /* 0.21 s */} ---
-51570 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51570, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=1 /* 0.01 s */} ---
-51581 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51581, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=2 /* 0.02 s */} ---
-51591 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51591, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=2 /* 0.02 s */} ---
-51602 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51602, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=3 /* 0.03 s */} ---
-51616 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51616, si_uid=1000, si_status=0, si_utime=30 /* 0.30 s */, si_stime=24 /* 0.24 s */} ---
-51628 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51628, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=2 /* 0.02 s */} ---
-51633 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51633, si_uid=1000, si_status=1, si_utime=4 /* 0.04 s */, si_stime=4 /* 0.04 s */} ---
-51642 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51642, si_uid=1000, si_status=0, si_utime=29 /* 0.29 s */, si_stime=14 /* 0.14 s */} ---
-51656 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-51668 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51668, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=5 /* 0.05 s */} ---
-51679 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51679, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=6 /* 0.06 s */} ---
-51688 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51688, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
-51714 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51714, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=4 /* 0.04 s */} ---
-51723 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51723, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=5 /* 0.05 s */} ---
-51741 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-51657 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51741, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=2 /* 0.02 s */} ---
-51757 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51757, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
-51770 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51770, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=5 /* 0.05 s */} ---
-51657 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51656, si_uid=1000, si_status=0, si_utime=43 /* 0.43 s */, si_stime=23 /* 0.23 s */} ---
-51780 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51780, si_uid=1000, si_status=0, si_utime=28 /* 0.28 s */, si_stime=13 /* 0.13 s */} ---
-51798 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-51811 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51811, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
-51821 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51821, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
-51841 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51841, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=2 /* 0.02 s */} ---
-51855 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51855, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=4 /* 0.04 s */} ---
-51799 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51798, si_uid=1000, si_status=0, si_utime=33 /* 0.33 s */, si_stime=15 /* 0.15 s */} ---
-51869 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-51884 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51884, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=2 /* 0.02 s */} ---
-51896 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51896, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=2 /* 0.02 s */} ---
-51911 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51911, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
-51870 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51869, si_uid=1000, si_status=0, si_utime=268 /* 2.68 s */, si_stime=67 /* 0.67 s */} ---
-51956 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51956, si_uid=1000, si_status=0, si_utime=23 /* 0.23 s */, si_stime=9 /* 0.09 s */} ---
-51968 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51968, si_uid=1000, si_status=0, si_utime=16 /* 0.16 s */, si_stime=14 /* 0.14 s */} ---
-51982 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51982, si_uid=1000, si_status=0, si_utime=3 /* 0.03 s */, si_stime=5 /* 0.05 s */} ---
-51993 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-51994 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=51993, si_uid=1000, si_status=0, si_utime=3 /* 0.03 s */, si_stime=1 /* 0.01 s */} ---
-52003 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-52004 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52003, si_uid=1000, si_status=0, si_utime=62 /* 0.62 s */, si_stime=39 /* 0.39 s */} ---
-52024 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52024, si_uid=1000, si_status=0, si_utime=11 /* 0.11 s */, si_stime=9 /* 0.09 s */} ---
-52036 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52036, si_uid=1000, si_status=0, si_utime=13 /* 0.13 s */, si_stime=11 /* 0.11 s */} ---
-52049 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-52050 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52049, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=6 /* 0.06 s */} ---
-52066 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52066, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=14 /* 0.14 s */} ---
-52090 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52090, si_uid=1000, si_status=0, si_utime=12 /* 0.12 s */, si_stime=17 /* 0.17 s */} ---
-52104 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-52118 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52118, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=4 /* 0.04 s */} ---
-52131 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52131, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=4 /* 0.04 s */} ---
-52149 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52149, si_uid=1000, si_status=0, si_utime=16 /* 0.16 s */, si_stime=7 /* 0.07 s */} ---
-52105 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52104, si_uid=1000, si_status=0, si_utime=55 /* 0.55 s */, si_stime=22 /* 0.22 s */} ---
-52160 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-52161 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52160, si_uid=1000, si_status=0, si_utime=19 /* 0.19 s */, si_stime=17 /* 0.17 s */} ---
-52176 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-52189 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52189, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
-52202 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52202, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=4 /* 0.04 s */} ---
-52215 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52215, si_uid=1000, si_status=0, si_utime=11 /* 0.11 s */, si_stime=9 /* 0.09 s */} ---
-52177 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52176, si_uid=1000, si_status=0, si_utime=51 /* 0.51 s */, si_stime=19 /* 0.19 s */} ---
-52228 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52228, si_uid=1000, si_status=0, si_utime=18 /* 0.18 s */, si_stime=12 /* 0.12 s */} ---
-52246 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52246, si_uid=1000, si_status=0, si_utime=33 /* 0.33 s */, si_stime=18 /* 0.18 s */} ---
-52271 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-52276 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52271, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
-52283 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-52284 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52283, si_uid=1000, si_status=0, si_utime=76 /* 0.76 s */, si_stime=46 /* 0.46 s */} ---
-52335 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52335, si_uid=1000, si_status=0, si_utime=38 /* 0.38 s */, si_stime=21 /* 0.21 s */} ---
-52359 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52359, si_uid=1000, si_status=0, si_utime=17 /* 0.17 s */, si_stime=6 /* 0.06 s */} ---
-52370 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52370, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=5 /* 0.05 s */} ---
-52382 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52382, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=16 /* 0.16 s */} ---
-52399 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52399, si_uid=1000, si_status=0, si_utime=10 /* 0.10 s */, si_stime=16 /* 0.16 s */} ---
-52413 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52413, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=5 /* 0.05 s */} ---
-52426 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52426, si_uid=1000, si_status=0, si_utime=42 /* 0.42 s */, si_stime=19 /* 0.19 s */} ---
-52444 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-52445 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52444, si_uid=1000, si_status=0, si_utime=22 /* 0.22 s */, si_stime=13 /* 0.13 s */} ---
-52461 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52461, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=2 /* 0.02 s */} ---
-52472 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-52473 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52472, si_uid=1000, si_status=0, si_utime=40 /* 0.40 s */, si_stime=20 /* 0.20 s */} ---
-52493 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-52494 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52493, si_uid=1000, si_status=0, si_utime=22 /* 0.22 s */, si_stime=12 /* 0.12 s */} ---
-52508 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52508, si_uid=1000, si_status=0, si_utime=29 /* 0.29 s */, si_stime=16 /* 0.16 s */} ---
-52523 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52523, si_uid=1000, si_status=0, si_utime=113 /* 1.13 s */, si_stime=34 /* 0.34 s */} ---
-52537 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52537, si_uid=1000, si_status=0, si_utime=16 /* 0.16 s */, si_stime=10 /* 0.10 s */} ---
-52559 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52559, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=3 /* 0.03 s */} ---
-52568 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-52569 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52568, si_uid=1000, si_status=0, si_utime=112 /* 1.12 s */, si_stime=30 /* 0.30 s */} ---
-52583 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-52584 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52583, si_uid=1000, si_status=0, si_utime=281 /* 2.81 s */, si_stime=141 /* 1.41 s */} ---
-52680 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52680, si_uid=1000, si_status=0, si_utime=111 /* 1.11 s */, si_stime=25 /* 0.25 s */} ---
-52693 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52693, si_uid=1000, si_status=0, si_utime=17 /* 0.17 s */, si_stime=16 /* 0.16 s */} ---
-52703 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52703, si_uid=1000, si_status=0, si_utime=13 /* 0.13 s */, si_stime=19 /* 0.19 s */} ---
-52714 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52714, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=5 /* 0.05 s */} ---
-52725 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52725, si_uid=1000, si_status=0, si_utime=36 /* 0.36 s */, si_stime=22 /* 0.22 s */} ---
-52740 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52740, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=6 /* 0.06 s */} ---
-52754 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52754, si_uid=1000, si_status=0, si_utime=37 /* 0.37 s */, si_stime=17 /* 0.17 s */} ---
-52768 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52768, si_uid=1000, si_status=0, si_utime=16 /* 0.16 s */, si_stime=8 /* 0.08 s */} ---
-52784 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52784, si_uid=1000, si_status=0, si_utime=17 /* 0.17 s */, si_stime=9 /* 0.09 s */} ---
-52798 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52798, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=2 /* 0.02 s */} ---
-52805 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52805, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=1 /* 0.01 s */} ---
-52810 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52810, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=4 /* 0.04 s */} ---
-52818 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52818, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=8 /* 0.08 s */} ---
-52832 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52832, si_uid=1000, si_status=0, si_utime=10 /* 0.10 s */, si_stime=9 /* 0.09 s */} ---
-52846 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52846, si_uid=1000, si_status=1, si_utime=10 /* 0.10 s */, si_stime=7 /* 0.07 s */} ---
-52861 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52861, si_uid=1000, si_status=1, si_utime=8 /* 0.08 s */, si_stime=4 /* 0.04 s */} ---
-52878 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52878, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=2 /* 0.02 s */} ---
-52893 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52893, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=3 /* 0.03 s */} ---
-52904 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52904, si_uid=1000, si_status=1, si_utime=4 /* 0.04 s */, si_stime=1 /* 0.01 s */} ---
-52911 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52911, si_uid=1000, si_status=0, si_utime=12 /* 0.12 s */, si_stime=6 /* 0.06 s */} ---
-52933 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52933, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=2 /* 0.02 s */} ---
-52940 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52940, si_uid=1000, si_status=0, si_utime=13 /* 0.13 s */, si_stime=9 /* 0.09 s */} ---
-52963 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52963, si_uid=1000, si_status=0, si_utime=16 /* 0.16 s */, si_stime=13 /* 0.13 s */} ---
-52985 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52985, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=2 /* 0.02 s */} ---
-52996 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=52996, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=2 /* 0.02 s */} ---
-53005 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53005, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=1 /* 0.01 s */} ---
-53016 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53016, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=1 /* 0.01 s */} ---
-53029 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53029, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=1 /* 0.01 s */} ---
-53034 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53034, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=0} ---
-53039 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53039, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=0} ---
-53044 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53044, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=1 /* 0.01 s */} ---
-53049 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53049, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=1 /* 0.01 s */} ---
-53054 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53054, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
-53059 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53059, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=2 /* 0.02 s */} ---
-53070 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53070, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=2 /* 0.02 s */} ---
-53081 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53081, si_uid=1000, si_status=1, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
-53088 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53088, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=4 /* 0.04 s */} ---
-53098 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53098, si_uid=1000, si_status=0, si_utime=11 /* 0.11 s */, si_stime=9 /* 0.09 s */} ---
-53110 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53110, si_uid=1000, si_status=0, si_utime=14 /* 0.14 s */, si_stime=10 /* 0.10 s */} ---
-53126 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53126, si_uid=1000, si_status=0, si_utime=21 /* 0.21 s */, si_stime=12 /* 0.12 s */} ---
-53147 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53147, si_uid=1000, si_status=0, si_utime=16 /* 0.16 s */, si_stime=11 /* 0.11 s */} ---
-53162 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53162, si_uid=1000, si_status=1, si_utime=18 /* 0.18 s */, si_stime=9 /* 0.09 s */} ---
-53180 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53180, si_uid=1000, si_status=1, si_utime=16 /* 0.16 s */, si_stime=7 /* 0.07 s */} ---
-53198 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53198, si_uid=1000, si_status=1, si_utime=15 /* 0.15 s */, si_stime=8 /* 0.08 s */} ---
-53212 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53212, si_uid=1000, si_status=1, si_utime=14 /* 0.14 s */, si_stime=15 /* 0.15 s */} ---
-53231 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53231, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
-53236 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53236, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=0} ---
-53241 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53241, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=1 /* 0.01 s */} ---
-53246 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53246, si_uid=1000, si_status=1, si_utime=14 /* 0.14 s */, si_stime=12 /* 0.12 s */} ---
-53262 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53262, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=5 /* 0.05 s */} ---
-53276 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53276, si_uid=1000, si_status=0, si_utime=10 /* 0.10 s */, si_stime=3 /* 0.03 s */} ---
-53288 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53288, si_uid=1000, si_status=0, si_utime=11 /* 0.11 s */, si_stime=4 /* 0.04 s */} ---
-53305 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53305, si_uid=1000, si_status=0, si_utime=12 /* 0.12 s */, si_stime=6 /* 0.06 s */} ---
-53318 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53318, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=5 /* 0.05 s */} ---
-53330 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53330, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=4 /* 0.04 s */} ---
-53348 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53348, si_uid=1000, si_status=0, si_utime=17 /* 0.17 s */, si_stime=12 /* 0.12 s */} ---
-53362 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53362, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=4 /* 0.04 s */} ---
-53376 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53376, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=5 /* 0.05 s */} ---
-53389 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53389, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=2 /* 0.02 s */} ---
-53398 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53398, si_uid=1000, si_status=1, si_utime=6 /* 0.06 s */, si_stime=2 /* 0.02 s */} ---
-53405 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53405, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=3 /* 0.03 s */} ---
-53420 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53420, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=4 /* 0.04 s */} ---
-53435 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53435, si_uid=1000, si_status=0, si_utime=10 /* 0.10 s */, si_stime=6 /* 0.06 s */} ---
-53445 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53445, si_uid=1000, si_status=0, si_utime=12 /* 0.12 s */, si_stime=16 /* 0.16 s */} ---
-53456 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53456, si_uid=1000, si_status=0, si_utime=3 /* 0.03 s */, si_stime=3 /* 0.03 s */} ---
-53461 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53461, si_uid=1000, si_status=0, si_utime=2 /* 0.02 s */, si_stime=4 /* 0.04 s */} ---
-53466 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53466, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=1 /* 0.01 s */} ---
-53471 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53471, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
-53476 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53476, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
-53481 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53481, si_uid=1000, si_status=0, si_utime=13 /* 0.13 s */, si_stime=17 /* 0.17 s */} ---
-53492 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53492, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=6 /* 0.06 s */} ---
-53503 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53503, si_uid=1000, si_status=0, si_utime=10 /* 0.10 s */, si_stime=4 /* 0.04 s */} ---
-53514 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53514, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=6 /* 0.06 s */} ---
-53525 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53525, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=3 /* 0.03 s */} ---
-53537 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53537, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=2 /* 0.02 s */} ---
-53558 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53558, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=3 /* 0.03 s */} ---
-53570 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53570, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=4 /* 0.04 s */} ---
-53579 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53579, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=2 /* 0.02 s */} ---
-53592 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53592, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=3 /* 0.03 s */} ---
-53602 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53602, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=5 /* 0.05 s */} ---
-53616 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53616, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=4 /* 0.04 s */} ---
-53628 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53628, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=8 /* 0.08 s */} ---
-53648 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53648, si_uid=1000, si_status=0, si_utime=3 /* 0.03 s */, si_stime=4 /* 0.04 s */} ---
-53657 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53657, si_uid=1000, si_status=0, si_utime=40 /* 0.40 s */, si_stime=38 /* 0.38 s */} ---
-53784 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53784, si_uid=1000, si_status=0, si_utime=18 /* 0.18 s */, si_stime=11 /* 0.11 s */} ---
-53806 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53806, si_uid=1000, si_status=0, si_utime=14 /* 0.14 s */, si_stime=12 /* 0.12 s */} ---
-53823 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53823, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=5 /* 0.05 s */} ---
-53834 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53834, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=4 /* 0.04 s */} ---
-53846 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53846, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=3 /* 0.03 s */} ---
-53861 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53861, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
-53876 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53876, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=3 /* 0.03 s */} ---
-53898 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53898, si_uid=1000, si_status=0, si_utime=10 /* 0.10 s */, si_stime=5 /* 0.05 s */} ---
-53914 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53914, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=5 /* 0.05 s */} ---
-53927 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53927, si_uid=1000, si_status=0, si_utime=17 /* 0.17 s */, si_stime=13 /* 0.13 s */} ---
-53948 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53948, si_uid=1000, si_status=0, si_utime=43 /* 0.43 s */, si_stime=35 /* 0.35 s */} ---
-53978 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53978, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=6 /* 0.06 s */} ---
-53991 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=53991, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=5 /* 0.05 s */} ---
-54004 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54004, si_uid=1000, si_status=0, si_utime=22 /* 0.22 s */, si_stime=15 /* 0.15 s */} ---
-54025 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54025, si_uid=1000, si_status=0, si_utime=21 /* 0.21 s */, si_stime=15 /* 0.15 s */} ---
-54047 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54047, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=2 /* 0.02 s */} ---
-54058 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54058, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=5 /* 0.05 s */} ---
-54069 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54069, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
-54074 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54074, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
-54079 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54079, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=1 /* 0.01 s */} ---
-54084 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54084, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=1 /* 0.01 s */} ---
-54089 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54089, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
-54094 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54094, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=1 /* 0.01 s */} ---
-54099 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54099, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=5 /* 0.05 s */} ---
-54104 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54104, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=2 /* 0.02 s */} ---
-54109 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54109, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=6 /* 0.06 s */} ---
-54114 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54114, si_uid=1000, si_status=0, si_utime=23 /* 0.23 s */, si_stime=11 /* 0.11 s */} ---
-54134 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54134, si_uid=1000, si_status=0, si_utime=15 /* 0.15 s */, si_stime=3 /* 0.03 s */} ---
-54142 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54142, si_uid=1000, si_status=0, si_utime=11 /* 0.11 s */, si_stime=10 /* 0.10 s */} ---
-54164 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54164, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
-54179 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0,  <unfinished ...>
-54178 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0,  <unfinished ...>
-54179 <... socketpair resumed>[6, 7])   = 0
-54178 <... socketpair resumed>[6, 7])   = 0
-54177 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54178, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=1 /* 0.01 s */} ---
-54176 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54179, si_uid=1000, si_status=0, si_utime=13 /* 0.13 s */, si_stime=15 /* 0.15 s */} ---
-54205 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54205, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=4 /* 0.04 s */} ---
-54216 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54216, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=14 /* 0.14 s */} ---
-54229 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54229, si_uid=1000, si_status=1, si_utime=11 /* 0.11 s */, si_stime=11 /* 0.11 s */} ---
-54242 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54242, si_uid=1000, si_status=0, si_utime=13 /* 0.13 s */, si_stime=16 /* 0.16 s */} ---
-54259 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0,  <unfinished ...>
-54258 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0,  <unfinished ...>
-54259 <... socketpair resumed>[6, 7])   = 0
-54258 <... socketpair resumed>[6, 7])   = 0
-54257 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54258, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=0} ---
-54256 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54259, si_uid=1000, si_status=0, si_utime=17 /* 0.17 s */, si_stime=11 /* 0.11 s */} ---
-54277 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54277, si_uid=1000, si_status=0, si_utime=17 /* 0.17 s */, si_stime=12 /* 0.12 s */} ---
-54292 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54292, si_uid=1000, si_status=1, si_utime=18 /* 0.18 s */, si_stime=8 /* 0.08 s */} ---
-54317 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54317, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=6 /* 0.06 s */} ---
-54331 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-54332 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54331, si_uid=1000, si_status=0, si_utime=86 /* 0.86 s */, si_stime=54 /* 0.54 s */} ---
-54371 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54371, si_uid=1000, si_status=0, si_utime=98 /* 0.98 s */, si_stime=60 /* 0.60 s */} ---
-54461 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54461, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=6 /* 0.06 s */} ---
-54471 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54471, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
-54482 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-48183 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=54482, si_uid=1000, si_status=1, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65608, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65609, si_uid=1000, si_status=0, si_utime=3 /* 0.03 s */, si_stime=1 /* 0.01 s */} ---
+65610 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65610, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=2 /* 0.02 s */} ---
+65662 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65662, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=1 /* 0.01 s */} ---
+65667 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65667, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=1 /* 0.01 s */} ---
+65677 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65677, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=1 /* 0.01 s */} ---
+65688 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65688, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
+65697 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65697, si_uid=1000, si_status=1, si_utime=0, si_stime=1 /* 0.01 s */} ---
+65702 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65702, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=1 /* 0.01 s */} ---
+65707 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65707, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=1 /* 0.01 s */} ---
+65712 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65712, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=2 /* 0.02 s */} ---
+65720 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65720, si_uid=1000, si_status=1, si_utime=5 /* 0.05 s */, si_stime=2 /* 0.02 s */} ---
+65741 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65741, si_uid=1000, si_status=0, si_utime=1 /* 0.01 s */, si_stime=2 /* 0.02 s */} ---
+65764 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65764, si_uid=1000, si_status=0, si_utime=2 /* 0.02 s */, si_stime=1 /* 0.01 s */} ---
+65773 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65773, si_uid=1000, si_status=0, si_utime=3 /* 0.03 s */, si_stime=1 /* 0.01 s */} ---
+65780 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65780, si_uid=1000, si_status=1, si_utime=4 /* 0.04 s */, si_stime=1 /* 0.01 s */} ---
+65788 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65788, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=1 /* 0.01 s */} ---
+65793 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65793, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=0} ---
+65804 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65804, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=1 /* 0.01 s */} ---
+65811 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65811, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=0} ---
+65822 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65822, si_uid=1000, si_status=0, si_utime=27 /* 0.27 s */, si_stime=10 /* 0.10 s */} ---
+65920 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65920, si_uid=1000, si_status=0, si_utime=10 /* 0.10 s */, si_stime=5 /* 0.05 s */} ---
+65942 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65942, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=0} ---
+65954 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65954, si_uid=1000, si_status=0, si_utime=3 /* 0.03 s */, si_stime=3 /* 0.03 s */} ---
+65976 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65976, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=0} ---
+65982 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65982, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=1 /* 0.01 s */} ---
+65988 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=65988, si_uid=1000, si_status=0, si_utime=47 /* 0.47 s */, si_stime=28 /* 0.28 s */} ---
+66101 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66101, si_uid=1000, si_status=0, si_utime=16 /* 0.16 s */, si_stime=9 /* 0.09 s */} ---
+66149 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66149, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=5 /* 0.05 s */} ---
+66158 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66158, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=6 /* 0.06 s */} ---
+66182 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66182, si_uid=1000, si_status=1, si_utime=6 /* 0.06 s */, si_stime=1 /* 0.01 s */} ---
+66205 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66205, si_uid=1000, si_status=1, si_utime=0, si_stime=2 /* 0.02 s */} ---
+66210 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66210, si_uid=1000, si_status=0, si_utime=37 /* 0.37 s */, si_stime=16 /* 0.16 s */} ---
+66305 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66305, si_uid=1000, si_status=0, si_utime=14 /* 0.14 s */, si_stime=8 /* 0.08 s */} ---
+66332 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66332, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=4 /* 0.04 s */} ---
+66347 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66347, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
+66367 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66367, si_uid=1000, si_status=1, si_utime=4 /* 0.04 s */, si_stime=2 /* 0.02 s */} ---
+66377 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66377, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=1 /* 0.01 s */} ---
+66382 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66382, si_uid=1000, si_status=0, si_utime=39 /* 0.39 s */, si_stime=19 /* 0.19 s */} ---
+66496 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66496, si_uid=1000, si_status=0, si_utime=12 /* 0.12 s */, si_stime=5 /* 0.05 s */} ---
+66531 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66531, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
+66567 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66567, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
+66584 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66584, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=2 /* 0.02 s */} ---
+66592 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66592, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=1 /* 0.01 s */} ---
+66631 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66631, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=1 /* 0.01 s */} ---
+66656 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+66712 +++ killed by SIGKILL +++
+66673 +++ killed by SIGKILL +++
+66671 +++ killed by SIGKILL +++
+66670 +++ killed by SIGKILL +++
+66663 +++ killed by SIGKILL +++
+66661 +++ killed by SIGKILL +++
+66659 +++ killed by SIGKILL +++
+66658 +++ killed by SIGKILL +++
+66672 +++ killed by SIGKILL +++
+66660 +++ killed by SIGKILL +++
+66656 +++ killed by SIGKILL +++
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_KILLED, si_pid=66656, si_uid=1000, si_status=SIGKILL, si_utime=40 /* 0.40 s */, si_stime=17 /* 0.17 s */} ---
+66713 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66713, si_uid=1000, si_status=0, si_utime=11 /* 0.11 s */, si_stime=8 /* 0.08 s */} ---
+66728 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66728, si_uid=1000, si_status=1, si_utime=14 /* 0.14 s */, si_stime=4 /* 0.04 s */} ---
+66738 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66738, si_uid=1000, si_status=0, si_utime=698 /* 6.98 s */, si_stime=160 /* 1.60 s */} ---
+66881 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66881, si_uid=1000, si_status=0, si_utime=12 /* 0.12 s */, si_stime=5 /* 0.05 s */} ---
+66901 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66901, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=3 /* 0.03 s */} ---
+66920 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66920, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=4 /* 0.04 s */} ---
+66937 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66937, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=7 /* 0.07 s */} ---
+66972 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66972, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=10 /* 0.10 s */} ---
+66990 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=66990, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
+67021 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67021, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=8 /* 0.08 s */} ---
+67033 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67033, si_uid=1000, si_status=0, si_utime=15 /* 0.15 s */, si_stime=17 /* 0.17 s */} ---
+67095 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67095, si_uid=1000, si_status=0, si_utime=18 /* 0.18 s */, si_stime=16 /* 0.16 s */} ---
+67149 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67149, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=3 /* 0.03 s */} ---
+67161 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67161, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=5 /* 0.05 s */} ---
+67178 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67178, si_uid=1000, si_status=0, si_utime=17 /* 0.17 s */, si_stime=16 /* 0.16 s */} ---
+67210 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67210, si_uid=1000, si_status=1, si_utime=13 /* 0.13 s */, si_stime=5 /* 0.05 s */} ---
+67242 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67242, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=7 /* 0.07 s */} ---
+67268 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67268, si_uid=1000, si_status=1, si_utime=60 /* 0.60 s */, si_stime=22 /* 0.22 s */} ---
+67292 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67292, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=3 /* 0.03 s */} ---
+67304 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67304, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=1 /* 0.01 s */} ---
+67318 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67318, si_uid=1000, si_status=0, si_utime=30 /* 0.30 s */, si_stime=19 /* 0.19 s */} ---
+67360 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67360, si_uid=1000, si_status=0, si_utime=42 /* 0.42 s */, si_stime=27 /* 0.27 s */} ---
+67418 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67418, si_uid=1000, si_status=0, si_utime=29 /* 0.29 s */, si_stime=20 /* 0.20 s */} ---
+67470 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67470, si_uid=1000, si_status=0, si_utime=24 /* 0.24 s */, si_stime=13 /* 0.13 s */} ---
+67494 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67494, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=4 /* 0.04 s */} ---
+67503 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67503, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=3 /* 0.03 s */} ---
+67544 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67544, si_uid=1000, si_status=0, si_utime=40 /* 0.40 s */, si_stime=20 /* 0.20 s */} ---
+67566 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+67580 +++ killed by SIGKILL +++
+67578 +++ killed by SIGKILL +++
+67577 +++ killed by SIGKILL +++
+67573 +++ killed by SIGKILL +++
+67576 +++ killed by SIGKILL +++
+67574 +++ killed by SIGKILL +++
+67571 +++ killed by SIGKILL +++
+67579 +++ killed by SIGKILL +++
+67572 +++ killed by SIGKILL +++
+67569 +++ killed by SIGKILL +++
+67568 +++ killed by SIGKILL +++
+67575 +++ killed by SIGKILL +++
+67570 +++ killed by SIGKILL +++
+67566 +++ killed by SIGKILL +++
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_KILLED, si_pid=67566, si_uid=1000, si_status=SIGKILL, si_utime=33 /* 0.33 s */, si_stime=20 /* 0.20 s */} ---
+67581 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67581, si_uid=1000, si_status=0, si_utime=975 /* 9.75 s */, si_stime=254 /* 2.54 s */} ---
+67906 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=67906, si_uid=1000, si_status=0, si_utime=575 /* 5.75 s */, si_stime=118 /* 1.18 s */} ---
+68077 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68077, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
+68092 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68092, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=5 /* 0.05 s */} ---
+68101 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68101, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=5 /* 0.05 s */} ---
+68118 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68118, si_uid=1000, si_status=0, si_utime=20 /* 0.20 s */, si_stime=21 /* 0.21 s */} ---
+68181 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68181, si_uid=1000, si_status=0, si_utime=20 /* 0.20 s */, si_stime=14 /* 0.14 s */} ---
+68220 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68220, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=5 /* 0.05 s */} ---
+68229 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68229, si_uid=1000, si_status=0, si_utime=609 /* 6.09 s */, si_stime=109 /* 1.09 s */} ---
+68478 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68478, si_uid=1000, si_status=0, si_utime=33 /* 0.33 s */, si_stime=21 /* 0.21 s */} ---
+68513 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68513, si_uid=1000, si_status=1, si_utime=4 /* 0.04 s */, si_stime=1 /* 0.01 s */} ---
+68518 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68518, si_uid=1000, si_status=1, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
+68526 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68526, si_uid=1000, si_status=1, si_utime=13 /* 0.13 s */, si_stime=4 /* 0.04 s */} ---
+68534 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68534, si_uid=1000, si_status=0, si_utime=39 /* 0.39 s */, si_stime=20 /* 0.20 s */} ---
+68549 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68549, si_uid=1000, si_status=1, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
+68554 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68554, si_uid=1000, si_status=1, si_utime=6 /* 0.06 s */, si_stime=2 /* 0.02 s */} ---
+68562 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68562, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=0} ---
+68567 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68567, si_uid=1000, si_status=1, si_utime=12 /* 0.12 s */, si_stime=6 /* 0.06 s */} ---
+68574 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68574, si_uid=1000, si_status=0, si_utime=45 /* 0.45 s */, si_stime=23 /* 0.23 s */} ---
+68634 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68634, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=2 /* 0.02 s */} ---
+68647 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68647, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=4 /* 0.04 s */} ---
+68664 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68664, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=6 /* 0.06 s */} ---
+68677 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68677, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=6 /* 0.06 s */} ---
+68696 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68696, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=4 /* 0.04 s */} ---
+68716 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68716, si_uid=1000, si_status=1, si_utime=7 /* 0.07 s */, si_stime=4 /* 0.04 s */} ---
+68739 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68739, si_uid=1000, si_status=0, si_utime=26 /* 0.26 s */, si_stime=11 /* 0.11 s */} ---
+68777 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68777, si_uid=1000, si_status=1, si_utime=13 /* 0.13 s */, si_stime=7 /* 0.07 s */} ---
+68788 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68788, si_uid=1000, si_status=1, si_utime=11 /* 0.11 s */, si_stime=7 /* 0.07 s */} ---
+68805 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68805, si_uid=1000, si_status=0, si_utime=15 /* 0.15 s */, si_stime=15 /* 0.15 s */} ---
+68878 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68878, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=3 /* 0.03 s */} ---
+68887 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68887, si_uid=1000, si_status=0, si_utime=15 /* 0.15 s */, si_stime=14 /* 0.14 s */} ---
+68951 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68951, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
+68960 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68960, si_uid=1000, si_status=0, si_utime=10 /* 0.10 s */, si_stime=6 /* 0.06 s */} ---
+68969 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68969, si_uid=1000, si_status=0, si_utime=11 /* 0.11 s */, si_stime=6 /* 0.06 s */} ---
+68977 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68977, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=4 /* 0.04 s */} ---
+68986 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68986, si_uid=1000, si_status=1, si_utime=8 /* 0.08 s */, si_stime=5 /* 0.05 s */} ---
+68995 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=68995, si_uid=1000, si_status=1, si_utime=8 /* 0.08 s */, si_stime=3 /* 0.03 s */} ---
+69002 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=69002, si_uid=1000, si_status=1, si_utime=15 /* 0.15 s */, si_stime=17 /* 0.17 s */} ---
+69011 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=69011, si_uid=1000, si_status=0, si_utime=19 /* 0.19 s */, si_stime=11 /* 0.11 s */} ---
+69019 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=69019, si_uid=1000, si_status=0, si_utime=34 /* 0.34 s */, si_stime=21 /* 0.21 s */} ---
+69032 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=69032, si_uid=1000, si_status=0, si_utime=25 /* 0.25 s */, si_stime=18 /* 0.18 s */} ---
+69045 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=69045, si_uid=1000, si_status=0, si_utime=35 /* 0.35 s */, si_stime=25 /* 0.25 s */} ---
+69059 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+69070 +++ killed by SIGKILL +++
+69071 +++ killed by SIGKILL +++
+69068 +++ killed by SIGKILL +++
+69066 +++ killed by SIGKILL +++
+69064 +++ killed by SIGKILL +++
+69062 +++ killed by SIGKILL +++
+69063 +++ killed by SIGKILL +++
+69065 +++ killed by SIGKILL +++
+69067 +++ killed by SIGKILL +++
+69061 +++ killed by SIGKILL +++
+69083 +++ killed by SIGKILL +++
+69059 +++ killed by SIGKILL +++
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_KILLED, si_pid=69059, si_uid=1000, si_status=SIGKILL, si_utime=41 /* 0.41 s */, si_stime=21 /* 0.21 s */} ---
+69106 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=69106, si_uid=1000, si_status=1, si_utime=18 /* 0.18 s */, si_stime=7 /* 0.07 s */} ---
+69125 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=69125, si_uid=1000, si_status=0, si_utime=986 /* 9.86 s */, si_stime=179 /* 1.79 s */} ---
+69420 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=69420, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=4 /* 0.04 s */} ---
+69429 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=69429, si_uid=1000, si_status=0, si_utime=642 /* 6.42 s */, si_stime=115 /* 1.15 s */} ---
+69719 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=69719, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=3 /* 0.03 s */} ---
+69738 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=69738, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=1 /* 0.01 s */} ---
+69748 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=69748, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=2 /* 0.02 s */} ---
+69767 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=69767, si_uid=1000, si_status=0, si_utime=35 /* 0.35 s */, si_stime=21 /* 0.21 s */} ---
+69895 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=69895, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=6 /* 0.06 s */} ---
+69934 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=69934, si_uid=1000, si_status=0, si_utime=17 /* 0.17 s */, si_stime=7 /* 0.07 s */} ---
+69958 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=69958, si_uid=1000, si_status=0, si_utime=33 /* 0.33 s */, si_stime=20 /* 0.20 s */} ---
+70021 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=70021, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
+70043 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=70043, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=4 /* 0.04 s */} ---
+70052 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=70052, si_uid=1000, si_status=0, si_utime=12 /* 0.12 s */, si_stime=7 /* 0.07 s */} ---
+70073 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=70073, si_uid=1000, si_status=1, si_utime=7 /* 0.07 s */, si_stime=6 /* 0.06 s */} ---
+70086 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=70086, si_uid=1000, si_status=0, si_utime=36 /* 0.36 s */, si_stime=19 /* 0.19 s */} ---
+70159 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=70159, si_uid=1000, si_status=1, si_utime=8 /* 0.08 s */, si_stime=4 /* 0.04 s */} ---
+70178 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=70178, si_uid=1000, si_status=0, si_utime=64 /* 0.64 s */, si_stime=15 /* 0.15 s */} ---
+70225 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+70290 +++ killed by SIGKILL +++
+70288 +++ killed by SIGKILL +++
+70287 +++ killed by SIGKILL +++
+70286 +++ killed by SIGKILL +++
+70289 +++ killed by SIGKILL +++
+70284 +++ killed by SIGKILL +++
+70230 +++ killed by SIGKILL +++
+70229 +++ killed by SIGKILL +++
+70227 +++ killed by SIGKILL +++
+70285 +++ killed by SIGKILL +++
+70243 +++ killed by SIGKILL +++
+70228 +++ killed by SIGKILL +++
+70234 +++ killed by SIGKILL +++
+70242 +++ killed by SIGKILL +++
+70225 +++ killed by SIGKILL +++
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_KILLED, si_pid=70225, si_uid=1000, si_status=SIGKILL, si_utime=37 /* 0.37 s */, si_stime=22 /* 0.22 s */} ---
+70316 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=70316, si_uid=1000, si_status=0, si_utime=2166 /* 21.66 s */, si_stime=416 /* 4.16 s */} ---
+71031 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=71031, si_uid=1000, si_status=0, si_utime=1553 /* 15.53 s */, si_stime=264 /* 2.64 s */} ---
+71626 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=71626, si_uid=1000, si_status=0, si_utime=10 /* 0.10 s */, si_stime=4 /* 0.04 s */} ---
+71650 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=71650, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=4 /* 0.04 s */} ---
+71683 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=71683, si_uid=1000, si_status=0, si_utime=10 /* 0.10 s */, si_stime=4 /* 0.04 s */} ---
+71707 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=71707, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=5 /* 0.05 s */} ---
+71732 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=71732, si_uid=1000, si_status=0, si_utime=10 /* 0.10 s */, si_stime=6 /* 0.06 s */} ---
+71764 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=71764, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=4 /* 0.04 s */} ---
+71793 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=71793, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
+71819 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=71819, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=5 /* 0.05 s */} ---
+71844 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=71844, si_uid=1000, si_status=0, si_utime=24 /* 0.24 s */, si_stime=18 /* 0.18 s */} ---
+71950 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=71950, si_uid=1000, si_status=0, si_utime=29 /* 0.29 s */, si_stime=14 /* 0.14 s */} ---
+72029 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72029, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=3 /* 0.03 s */} ---
+72046 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72046, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=5 /* 0.05 s */} ---
+72069 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72069, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=2 /* 0.02 s */} ---
+72094 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72094, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=4 /* 0.04 s */} ---
+72113 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72113, si_uid=1000, si_status=0, si_utime=33 /* 0.33 s */, si_stime=24 /* 0.24 s */} ---
+72199 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72199, si_uid=1000, si_status=0, si_utime=62 /* 0.62 s */, si_stime=18 /* 0.18 s */} ---
+72306 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72306, si_uid=1000, si_status=1, si_utime=14 /* 0.14 s */, si_stime=6 /* 0.06 s */} ---
+72323 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72323, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=5 /* 0.05 s */} ---
+72357 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72357, si_uid=1000, si_status=1, si_utime=6 /* 0.06 s */, si_stime=2 /* 0.02 s */} ---
+72413 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72413, si_uid=1000, si_status=0, si_utime=26 /* 0.26 s */, si_stime=12 /* 0.12 s */} ---
+72479 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72479, si_uid=1000, si_status=0, si_utime=14 /* 0.14 s */, si_stime=5 /* 0.05 s */} ---
+72493 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72493, si_uid=1000, si_status=0, si_utime=14 /* 0.14 s */, si_stime=5 /* 0.05 s */} ---
+72536 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72536, si_uid=1000, si_status=0, si_utime=15 /* 0.15 s */, si_stime=9 /* 0.09 s */} ---
+72558 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72558, si_uid=1000, si_status=0, si_utime=30 /* 0.30 s */, si_stime=17 /* 0.17 s */} ---
+72626 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72626, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
+72647 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72647, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=3 /* 0.03 s */} ---
+72668 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72668, si_uid=1000, si_status=0, si_utime=35 /* 0.35 s */, si_stime=17 /* 0.17 s */} ---
+72751 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72751, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=6 /* 0.06 s */} ---
+72772 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72772, si_uid=1000, si_status=0, si_utime=31 /* 0.31 s */, si_stime=21 /* 0.21 s */} ---
+72799 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72799, si_uid=1000, si_status=0, si_utime=19 /* 0.19 s */, si_stime=16 /* 0.16 s */} ---
+72813 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72813, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
+72823 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72823, si_uid=1000, si_status=0, si_utime=32 /* 0.32 s */, si_stime=18 /* 0.18 s */} ---
+72836 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+72847 +++ killed by SIGKILL +++
+72845 +++ killed by SIGKILL +++
+72842 +++ killed by SIGKILL +++
+72838 +++ killed by SIGKILL +++
+72846 +++ killed by SIGKILL +++
+72844 +++ killed by SIGKILL +++
+72841 +++ killed by SIGKILL +++
+72840 +++ killed by SIGKILL +++
+72850 +++ killed by SIGKILL +++
+72849 +++ killed by SIGKILL +++
+72848 +++ killed by SIGKILL +++
+72839 +++ killed by SIGKILL +++
+72843 +++ killed by SIGKILL +++
+72836 +++ killed by SIGKILL +++
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_KILLED, si_pid=72836, si_uid=1000, si_status=SIGKILL, si_utime=27 /* 0.27 s */, si_stime=12 /* 0.12 s */} ---
+72851 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=72851, si_uid=1000, si_status=0, si_utime=847 /* 8.47 s */, si_stime=155 /* 1.55 s */} ---
+73094 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73094, si_uid=1000, si_status=0, si_utime=548 /* 5.48 s */, si_stime=100 /* 1.00 s */} ---
+73543 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73543, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=5 /* 0.05 s */} ---
+73554 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73554, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=6 /* 0.06 s */} ---
+73564 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73564, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
+73575 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73575, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
+73586 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73586, si_uid=1000, si_status=0, si_utime=15 /* 0.15 s */, si_stime=12 /* 0.12 s */} ---
+73628 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73628, si_uid=1000, si_status=0, si_utime=13 /* 0.13 s */, si_stime=16 /* 0.16 s */} ---
+73637 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73637, si_uid=1000, si_status=1, si_utime=8 /* 0.08 s */, si_stime=4 /* 0.04 s */} ---
+73646 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73646, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
+73658 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73658, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
+73670 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73670, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
+73680 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73680, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=5 /* 0.05 s */} ---
+73689 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+73690 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73689, si_uid=1000, si_status=0, si_utime=64 /* 0.64 s */, si_stime=28 /* 0.28 s */} ---
+73702 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73702, si_uid=1000, si_status=0, si_utime=36 /* 0.36 s */, si_stime=20 /* 0.20 s */} ---
+73735 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73735, si_uid=1000, si_status=1, si_utime=4 /* 0.04 s */, si_stime=3 /* 0.03 s */} ---
+73742 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73742, si_uid=1000, si_status=1, si_utime=5 /* 0.05 s */, si_stime=5 /* 0.05 s */} ---
+73768 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73768, si_uid=1000, si_status=0, si_utime=31 /* 0.31 s */, si_stime=16 /* 0.16 s */} ---
+73824 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73824, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
+73832 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73832, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
+73853 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73853, si_uid=1000, si_status=0, si_utime=21 /* 0.21 s */, si_stime=14 /* 0.14 s */} ---
+73886 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73886, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=2 /* 0.02 s */} ---
+73895 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73895, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=6 /* 0.06 s */} ---
+73906 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73906, si_uid=1000, si_status=0, si_utime=29 /* 0.29 s */, si_stime=19 /* 0.19 s */} ---
+73928 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73928, si_uid=1000, si_status=0, si_utime=23 /* 0.23 s */, si_stime=19 /* 0.19 s */} ---
+73942 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73942, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
+73949 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+73963 +++ killed by SIGKILL +++
+73961 +++ killed by SIGKILL +++
+73960 +++ killed by SIGKILL +++
+73958 +++ killed by SIGKILL +++
+73956 +++ killed by SIGKILL +++
+73955 +++ killed by SIGKILL +++
+73953 +++ killed by SIGKILL +++
+73951 +++ killed by SIGKILL +++
+73952 +++ killed by SIGKILL +++
+73954 +++ killed by SIGKILL +++
+73959 +++ killed by SIGKILL +++
+73957 +++ killed by SIGKILL +++
+73962 +++ killed by SIGKILL +++
+73949 +++ killed by SIGKILL +++
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_KILLED, si_pid=73949, si_uid=1000, si_status=SIGKILL, si_utime=29 /* 0.29 s */, si_stime=17 /* 0.17 s */} ---
+73964 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=73964, si_uid=1000, si_status=0, si_utime=907 /* 9.07 s */, si_stime=199 /* 1.99 s */} ---
+74002 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74002, si_uid=1000, si_status=0, si_utime=549 /* 5.49 s */, si_stime=125 /* 1.25 s */} ---
+74048 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74048, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
+74061 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74061, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=4 /* 0.04 s */} ---
+74069 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74069, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
+74080 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74080, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
+74090 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74090, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=2 /* 0.02 s */} ---
+74101 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74101, si_uid=1000, si_status=1, si_utime=7 /* 0.07 s */, si_stime=9 /* 0.09 s */} ---
+74112 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74112, si_uid=1000, si_status=0, si_utime=18 /* 0.18 s */, si_stime=18 /* 0.18 s */} ---
+74123 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74123, si_uid=1000, si_status=0, si_utime=16 /* 0.16 s */, si_stime=17 /* 0.17 s */} ---
+74136 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74136, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=4 /* 0.04 s */} ---
+74147 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74147, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=2 /* 0.02 s */} ---
+74156 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74156, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
+74168 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74168, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=5 /* 0.05 s */} ---
+74197 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74197, si_uid=1000, si_status=0, si_utime=41 /* 0.41 s */, si_stime=19 /* 0.19 s */} ---
+74211 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74211, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=1 /* 0.01 s */} ---
+74216 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74216, si_uid=1000, si_status=1, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
+74224 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74224, si_uid=1000, si_status=0, si_utime=29 /* 0.29 s */, si_stime=16 /* 0.16 s */} ---
+74236 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+74249 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74249, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=1 /* 0.01 s */} ---
+74259 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74259, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=4 /* 0.04 s */} ---
+74269 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74269, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
+74294 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74294, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
+74304 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74304, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=4 /* 0.04 s */} ---
+74316 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74316, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
+74325 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74325, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
+74335 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74335, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=5 /* 0.05 s */} ---
+74237 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74236, si_uid=1000, si_status=0, si_utime=59 /* 0.59 s */, si_stime=17 /* 0.17 s */} ---
+74344 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74344, si_uid=1000, si_status=0, si_utime=31 /* 0.31 s */, si_stime=17 /* 0.17 s */} ---
+74358 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+74369 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+74359 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74369, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
+74381 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74381, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=4 /* 0.04 s */} ---
+74394 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74394, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=5 /* 0.05 s */} ---
+74405 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74405, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=5 /* 0.05 s */} ---
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74358, si_uid=1000, si_status=0, si_utime=36 /* 0.36 s */, si_stime=17 /* 0.17 s */} ---
+74414 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+74424 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74424, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=2 /* 0.02 s */} ---
+74439 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74439, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=1 /* 0.01 s */} ---
+74451 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74451, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=4 /* 0.04 s */} ---
+74415 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74414, si_uid=1000, si_status=0, si_utime=279 /* 2.79 s */, si_stime=73 /* 0.73 s */} ---
+74497 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74497, si_uid=1000, si_status=0, si_utime=16 /* 0.16 s */, si_stime=8 /* 0.08 s */} ---
+74510 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74510, si_uid=1000, si_status=0, si_utime=13 /* 0.13 s */, si_stime=14 /* 0.14 s */} ---
+74522 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74522, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=3 /* 0.03 s */} ---
+74531 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+74532 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74531, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=3 /* 0.03 s */} ---
+74539 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+74540 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74539, si_uid=1000, si_status=0, si_utime=178 /* 1.78 s */, si_stime=104 /* 1.04 s */} ---
+74599 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74599, si_uid=1000, si_status=0, si_utime=16 /* 0.16 s */, si_stime=9 /* 0.09 s */} ---
+74621 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74621, si_uid=1000, si_status=0, si_utime=21 /* 0.21 s */, si_stime=15 /* 0.15 s */} ---
+74638 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74638, si_uid=1000, si_status=0, si_utime=11 /* 0.11 s */, si_stime=8 /* 0.08 s */} ---
+74648 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+74649 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74648, si_uid=1000, si_status=0, si_utime=29 /* 0.29 s */, si_stime=20 /* 0.20 s */} ---
+74665 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+74666 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74665, si_uid=1000, si_status=0, si_utime=27 /* 0.27 s */, si_stime=20 /* 0.20 s */} ---
+74681 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74681, si_uid=1000, si_status=0, si_utime=57 /* 0.57 s */, si_stime=27 /* 0.27 s */} ---
+74738 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74738, si_uid=1000, si_status=0, si_utime=20 /* 0.20 s */, si_stime=27 /* 0.27 s */} ---
+74755 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74755, si_uid=1000, si_status=0, si_utime=17 /* 0.17 s */, si_stime=27 /* 0.27 s */} ---
+74768 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74768, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=18 /* 0.18 s */} ---
+74801 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+74815 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74815, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
+74829 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74829, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=5 /* 0.05 s */} ---
+74839 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74839, si_uid=1000, si_status=0, si_utime=18 /* 0.18 s */, si_stime=7 /* 0.07 s */} ---
+74850 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74850, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=5 /* 0.05 s */} ---
+74802 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74801, si_uid=1000, si_status=0, si_utime=83 /* 0.83 s */, si_stime=48 /* 0.48 s */} ---
+74862 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+74863 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74862, si_uid=1000, si_status=0, si_utime=21 /* 0.21 s */, si_stime=14 /* 0.14 s */} ---
+74887 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+74899 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74899, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=2 /* 0.02 s */} ---
+74922 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74922, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=6 /* 0.06 s */} ---
+74932 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74932, si_uid=1000, si_status=0, si_utime=19 /* 0.19 s */, si_stime=10 /* 0.10 s */} ---
+74943 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74943, si_uid=1000, si_status=0, si_utime=11 /* 0.11 s */, si_stime=4 /* 0.04 s */} ---
+74888 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74887, si_uid=1000, si_status=0, si_utime=85 /* 0.85 s */, si_stime=31 /* 0.31 s */} ---
+74977 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+74978 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74977, si_uid=1000, si_status=0, si_utime=22 /* 0.22 s */, si_stime=19 /* 0.19 s */} ---
+74993 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=74993, si_uid=1000, si_status=0, si_utime=33 /* 0.33 s */, si_stime=20 /* 0.20 s */} ---
+75022 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+75023 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75022, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
+75031 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+75032 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75031, si_uid=1000, si_status=0, si_utime=87 /* 0.87 s */, si_stime=57 /* 0.57 s */} ---
+75060 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75060, si_uid=1000, si_status=0, si_utime=35 /* 0.35 s */, si_stime=14 /* 0.14 s */} ---
+75073 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75073, si_uid=1000, si_status=0, si_utime=13 /* 0.13 s */, si_stime=12 /* 0.12 s */} ---
+75084 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75084, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=7 /* 0.07 s */} ---
+75097 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75097, si_uid=1000, si_status=0, si_utime=11 /* 0.11 s */, si_stime=16 /* 0.16 s */} ---
+75110 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75110, si_uid=1000, si_status=0, si_utime=11 /* 0.11 s */, si_stime=15 /* 0.15 s */} ---
+75130 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75130, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=6 /* 0.06 s */} ---
+75143 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+75144 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75143, si_uid=1000, si_status=0, si_utime=46 /* 0.46 s */, si_stime=19 /* 0.19 s */} ---
+75160 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+75161 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75160, si_uid=1000, si_status=0, si_utime=20 /* 0.20 s */, si_stime=13 /* 0.13 s */} ---
+75176 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75176, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=4 /* 0.04 s */} ---
+75189 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75189, si_uid=1000, si_status=0, si_utime=46 /* 0.46 s */, si_stime=19 /* 0.19 s */} ---
+75222 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+75223 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75222, si_uid=1000, si_status=0, si_utime=21 /* 0.21 s */, si_stime=15 /* 0.15 s */} ---
+75243 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75243, si_uid=1000, si_status=0, si_utime=32 /* 0.32 s */, si_stime=20 /* 0.20 s */} ---
+75258 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75258, si_uid=1000, si_status=0, si_utime=120 /* 1.20 s */, si_stime=34 /* 0.34 s */} ---
+75278 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75278, si_uid=1000, si_status=0, si_utime=16 /* 0.16 s */, si_stime=7 /* 0.07 s */} ---
+75297 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75297, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=2 /* 0.02 s */} ---
+75306 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+75307 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75306, si_uid=1000, si_status=0, si_utime=108 /* 1.08 s */, si_stime=24 /* 0.24 s */} ---
+75327 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+75328 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75327, si_uid=1000, si_status=0, si_utime=295 /* 2.95 s */, si_stime=158 /* 1.58 s */} ---
+75430 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75430, si_uid=1000, si_status=0, si_utime=103 /* 1.03 s */, si_stime=39 /* 0.39 s */} ---
+75468 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75468, si_uid=1000, si_status=0, si_utime=13 /* 0.13 s */, si_stime=20 /* 0.20 s */} ---
+75481 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75481, si_uid=1000, si_status=0, si_utime=16 /* 0.16 s */, si_stime=20 /* 0.20 s */} ---
+75492 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75492, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
+75504 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+75505 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75504, si_uid=1000, si_status=0, si_utime=36 /* 0.36 s */, si_stime=19 /* 0.19 s */} ---
+75519 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75519, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=2 /* 0.02 s */} ---
+75529 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75529, si_uid=1000, si_status=0, si_utime=41 /* 0.41 s */, si_stime=18 /* 0.18 s */} ---
+75544 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75544, si_uid=1000, si_status=0, si_utime=13 /* 0.13 s */, si_stime=12 /* 0.12 s */} ---
+75559 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75559, si_uid=1000, si_status=0, si_utime=17 /* 0.17 s */, si_stime=11 /* 0.11 s */} ---
+75592 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75592, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=3 /* 0.03 s */} ---
+75601 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75601, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=1 /* 0.01 s */} ---
+75614 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75614, si_uid=1000, si_status=0, si_utime=3 /* 0.03 s */, si_stime=3 /* 0.03 s */} ---
+75623 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75623, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=5 /* 0.05 s */} ---
+75637 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75637, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=7 /* 0.07 s */} ---
+75649 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75649, si_uid=1000, si_status=1, si_utime=8 /* 0.08 s */, si_stime=8 /* 0.08 s */} ---
+75663 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75663, si_uid=1000, si_status=1, si_utime=9 /* 0.09 s */, si_stime=5 /* 0.05 s */} ---
+75674 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75674, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=1 /* 0.01 s */} ---
+75684 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75684, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
+75693 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75693, si_uid=1000, si_status=1, si_utime=4 /* 0.04 s */, si_stime=4 /* 0.04 s */} ---
+75701 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75701, si_uid=1000, si_status=0, si_utime=12 /* 0.12 s */, si_stime=10 /* 0.10 s */} ---
+75723 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75723, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=2 /* 0.02 s */} ---
+75730 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75730, si_uid=1000, si_status=0, si_utime=13 /* 0.13 s */, si_stime=14 /* 0.14 s */} ---
+75752 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75752, si_uid=1000, si_status=0, si_utime=16 /* 0.16 s */, si_stime=9 /* 0.09 s */} ---
+75774 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75774, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=2 /* 0.02 s */} ---
+75783 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75783, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=4 /* 0.04 s */} ---
+75790 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75790, si_uid=1000, si_status=0, si_utime=4 /* 0.04 s */, si_stime=4 /* 0.04 s */} ---
+75800 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75800, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
+75808 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75808, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=1 /* 0.01 s */} ---
+75813 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75813, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
+75818 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75818, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=0} ---
+75823 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75823, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=1 /* 0.01 s */} ---
+75828 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75828, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
+75833 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75833, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
+75838 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75838, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=3 /* 0.03 s */} ---
+75847 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75847, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=4 /* 0.04 s */} ---
+75857 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75857, si_uid=1000, si_status=1, si_utime=7 /* 0.07 s */, si_stime=3 /* 0.03 s */} ---
+75866 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75866, si_uid=1000, si_status=1, si_utime=5 /* 0.05 s */, si_stime=6 /* 0.06 s */} ---
+75875 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75875, si_uid=1000, si_status=0, si_utime=12 /* 0.12 s */, si_stime=11 /* 0.11 s */} ---
+75889 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75889, si_uid=1000, si_status=0, si_utime=14 /* 0.14 s */, si_stime=10 /* 0.10 s */} ---
+75902 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75902, si_uid=1000, si_status=0, si_utime=19 /* 0.19 s */, si_stime=13 /* 0.13 s */} ---
+75923 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75923, si_uid=1000, si_status=0, si_utime=13 /* 0.13 s */, si_stime=12 /* 0.12 s */} ---
+75939 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75939, si_uid=1000, si_status=1, si_utime=17 /* 0.17 s */, si_stime=8 /* 0.08 s */} ---
+75964 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75964, si_uid=1000, si_status=1, si_utime=17 /* 0.17 s */, si_stime=13 /* 0.13 s */} ---
+75989 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=75989, si_uid=1000, si_status=1, si_utime=16 /* 0.16 s */, si_stime=12 /* 0.12 s */} ---
+76005 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76005, si_uid=1000, si_status=1, si_utime=17 /* 0.17 s */, si_stime=9 /* 0.09 s */} ---
+76019 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76019, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=1 /* 0.01 s */} ---
+76024 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76024, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=1 /* 0.01 s */} ---
+76029 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76029, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
+76034 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76034, si_uid=1000, si_status=1, si_utime=17 /* 0.17 s */, si_stime=10 /* 0.10 s */} ---
+76047 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76047, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=3 /* 0.03 s */} ---
+76057 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76057, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=6 /* 0.06 s */} ---
+76068 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76068, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=7 /* 0.07 s */} ---
+76081 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76081, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=7 /* 0.07 s */} ---
+76092 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76092, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=3 /* 0.03 s */} ---
+76103 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76103, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=5 /* 0.05 s */} ---
+76113 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76113, si_uid=1000, si_status=0, si_utime=19 /* 0.19 s */, si_stime=12 /* 0.12 s */} ---
+76126 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76126, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=3 /* 0.03 s */} ---
+76138 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76138, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=3 /* 0.03 s */} ---
+76148 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76148, si_uid=1000, si_status=0, si_utime=5 /* 0.05 s */, si_stime=2 /* 0.02 s */} ---
+76157 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76157, si_uid=1000, si_status=1, si_utime=5 /* 0.05 s */, si_stime=4 /* 0.04 s */} ---
+76164 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76164, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=4 /* 0.04 s */} ---
+76175 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76175, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=5 /* 0.05 s */} ---
+76187 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76187, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=5 /* 0.05 s */} ---
+76198 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76198, si_uid=1000, si_status=0, si_utime=15 /* 0.15 s */, si_stime=25 /* 0.25 s */} ---
+76221 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76221, si_uid=1000, si_status=0, si_utime=3 /* 0.03 s */, si_stime=3 /* 0.03 s */} ---
+76226 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76226, si_uid=1000, si_status=0, si_utime=2 /* 0.02 s */, si_stime=5 /* 0.05 s */} ---
+76231 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76231, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=1 /* 0.01 s */} ---
+76236 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76236, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=0} ---
+76241 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76241, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=0} ---
+76246 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76246, si_uid=1000, si_status=0, si_utime=11 /* 0.11 s */, si_stime=30 /* 0.30 s */} ---
+76264 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76264, si_uid=1000, si_status=0, si_utime=13 /* 0.13 s */, si_stime=5 /* 0.05 s */} ---
+76274 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76274, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=8 /* 0.08 s */} ---
+76283 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76283, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=5 /* 0.05 s */} ---
+76296 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76296, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=5 /* 0.05 s */} ---
+76309 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76309, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=6 /* 0.06 s */} ---
+76325 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76325, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=4 /* 0.04 s */} ---
+76340 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76340, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=6 /* 0.06 s */} ---
+76352 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76352, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=6 /* 0.06 s */} ---
+76364 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76364, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=4 /* 0.04 s */} ---
+76377 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76377, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=5 /* 0.05 s */} ---
+76390 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76390, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=5 /* 0.05 s */} ---
+76401 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76401, si_uid=1000, si_status=0, si_utime=11 /* 0.11 s */, si_stime=5 /* 0.05 s */} ---
+76411 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76411, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=2 /* 0.02 s */} ---
+76420 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76420, si_uid=1000, si_status=0, si_utime=44 /* 0.44 s */, si_stime=33 /* 0.33 s */} ---
+76489 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76489, si_uid=1000, si_status=0, si_utime=14 /* 0.14 s */, si_stime=14 /* 0.14 s */} ---
+76502 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76502, si_uid=1000, si_status=0, si_utime=19 /* 0.19 s */, si_stime=13 /* 0.13 s */} ---
+76517 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76517, si_uid=1000, si_status=0, si_utime=10 /* 0.10 s */, si_stime=4 /* 0.04 s */} ---
+76528 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76528, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=6 /* 0.06 s */} ---
+76540 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76540, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=5 /* 0.05 s */} ---
+76552 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76552, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=5 /* 0.05 s */} ---
+76565 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76565, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=1 /* 0.01 s */} ---
+76577 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76577, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=4 /* 0.04 s */} ---
+76587 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76587, si_uid=1000, si_status=0, si_utime=10 /* 0.10 s */, si_stime=6 /* 0.06 s */} ---
+76602 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76602, si_uid=1000, si_status=0, si_utime=15 /* 0.15 s */, si_stime=12 /* 0.12 s */} ---
+76616 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76616, si_uid=1000, si_status=0, si_utime=50 /* 0.50 s */, si_stime=34 /* 0.34 s */} ---
+76641 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76641, si_uid=1000, si_status=0, si_utime=9 /* 0.09 s */, si_stime=6 /* 0.06 s */} ---
+76653 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76653, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=6 /* 0.06 s */} ---
+76664 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76664, si_uid=1000, si_status=0, si_utime=26 /* 0.26 s */, si_stime=18 /* 0.18 s */} ---
+76703 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76703, si_uid=1000, si_status=0, si_utime=22 /* 0.22 s */, si_stime=17 /* 0.17 s */} ---
+76726 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76726, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=6 /* 0.06 s */} ---
+76738 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76738, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=5 /* 0.05 s */} ---
+76752 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76752, si_uid=1000, si_status=1, si_utime=2 /* 0.02 s */, si_stime=0} ---
+76757 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76757, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
+76762 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76762, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=1 /* 0.01 s */} ---
+76767 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76767, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
+76772 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76772, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=0} ---
+76777 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76777, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=2 /* 0.02 s */} ---
+76782 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76782, si_uid=1000, si_status=1, si_utime=3 /* 0.03 s */, si_stime=2 /* 0.02 s */} ---
+76787 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76787, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=3 /* 0.03 s */} ---
+76792 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76792, si_uid=1000, si_status=1, si_utime=4 /* 0.04 s */, si_stime=17 /* 0.17 s */} ---
+76800 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76800, si_uid=1000, si_status=0, si_utime=18 /* 0.18 s */, si_stime=14 /* 0.14 s */} ---
+76812 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76812, si_uid=1000, si_status=0, si_utime=14 /* 0.14 s */, si_stime=2 /* 0.02 s */} ---
+76820 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76820, si_uid=1000, si_status=0, si_utime=13 /* 0.13 s */, si_stime=7 /* 0.07 s */} ---
+76831 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76831, si_uid=1000, si_status=0, si_utime=7 /* 0.07 s */, si_stime=2 /* 0.02 s */} ---
+76843 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+76842 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+76841 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76842, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=1 /* 0.01 s */} ---
+76840 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76843, si_uid=1000, si_status=0, si_utime=20 /* 0.20 s */, si_stime=14 /* 0.14 s */} ---
+76867 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76867, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
+76879 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76879, si_uid=1000, si_status=0, si_utime=14 /* 0.14 s */, si_stime=8 /* 0.08 s */} ---
+76899 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76899, si_uid=1000, si_status=1, si_utime=13 /* 0.13 s */, si_stime=14 /* 0.14 s */} ---
+76913 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76913, si_uid=1000, si_status=0, si_utime=13 /* 0.13 s */, si_stime=11 /* 0.11 s */} ---
+76932 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+76931 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+76930 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76931, si_uid=1000, si_status=1, si_utime=1 /* 0.01 s */, si_stime=1 /* 0.01 s */} ---
+76929 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76932, si_uid=1000, si_status=0, si_utime=57 /* 0.57 s */, si_stime=32 /* 0.32 s */} ---
+76978 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76978, si_uid=1000, si_status=0, si_utime=14 /* 0.14 s */, si_stime=15 /* 0.15 s */} ---
+76992 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=76992, si_uid=1000, si_status=1, si_utime=14 /* 0.14 s */, si_stime=11 /* 0.11 s */} ---
+77009 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=77009, si_uid=1000, si_status=0, si_utime=10 /* 0.10 s */, si_stime=6 /* 0.06 s */} ---
+77016 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+77017 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=77016, si_uid=1000, si_status=0, si_utime=100 /* 1.00 s */, si_stime=46 /* 0.46 s */} ---
+77031 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+77032 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=77031, si_uid=1000, si_status=0, si_utime=69 /* 0.69 s */, si_stime=49 /* 0.49 s */} ---
+77066 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=77066, si_uid=1000, si_status=0, si_utime=8 /* 0.08 s */, si_stime=4 /* 0.04 s */} ---
+77079 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=77079, si_uid=1000, si_status=0, si_utime=6 /* 0.06 s */, si_stime=3 /* 0.03 s */} ---
+77089 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+65607 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=77089, si_uid=1000, si_status=1, si_utime=7 /* 0.07 s */, si_stime=5 /* 0.05 s */} ---

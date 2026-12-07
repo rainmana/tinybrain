@@ -53,6 +53,23 @@ Use the returned ID with `session show SESSION_ID` for the session record or `se
 
 The default MCP server exposes `get_session`, `list_sessions` and `resume_session`. Session lists support exact `task_type` and `status` filters, `offset` and page sizes of 1–100 (default 50). They order by descending stored creation text, then ascending session ID. Native records contain `origin: "native"` and `session`. Imported records retain their original `legacy_fields` and source digest.
 
+## Capture a context snapshot
+
+In a development build, save a named handoff under a native or imported session. A snapshot includes the notes you supply, the selected task revisions and the digests of selected observations. Each omission is a note about material intentionally left out. Empty selections are allowed.
+
+After the local CLI example above, set `SESSION_ID` to the ID returned by `session create`. The command prints a `context_snapshot_id`.
+
+```sh
+"$TB" --data-dir "$D" context-snapshot create --session-id "$SESSION_ID" --name "Page two handoff" \
+  --context-data '{"next":"Compare the sample with page three"}' --observation-id sample-1 \
+  --omission "Page three has not been transcribed" --request-id page-two-handoff
+"$TB" --data-dir "$D" session resume "$SESSION_ID"
+```
+
+Use `context-snapshot show SNAPSHOT_ID` to read the capture directly. Repeat `--observation-id`, `--task-id` or `--omission` to add more items. Every evidence reference includes its observation ID and the SHA-256 verified from the original bytes. Each selected task must belong to this session. Its saved revision, stage and status stay fixed across subsequent edits and backup restores. Revision zero identifies the original task. For an imported task, the reference also includes its source database digest.
+
+Over write-enabled MCP, call `create_context_snapshot` with `session_id` and `name`. The optional fields are `description`, `context_data` (an object or its JSON text), `task_ids`, `observation_ids`, `omissions` and `request_id`. Reusing a key with the same inputs and selection order returns the original capture, even after a task changes. A different input with that key returns a conflict. Each selection accepts up to 32 distinct IDs, with up to 32 omission notes and 64 KiB of serialized input. Read the snapshot with `get_context_snapshot`, find it with `list_context_snapshots`, or reopen its session with `resume_session`.
+
 ## Finding captured evidence
 
 Use `observation list` to discover IDs in the selected engagement, including IDs for binary evidence. Filter by the exact acquisition source, the SHA-256 of the captured bytes, or both. For the lab notebook example above, both commands return `sample-1`.
@@ -107,9 +124,10 @@ Configure an MCP client to launch the absolute path of the built binary with arg
 | `list_observations` | Optional `source`, `sha256`, `after`, `limit` | Observation IDs, sources and ingestion times in ID order, with the engagement ID and next cursor |
 | `list_annotations` | `observation_id`, optional `after`, `limit` | Named annotations and their latest revision numbers |
 | `get_annotation_history` | `observation_id`, `annotation_id`, optional `after`, `limit` | Attributed revisions, their hash links, original evidence digest and next cursor |
-| `list_context_snapshots` | `session_id`, optional `limit`, `offset` | Page of imported snapshots from that session |
+| `list_context_snapshots` | `session_id`, optional `limit`, `offset` | Page of native and imported snapshots from that session |
 | `list_task_progress` | `session_id`, optional `status`, `limit`, `offset` | Page of native and imported tasks from that session matching the requested status |
-| `get_context_snapshot` | `snapshot_id` | Imported snapshot, its owning session and original database digest |
+| `get_context_snapshot` | `snapshot_id` | Immutable capture or original imported fields and provenance |
+| `create_context_snapshot` | `session_id`, `name`, optional context, selections, omissions and retry key | Native snapshot and its ID. Requires `mcp --allow-write` |
 | `get_task_progress` | `task_id` | Task with its owning session and origin-specific fields |
 | `create_task_progress` | `session_id`, `task_name`, `stage`, `status`; optional `notes`, `progress_percentage`, `request_id` | Created native task and its ID. Requires `mcp --allow-write` |
 | `update_task_progress` | Task selector, `stage`, `status`, optional `base_revision`, `notes`, `progress_percentage`, `observation_id` | Updated task and revision number. Requires `mcp --allow-write` |
@@ -136,7 +154,7 @@ The list result contains `engagement_id`, `session_id`, `source_sha256` and a `c
 
 Pages default to 20 records and accept limits from 1 to 100. Start with offset zero or omit it. For the next page, repeat the same session and filter and send the returned `next_offset` as `offset`. A null value marks the last page. An existing session with no matching records returns an empty array. An unknown session returns a tool error. Each call reads the current engagement, so adding records between calls can change page boundaries.
 
-A write-enabled agent can start sessions, create and update tasks, add evidence and append annotation revisions in the selected engagement. Tool arguments cannot select a directory or engagement. The server checks the stored UUID before each operation and limits concurrency to one active storage call per session. The CLI and server use the same directory locks. A conflicting operation returns a busy error and can be retried. Cancellation during a started write can leave the caller unsure of the outcome. For an observation write, retry with the original ID, source and bytes. For a task update, read its revision history to reconcile the outcome.
+A write-enabled agent can start sessions, capture snapshots, create and update tasks, add evidence and append annotation revisions in the selected engagement. Tool arguments cannot select a directory or engagement. The server checks the stored UUID before each operation and limits concurrency to one active storage call per session. The CLI and server use the same directory locks. A conflicting operation returns a busy error and can be retried. Cancellation during a started write can leave the caller unsure of the outcome. For an observation write, retry with the original ID, source and bytes. For a task update, read its revision history to reconcile the outcome.
 
 ### Create a task in an existing session
 

@@ -1,12 +1,12 @@
-# Tinybrain 4.0.0-alpha.4.dev.3
+# Tinybrain 4.0.0-alpha.4.dev.4
 
-This development build lets you start a session in a fresh notebook, add and update tasks, and reopen the session after restart or restore. The terminal and MCP support session creation, discovery, lookup and resumption. Public alpha.4 engagements can add native sessions alongside their imported records. Keep a backup made with your earlier version before upgrading. [Session walkthrough](README.md#start-and-resume-a-session)
+This development build lets you start a session in a fresh notebook, add and update tasks, save a snapshot with evidence hashes and omission notes, and reopen the session after restart or restore. The terminal and MCP support session creation, discovery, lookup and resumption. Public alpha.4 engagements can add native sessions alongside their imported records. Keep a backup made with your earlier version before upgrading. [Session walkthrough](README.md#start-and-resume-a-session) · [Snapshot walkthrough](README.md#capture-a-context-snapshot)
 
 Alpha.4 adds read-only MCP access to records imported with alpha.3. Call `list_context_snapshots` or `list_task_progress` with the original `session_id` to discover records. Task lists accept an optional status filter, and both lists support pagination. For an individual record, call `get_context_snapshot` with the original `snapshot_id`, or `get_task_progress` with the original `task_id`. Both return the same fields and attribution as the CLI. You can use an existing alpha.3 engagement or restore its backup without repeating the import. [MCP examples](README.md#mcp-stdio)
 
 Alpha.3 introduced legacy context snapshots and task progress into local HelixDB engagements. Both imports work with v3 SQLite and v2 PocketBase 0.22. They preserve original fields, timestamps and owning sessions. You can also read the original priority, confidence and relationship strength from an existing alpha.2 import. Keep the legacy database and its storage directory for recovery.
 
-Extract the ZIP for your platform and run `./tinybrain --version` (PowerShell users can run `.\tinybrain.exe --version`). The expected version for this build is `4.0.0-alpha.4.dev.3`.
+Extract the ZIP for your platform and run `./tinybrain --version` (PowerShell users can run `.\tinybrain.exe --version`). The expected version for this build is `4.0.0-alpha.4.dev.4`.
 
 ## Upgrade from alpha.3
 

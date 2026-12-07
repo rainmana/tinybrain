@@ -1,7 +1,7 @@
 //! Import lossless, session-owned rows from the two supported legacy layouts.
 use super::{
     Layout, Snapshot, columns, inventory, record, session_children::SessionChildren, sessions,
-    tasks,
+    snapshots, tasks,
 };
 use crate::{platform, store};
 use anyhow::{Context, Result, ensure};
@@ -14,7 +14,10 @@ use std::cmp::Reverse;
 use std::path::Path;
 
 pub(crate) struct SessionRecords {
-    native_tasks: bool,
+    native_graph: SessionChildren,
+    native_prefix: &'static str,
+    native_field: &'static str,
+    with_progress: bool,
     name: &'static str,
     table: &'static str,
     graph: SessionChildren,
@@ -26,7 +29,10 @@ pub(crate) struct SessionRecords {
 }
 
 pub(crate) const CONTEXT_SNAPSHOTS: SessionRecords = SessionRecords {
-    native_tasks: false,
+    native_graph: snapshots::GRAPH,
+    native_prefix: snapshots::PREFIX,
+    native_field: "snapshot",
+    with_progress: false,
     name: "context snapshot",
     table: "context_snapshots",
     graph: SessionChildren {
@@ -42,7 +48,10 @@ pub(crate) const CONTEXT_SNAPSHOTS: SessionRecords = SessionRecords {
 };
 
 pub(crate) const TASK_PROGRESS: SessionRecords = SessionRecords {
-    native_tasks: true,
+    native_graph: tasks::GRAPH,
+    native_prefix: tasks::PREFIX,
+    native_field: "task",
+    with_progress: true,
     name: "task progress record",
     table: "task_progress",
     graph: SessionChildren {
@@ -151,20 +160,22 @@ impl SessionRecords {
             if records.is_empty() {
                 break;
             }
-            if self.native_tasks {
+            {
                 let native_ids: Vec<_> = records
                     .iter()
                     .map(|r| r.id.as_str())
-                    .filter(|id| id.starts_with(tasks::PREFIX))
+                    .filter(|id| id.starts_with(self.native_prefix))
                     .collect();
                 if !native_ids.is_empty() {
-                    let found = tasks::GRAPH
+                    let found = self
+                        .native_graph
                         .fetch(client, native_ids.iter().copied())
                         .await?;
                     for i in 0..native_ids.len() {
                         ensure!(
                             found[format!("d{i}")] == json!([]),
-                            "source task ID conflicts with a native task"
+                            "source {} ID conflicts with a native record",
+                            self.name
                         );
                     }
                 }
@@ -360,17 +371,15 @@ impl SessionRecords {
             &mut order,
         )
         .await?;
-        if self.native_tasks {
-            collect_keys(
-                client,
-                &tasks::GRAPH,
-                &page.session_id,
-                status,
-                None,
-                &mut order,
-            )
-            .await?;
-        }
+        collect_keys(
+            client,
+            &self.native_graph,
+            &page.session_id,
+            status,
+            None,
+            &mut order,
+        )
+        .await?;
         order.sort_unstable();
         let start = (page.offset as usize).min(order.len());
         let end = (start + page.limit as usize).min(order.len());
@@ -379,7 +388,7 @@ impl SessionRecords {
             .map(|(_, id)| id.as_str())
             .collect();
         let records: Vec<_> = self
-            .read_many(client, engagement, &keys, self.native_tasks)
+            .read_many(client, engagement, &keys, self.with_progress)
             .await?
             .into_iter()
             .collect::<Option<_>>()
@@ -410,7 +419,7 @@ impl SessionRecords {
         id: &str,
     ) -> Result<Option<Value>> {
         Ok(self
-            .read_many(client, engagement, &[id], self.native_tasks)
+            .read_many(client, engagement, &[id], self.with_progress)
             .await?
             .pop()
             .flatten())
@@ -444,8 +453,8 @@ impl SessionRecords {
             graph.properties = &["legacy_fields", "progress_head"];
         }
         let legacy = graph.fetch(client, ids.iter().copied()).await?;
-        let native = if self.native_tasks && ids.iter().any(|id| id.starts_with(tasks::PREFIX)) {
-            let mut graph = tasks::GRAPH;
+        let native = if ids.iter().any(|id| id.starts_with(self.native_prefix)) {
+            let mut graph = self.native_graph;
             if with_progress {
                 graph.properties = &["task_fields", "progress_head"];
             }
@@ -460,7 +469,8 @@ impl SessionRecords {
                 Some(found) if found[&key] != json!([]) => {
                     ensure!(
                         legacy[&key] == json!([]),
-                        "ambiguous native and imported task ID"
+                        "ambiguous native and imported {} ID",
+                        self.name
                     );
                     Some(self.result(found, i, engagement, id, true)?)
                 }
@@ -484,7 +494,7 @@ impl SessionRecords {
             .with_context(|| format!("{} not found or ambiguous", self.name))?;
         let fields: Value = serde_json::from_str(
             data[if native {
-                "task_fields"
+                self.native_graph.properties[0]
             } else {
                 "legacy_fields"
             }]
@@ -504,7 +514,7 @@ impl SessionRecords {
             self.name
         );
         let mut record = if native {
-            json!({"engagement_id": engagement, "session_id": session, "task_progress_id": id, "origin": "native", "task": fields})
+            json!({"engagement_id": engagement, "session_id": session, (self.id_field): id, "origin": "native", (self.native_field): fields})
         } else {
             let digest = header["session_import_v1"]
                 .as_str()

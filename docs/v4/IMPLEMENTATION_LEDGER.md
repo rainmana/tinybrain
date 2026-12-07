@@ -36,7 +36,7 @@ For requirement `TB4-BACKUP-EBC5128339` and acceptance contract `AT-MIGRATION`, 
 
 ### Legacy context snapshots
 
-The CLI imports and reads the original snapshot fields for both supported layouts. This covers legacy creation times (`TB4-CONTEXT-2D2AE98AC2`), stored v3 memory summaries (`TB4-CONTEXT-8E511F895C`) and links to the owning session (`TB4-CONTEXT-A3DDF60C26`). Creating new snapshots in v4 remains open under [issue #7](https://github.com/rainmana/tinybrain/issues/7). [Import and read commands](../../v4/README.md#import-legacy-context-snapshots)
+The CLI imports and reads the original snapshot fields for both supported layouts. This covers legacy creation times (`TB4-CONTEXT-2D2AE98AC2`), stored v3 memory summaries (`TB4-CONTEXT-8E511F895C`) and links to the owning session (`TB4-CONTEXT-A3DDF60C26`). [Import and read commands](../../v4/README.md#import-legacy-context-snapshots)
 
 For `AT-MIGRATION` and `AT-BATCH`, the native CLI tests compare every column and owning session in the historical PocketBase fixture and a [v3 SQLite fixture](../../v4/tests/fixtures/baf594f-v3-context-snapshots.sqlite.gz). The v3 executable built from `baf594f` created two sessions, stored a notebook entry in each and called `create_context_snapshot` through MCP. The uncompressed database SHA-256 is `3d5baaaf580e0f5e2908cd2b34d5673cb7a709864179e2ef480d3df6e5a49877`. A separate 1,002-snapshot test interrupts and resumes migration, checks retry counts and reads the restored backup with the source offline. A custom PocketBase file field exercises filename preservation and receipt reporting. [Native acceptance fixture](../../v4/scripts/test-local.py) · [Migration tracker](https://github.com/rainmana/tinybrain/issues/3)
 
@@ -56,7 +56,7 @@ For AT-MCP, AT-CONTEXT and AT-TASK, the native process suite compares both tools
 
 The read-only MCP tools `list_context_snapshots` (TB4-CONTEXT-5D41ACECBD) and `list_task_progress` (TB4-TASK-27F3E0AFB4) take the original session ID, limit and offset. Tasks also support an exact status filter. The reader verifies the session's engagement, follows its Helix ownership edges and returns complete records. Alpha.3 stores and backups already contain those edges. Looking up the creation time and status requires reading the selected session's stored payloads in batches on every call. SQLite rowids were never imported, so equal creation times sort by the original record ID. [MCP list examples](../../v4/README.md#mcp-stdio)
 
-The native AT-MCP, AT-CONTEXT and AT-TASK cases cover exact status filtering before pagination, matching and empty sessions, tied creation times, a restored database, and UUID checks if the engagement path is replaced. Snapshot creation remains on the session continuity tracker. [Acceptance tests](../../v4/scripts/test-local.py) · [Issue #7](https://github.com/rainmana/tinybrain/issues/7)
+The native AT-MCP, AT-CONTEXT and AT-TASK cases cover exact status filtering before pagination, matching and empty sessions, tied creation times, a restored database, and UUID checks if the engagement path is replaced. [Acceptance tests](../../v4/scripts/test-local.py) · [Issue #7](https://github.com/rainmana/tinybrain/issues/7)
 
 ### Create native tasks in an existing session
 
@@ -147,3 +147,7 @@ For documentation: `python3 docs/v4/tools/build_inventory.py --docs-checkout /wo
 5. For every slice, update requirement/test IDs, actual target/build receipts and limitations. No mocks-only Verified transitions or undocumented database fallback.
 
 Current blockers are detailed in `DECISIONS.md` B-01–B-07. The architecture review is requested by the user's specification, not a new automatic permission policy. Local reversible investigation is already authorized; pushes, publication and public deployment are not.
+
+### Native context snapshots
+
+A fresh or imported session can capture caller-supplied context, selected task revisions, verified local observation digests and explicit omissions through the CLI or MCP. AT-CONTEXT coverage compares the original capture after a later task edit, process restart and backup restore. It also checks cross-session task and foreign evidence rejection, read-only clients, and matching and conflicting retries. The alpha.4 package upgrade checks capture in an imported session alongside its original snapshots in both legacy layouts. [Snapshot walkthrough](../../v4/README.md#capture-a-context-snapshot) · [Acceptance fixture](../../v4/scripts/test-local.py) · [Session tracker](https://github.com/rainmana/tinybrain/issues/7)

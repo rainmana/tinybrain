@@ -26,6 +26,7 @@ pub enum Action {
     ResumeSession {
         id: String,
     },
+    CreateSnapshot(crate::migration::snapshots::Create),
     CreateTask(crate::migration::tasks::Create),
     UpdateTask(crate::migration::tasks::Update),
     TaskHistory(crate::migration::tasks::History),
@@ -80,6 +81,7 @@ impl Action {
             Self::Doctor => Ok(()),
             Self::CreateSession(args) => args.validate(),
             Self::ListSessions(args) => args.validate(),
+            Self::CreateSnapshot(args) => args.validate(),
             Self::CreateTask(task) => task.validate(),
             Self::UpdateTask(task) => task.validate(),
             Self::TaskHistory(history) => history.validate(),
@@ -276,6 +278,7 @@ pub(crate) async fn execute_scoped(
         action,
         Action::Put { .. }
             | Action::Annotate(_)
+            | Action::CreateSnapshot(_)
             | Action::CreateTask(_)
             | Action::UpdateTask(_)
             | Action::CreateSession(_)
@@ -353,6 +356,9 @@ async fn read_engagement_id(client: &Client) -> Result<String> {
 
 async fn run_action(client: &Client, engagement_id: &str, action: Action) -> Result<Vec<u8>> {
     match action {
+        Action::CreateSnapshot(args) => Ok(serde_json::to_vec(
+            &args.create(client, engagement_id).await?,
+        )?),
         Action::CreateSession(args) => Ok(serde_json::to_vec(
             &args.create(client, engagement_id).await?,
         )?),
