@@ -1,10 +1,16 @@
-# Tinybrain 4.0.0-alpha.3.dev.1
+# Tinybrain 4.0.0-alpha.4
 
-This development build adds read-only MCP access to records imported with alpha.3. Call `list_context_snapshots` or `list_task_progress` with the original `session_id` to discover records. Task lists accept an optional status filter, and both lists support pagination. For an individual record, call `get_context_snapshot` with the original `snapshot_id`, or `get_task_progress` with the original `task_id`. Both return the same fields and attribution as the CLI. You can use an existing alpha.3 engagement or restore its backup without repeating the import. [MCP examples](README.md#mcp-stdio)
+Alpha.4 adds read-only MCP access to records imported with alpha.3. Call `list_context_snapshots` or `list_task_progress` with the original `session_id` to discover records. Task lists accept an optional status filter, and both lists support pagination. For an individual record, call `get_context_snapshot` with the original `snapshot_id`, or `get_task_progress` with the original `task_id`. Both return the same fields and attribution as the CLI. You can use an existing alpha.3 engagement or restore its backup without repeating the import. [MCP examples](README.md#mcp-stdio)
 
-Alpha.3 brings legacy context snapshots and task progress into local HelixDB engagements. Both imports work with v3 SQLite and v2 PocketBase 0.22. They preserve original fields, timestamps and owning sessions. You can also read the original priority, confidence and relationship strength from an existing alpha.2 import. Keep the legacy database and its storage directory for recovery.
+Alpha.3 introduced legacy context snapshots and task progress into local HelixDB engagements. Both imports work with v3 SQLite and v2 PocketBase 0.22. They preserve original fields, timestamps and owning sessions. You can also read the original priority, confidence and relationship strength from an existing alpha.2 import. Keep the legacy database and its storage directory for recovery.
 
-Extract the ZIP for your platform and run `./tinybrain --version` (PowerShell users can run `.\tinybrain.exe --version`). The expected version for this build is `4.0.0-alpha.3.dev.1`.
+Extract the ZIP for your platform and run `./tinybrain --version` (PowerShell users can run `.\tinybrain.exe --version`). The expected version for this build is `4.0.0-alpha.4`.
+
+## Upgrade from alpha.3
+
+Point your MCP client at the alpha.4 executable and use the same engagement path. To open a backup, first restore it to a new directory with `tinybrain --data-dir NEW_DIR restore --from BACKUP`. Both workflows use the snapshots and tasks already stored in HelixDB.
+
+Launch `tinybrain --data-dir ENGAGEMENT_DIR mcp`. Call `list_task_progress` or `list_context_snapshots` with the original session ID. Follow `next_offset` until it is null. Use a returned record ID with the corresponding getter. The default read-only session supports all four tools. Creating tasks and changing their progress still require the legacy application.
 
 ## Upgrade from alpha.2
 
@@ -54,7 +60,7 @@ Rerun the relevant import command with the same source bytes after an interrupti
 
 ## What was checked
 
-Each native runner executes the CLI and MCP acceptance suite on the binary extracted from its ZIP, including backup, restore and interrupted session, memory-entry, PocketBase file, relationship, context snapshot and task progress imports. Each runner also extends an engagement made by the published alpha.2 and one restored from its backup, for both legacy layouts. On release pull requests and tags, each runner also uses the published alpha.1 binary to create a session import and a v1 backup, then exercises both upgrade paths with the candidate ZIP. Linux also runs under Internet socket denial and a network syscall trace. The native targets are x64 and ARM64 for Linux (glibc), macOS and Windows (MSVC). Use trusted local storage. The release workflow produces a SHA-256 manifest for checking the downloaded ZIPs.
+Each native runner executes the CLI and MCP acceptance suite on the binary extracted from its ZIP, including backup, restore and interrupted session, memory-entry, PocketBase file, relationship, context snapshot and task progress imports. Each runner opens live imports and restored backups made by the published alpha.3, then checks all four MCP tools against source records with the original database offline. This includes v1 backups from SQLite imports and v2 backups with three PocketBase attachments checked byte for byte. Each runner also extends an alpha.2 engagement and its restored backup for both legacy layouts. On release pull requests and tags, each runner also uses the published alpha.1 binary to create a session import and a v1 backup, then exercises both upgrade paths with the candidate ZIP. Linux also runs under Internet socket denial and a network syscall trace. The native targets are x64 and ARM64 for Linux (glibc), macOS and Windows (MSVC). Use trusted local storage. The release workflow produces a SHA-256 manifest for checking the downloaded ZIPs.
 
 `build.json` identifies the source commit, target and executable digest. `sbom.cdx.json` inventories the packages Cargo compiled, including host build dependencies, the Rust standard library and the identified native libraries. `notices/index.json` maps packages to the enclosed upstream notices. The Rust library copyright document also covers its bundled dependencies. Platform-provided libraries and external build tools are outside this inventory. The macOS bindings retain upstream's Apple SDK licensing note.
 

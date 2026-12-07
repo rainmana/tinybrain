@@ -1,0 +1,65 @@
+"""Run MCP acceptance checks against a real Tinybrain stdio process."""
+from contextlib import contextmanager
+import json
+from pathlib import Path
+import queue
+import subprocess
+import threading
+import tomllib
+
+
+MANIFEST = Path(__file__).resolve().parents[1] / "Cargo.toml"
+VERSION = tomllib.loads(MANIFEST.read_text())["package"]["version"]
+
+
+@contextmanager
+def mcp_client(binary, directory, env, allow_write=False):
+    command = [binary, '--data-dir', directory, 'mcp']
+    if allow_write:
+        command.append('--allow-write')
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, encoding='utf-8', env=env) as child:
+        sequence = 0
+        replies = queue.Queue()
+
+        def read_replies():
+            for line in child.stdout:
+                replies.put(line)
+            replies.put(None)
+
+        threading.Thread(target=read_replies, daemon=True).start()
+
+        def send(message):
+            child.stdin.write(json.dumps(dict(jsonrpc='2.0', **message))+'\n')
+            child.stdin.flush()
+
+        def request(method, params=None):
+            nonlocal sequence
+            sequence += 1
+            send(dict(id=sequence, method=method, params=params or {}))
+            try:
+                line = replies.get(timeout=30)
+            except queue.Empty:
+                raise AssertionError(f'MCP timeout during {method}') from None
+            assert line, (method, child.poll())
+            reply = json.loads(line)
+            assert reply['id'] == sequence, reply
+            return reply
+
+        try:
+            handshake = request('initialize', {
+                'protocolVersion':'2025-11-25', 'capabilities':{},
+                'clientInfo':{'name':'tinybrain-local-test','version':'1'}})['result']
+            assert handshake['serverInfo']['name'] == 'tinybrain'
+            assert handshake['serverInfo']['version'] == VERSION, handshake['serverInfo']
+            assert 'tools' in handshake['capabilities']
+            send({'method':'notifications/initialized'})
+            yield request
+        finally:
+            child.stdin.close()
+            try:
+                child.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+                raise

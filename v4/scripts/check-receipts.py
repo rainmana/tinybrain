@@ -64,6 +64,7 @@ for profile in ('debug', 'release'):
         'app_source_sha256': {str(p.relative_to(ROOT)): digest(p) for p in
                               [ROOT / 'Cargo.toml', *sorted((ROOT / 'src').rglob('*.rs'))]},
         'acceptance_fixture_sha256': digest(ROOT / 'scripts/test-local.py'),
+        'mcp_test_client_sha256': digest(ROOT / 'scripts/mcp_test_client.py'),
     }
     for key, value in checks.items():
         require(report.get(key) == value, f'{profile} receipt mismatch at {key}')
