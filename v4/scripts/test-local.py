@@ -1087,6 +1087,27 @@ def verify_native_sessions(binary, root, env, parsed):
         assert call(req, 'create_session', **{**create,'name':'Changed'})['result']['isError']
         first = ok(req, 'create_task_progress', session_id=sid, task_name='Check page', stage='reading', status='pending')
         task = ok(req, 'update_task_progress', task_id=first['task_progress_id'], stage='review', status='in_progress', base_revision=0)
+        raw = b'Page seven\x00field sample'
+        ok(req, 'store_observation', id='sample-note', source='Field notebook', content_base64=base64.b64encode(raw).decode())
+        task_id = task['task_progress_id']
+        capture = dict(session_id=sid, name='Handoff', description='Page seven',
+                       context_data={'next':'catalogue the sample'}, task_ids=[task_id],
+                       observation_ids=['sample-note'], omissions=['Page eight has not been transcribed'], request_id='handoff')
+        frozen = ok(req, 'create_context_snapshot', **capture)
+        snapshot_id = frozen['context_snapshot_id']
+        fields = frozen['snapshot']
+        assert frozen['origin'] == 'native' and frozen['session_id'] == sid and frozen['engagement_id'] == engagement
+        assert fields['name'] == capture['name'] and fields['context_data'] == capture['context_data']
+        assert fields['tasks'] == [dict(task_id=task_id, revision=1, stage='review', status='in_progress', source_sha256=None)]
+        assert fields['evidence'] == [dict(observation_id='sample-note', sha256=hashlib.sha256(raw).hexdigest())]
+        assert fields['omissions'] == capture['omissions']
+        task = ok(req, 'update_task_progress', task_id=task_id, stage='done', status='completed', base_revision=1)
+        assert ok(req, 'create_context_snapshot', **{**capture,'context_data':json.dumps(capture['context_data'])}) == frozen
+        for changed in ({'name':'Changed'}, {'request_id':None,'observation_ids':['missing']},
+                        {'request_id':None,'task_ids':['missing']}, {'request_id':None,'omissions':['']},
+                        {'context_data':'[]'}, {'observation_ids':['sample-note','sample-note']}):
+            reply = call(req,'create_context_snapshot',**{**capture,**changed})
+            assert 'error' in reply or reply['result']['isError']
     assert parsed(live, 'session','create','--name',create['name'],'--task-type','general','--request-id','north',
                   '--description','Spring notes','--classification','internal','--metadata','{"shelf":4}') == original
     duplicate = parsed(live,'session','create','--name',create['name'],'--task-type','followup')
@@ -1095,6 +1116,18 @@ def verify_native_sessions(binary, root, env, parsed):
         for tool in ('get_session','resume_session'):
             assert call(req, tool, session_id=sid)['result']['isError']
         assert ok(req,'list_sessions')['sessions'] == []
+    with mcp_client(binary, other, env, allow_write=True) as req:
+        foreign = ok(req, 'create_session', name='Separate notebook', task_type='general')
+        assert call(req,'get_context_snapshot',snapshot_id=snapshot_id)['result']['isError']
+        assert call(req,'create_context_snapshot',session_id=foreign['session_id'],name='Foreign',observation_ids=['sample-note'])['result']['isError']
+    with mcp_client(binary, live, env, allow_write=True) as req:
+        assert call(req,'create_context_snapshot',session_id=duplicate['session_id'],name='Wrong owner',task_ids=[task_id])['result']['isError']
+    empty = parsed(live, 'context-snapshot', 'create', '--session-id', duplicate['session_id'], '--name', 'Empty')
+    assert all(empty['snapshot'][field] == [] for field in ('tasks','evidence','omissions'))
+    assert parsed(live, 'context-snapshot', 'create', '--session-id', sid, '--name', 'Handoff',
+                  '--description', 'Page seven', '--context-data', json.dumps(capture['context_data']),
+                  '--task-id', task_id, '--observation-id', 'sample-note', '--omission', capture['omissions'][0],
+                  '--request-id','handoff') == frozen
     parsed(live,'backup','--into',backup)
     parsed(restored,'restore','--from',backup)
     for dest in (live,restored):
@@ -1110,7 +1143,13 @@ def verify_native_sessions(binary, root, env, parsed):
             assert reopened == parsed(dest,'session','resume',sid)
             assert reopened['session'] == original
             assert reopened['tasks']['task_progress'] == [task] and reopened['tasks']['next_offset'] is None
-            assert reopened['snapshots']['context_snapshots'] == [] and reopened['tasks']['source_sha256'] is None
+            assert reopened['snapshots']['context_snapshots'] == [frozen] and reopened['tasks']['source_sha256'] is None
+            assert ok(req, 'get_context_snapshot', snapshot_id=snapshot_id) == parsed(dest, 'context-snapshot', 'show', snapshot_id) == frozen
+            assert ok(req, 'list_context_snapshots', session_id=sid)['context_snapshots'] == [frozen]
+            assert base64.b64decode(ok(req,'read_artifact',id='sample-note')['content_base64']) == raw
+            assert 'create_context_snapshot' not in {t['name'] for t in req('tools/list')['result']['tools']}
+            denied = call(req, 'create_context_snapshot', **capture)
+            assert 'error' in denied or denied['result']['isError']
             assert ok(req,'resume_session',session_id=duplicate['session_id'])['tasks']['task_progress'] == []
             assert ok(req,'get_task_progress_history',task_id=task['task_progress_id'])['original'] == first
         with mcp_client(binary,dest,env,allow_write=True) as req:
@@ -1473,6 +1512,7 @@ def run_checks(binary, root):
             'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,
             'task_progress_crash_resume_verified': 1002, 'both_task_progress_layouts_verified': True,
             'mcp_imported_snapshots_and_tasks': True, 'mcp_session_record_lists': True, 'native_task_creation_and_restore': True, 'task_updates_and_history': True, 'native_session_create_and_resume': True,
+            'native_snapshot_capture_and_restore': True,
             f'{platform.system().lower()}_cli': 'passed', 'mcp_stdio': 'passed', 'mcp_identity_rebinding_rejected': True, 'restarted_byte_sha256': digest,
             'retrieved_binary_bytes': len(evidence), 'counts': {'observations': 3, 'artifacts': 3},
             'distinct_engagements': 2, 'full_text_hit': 'report-a', 'idempotent_retry': True,

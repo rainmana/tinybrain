@@ -50,7 +50,7 @@ struct TaskList {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct SnapshotLookup {
-    /// Original context snapshot ID from the imported database.
+    /// Native or original imported context snapshot ID.
     snapshot_id: String,
 }
 
@@ -121,7 +121,26 @@ impl Server {
         result(self.query(Action::Show { id: input.id }).await)
     }
 
-    /// Read an imported context snapshot with its original fields, owning session and source database digest.
+    /// Capture context, selected task revisions, verified evidence references and explicit omissions in the owning session.
+    #[tool(annotations(
+        read_only_hint = false,
+        destructive_hint = false,
+        open_world_hint = false
+    ))]
+    async fn create_context_snapshot(
+        &self,
+        Parameters(args): Parameters<crate::migration::snapshots::Create>,
+    ) -> CallToolResult {
+        result(
+            async {
+                ensure!(self.allow_write, "write access is disabled");
+                self.query(Action::CreateSnapshot(args)).await
+            }
+            .await,
+        )
+    }
+
+    /// Read the immutable native capture or an imported snapshot with original fields and provenance.
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]
     async fn get_context_snapshot(
         &self,
@@ -189,7 +208,7 @@ impl Server {
         result(self.query(Action::TaskProgress { id: input.task_id }).await)
     }
 
-    /// List one imported session's snapshots, newest stored creation time first.
+    /// List one session's native and imported snapshots, newest stored creation time first.
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]
     async fn list_context_snapshots(
         &self,
@@ -371,6 +390,7 @@ pub async fn serve(path: PathBuf, allow_write: bool) -> Result<()> {
     let mut tool_router = Server::tool_router();
     if !allow_write {
         tool_router.remove_route("create_session");
+        tool_router.remove_route("create_context_snapshot");
         tool_router.remove_route("create_task_progress");
         tool_router.remove_route("update_task_progress");
         tool_router.remove_route("store_observation");

@@ -7,6 +7,7 @@ pub(crate) mod relationships;
 mod session_children;
 pub(crate) mod session_records;
 pub(crate) mod sessions;
+pub(crate) mod snapshots;
 pub(crate) mod tasks;
 use crate::platform;
 use anyhow::{Context, Result, ensure};

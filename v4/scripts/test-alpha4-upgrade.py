@@ -50,12 +50,19 @@ def verify(old, new, directory, pocketbase):
             assert current['legacy_fields'] == original['legacy_fields']
             assert current['source_sha256'] == original['source_sha256']
             assert current in tool('list_task_progress', session_id=original['session_id'], status='in_progress')['task_progress']
+            capture = tool('create_context_snapshot', session_id=original['session_id'], name='On reopening',
+                           task_ids=[task_id], omissions=['No new evidence collected'])
+            saved_task = capture['snapshot']['tasks'][0]
+            assert saved_task['revision'] == 1 and saved_task['source_sha256'] == original['source_sha256']
             reopened = tool('resume_session', session_id=original['session_id'])
             assert reopened['session'] == session and current in reopened['tasks']['task_progress']
-            assert sorted(reopened['snapshots']['context_snapshots'],key=lambda s:s['context_snapshot_id']) == sorted(snapshots,key=lambda s:s['context_snapshot_id'])
+            assert sorted(reopened['snapshots']['context_snapshots'],key=lambda s:s['context_snapshot_id']) == sorted([*snapshots,capture],key=lambda s:s['context_snapshot_id'])
         # Both kinds of sessions coexist. The old import checkpoint still verifies.
         retry = read(new,'migration','import-sessions',directory/'archived'/'data.db','--into',dest,'--resume')
         assert retry['new_sessions'] == 0 and retry['verified_sessions'] == 2
+        assert read(new, '--data-dir', dest, 'context-snapshot', 'show', capture['context_snapshot_id']) == capture
+        retry = read(new, 'migration', 'import-context-snapshots', directory/'archived'/'data.db', '--into', dest)
+        assert retry['new_snapshots'] == 0
         with mcp_client(new, dest, os.environ.copy()) as request:
             history = request('tools/call', {'name':'get_task_progress_history','arguments':{'task_id':task_id}})['result']['structuredContent']
             assert history['original'] == original and history['latest_revision'] == 1

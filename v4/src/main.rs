@@ -64,10 +64,10 @@ enum Command {
         #[command(subcommand)]
         command: LegacyRecord,
     },
-    /// Read an imported context snapshot by its original ID.
+    /// Capture or read a session context snapshot.
     ContextSnapshot {
         #[command(subcommand)]
-        command: LegacyRecord,
+        command: SnapshotCommand,
     },
     /// Create, discover, or resume a session in this engagement.
     Session {
@@ -150,6 +150,17 @@ enum SessionCommand {
     },
     /// Reopen a session with the first page of saved tasks and context snapshots.
     Resume {
+        #[arg(allow_hyphen_values = true)]
+        id: Option<String>,
+    },
+}
+
+#[derive(Subcommand)]
+enum SnapshotCommand {
+    /// Freeze notes, selected task revisions, evidence digests and omissions.
+    Create(migration::snapshots::Create),
+    /// Read a native or imported snapshot. Omit the ID to read it from stdin.
+    Show {
         #[arg(allow_hyphen_values = true)]
         id: Option<String>,
     },
@@ -324,7 +335,10 @@ async fn run(cli: Cli) -> Result<()> {
                     command: LegacyRecord::Show { id },
                 } => store::Action::TaskProgress { id: legacy_id(id)? },
                 Command::ContextSnapshot {
-                    command: LegacyRecord::Show { id },
+                    command: SnapshotCommand::Create(args),
+                } => store::Action::CreateSnapshot(args),
+                Command::ContextSnapshot {
+                    command: SnapshotCommand::Show { id },
                 } => store::Action::ContextSnapshot { id: legacy_id(id)? },
                 Command::Relationship {
                     command: LegacyRecord::Show { id },
