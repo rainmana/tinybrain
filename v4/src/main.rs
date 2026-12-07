@@ -35,7 +35,7 @@ enum Command {
     Init,
     /// Serve this engagement over MCP stdio.
     Mcp {
-        /// Allow the client to add observations and append annotation revisions.
+        /// Allow the client to add observations, append annotation revisions and create tasks.
         #[arg(long)]
         allow_write: bool,
     },
@@ -59,7 +59,7 @@ enum Command {
         #[arg(long, default_value_t = 20, value_parser = clap::value_parser!(u32).range(1..=100))]
         limit: u32,
     },
-    /// Read an imported task progress record by its original ID.
+    /// Read a native or imported task progress record by ID.
     TaskProgress {
         #[command(subcommand)]
         command: LegacyRecord,

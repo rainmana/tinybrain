@@ -20,6 +20,7 @@ pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 pub enum Action {
+    CreateTask(crate::migration::tasks::Create),
     ListObservations(catalog::List),
     ListSessionRecords {
         records: &'static SessionRecords,
@@ -69,6 +70,7 @@ impl Action {
     fn validate(&self) -> Result<()> {
         match self {
             Self::Doctor => Ok(()),
+            Self::CreateTask(task) => task.validate(),
             Self::Session { id }
             | Self::TaskProgress { id }
             | Self::ContextSnapshot { id }
@@ -257,7 +259,10 @@ pub(crate) async fn execute_scoped(
     expected_id: Option<&str>,
 ) -> Result<Vec<u8>> {
     action.validate()?;
-    let writer = matches!(action, Action::Put { .. } | Action::Annotate(_));
+    let writer = matches!(
+        action,
+        Action::Put { .. } | Action::Annotate(_) | Action::CreateTask(_)
+    );
     let guard = lock_engagement(path, writer)?;
     let root = locked_root(&guard)?;
     let database = root.join("engagement");
@@ -331,6 +336,9 @@ async fn read_engagement_id(client: &Client) -> Result<String> {
 
 async fn run_action(client: &Client, engagement_id: &str, action: Action) -> Result<Vec<u8>> {
     match action {
+        Action::CreateTask(task) => Ok(serde_json::to_vec(
+            &task.create(client, engagement_id).await?,
+        )?),
         Action::ListObservations(page) => Ok(serde_json::to_vec(
             &catalog::list(client, engagement_id, page).await?,
         )?),

@@ -8,9 +8,9 @@ The owner authorized continued local implementation and a new remote v4 branch. 
 
 The [native Actions workflow](../../.github/workflows/v4.yml) builds the real release binary on Linux, macOS and Windows runners for both x64 and ARM64. Each job checks the host triple and pinned Helix tree, then runs the evidence, stdio MCP, isolation and restore fixture. Successful jobs upload a target-specific ZIP, its checksum and the build and test record. The [Actions runs](https://github.com/rainmana/tinybrain/actions/workflows/v4.yml) identify which targets passed at each commit. Linux CI also traces the network-denied test processes. Windows uses owner-and-SYSTEM NTFS permissions, a no-delete-share directory handle and a process-lifetime lock keyed by file identity. macOS uses advisory directory locks and exclusive rename. A trusted local parent is required.
 
-### Alpha.4 release candidate
+### Alpha.4
 
-The candidate packages the four read-only MCP tools for finding and retrieving imported tasks and snapshots. The native workflow checks existing engagements and backups created by published alpha.3 binaries. It compares MCP results with the source records and the original CLI, including task status filters and a page continued by offset. [Upgrade instructions](../../v4/ALPHA.md#upgrade-from-alpha3) · [Packaged upgrade test](../../v4/scripts/test-alpha3-upgrade.py) · [Release tracker](https://github.com/rainmana/tinybrain/issues/15)
+Alpha.4 packages the four read-only MCP tools for finding and retrieving imported tasks and snapshots. The native workflow checks existing engagements and backups created by published alpha.3 binaries. It compares MCP results with the source records and the original CLI, including task status filters and a page continued by offset. [Tagged upgrade instructions](https://github.com/rainmana/tinybrain/blob/v4.0.0-alpha.4/v4/ALPHA.md#upgrade-from-alpha3) · [Packaged upgrade test](../../v4/scripts/test-alpha3-upgrade.py) · [Release tracker](https://github.com/rainmana/tinybrain/issues/15)
 
 ### Legacy migration inventory
 
@@ -42,7 +42,7 @@ For `AT-MIGRATION` and `AT-BATCH`, the native CLI tests compare every column and
 
 ### Legacy task progress
 
-The CLI preserves the original task ID and session, including the recorded stage (`TB4-TASK-A924256DA7`), percentage (`TB4-TASK-7E70666B92`), notes (`TB4-TASK-9B9877DC28`) and nullable lifecycle timestamps (`TB4-TASK-C82BCB2283`, `TB4-TASK-DCA39A1C39`). Native task creation and editing remain open under [issue #7](https://github.com/rainmana/tinybrain/issues/7). [Usage](../../v4/README.md#import-legacy-task-progress)
+The CLI preserves the original task ID and session, including the recorded stage (`TB4-TASK-A924256DA7`), percentage (`TB4-TASK-7E70666B92`), notes (`TB4-TASK-9B9877DC28`) and nullable lifecycle timestamps (`TB4-TASK-C82BCB2283`, `TB4-TASK-DCA39A1C39`). Native task editing remains open under [issue #7](https://github.com/rainmana/tinybrain/issues/7). [Usage](../../v4/README.md#import-legacy-task-progress)
 
 For `AT-MIGRATION` and `AT-BATCH`, the native suite reads real task rows from both layouts. The executable built at `baf594f` created same-named tasks in the two notebook sessions through MCP and completed one of them. The [retained SQLite fixture](../../v4/tests/fixtures/baf594f-v3-task-progress.sqlite.gz) has uncompressed SHA-256 `5fbfa6835c5806e1230ffb25562dca94505f146ff0b52233409dba1c934499c9`. A separate 1,002-task PocketBase import exercises interruption, retry, fractional percentages, custom status and file fields, and a task and snapshot with the same ID in different sessions. The [packaged alpha.2 upgrade test](../../v4/scripts/test-alpha2-upgrade.py) checks both layouts in live and restored engagements, then reads the migrated records and previously imported files with the legacy source moved away. [Migration tracker](https://github.com/rainmana/tinybrain/issues/3)
 
@@ -56,7 +56,11 @@ For AT-MCP, AT-CONTEXT and AT-TASK, the native process suite compares both tools
 
 The read-only MCP tools `list_context_snapshots` (TB4-CONTEXT-5D41ACECBD) and `list_task_progress` (TB4-TASK-27F3E0AFB4) take the original session ID, limit and offset. Tasks also support an exact status filter. The reader verifies the session's engagement, follows its Helix ownership edges and returns complete records. Alpha.3 stores and backups already contain those edges. Looking up the creation time and status requires reading the selected session's stored payloads in batches on every call. SQLite rowids were never imported, so equal creation times sort by the original record ID. [MCP list examples](../../v4/README.md#mcp-stdio)
 
-The native AT-MCP, AT-CONTEXT and AT-TASK cases cover exact status filtering before pagination, matching and empty sessions, tied creation times, a restored database, and UUID checks if the engagement path is replaced. Native task and snapshot creation remain on the session continuity tracker. [Acceptance tests](../../v4/scripts/test-local.py) · [Issue #7](https://github.com/rainmana/tinybrain/issues/7)
+The native AT-MCP, AT-CONTEXT and AT-TASK cases cover exact status filtering before pagination, matching and empty sessions, tied creation times, a restored database, and UUID checks if the engagement path is replaced. Snapshot creation and task edits remain on the session continuity tracker. [Acceptance tests](../../v4/scripts/test-local.py) · [Issue #7](https://github.com/rainmana/tinybrain/issues/7)
+
+### Create native tasks in an existing session
+
+The post-alpha.4 write-enabled MCP tool `create_task_progress` validates the owning session and stores the task and ownership edge together. An optional session-scoped request ID makes exact retries idempotent. Native records use a separate Helix node label so the migration checkpoint covers only imported rows. The CLI getter and the read-only MCP get/list tools expose native records alongside the original imports. The native process tests exercise disabled writes, default and invalid inputs, duplicate names, retry conflicts, mixed pagination, later import and restore. This covers the creation part of AT-TASK. Task updates, transition history and fresh native sessions remain open. [Usage](../../v4/README.md#create-a-task-in-an-existing-session) · [Task tracker](https://github.com/rainmana/tinybrain/issues/7)
 
 ### Observation discovery by source and digest
 
