@@ -5,6 +5,7 @@ use anyhow::Result;
 use helix_db::{Client, dsl::prelude::*};
 use serde_json::Value;
 
+#[derive(Clone, Copy)]
 pub(super) struct SessionChildren {
     pub(super) label: &'static str,
     pub(super) edge: &'static str,

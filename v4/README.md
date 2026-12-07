@@ -19,7 +19,7 @@ On Windows use `python scripts/prepare-helix.py` and `target\release\tinybrain.e
 
 Open **v4 native builds** for the commit you want. Each runner checks the architecture and runs the CLI and MCP acceptance suite against the executable extracted from its native ZIP. Linux also denies Internet sockets and traces network calls. The final job checks all six ZIPs against the same commit and package version, then stages them with a single `SHA256SUMS` in the **v4-release-assets** artifact. On Linux, use `sha256sum -c SHA256SUMS` in the extracted artifact directory. The ZIP includes the CLI guide, alpha notes, licenses and notices, CycloneDX SBOM, advisory receipt and build results. V4 tags must match the package version. Publication is a separate release action. [Workflow runs](https://github.com/rainmana/tinybrain/actions/workflows/v4.yml)
 
-Each native runner checks the four snapshot and task MCP tools against live imports and restored backups made with the published alpha.3 binary. Both v3 SQLite and v2 PocketBase inputs are covered. Each runner also upgrades a live engagement and a backup made by the published alpha.2. It checks original tasks, context snapshots, memory entries and PocketBase files for the two supported source layouts. Pull requests from `release/v4.*` branches and builds of v4 tags also check upgrades from the published alpha.1 on each platform. Both an existing engagement and a restored alpha.1 backup must import the original entries, attachment bytes and directed relationships.
+Each native runner updates a task in a live import and a restored backup produced by the published alpha.4 binary, then reopens its original row and revision history. Each runner also checks the four snapshot and task MCP tools against live imports and restored backups made with the published alpha.3 binary. Both v3 SQLite and v2 PocketBase inputs are covered. Each runner also upgrades a live engagement and a backup made by the published alpha.2. It checks original tasks, context snapshots, memory entries and PocketBase files for the two supported source layouts. Pull requests from `release/v4.*` branches and builds of v4 tags also check upgrades from the published alpha.1 on each platform. Both an existing engagement and a restored alpha.1 backup must import the original entries, attachment bytes and directed relationships.
 
 ## Local CLI
 
@@ -84,6 +84,8 @@ Configure an MCP client to launch the absolute path of the built binary with arg
 | `get_context_snapshot` | `snapshot_id` | Imported snapshot, its owning session and original database digest |
 | `get_task_progress` | `task_id` | Task with its owning session and origin-specific fields |
 | `create_task_progress` | `session_id`, `task_name`, `stage`, `status`; optional `notes`, `progress_percentage`, `request_id` | Created native task and its ID. Requires `mcp --allow-write` |
+| `update_task_progress` | Task selector, `stage`, `status`, optional `base_revision`, `notes`, `progress_percentage`, `observation_id` | Updated task and revision number. Requires `mcp --allow-write` |
+| `get_task_progress_history` | `task_id`, optional `after`, `limit` | Original task and a page of subsequent revisions |
 | `append_annotation` | `observation_id`, `annotation_id`, `base`, `kind`, `author`, `text` | Revision and digest receipt. Requires `mcp --allow-write` |
 | `store_observation` | `id`, `source`, `content_base64` | Immutable write receipt. Requires launch flag `mcp --allow-write` |
 
@@ -106,7 +108,7 @@ The list result contains `engagement_id`, `session_id`, `source_sha256` and a `c
 
 Pages default to 20 records and accept limits from 1 to 100. Start with offset zero or omit it. For the next page, repeat the same session and filter and send the returned `next_offset` as `offset`. A null value marks the last page. An existing session with no matching records returns an empty array. An unknown session returns a tool error. Each call reads the current engagement, so adding records between calls can change page boundaries.
 
-A write-enabled agent can create tasks, add evidence and append annotation revisions in the selected engagement. Tool arguments cannot select a directory or engagement. The server checks the stored UUID before each operation and limits concurrency to one active storage call per session. The CLI and server use the same directory locks. A conflicting operation returns a busy error and can be retried. Cancellation during a started write can leave the caller unsure of the outcome. Reuse the original ID, source and bytes to reconcile it.
+A write-enabled agent can create and update tasks, add evidence and append annotation revisions in the selected engagement. Tool arguments cannot select a directory or engagement. The server checks the stored UUID before each operation and limits concurrency to one active storage call per session. The CLI and server use the same directory locks. A conflicting operation returns a busy error and can be retried. Cancellation during a started write can leave the caller unsure of the outcome. For an observation write, retry with the original ID, source and bytes. For a task update, read its revision history to reconcile the outcome.
 
 ### Create a task in an existing session
 
@@ -118,7 +120,21 @@ Launch `tinybrain --data-dir ENGAGEMENT_DIR mcp --allow-write` and pass the orig
 
 Choose `pending`, `in_progress`, `completed`, `failed` or `blocked`. Progress accepts whole percentages from 0 to 100 and defaults to zero. A task created in progress records its start time. A task created complete records its completion time. To retry after an uncertain response, send the same fields and `request_id`. Reusing that key with different input in the same session returns a conflict. Omitting the key creates a fresh task on each call.
 
-The response contains `task_progress_id`, `session_id`, `engagement_id`, `origin: "native"` and the task in `task`. Use that ID with `get_task_progress` or the CLI's `task-progress show`. Native and imported tasks share session list pagination and the status filter. The list's top-level `source_sha256` identifies the session import. Each imported item retains its own source digest and `legacy_fields`. Native tasks survive a backup and restore. Native session creation, task edits and transition history remain in [issue #7](https://github.com/rainmana/tinybrain/issues/7).
+The response contains `task_progress_id`, `session_id`, `engagement_id`, `origin: "native"` and the task in `task`. Use that ID with `get_task_progress` or the CLI's `task-progress show`. Native and imported tasks share session list pagination and the status filter. The list's top-level `source_sha256` identifies the session import. Each imported item retains its own source digest and `legacy_fields`. Native tasks survive a backup and restore. Fresh session creation is tracked in [issue #7](https://github.com/rainmana/tinybrain/issues/7).
+
+### Update and reopen a task
+
+Call `update_task_progress` on a write-enabled server. Select a task by `task_id` or by the combination of `session_id` and exact `task_name`. Name matching covers the entire session. If several tasks share a name, use their IDs.
+
+```json
+{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"update_task_progress","arguments":{"task_id":"original-task-id","stage":"verification","status":"in_progress","base_revision":0,"progress_percentage":60,"observation_id":"sample-1"}}}
+```
+
+The result includes the current `task` and its `revision`. Supply the revision you last read as `base_revision` to catch concurrent edits. A task with no edits starts at zero. On a conflict or an uncertain response, read the history before retrying. Omitting the base appends a revision to the current state on each successful call. Omitted notes and percentage retain their prior values. Set notes to an empty string to clear them.
+
+Move a completed or failed task to `in_progress` to reopen it. Reopening clears its current completion time and preserves its first start time. Earlier revisions retain their timestamps. The optional `observation_id` links that revision to an existing local observation and records its verified SHA-256.
+
+Call `get_task_progress_history` with the task ID on the default read-only server. Its `original` is the native creation record or the imported row with its source digest. `revisions` contains numbered progress records and any linked evidence. Set `after` to the returned `next_after` to continue. The page size defaults to 20 and accepts 1–100. The CLI getter and status-filtered MCP lists show the current state. The original imported columns remain available in `legacy_fields`.
 
 ## Inspect a legacy v3 SQLite database
 

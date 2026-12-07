@@ -21,6 +21,8 @@ pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
 
 pub enum Action {
     CreateTask(crate::migration::tasks::Create),
+    UpdateTask(crate::migration::tasks::Update),
+    TaskHistory(crate::migration::tasks::History),
     ListObservations(catalog::List),
     ListSessionRecords {
         records: &'static SessionRecords,
@@ -71,6 +73,8 @@ impl Action {
         match self {
             Self::Doctor => Ok(()),
             Self::CreateTask(task) => task.validate(),
+            Self::UpdateTask(task) => task.validate(),
+            Self::TaskHistory(history) => history.validate(),
             Self::Session { id }
             | Self::TaskProgress { id }
             | Self::ContextSnapshot { id }
@@ -109,7 +113,7 @@ impl Action {
     }
 }
 
-fn validate_id(id: &str) -> Result<()> {
+pub(crate) fn validate_id(id: &str) -> Result<()> {
     ensure!(
         !id.is_empty()
             && id.len() <= 128
@@ -261,7 +265,7 @@ pub(crate) async fn execute_scoped(
     action.validate()?;
     let writer = matches!(
         action,
-        Action::Put { .. } | Action::Annotate(_) | Action::CreateTask(_)
+        Action::Put { .. } | Action::Annotate(_) | Action::CreateTask(_) | Action::UpdateTask(_)
     );
     let guard = lock_engagement(path, writer)?;
     let root = locked_root(&guard)?;
@@ -336,6 +340,12 @@ async fn read_engagement_id(client: &Client) -> Result<String> {
 
 async fn run_action(client: &Client, engagement_id: &str, action: Action) -> Result<Vec<u8>> {
     match action {
+        Action::TaskHistory(page) => Ok(serde_json::to_vec(
+            &page.read(client, engagement_id).await?,
+        )?),
+        Action::UpdateTask(task) => Ok(serde_json::to_vec(
+            &task.apply(client, engagement_id).await?,
+        )?),
         Action::CreateTask(task) => Ok(serde_json::to_vec(
             &task.create(client, engagement_id).await?,
         )?),
@@ -494,6 +504,13 @@ async fn run_action(client: &Client, engagement_id: &str, action: Action) -> Res
             )?)
         }
     }
+}
+
+pub(crate) async fn observation_digest(client: &Client, id: &str) -> Result<String> {
+    Ok(retrieve(client, id)
+        .await?
+        .context("linked observation not found")?
+        .sha256)
 }
 
 struct Original {
