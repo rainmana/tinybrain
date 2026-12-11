@@ -2,14 +2,48 @@
 import argparse
 from contextlib import closing
 import gzip
+import json
 import os
 from pathlib import Path
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import zipfile
 
 from mcp_test_client import mcp_client
 from upgrade_packages import FIXTURES, read, unpack
+
+
+def verify_failed_write(old, new, work):
+    """Force an OS write error after staging begins without filling the runner disk."""
+    import resource
+    import signal
+    import time
+
+    db = work / 'limited-notebook'
+    owner = read(old, '--data-dir', db, 'init')['engagement_id']
+    args = [new, '--data-dir', db, 'artifact', 'put', 'limited', '--source', 'review']
+    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          preexec_fn=lambda: signal.signal(signal.SIGXFSZ, signal.SIG_IGN)) as child:
+        try:
+            deadline = time.monotonic() + 30
+            while not (db / 'originals-v1' / '.incoming').exists():
+                assert child.poll() is None and time.monotonic() < deadline, 'writer did not reach staging'
+                time.sleep(.01)
+            resource.prlimit(child.pid, resource.RLIMIT_FSIZE, (65536, 65536))
+            data = bytes(262144)
+            out, error = child.communicate(data, timeout=30)
+            assert child.returncode and not out and b'os error 27' in error, error
+        finally:
+            if child.poll() is None:
+                child.kill()
+                child.communicate(timeout=30)
+    assert read(new, '--data-dir', db, 'artifact', 'reconcile')['clean']
+    assert read(old, '--data-dir', db, 'doctor')['schema'] == '1'
+    assert read(old, '--data-dir', db, 'backup', '--into', work / 'limited-backup')['format'] == 'tinybrain.backup.v1'
+    retry = json.loads(subprocess.check_output(args, input=data, timeout=30))
+    assert retry['created'] and retry['engagement_id'] == owner and retry['bytes'] == len(data)
 
 
 def verify(old, new, directory, pocketbase):
@@ -69,6 +103,18 @@ def verify(old, new, directory, pocketbase):
             assert history['revisions'][0]['progress']['notes'] == 'Page four'
         assert read(new, '--data-dir', dest, 'task-progress', 'show', task_id) == current
 
+    # The first native acquisition advances only this copy of the engagement.
+    assert read(new, '--data-dir', restored, 'doctor')['schema'] == '1'
+    binary = directory / 'review.bin'
+    binary.write_bytes(b'original review')
+    read(new, '--data-dir', restored, 'artifact', 'put', 'review', '--file', binary, '--source', 'reviewer')
+    assert read(new, '--data-dir', restored, 'doctor')['schema'] == '2'
+    for command in (['--data-dir', restored, 'doctor'], ['--data-dir', restored, 'backup', '--into', directory/'old-copy']):
+        denied = subprocess.run([old, *command], capture_output=True, timeout=60)
+        assert denied.returncode and not denied.stdout and b'unsupported' in denied.stderr
+    assert not (directory/'old-copy').exists()
+    assert read(old, '--data-dir', live, 'doctor')['schema'] == '1'
+
 
 if __name__ == '__main__':
     if not __debug__:
@@ -81,6 +127,8 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='tinybrain-alpha4-upgrade-') as tmp:
         directory = Path(tmp).resolve()
         old, new = unpack(args.target, args.previous, args.candidate, directory, '4.0.0-alpha.4')
+        if sys.platform == 'linux':
+            verify_failed_write(old, new, directory)
         for layout in ('sqlite', 'pocketbase'):
             verify(old, new, directory / layout, pocketbase=layout == 'pocketbase')
         print(f'{args.target} preserved original alpha.4 task records through updates in live and restored engagements.')

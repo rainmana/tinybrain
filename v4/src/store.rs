@@ -136,7 +136,7 @@ pub(crate) fn validate_id(id: &str) -> Result<()> {
     Ok(())
 }
 
-fn validate_source(source: &str) -> Result<()> {
+pub(crate) fn validate_source(source: &str) -> Result<()> {
     ensure!(
         !source.trim().is_empty() && source.len() <= 2048,
         "source must contain 1 to 2048 bytes"
@@ -344,7 +344,11 @@ async fn read_engagement_id(client: &Client) -> Result<String> {
         .as_array()
         .context("invalid engagement header")?;
     ensure!(
-        headers.len() == 1 && headers[0]["schema"] == SCHEMA,
+        headers.len() == 1
+            && matches!(
+                headers[0]["schema"].as_str(),
+                Some(SCHEMA | crate::artifacts::SCHEMA)
+            ),
         "unsupported or missing engagement schema"
     );
     let engagement_id = headers[0]["id"]
@@ -423,12 +427,24 @@ async fn run_action(client: &Client, engagement_id: &str, action: Action) -> Res
                     read_batch()
                         .var_as("observations", g().n_with_label("Observation").count())
                         .var_as("artifacts", g().n_with_label("Artifact").count())
-                        .returning(["observations", "artifacts"]),
+                        .var_as(
+                            "header",
+                            g().n_with_label("TinybrainEngagement")
+                                .values(vec!["schema"]),
+                        )
+                        .var_as("native", g().n_with_label("NativeArtifactV1").count())
+                        .returning(["observations", "artifacts", "header", "native"]),
                 ))
                 .send()
                 .await?;
+            let schema = &counts["header"][0]["schema"];
+            let mut totals =
+                json!({"observations":counts["observations"], "artifacts":counts["artifacts"]});
+            if schema == crate::artifacts::SCHEMA {
+                totals["native_artifacts"] = counts["native"].clone();
+            }
             Ok(serde_json::to_vec(
-                &json!({"engagement_id":engagement_id,"schema":SCHEMA,"counts":counts}),
+                &json!({"engagement_id":engagement_id,"schema":schema,"counts":totals}),
             )?)
         }
         Action::Search { query, limit } => {
