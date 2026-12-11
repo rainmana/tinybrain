@@ -27,11 +27,11 @@ TinyBrain helps a responder preserve the original evidence, an analyst record wh
 | --- | --- | --- |
 | **Stable v3.0.1** | The Go application stores sessions, notes, relationships and task progress in SQLite. Use MCP over stdio, or start the local dashboard and HTTP API. | [Stable downloads](https://github.com/rainmana/tinybrain/releases/tag/v3.0.1) · [v3 user guide](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md) |
 | **Published v4 alpha.4** | The Rust CLI embeds HelixDB. Save original observation bytes, verify their SHA-256 digests, and explore imported records through MCP. | [Alpha downloads](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-alpha.4) · [Guide for this exact release](https://github.com/rainmana/tinybrain/blob/v4.0.0-alpha.4/v4/README.md) |
-| **v4 development** | Start a session in an empty notebook, update tasks and capture a handoff with the evidence and task revisions you selected. Reopen it after restart or backup restore. | [Build from source](v4/README.md#build) · [Snapshot walkthrough](v4/README.md#capture-a-context-snapshot) |
+| **v4 beta.1 candidate** | Start a session in an empty notebook, update tasks and capture a handoff with the evidence and task revisions you selected. Reopen it after restart or backup restore. | [Build from source](v4/README.md#build) · [Snapshot walkthrough](v4/README.md#capture-a-context-snapshot) |
 
-The v4 CLI and MCP server work locally with embedded HelixDB. The build excludes the upstream telemetry component, and the Linux process suite checks offline operation. You can use the CLI without a model or cloud account. Engagements and portable backups are plaintext. Use OS-level storage protection appropriate to the evidence. Multi-user grants are still planned. [Build evidence and limits](v4/ALPHA.md)
+The v4 CLI and MCP server work locally with embedded HelixDB. The build excludes the upstream telemetry component, and the Linux process suite checks offline operation. You can use the CLI without a model or cloud account. Engagements and portable backups are plaintext. Use OS-level storage protection appropriate to the evidence. Multi-user grants are still planned. [Build evidence and limits](v4/RELEASE.md)
 
-The published alpha.4 includes `serde_json` 1.0.151. The development build updates it to 1.0.157 for three RustSec advisories affecting JSON parsing. [Dependency review](v4/ALPHA.md#what-was-checked)
+The published alpha.4 includes `serde_json` 1.0.151. The beta.1 candidate updates it to 1.0.157 for three RustSec advisories affecting JSON parsing. [Dependency review](v4/RELEASE.md#what-was-checked)
 
 ## Run stable v3
 

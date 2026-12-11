@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "cli_version": "4.0.0-alpha.4.dev.5",
-  "mcp_version": "4.0.0-alpha.4.dev.5",
+  "cli_version": "4.0.0-beta.1",
+  "mcp_version": "4.0.0-beta.1",
   "v3_sqlite_inventory_and_orphans": true,
   "v3_sqlite_source_preserved": true,
   "v2_pocketbase_inventory_and_orphans": true,
@@ -57,7 +57,7 @@
   "kernel": "6.18.64",
   "rust": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
   "app_source_sha256": {
-    "Cargo.toml": "55d316d466921d297d43eb002bb928a6eb23eb28358fcbf49b5f9a400d8d756c",
+    "Cargo.toml": "c3aca023b4d33686fa703ec4741654342998e42b58c731f4e0bc9b3a883f2bf5",
     "src/backup.rs": "c75c4d64cefb1610d4f92ca448a54a193172c05804fed533daa8ac9e6df76842",
     "src/main.rs": "3606977586a196527eb53ed80d838e9f09ad6a46e6238c961797f09f8169c1b4",
     "src/mcp.rs": "badc86401789a0062487a92714b6d252f2a43e7169480931b91fbf355a42843f",
@@ -85,8 +85,8 @@
   "mcp_test_client_sha256": "bddc429db4db10f020e746f23d9852fd04e53f7b0b49b77fc1f4cbe00149d4fc",
   "upgrade_packages_sha256": "d86c74a5c7005df99f191d03c798f881fe3c961bb935e2f089b9b11c14a270c8",
   "legacy_schema_sha256": "0739910f7fd24736dc6de6f0cb409fd007f92d8aca33e188a8fe1710f927dbb5",
-  "binary_sha256": "5b9f6dc2340029cd84e6e2e086165a51cad84a005601552dfb353830cb909d6e",
-  "cargo_lock_sha256": "c869fe663fa13184664a01d878977308a2d55bd7872c3c0394b86c40e7e0b043",
+  "binary_sha256": "6c47d3cc4718920179a7e27c2a80559afde6d4329ce8f5ca568c1c1ef4ad0298",
+  "cargo_lock_sha256": "1dbcf3fe32f95ff89f9fb6faf381bede343baea83dd8d0587ba4fbe19962cdfa",
   "helix_base": "5be60bdaa13ea8890ae35b65a0780ec8cce80dc8",
   "helix_patched_tree": "a7c7e3b97d5797686fcddb48d52bf6cb03533839",
   "normal_build_packages": 394,
@@ -94,6 +94,6 @@
   "telemetry_level_during_cli_tests": "basic",
   "denial_positive_control": "EPERM",
   "internet_socket_or_connect_attempts": 0,
-  "network_trace_sha256": "fd7c5cd74054960c756d4b64898406c1e86782800c04266dc253cc355c9d77b1",
+  "network_trace_sha256": "36bf3e1d64d063dae801137809367b4cf0ef4b58164c0ea38df8aa68088b7b9f",
   "binary_marker_check": "endpoint, level variable and upstream transport starter absent"
 }
