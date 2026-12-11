@@ -19,6 +19,14 @@
       "evidence": ["v4/evidence/linux-debug.json", "v4/evidence/linux-release.json", "v4/evidence/linux-recovery-rehearsal.json"]
     },
     {
+      "case": "local-streamed-original-and-portable-backup",
+      "requirements": ["TB4-MEM-64F845196A", "TB4-BACKUP-1A73249FB2"],
+      "contracts": ["AT-MEM", "AT-HELIX", "AT-BACKUP"],
+      "scope": "Exercise streaming files and stdin, interrupted staging, immutable acquisition IDs, scoped deduplication, orphan adoption, corrupt and missing bytes, mixed native and historical backup and old-reader refusal.",
+      "implementation": "v4/scripts/test-local.py",
+      "evidence": ["v4/evidence/linux-debug.json", "v4/evidence/linux-release.json"]
+    },
+    {
       "case": "commit-and-reconcile-native-original",
       "requirements": ["TB4-MEM-64F845196A", "TB4-BACKUP-1A73249FB2"],
       "contracts": ["AT-MEM", "AT-HELIX", "AT-BACKUP", "AT-AUTH"],
