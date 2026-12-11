@@ -2,7 +2,7 @@
   "format": "tinybrain.recovery-rehearsal.v1",
   "target": "x86_64-unknown-linux-gnu",
   "previous_binary_sha256": "0d5fdde3c981fd99d84ccabdbbd29fffbbde31cf89bf713692cbc55cf4169355",
-  "candidate_binary_sha256": "468ffafc5d9795d20d0322c4424412f5d9de075164ae409fe1bb62de6c11da2f",
+  "candidate_binary_sha256": "8643c7d0640254411fae9921b974cc220f92a2e0536b3ff5f005bb1a39836926",
   "rehearsal_sha256": "9fbf0c1ac52d5883d09530f1eba5039d330f2f7adb427d1c4573bd260163ff96",
   "cases": [
     {

@@ -40,6 +40,21 @@ printf 'Observed quartz in the sample.\n' | "$TB" --data-dir "$D" observation pu
 
 Each new `observation put` stores one Observation, one Artifact and a native `CAPTURED_AS` edge in one transaction. Stable IDs are scoped to the selected engagement. Retrying the same ID with identical bytes and source returns a receipt with `created: false`. Changing either returns a conflict. The original bytes can contain arbitrary binary data. The current inline limit is 1 MiB per artifact. A derived UTF-8 field supports native full-text search with a limit of 1–100 results. Source attribution is supplied by the caller. The recorded time is ingestion time.
 
+## Store a native original file
+
+Choose an engagement-local acquisition ID and identify the source. For example, an incident responder can preserve a supplied log export and later verify it independently of their analysis. Back up the engagement before its **first** native artifact write. That write advances the engagement to schema 2; reopening the resulting engagement or its v3 portable backup requires a writer-capable version. The pre-write backup can still be restored with the beta.1 or alpha executable that produced it.
+
+```sh
+"$TB" --data-dir "$D" artifact put log-01 --source "Provided by the incident owner" --file incident.log
+"$TB" --data-dir "$D" artifact verify log-01
+"$TB" --data-dir "$D" artifact get log-01 > recovered.log
+"$TB" --data-dir "$D" artifact reconcile
+```
+
+Omit `--file` to stream stdin. Supply `--sha256 HEX` if you know the expected lowercase SHA-256 before ingestion. Each original is read in 64 KiB chunks. The write holds the engagement lock until completion. Verified retrieval checks the entire file before emitting its first byte. Helix owns the acquisition ID, source, time, digest, length and engagement edge. Two IDs can point to one stored blob while retaining their separate provenance. An identical retry returns `created: false`. A changed source or different content for the same ID fails.
+
+Reconciliation is read-only. A `clean: false` report identifies an interrupted staging file, orphan digest names, missing objects or corrupt content. Retry an interrupted put using the same original, ID and source. A verified orphan can be adopted on retry; an unrelated orphan stays on disk. A portable backup refuses an incomplete or inconsistent file set. Restore a trusted prior backup to a **new** directory for missing or corrupt committed evidence. Keep the affected engagement for examination. Staging and blobs live inside the private engagement in `originals-v1/`. PocketBase imports retain their existing `artifacts/` namespace. Shared users, encryption, remote providers and automatic retention are outside this local writer.
+
 ## Start and resume a session
 
 After `init`, create a session in the engagement and keep its returned `session_id`. You can also find it later by name in the session list.
@@ -326,7 +341,7 @@ Zero is retained and SQL NULL is omitted. Finite SQLite REALs are displayed as J
 "$TB" --data-dir "$PWD/assessment-restored" observation get sample-1
 ```
 
-Backup holds an exclusive Tinybrain lock and copies the closed engine tree into a new private directory. Its manifest records the engagement UUID and SHA-256 of every engine file. Backups containing imported attachment bytes use the v2 backup format and also check the content-addressed file set against the Helix import checkpoint. Use this build or a compatible newer build to restore them. Engagements without attachments continue to produce v1 backups. Verification hashes the file set without opening the archived engine. Restore verifies the copied files and opens the staged copy to check its identity and schema before publishing at a new path. The manifest provides integrity checking relative to a trusted copy and contains no signature. The backup is plaintext. Current limits are 50,000 files, 50,000 directories and a 16 MiB manifest. Use separate backup destinations and keep them on protected storage.
+Backup holds an exclusive Tinybrain lock and copies the closed engine tree into a new private directory. Its manifest records the engagement UUID and SHA-256 of every engine file. Backups containing imported attachment bytes use the v2 backup format and also check the content-addressed file set against the Helix import checkpoint. Use this build or a compatible newer build to restore them. Native originals use the v3 backup format. Engagements with neither type of external file continue to produce v1 backups. Verification hashes the file set without opening the archived engine. Restore verifies the copied files and opens the staged copy to check its identity and schema before publishing at a new path. The manifest provides integrity checking relative to a trusted copy and contains no signature. The backup is plaintext. Current limits are 50,000 files, 50,000 directories and a 16 MiB manifest. Use separate backup destinations and keep them on protected storage.
 
 ## Rehearse an interrupted migration
 
@@ -357,4 +372,4 @@ The Helix database dependency excludes its upstream query telemetry crate and an
 
 The [RustSec scan](evidence/rustsec.json) covers all locked Rust dependencies. It reports zero entries in the vulnerability category, five unmaintained packages and one memory-safety warning for `lru 0.16.4` through Tantivy. The fixed cache release falls outside Tantivy 0.26's version range. Tantivy's document-store cache uses integer keys. The reported failure requires a panicking key destructor. A Tantivy upgrade still requires checking existing search indexes. To reproduce the scan, install cargo-audit 0.23.0, check out the recorded RustSec advisory database commit and run `python3 scripts/audit-dependencies.py /path/to/advisory-db` from this directory. This offline scan skips registry yank checks.
 
-This slice supports private, local engagement directories under a trusted OS account. Shared multi-user authorization, migration of assessments in other record types, general-purpose large artifact ingestion, a persistent writer service, semantic models, the remaining v3 MCP tools and arguments, remote interfaces and additional platforms remain planned. Use the existing v3 binary to access historical data. The architecture and broader contract are in the [phase-zero review](https://github.com/rainmana/tinybrain/blob/32aa9c25b1c31caea52b28ea9dbd214864e98514/docs/v4/README.md).
+This slice supports private, local engagement directories under a trusted OS account. Shared multi-user authorization, migration of assessments in other record types, remote artifact storage and automated retention, a persistent writer service, semantic models, the remaining v3 MCP tools and arguments, remote interfaces and additional platforms remain planned. Use the existing v3 binary to access historical data. The architecture and broader contract are in the [phase-zero review](https://github.com/rainmana/tinybrain/blob/32aa9c25b1c31caea52b28ea9dbd214864e98514/docs/v4/README.md).

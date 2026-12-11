@@ -33,6 +33,8 @@ The v4 CLI and MCP server work locally with embedded HelixDB. The build excludes
 
 The published alpha.4 includes `serde_json` 1.0.151. The beta.1 candidate updates it to 1.0.157 for three RustSec advisories affecting JSON parsing. [Dependency review](v4/RELEASE.md#what-was-checked)
 
+On the development branch after the beta candidate, `artifact put` streams a local file into an engagement. Retrying verifies its bytes. The CLI can also recover the original from a portable backup. [Native artifact guide](v4/README.md#store-a-native-original-file)
+
 ## Run stable v3
 
 Extract the archive for your operating system and architecture from the stable release. Run `tinybrain serve` (on Windows, `.\tinybrain.exe serve`) to open the API and dashboard. Visit <http://127.0.0.1:8090/_/>. For an MCP client, configure the extracted executable as the command with no arguments. By default v3 stores the notebook in `~/.tinybrain/memory.db`. [Stable packages](https://github.com/rainmana/tinybrain/releases/tag/v3.0.1) · [v3 setup and configuration](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md)
@@ -78,7 +80,7 @@ On Windows, run `.\tinybrain.exe --data-dir "$HOME\field-notes" init` in PowerSh
 - [x] Register the Linux x64 package in fresh Codex CLI and Claude Code profiles and retrieve saved evidence.
 - [x] Rehearse an interrupted migration from the published alpha on historical SQLite and PocketBase fixtures. Compare all five supported record types and original attachment bytes after restore. [Procedure and limits](v4/README.md#rehearse-an-interrupted-migration)
 - [ ] Deliver evidence-linked security findings, source-backed intelligence relationships, remediation and retest.
-- [ ] Complete the wider v4 roadmap, including access controls, larger artifacts, the dashboard and API, and performance verification.
+- [ ] Complete the wider v4 roadmap, including access controls, artifact retention, the dashboard and API, and performance verification.
 
 [Beta checklist](https://github.com/rainmana/tinybrain/issues/15) · [Feature parity matrix](docs/v4/FEATURE_PARITY_MATRIX.md) · [Implementation evidence](docs/v4/IMPLEMENTATION_LEDGER.md)
 
