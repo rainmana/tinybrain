@@ -83,6 +83,20 @@ jobs:
               "${command[@]}"
             fi
           done
+      - name: Compare an interrupted alpha.4 migration with its restored notebook
+        run: |
+          command=(python scripts/rehearse-recovery.py "$TARGET" "$RUNNER_TEMP/tinybrain-alpha4.zip"
+                   "dist/tinybrain-$TARGET.zip" --receipt "$RUNNER_TEMP/recovery.json")
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python ../docs/v4/tools/deny_network.py "${command[@]}"
+          else
+            "${command[@]}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recovery-rehearsal-${{ matrix.target }}
+          path: ${{ runner.temp }}/recovery.json
+          if-no-files-found: error
       - name: Rehearse the published alpha.1 upgrade on release PRs and tags
         if: startsWith(github.head_ref, 'release/v4.') || startsWith(github.ref, 'refs/tags/v4.')
         run: |

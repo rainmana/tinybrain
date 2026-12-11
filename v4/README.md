@@ -2,6 +2,8 @@
 
 HelixDB replaces PocketBase as the v4 storage engine. Tinybrain stores a security observation, its source, its ingestion time, and its original bytes in an isolated local Helix database. The CLI and MCP server can retrieve those bytes and verify their SHA-256 digest. The native build matrix covers Linux, macOS and Windows on x64 and ARM64. Each passing CI job runs the evidence, MCP and backup checks on its own release executable.
 
+This notebook is the evidence foundation for security engineering, incident response, intelligence analysis and research. Humans, agents and deterministic programs can verify originals independently of a model. The security roadmap tracks typed findings, intelligence mappings and retests separately from notebook and migration readiness. [Product scope](../docs/v4/SECURITY_ROADMAP.md)
+
 ## Build
 
 Install Git, Python 3, the Rust toolchain specified in `rust-toolchain.toml`, a native C/C++ build toolchain and CMake. On Windows use the MSVC build tools. From this directory run
@@ -256,6 +258,16 @@ Use the field and filename reported in `attachments`. Each reference includes it
 
 The importer resolves file references from the collection schema, rejects links and reparse points in the storage tree, and verifies the source files before reporting success. A retry requires the same source database, file contents and sidecars. If interrupted while copying files, rerun the import before backing up. The receipt counts individual file references. This command covers files referenced by memory entries. Other collections, unreferenced files, thumbnails and remote object stores are outside its scope.
 
+## Verify an imported attachment
+
+In development builds, verify a file by the original entry ID, field and filename from `memory-entry show`. For example, with an engagement path in `D` and the recorded values in the three named variables, run:
+
+```sh
+"$TB" --data-dir "$D" memory-entry verify-file "$ENTRY_ID" "$FIELD" "$FILENAME"
+```
+
+The `tinybrain.attachment-verification.v1` receipt includes the engagement UUID, memory-entry ID, field, original filename, source database SHA-256, byte length and SHA-256 recomputed from the stored bytes. The command runs locally and emits metadata only after successful verification. An absent reference, unreadable file or digest mismatch fails the command. Use `get-file` for the original bytes, including after a portable restore. This path covers imported PocketBase memory-entry attachments. New observations still use the 1 MiB inline store.
+
 ## Import relationships between legacy entries
 
 After importing sessions and entries, use the **same database bytes and engagement**. This step works with both v3 SQLite and the supported v2 PocketBase layout. A completed PocketBase entry import already contains what this step needs from local file storage.
@@ -315,6 +327,22 @@ Zero is retained and SQL NULL is omitted. Finite SQLite REALs are displayed as J
 ```
 
 Backup holds an exclusive Tinybrain lock and copies the closed engine tree into a new private directory. Its manifest records the engagement UUID and SHA-256 of every engine file. Backups containing imported attachment bytes use the v2 backup format and also check the content-addressed file set against the Helix import checkpoint. Use this build or a compatible newer build to restore them. Engagements without attachments continue to produce v1 backups. Verification hashes the file set without opening the archived engine. Restore verifies the copied files and opens the staged copy to check its identity and schema before publishing at a new path. The manifest provides integrity checking relative to a trusted copy and contains no signature. The backup is plaintext. Current limits are 50,000 files, 50,000 directories and a 16 MiB manifest. Use separate backup destinations and keep them on protected storage.
+
+## Rehearse an interrupted migration
+
+From `v4/`, use Python 3.11+ with the published alpha.4 ZIP and a development ZIP built for your machine. The script creates disposable copies of the historical SQLite and PocketBase fixtures in a temporary directory. It takes no production database path. This example uses a provisioned Linux x64 machine with libseccomp and both ZIPs already downloaded.
+
+```sh
+python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-recovery.py x86_64-unknown-linux-gnu \
+  /path/to/alpha4/tinybrain-x86_64-unknown-linux-gnu.zip /path/to/candidate/tinybrain-x86_64-unknown-linux-gnu.zip \
+  --receipt recovery.json
+```
+
+To reproduce the local Linux receipt from a checkout, supply `--built-binary` and pass the release executable from `cargo build --release --locked` in the candidate ZIP position. Pass `--receipt evidence/linux-recovery-rehearsal.json` when refreshing committed evidence. Both modes verify the published baseline and include both executable digests in the result.
+
+The historical writers supplied the base databases. The rehearsal adds 1,000 review tasks and an unknown binary column to each copy. It preserves two sessions in each layout, original entries and snapshots, relationship directions, missing endpoints where present and three PocketBase attachment references. It adds one v3 notification as an example of data outside the five supported importers. For this rehearsal the published alpha.4 writer is terminated during task import. The candidate resumes, repeats the import, verifies a full backup, and compares live and restored public reads to an independently read SQLite inventory. The original database and storage are moved away before comparison, and the live notebook is moved away before restore. The receipt records executable and source hashes, checkpoint counts, file totals and backup format.
+
+For a real migration, retain the closed source database and complete uploads directory. If any count, field or hash differs, preserve the receipt and continue using that original with its historical version. Restore v4 backups only into a fresh directory. Unsupported tables and attachments in other collections still require the historical originals. The rehearsal covers controlled data on the two supported layouts. User-specific schemas, multi-user access and security knowledge parity have separate acceptance gates.
 
 ## Verification and scope
 

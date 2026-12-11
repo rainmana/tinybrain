@@ -10,6 +10,10 @@ Allowed implementation states are Uninvestigated, Missing, Partial, Implemented 
 
 No operation is passing merely because it returns success or does not throw. Assertions inspect actual IDs, bytes, graph edges, counts, versions, access denials and remote effects. Inspect state after failures and process restart. Release docs only advertise behaviors with compatible receipts on the actual supported target. Explicitly approved supersessions retain original claims and rationale.
 
+## Current security and evidence cases
+
+[Product acceptance cases](product-acceptance.json) refine existing requirement and AT IDs without changing historical phase-zero statuses. The migration rehearsal compares the recovered graph with records read independently from the input database. Each native CI run retains a per-target JSON receipt under `recovery-rehearsal-<target>`. A passing case covers its named input and surface. Native blob ingestion, enterprise grants and full security parity require separate evidence.
+
 ## Test layers and fixtures
 
 | Layer | Real target and representative assertions |

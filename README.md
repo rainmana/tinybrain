@@ -3,7 +3,7 @@
   TinyBrain
 </h1>
 
-<p align="center"><strong>A local notebook for you and your AI tools. Save the original evidence and pick up a session where you left off.</strong></p>
+<p align="center"><strong>A local-first security knowledge, intelligence and evidence platform for security engineers, analysts and their AI tools.</strong></p>
 
 <p align="center">
   <a href="https://github.com/rainmana/tinybrain/actions/workflows/ci.yml?query=branch%3Amain"><img alt="Go tests on main" src="https://github.com/rainmana/tinybrain/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -19,6 +19,8 @@
 
 <p align="center"><a href="#project-checklist">Feature checklist</a> · <a href="v4/README.md#mcp-stdio">Connect Codex or Claude Code</a> · <a href="#star-history">Star history</a></p>
 
+TinyBrain helps a responder preserve the original evidence, an analyst record what it supports or contradicts, and a colleague or program independently verify the bytes. Security research and engagement work are the product focus. Today the HelixDB notebook supplies provenance, revision history and continuity. Typed findings, remediation and retest, control mappings and source-backed intelligence are the next layer. [Security roadmap and evidence](docs/v4/SECURITY_ROADMAP.md)
+
 ## Choose a version
 
 | Version | What you can use | Where to start |
@@ -26,6 +28,10 @@
 | **Stable v3.0.1** | The Go application stores sessions, notes, relationships and task progress in SQLite. Use MCP over stdio, or start the local dashboard and HTTP API. | [Stable downloads](https://github.com/rainmana/tinybrain/releases/tag/v3.0.1) · [v3 user guide](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md) |
 | **Published v4 alpha.4** | The Rust CLI embeds HelixDB. Save original observation bytes, verify their SHA-256 digests, and explore imported records through MCP. | [Alpha downloads](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-alpha.4) · [Guide for this exact release](https://github.com/rainmana/tinybrain/blob/v4.0.0-alpha.4/v4/README.md) |
 | **v4 development** | Start a session in an empty notebook, update tasks and capture a handoff with the evidence and task revisions you selected. Reopen it after restart or backup restore. | [Build from source](v4/README.md#build) · [Snapshot walkthrough](v4/README.md#capture-a-context-snapshot) |
+
+The v4 CLI and MCP server work locally with embedded HelixDB. The build excludes the upstream telemetry component, and the Linux process suite checks offline operation. You can use the CLI without a model or cloud account. Engagements and portable backups are plaintext. Use OS-level storage protection appropriate to the evidence. Multi-user grants are still planned. [Build evidence and limits](v4/ALPHA.md)
+
+The published alpha.4 includes `serde_json` 1.0.151. The development build updates it to 1.0.157 for three RustSec advisories affecting JSON parsing. [Dependency review](v4/ALPHA.md#what-was-checked)
 
 ## Run stable v3
 
@@ -70,7 +76,8 @@ On Windows, run `.\tinybrain.exe --data-dir "$HOME\field-notes" init` in PowerSh
 - [x] Start and resume a native session. Create a task, update its progress and recover its revision history.
 - [x] Save a named snapshot with selected task revisions, evidence hashes and a record of what you left out.
 - [x] Register the Linux x64 package in fresh Codex CLI and Claude Code profiles and retrieve saved evidence.
-- [ ] Finish the local beta rehearsal on representative data, including an interrupted migration and a byte-for-byte comparison after restore.
+- [x] Rehearse an interrupted migration from the published alpha on historical SQLite and PocketBase fixtures. Compare all five supported record types and original attachment bytes after restore. [Procedure and limits](v4/README.md#rehearse-an-interrupted-migration)
+- [ ] Deliver evidence-linked security findings, source-backed intelligence relationships, remediation and retest.
 - [ ] Complete the wider v4 roadmap, including access controls, larger artifacts, the dashboard and API, and performance verification.
 
 [Beta checklist](https://github.com/rainmana/tinybrain/issues/15) · [Feature parity matrix](docs/v4/FEATURE_PARITY_MATRIX.md) · [Implementation evidence](docs/v4/IMPLEMENTATION_LEDGER.md)

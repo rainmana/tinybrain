@@ -283,7 +283,7 @@ serde	v1.0.229	MIT OR Apache-2.0
 serde_core	v1.0.229	MIT OR Apache-2.0
 serde_derive	v1.0.229	MIT OR Apache-2.0
 serde_derive_internals	v0.30.0	MIT OR Apache-2.0
-serde_json	v1.0.151	MIT OR Apache-2.0
+serde_json	v1.0.157	MIT OR Apache-2.0
 serde_spanned	v0.6.9	MIT OR Apache-2.0
 serde_urlencoded	v0.7.1	MIT/Apache-2.0
 serde_yaml	v0.9.34+deprecated	MIT OR Apache-2.0
@@ -332,7 +332,7 @@ thiserror-impl	v2.0.19	MIT OR Apache-2.0
 thread_local	v1.1.10	MIT OR Apache-2.0
 time	v0.3.54	MIT OR Apache-2.0
 time-core	v0.1.9	MIT OR Apache-2.0
-tinybrain	v4.0.0-alpha.4.dev.4	MIT
+tinybrain	v4.0.0-alpha.4.dev.5	MIT
 tinystr	v0.8.3	Unicode-3.0
 tinyvec	v1.12.0	Zlib OR Apache-2.0 OR MIT
 tinyvec_macros	v0.1.1	MIT OR Apache-2.0 OR Zlib

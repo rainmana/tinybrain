@@ -1,0 +1,43 @@
+{
+  "format": "tinybrain.product-acceptance.v1",
+  "historical_baseline": "requirements.json",
+  "cases": [
+    {
+      "case": "recover-supported-security-notebook",
+      "requirements": ["TB4-BACKUP-1A73249FB2", "TB4-BACKUP-0E9E9E8020"],
+      "contracts": ["AT-MIGRATION", "AT-BACKUP"],
+      "scope": "Two controlled historical layouts, five supported record types and PocketBase entry files. Kill the published writer after a commit. Resume, retry and restore with the live store offline. Compare fields, provenance, direction and original bytes against an independent source inventory.",
+      "implementation": "v4/scripts/rehearse-recovery.py",
+      "evidence": ["v4/evidence/linux-recovery-rehearsal.json"]
+    },
+    {
+      "case": "verify-imported-original",
+      "requirements": ["TB4-MEM-64F845196A"],
+      "contracts": ["AT-MEM", "AT-BACKUP"],
+      "scope": "Recompute length and SHA-256 under the engagement lock. Return the owning entry and source database digest. Fail on unreadable or corrupt content. Verify both live and restored files.",
+      "implementation": "v4/scripts/test-local.py",
+      "evidence": ["v4/evidence/linux-debug.json", "v4/evidence/linux-release.json", "v4/evidence/linux-recovery-rehearsal.json"]
+    },
+    {
+      "case": "commit-and-reconcile-native-original",
+      "requirements": ["TB4-MEM-64F845196A", "TB4-BACKUP-1A73249FB2"],
+      "contracts": ["AT-MEM", "AT-HELIX", "AT-BACKUP", "AT-AUTH"],
+      "scope": "Stream beyond the inline limit with bounded memory, retain logical identity through storage migration, inject crash and full-disk failures at publication boundaries, and restore every authorized reference from a portable backup.",
+      "implementation": null, "evidence": []
+    },
+    {
+      "case": "review-a-contested-finding",
+      "requirements": ["TB4-GRAPH-D5ED3684B5", "TB4-DOCS-AC77814183", "TB4-AUTH-3A7132EE5F"],
+      "contracts": ["AT-INTEL", "AT-GRAPH", "AT-HISTORY", "AT-AUTH"],
+      "scope": "Distinguish source bytes, a derived representation, competing attributed interpretations, a finding, remediation and independent retest. Reopen each historical claim and deny references outside its grant.",
+      "implementation": null, "evidence": []
+    },
+    {
+      "case": "source-backed-security-knowledge",
+      "requirements": ["TB4-ANALYSIS-00B05C6E03", "TB4-DATASET-F32780A49F"],
+      "contracts": ["AT-DATASET", "AT-INTEL"],
+      "scope": "Ingest a licensed, pinned source offline and query a typed relationship with version, hash, attribution and effective time. Return an explicit unknown for an absent mapping. Require separate authorization for acquisition.",
+      "implementation": null, "evidence": []
+    }
+  ]
+}

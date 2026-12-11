@@ -10,7 +10,6 @@ import json
 import os
 from pathlib import Path
 import platform
-import queue
 import sqlite3
 import stat
 import struct
@@ -20,6 +19,7 @@ import threading
 import zipfile
 
 from mcp_test_client import VERSION, mcp_client
+from upgrade_packages import kill_after_batch
 
 
 def verify_mcp(binary, a, b, root, env, evidence):
@@ -260,20 +260,6 @@ def verify_pocketbase_inventory(root, call, parsed):
         assert source.read_bytes() == before and list(folder.iterdir()) == [source]
 
 
-def kill_after_batch(binary, args, env, crash_tmp):
-    # Kill a real writer after Helix acknowledges the first committed batch.
-    started = queue.Queue()
-    crash_env = dict(env, TMPDIR=str(crash_tmp), TEMP=str(crash_tmp), TMP=str(crash_tmp))
-    with subprocess.Popen([binary, *args], env=crash_env, stderr=subprocess.PIPE, stdout=subprocess.PIPE) as child:
-        threading.Thread(target=lambda: started.put(child.stderr.readline()), daemon=True).start()
-        try:
-            progress = started.get(timeout=60)
-            assert progress.startswith(b'Committed '), progress
-        finally:
-            child.kill()
-            child.communicate(timeout=20)
-
-
 def source_assessments(digest, table, record_id, **values):
     return {'attribution': {'kind': 'source_record', 'source_sha256': digest,
                             'table': table, 'record_id': record_id},
@@ -432,13 +418,22 @@ def verify_entry_files(binary, root, env, parsed, call):
     parsed(None,'verify-backup',backup)
     parsed(restored,'restore','--from',backup)
     assert parsed(restored,'memory-entry','show',entry) == show
-    for field,path in paths:
-        assert call(restored,'memory-entry','get-file',entry,field,path.name) == path.read_bytes()
+    for field, path in paths:
+        content = path.read_bytes()
+        receipt = dict(format='tinybrain.attachment-verification.v1', engagement_id=session['engagement_id'],
+                       memory_entry_id=entry, source_sha256=hashlib.sha256(original).hexdigest(),
+                       field=field, name=path.name, bytes=len(content), sha256=hashlib.sha256(content).hexdigest())
+        for selected in (dest, restored):
+            assert parsed(selected, 'memory-entry', 'verify-file', entry, field, path.name) == receipt
+        assert call(restored, 'memory-entry', 'get-file', entry, field, path.name) == content
     blob = restored/'artifacts'/expected[0]['sha256']
     blob.write_bytes(b'corrupt')
     call(restored,'memory-entry','get-file',entry,paths[0][0],paths[0][1].name,failure='digest mismatch')
     call(restored,'backup','--into',root/'corrupt-file-backup',failure='artifact SHA-256 mismatch')
+    call(restored,'memory-entry','verify-file',entry,paths[0][0],paths[0][1].name,failure='digest mismatch')
     blob.unlink()
+    assert subprocess.run([binary,'--data-dir',restored,'memory-entry','verify-file',entry,paths[0][0],paths[0][1].name],
+                          capture_output=True, env=env, timeout=30).returncode != 0
     call(restored,'backup','--into',root/'missing-file-backup',failure='differs from import checkpoint')
 
     (restored/'artifacts'/'.import-part').write_bytes(b'incomplete')
@@ -1507,6 +1502,7 @@ def run_checks(binary, root):
             'legacy_session_import': True, 'session_crash_resume_verified': 1002,
             'v3_memory_entry_content_and_owner_verified': True, 'entry_crash_resume_verified': 1002,
             'pocketbase_entry_files_and_restore': True, 'pocketbase_file_import_resume_verified': 1002,
+            'live_and_restored_attachment_receipts': True,
             'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
             'legacy_entry_and_relationship_source_assessments': True,
             'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,

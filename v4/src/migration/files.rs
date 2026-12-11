@@ -368,13 +368,13 @@ pub(super) async fn bind(client: &Client, binding: &str) -> Result<()> {
     Ok(())
 }
 
-pub(crate) async fn export(
+pub(crate) async fn read_attachment(
     path: &Path,
     id: &str,
     field: &str,
     name: &str,
-    out: &mut impl Write,
-) -> Result<()> {
+    out: Option<&mut dyn Write>,
+) -> Result<Value> {
     let guard = platform::lock_engagement(path, false)?;
     let root = platform::locked_root(&guard)?;
     let engagement = store::inspect_closed(&root).await?;
@@ -389,12 +389,19 @@ pub(crate) async fn export(
         .context("attachment not found")?;
     ensure!(is_digest(&file.sha256), "invalid stored attachment digest");
     let mut input = platform::child_file(&root.join(ARTIFACTS), &[], &file.sha256)?;
+    let (bytes, sha256) = copy_and_hash(input.try_clone()?, io::sink())?;
     ensure!(
-        copy_and_hash(input.try_clone()?, io::sink())? == (file.bytes, file.sha256.clone()),
+        bytes == file.bytes && sha256 == file.sha256,
         "stored attachment digest mismatch"
     );
-    input.rewind()?;
-    io::copy(&mut input, &mut *out)?;
-    out.flush()?;
-    Ok(())
+    if let Some(out) = out {
+        input.rewind()?;
+        io::copy(&mut input, out)?;
+        out.flush()?;
+    }
+    Ok(json!({
+        "format":"tinybrain.attachment-verification.v1", "engagement_id":engagement,
+        "memory_entry_id":id, "source_sha256":entry["source_sha256"],
+        "field":field, "name":name, "bytes":bytes, "sha256":sha256
+    }))
 }
