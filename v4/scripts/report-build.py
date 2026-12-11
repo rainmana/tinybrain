@@ -39,6 +39,7 @@ report.update({
                           for p in [Path('Cargo.toml'), *sorted(Path('src').rglob('*.rs'))]},
     'acceptance_fixture_sha256': hashlib.sha256(Path('scripts/test-local.py').read_bytes()).hexdigest(),
     'mcp_test_client_sha256': hashlib.sha256(Path('scripts/mcp_test_client.py').read_bytes()).hexdigest(),
+    'upgrade_packages_sha256': hashlib.sha256(Path('scripts/upgrade_packages.py').read_bytes()).hexdigest(),
     'legacy_schema_sha256': hashlib.sha256(Path('../internal/database/schema.sql').read_bytes()).hexdigest(),
     'binary_sha256': binary_hash, 'cargo_lock_sha256': hashlib.sha256(Path('Cargo.lock').read_bytes()).hexdigest(),
     'helix_base': subprocess.check_output(['git','-C','.deps/helix','rev-parse','HEAD'],text=True).strip(),

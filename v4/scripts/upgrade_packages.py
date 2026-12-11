@@ -1,8 +1,10 @@
 """Validate the downloaded package and extract native binaries for the upgrade tests."""
 import hashlib
 import json
+import queue
 from pathlib import Path
 import subprocess
+import threading
 import tomllib
 import zipfile
 
@@ -35,11 +37,29 @@ def extract_binary(archive, directory, target, version):
     return binary
 
 
-def unpack(target, previous, candidate, work, baseline):
+def published_binary(target, previous, work, baseline):
     sums = (FIXTURES / f'v{baseline}-SHA256SUMS').read_text().splitlines()
     published = {name: checksum for checksum, name in (line.split() for line in sums)}
     assert digest(previous) == published[f'tinybrain-{target}.zip'], f'Published {baseline} ZIP digest mismatch'
+    return extract_binary(previous, work / 'previous', target, baseline)
+
+
+def unpack(target, previous, candidate, work, baseline):
+    old = published_binary(target, previous, work, baseline)
     version = tomllib.loads((ROOT / 'Cargo.toml').read_text())['package']['version']
-    old = extract_binary(previous, work / 'previous', target, baseline)
     new = extract_binary(candidate, work / 'candidate', target, version)
     return old, new
+
+
+def kill_after_batch(binary, args, env, crash_tmp):
+    # Kill a real writer after Helix acknowledges the first committed batch.
+    started = queue.Queue()
+    crash_env = dict(env, TMPDIR=str(crash_tmp), TEMP=str(crash_tmp), TMP=str(crash_tmp))
+    with subprocess.Popen([binary, *args], env=crash_env, stderr=subprocess.PIPE, stdout=subprocess.PIPE) as child:
+        threading.Thread(target=lambda: started.put(child.stderr.readline()), daemon=True).start()
+        try:
+            progress = started.get(timeout=60)
+            assert progress.startswith(b'Committed '), progress
+        finally:
+            child.kill()
+            child.communicate(timeout=20)

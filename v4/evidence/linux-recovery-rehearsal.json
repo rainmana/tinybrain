@@ -1,0 +1,49 @@
+{
+  "format": "tinybrain.recovery-rehearsal.v1",
+  "target": "x86_64-unknown-linux-gnu",
+  "previous_binary_sha256": "0d5fdde3c981fd99d84ccabdbbd29fffbbde31cf89bf713692cbc55cf4169355",
+  "candidate_binary_sha256": "0fc87e637ca3eae949f8ba33e6f8773c945b08908fe5c72a142182074a3e1ad1",
+  "rehearsal_sha256": "9fbf0c1ac52d5883d09530f1eba5039d330f2f7adb427d1c4573bd260163ff96",
+  "cases": [
+    {
+      "layout": "sqlite",
+      "fixture": "baf594f-v3-task-progress.sqlite.gz",
+      "fixture_sha256": "1c09dfc9fb70505767cdda5324793b7523a47f19f6493a183e7eafe5f01859bc",
+      "source_sha256": "d7682d3cf0381b0ec4cb2ed4251ec48c50c36d5ceb312c9ee3867d0f15318a03",
+      "compared_rows": {
+        "sessions": 2,
+        "memory_entries": 2,
+        "relationships": 1,
+        "context_snapshots": 2,
+        "task_progress": 1002
+      },
+      "compared_attachments": 0,
+      "attachment_bytes": 0,
+      "committed_before_resume": 16,
+      "new_on_retry": 0,
+      "backup_format": "tinybrain.backup.v1",
+      "live_and_restored_match": true,
+      "source_files_unchanged": 1
+    },
+    {
+      "layout": "pocketbase",
+      "fixture": "ff724f1-pb022-entry-files.zip",
+      "fixture_sha256": "36a946f74d109e8f914d97cc318caff961aed77f27d03f0d383e42eb5a4522a5",
+      "source_sha256": "2ce9aeb82c63c676922bf026cff3acbcdacde6f8dd068b4691e711029c7d6848",
+      "compared_rows": {
+        "sessions": 2,
+        "memory_entries": 2,
+        "relationships": 2,
+        "context_snapshots": 1,
+        "task_progress": 1001
+      },
+      "compared_attachments": 3,
+      "attachment_bytes": 1200006,
+      "committed_before_resume": 16,
+      "new_on_retry": 0,
+      "backup_format": "tinybrain.backup.v2",
+      "live_and_restored_match": true,
+      "source_files_unchanged": 7
+    }
+  ]
+}

@@ -46,6 +46,21 @@ def main():
     for m in mappings:
         assert m['state']==by_id[m['requirement_id']]['v4_state']
         assert set(m['test_ids'])<=test_ids and m['test_ids']
+    # Current acceptance slices reference the immutable claim inventory.
+    supplement = read('product-acceptance.json')
+    assert supplement['format'] == 'tinybrain.product-acceptance.v1'
+    assert supplement['historical_baseline'] == 'requirements.json'
+    cases = supplement['cases']
+    unique(cases, 'case')
+    for case in cases:
+        assert case['requirements'] and set(case['requirements']) <= req_ids
+        assert case['contracts'] and set(case['contracts']) <= test_ids
+        if case['implementation']:
+            assert (ROOT.parent.parent / case['implementation']).is_file() and case['evidence']
+        else:
+            assert case['implementation'] is None and not case['evidence']
+        for path in case['evidence']:
+            assert (ROOT.parent.parent / path).is_file()
     sections=read('source-sections.json')
     assert {s['source_id'] for s in sections}==source_ids
     assert {r for s in sections for r in s['requirement_ids']}==req_ids

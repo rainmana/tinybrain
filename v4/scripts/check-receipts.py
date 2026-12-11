@@ -55,6 +55,7 @@ for profile in ('debug', 'release'):
         'legacy_session_import': True, 'session_crash_resume_verified': 1002,
         'v3_memory_entry_content_and_owner_verified': True, 'entry_crash_resume_verified': 1002,
         'pocketbase_entry_files_and_restore': True, 'pocketbase_file_import_resume_verified': 1002,
+        'live_and_restored_attachment_receipts': True,
         'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
         'legacy_entry_and_relationship_source_assessments': True,
         'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,
@@ -66,11 +67,33 @@ for profile in ('debug', 'release'):
                               [ROOT / 'Cargo.toml', *sorted((ROOT / 'src').rglob('*.rs'))]},
         'acceptance_fixture_sha256': digest(ROOT / 'scripts/test-local.py'),
         'mcp_test_client_sha256': digest(ROOT / 'scripts/mcp_test_client.py'),
+        'upgrade_packages_sha256': digest(ROOT / 'scripts/upgrade_packages.py'),
     }
     for key, value in checks.items():
         require(report.get(key) == value, f'{profile} receipt mismatch at {key}')
     require(re.search(rb'AF_INET|AF_PACKET|connect\(', trace.read_bytes()) is None,
             f'unexpected network activity in {profile} trace')
+
+recovery = read('linux-recovery-rehearsal.json')
+require(recovery['format'] == 'tinybrain.recovery-rehearsal.v1'
+        and recovery['target'] == 'x86_64-unknown-linux-gnu'
+        and recovery['candidate_binary_sha256'] == read('linux-release.json')['binary_sha256']
+        and recovery['rehearsal_sha256'] == digest(ROOT / 'scripts/rehearse-recovery.py'),
+        'recovery rehearsal covers a different executable or scenario')
+cases = recovery['cases']
+expected_fixtures = {'sqlite': ('baf594f-v3-task-progress.sqlite.gz', 'tinybrain.backup.v1', 0),
+                     'pocketbase': ('ff724f1-pb022-entry-files.zip', 'tinybrain.backup.v2', 3)}
+require(sorted(case['layout'] for case in cases) == sorted(expected_fixtures), 'missing recovery layout')
+for case in cases:
+    fixture, backup_format, files = expected_fixtures[case['layout']]
+    counts = case['compared_rows']
+    require(case['fixture'] == fixture and case['fixture_sha256'] == digest(ROOT / 'tests/fixtures' / fixture)
+            and case['backup_format'] == backup_format and case['compared_attachments'] == files
+            and set(counts) == {'sessions', 'memory_entries', 'relationships', 'context_snapshots', 'task_progress'}
+            and min(counts.values()) > 0 and counts['task_progress'] > 1000
+            and case['live_and_restored_match'] and case['new_on_retry'] == 0
+            and 0 < case['committed_before_resume'] < counts['task_progress'],
+            'invalid recovery rehearsal evidence')
 
 engine = read('engine/helix-probe-runs.json')
 require(engine['variant'] == 'patched-' + expected['tree'] and engine['probe_sha256'] == digest(probe),

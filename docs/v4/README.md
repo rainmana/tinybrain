@@ -1,6 +1,6 @@
 # Tinybrain v4: phase-zero review
 
-Current development on `v4/development` has a runnable Rust implementation. See the [build and usage guide](../../v4/README.md) and [implementation ledger](IMPLEMENTATION_LEDGER.md) for its verified scope. The material below records the phase-zero baseline.
+The Rust implementation on `main` serves security engineering and intelligence work. The [security roadmap](SECURITY_ROADMAP.md) distinguishes current capabilities, demonstrated legacy behavior and planned workflows. See the [build and usage guide](../../v4/README.md) and [implementation ledger](IMPLEMENTATION_LEDGER.md) for its verified scope. The material below records the phase-zero baseline.
 
 HelixDB replaces PocketBase and the current SQLite store. **Recommended direction: Rust modular monolith, embedded Helix, separate engagement stores, immutable evidence files and shared CLI/MCP/HTTP application services.** Graffy retains its execution runtime and canonical journals. This directory is an audit and architecture proposal, not a v4 implementation or release.
 

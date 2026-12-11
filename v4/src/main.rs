@@ -182,6 +182,12 @@ enum EntryCommand {
         #[arg(allow_hyphen_values = true)]
         id: Option<String>,
     },
+    /// Verify an imported original against its entry manifest and print a JSON receipt.
+    VerifyFile {
+        id: String,
+        field: String,
+        name: String,
+    },
     /// Write one verified original attachment to stdout.
     GetFile {
         id: String,
@@ -312,15 +318,21 @@ async fn run(cli: Cli) -> Result<()> {
         Command::MemoryEntry {
             command: EntryCommand::GetFile { id, field, name },
         } => {
-            return migration::files::export(
+            return migration::files::read_attachment(
                 &path,
                 &id,
                 &field,
                 &name,
-                &mut std::io::stdout().lock(),
+                Some(&mut std::io::stdout().lock()),
             )
-            .await;
+            .await
+            .map(|_| ());
         }
+        Command::MemoryEntry {
+            command: EntryCommand::VerifyFile { id, field, name },
+        } => serde_json::to_vec(
+            &migration::files::read_attachment(&path, &id, &field, &name, None).await?,
+        )?,
         Command::Mcp { allow_write } => return mcp::serve(path, allow_write).await,
         Command::Backup { into } => serde_json::to_vec(&backup::create(&path, &into).await?)?,
         Command::Restore { from } => serde_json::to_vec(&backup::restore(&from, &path).await?)?,
@@ -403,7 +415,7 @@ async fn run(cli: Cli) -> Result<()> {
                 }
                 Command::Mcp { .. }
                 | Command::MemoryEntry {
-                    command: EntryCommand::GetFile { .. },
+                    command: EntryCommand::GetFile { .. } | EntryCommand::VerifyFile { .. },
                 }
                 | Command::Migration { .. }
                 | Command::Init

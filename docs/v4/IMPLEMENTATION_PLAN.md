@@ -19,6 +19,10 @@ This is a proposed delivery sequence, not a completion report. Work stays on the
 | S12: legacy migration | Read-only schema recognition, dry-run, deterministic ID map, preserved relationships/sessions/timestamps/unknown fields, resumable import and independent report. | AT-MIGRATION against actual supported SQLite and PocketBase fixtures; source hashes unchanged, >1,000 rows, missing parents, unmappable fields, interrupted resume and full graph verification. |
 | S13: release contract | Remaining memory/SDK/client compatibility, measured performance, supported platform packaging, supply-chain checks and documentation parity. | Every approved shipped requirement Verified with target-specific receipts, or an explicitly approved documented supersession. No partial feature marketed complete. Full local workflows pass no-network tests. |
 
+## Security knowledge delivery order
+
+The [security roadmap](SECURITY_ROADMAP.md) applies the existing stages to four independent tracks. S12 recovery and S2 artifact integrity protect existing evidence before extending native storage. S2 scoped references and S6 recovery support the first S7 evidence-linked finding and retest. Versioned dataset imports then support attributable knowledge joins and S10/S11 external exchange. Local beta readiness covers the declared notebook workflows. Security parity remains tracked through S7 and the original milestone.
+
 ## Work accounting
 
 The machine-readable [requirements.json](requirements.json) records every captured claim occurrence and the current proposed implementation family. [FEATURE_PARITY_MATRIX.md](FEATURE_PARITY_MATRIX.md) is the review view. Review the family assignments and split composite claims into executable cases as each slice is designed; retain stable parent IDs and source links. Do not use the claim count as a feature-count or completion percentage.

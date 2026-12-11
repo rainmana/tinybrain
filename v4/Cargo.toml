@@ -1,6 +1,6 @@
 [package]
 name = "tinybrain"
-version = "4.0.0-alpha.4.dev.4"
+version = "4.0.0-alpha.4.dev.5"
 edition = "2024"
 rust-version = "1.97.1"
 publish = false
@@ -11,7 +11,7 @@ exclude = [".deps/helix"]
 
 [dependencies]
 helix-db = { path = ".deps/helix/sdks/rust", features = ["embedded"] }
-serde_json = "1"
+serde_json = "1.0.157"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 libc = "0.2"
 anyhow = "1"
