@@ -88,7 +88,7 @@ archive = dist / f'tinybrain-{target}.zip'
 with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as bundle:
     for path, name in [(binary, binary.name), (Path('README.md'), 'README.md'),
                        (Path('../LICENSE'), 'LICENSE'), (Path('patches/HELIX-LICENSE'), 'HELIX-LICENSE'),
-                       (Path('ALPHA.md'), 'ALPHA.md'), (Path('evidence/rustsec.json'), 'evidence/rustsec.json')]:
+                       (Path('RELEASE.md'), 'RELEASE.md'), (Path('evidence/rustsec.json'), 'evidence/rustsec.json')]:
         bundle.write(path, name)
     write_inventory(bundle, packages, target, commit, binary_hash)
 with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(archive) as bundle:
