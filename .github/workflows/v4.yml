@@ -133,7 +133,11 @@ jobs:
         shell: bash
         run: |
           args=()
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then args+=(--tag "$GITHUB_REF_NAME"); fi
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            args+=(--tag "$GITHUB_REF_NAME")
+          elif [[ "$GITHUB_HEAD_REF" == release/v4.* ]]; then
+            args+=(--tag "${GITHUB_HEAD_REF#release/}")
+          fi
           python v4/scripts/assemble-release.py native-artifacts release-assets --commit "$GITHUB_SHA" "${args[@]}"
       - uses: actions/upload-artifact@v4
         with:

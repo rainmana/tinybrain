@@ -45,8 +45,8 @@ def verify(directory, target, commit, version):
         if 'linux' in target:
             require(report['linux_network_check'] == {'socket_denial_control': 'EPERM',
                     'internet_socket_or_connect_attempts': 0}, 'Missing Linux offline evidence')
-        notes = bundle.read('ALPHA.md').decode('utf-8').splitlines()
-        require(notes and notes[0] == f'# Tinybrain {version}', 'Alpha notes version mismatch')
+        notes = bundle.read('RELEASE.md').decode('utf-8').splitlines()
+        require(notes and notes[0] == f'# Tinybrain {version}', 'Release notes version mismatch')
         exe = 'tinybrain.exe' if 'windows' in target else 'tinybrain'
         with bundle.open(exe) as stream:
             binary_hash = hashlib.file_digest(stream, 'sha256').hexdigest()
@@ -69,7 +69,7 @@ def verify(directory, target, commit, version):
             else:
                 digest = hashlib.sha256(bundle.read(path)).hexdigest()
                 require(path == f'notices/{digest}.txt', 'Notice digest mismatch')
-        require({'ALPHA.md', 'README.md', 'LICENSE', 'HELIX-LICENSE'} <= set(names), 'Missing guide or license')
+        require({'RELEASE.md', 'README.md', 'LICENSE', 'HELIX-LICENSE'} <= set(names), 'Missing guide or license')
     return archive, line
 
 
