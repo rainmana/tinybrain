@@ -56,6 +56,7 @@ for profile in ('debug', 'release'):
         'v3_memory_entry_content_and_owner_verified': True, 'entry_crash_resume_verified': 1002,
         'pocketbase_entry_files_and_restore': True, 'pocketbase_file_import_resume_verified': 1002,
         'live_and_restored_attachment_receipts': True,
+        'native_artifact_stream_recovery_and_backup': True,
         'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
         'legacy_entry_and_relationship_source_assessments': True,
         'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,

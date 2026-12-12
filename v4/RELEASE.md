@@ -1,6 +1,8 @@
-# Tinybrain 4.0.0-beta.1
+# Tinybrain 4.0.0-beta.1.dev.1
 
-This beta is for one practitioner working in a trusted local OS account. It supports the Rust CLI and stdio MCP server on Linux, macOS and Windows, on x64 and ARM64. Engagements and backups are plaintext. Shared access grants, a dashboard, native large-file ingestion and typed security findings remain in development. The [CLI guide](README.md) covers supported commands and storage limits.
+This development build follows the beta.1 candidate. It adds local streaming originals through the CLI and portable v3 backups. Back up before the first native artifact write to retain a rollback copy for beta.1. [Native artifact guide](README.md#store-a-native-original-file)
+
+The local notebook is for one practitioner working in a trusted local OS account. It supports the Rust CLI and stdio MCP server on Linux, macOS and Windows, on x64 and ARM64. Engagements and backups are plaintext. Shared access grants, a dashboard, remote artifact storage and typed security findings remain in development. The [CLI guide](README.md) covers supported commands and storage limits.
 
 ## New since alpha.4
 
@@ -8,7 +10,7 @@ Start a session in an empty engagement, create or revise a task, freeze context 
 
 ## Upgrade from alpha.4
 
-Check your platform ZIP against the release’s SHA256SUMS and run `tinybrain --version` (expected `tinybrain 4.0.0-beta.1`). Stop writers and make a backup with your previous executable. Restore it into a **new** directory with `tinybrain --data-dir NEW_DIR restore --from BACKUP`. Point the beta CLI or MCP client at that directory, run `doctor`, and check your sessions and evidence before resuming work. The backup and original engagement remain available for rollback with the old version. Preserve any new beta work separately before rolling back. Fresh users can start with `init` and `session create`.
+Check your platform ZIP against the release’s SHA256SUMS and run `tinybrain --version` (expected `tinybrain 4.0.0-beta.1.dev.1` for this development build). Stop writers and make a backup with your previous executable. Restore it into a **new** directory with `tinybrain --data-dir NEW_DIR restore --from BACKUP`. Point the beta CLI or MCP client at that directory, run `doctor`, and check your sessions and evidence before resuming work. The backup and original engagement remain available for rollback with the old version. Preserve any new beta work separately before rolling back. Fresh users can start with `init` and `session create`.
 
 ## Upgrade from alpha.3
 
