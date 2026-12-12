@@ -70,6 +70,8 @@ jobs:
         run: cargo build --locked --release --target "$TARGET" --bin tinybrain --message-format=json-render-diagnostics > build.jsonl
       - name: Exercise the release binary and package the verified build
         run: python scripts/package-native.py "$TARGET" build.jsonl
+      - name: Replay three synthetic model reviews with the packaged executable
+        run: python scripts/test-model-review.py "$TARGET" "dist/tinybrain-$TARGET.zip"
       - name: Check live imports and restored backups from published alpha.2 through alpha.4
         run: |
           for alpha in 2 3 4; do

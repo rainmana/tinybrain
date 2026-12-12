@@ -1305,6 +1305,68 @@ def verify_native_artifacts(binary, root, env, parsed, call):
     call(directory, 'backup', '--into', root / 'missing-backup', failure='missing native artifact')
 
 
+def verify_finding_history(root, call, parsed):
+    notebook, other = root/'case-review', root/'foreign-case'
+    for directory in (notebook, other):
+        parsed(directory, 'init')
+
+    def original(directory, key, text):
+        return parsed(directory, 'artifact', 'put', key, '--source', 'fixture', body=text.encode())['sha256']
+
+    hashes = {key: original(notebook, key, key) for key in ('initial', 'patch', 'failed', 'new-pass')}
+    original(other, 'elsewhere', 'different engagement')
+    open_args = ('finding', 'open', 'header', '--author', 'agent', '--role', 'model', '--asset', 'example-report',
+                 '--location', 'report.py:20', '--confidence', 'high', '--title', 'Cache policy review', '--evidence')
+    call(notebook, *open_args, 'elsewhere', failure='artifact not found')
+    opened = parsed(notebook, *open_args, 'initial')
+    assert opened['event']['role'] == 'model' and opened['event']['confidence'] == 'high'
+    assert opened['event']['evidence_sha256'] == hashes['initial'] and opened['created']
+    call(other, 'finding', 'history', 'header', failure='finding not found')
+
+    def decision(action, base, author, *args, failure=None):
+        command = ('finding', action, 'header', '--base', str(base), '--author', author, '--note', action, *args)
+        if failure:
+            call(notebook, *command, failure=failure)
+        else:
+            return parsed(notebook, *command)
+
+    decision('close', 1, 'reviewer', failure='passing retest')
+    decision('remediate', 1, 'developer', '--evidence', 'patch')
+    decision('remediate', 1, 'another', '--evidence', 'patch', failure='revision conflict')
+    decision('retest', 2, 'developer', '--outcome', 'passed', '--evidence', 'new-pass', failure='differ from remediator')
+    decision('retest', 2, 'tester', '--outcome', 'passed', '--evidence', 'initial', failure='distinct acquisition')
+    decision('retest', 2, 'tester', '--outcome', 'failed', '--evidence', 'failed')
+    decision('close', 3, 'reviewer', failure='passing retest')
+    decision('remediate', 3, 'developer', '--evidence', 'patch')
+    decision('retest', 4, 'tester', '--outcome', 'passed', '--evidence', 'failed', failure='distinct acquisition')
+    passed = decision('retest', 4, 'tester', '--outcome', 'passed', '--evidence', 'new-pass')
+    for actor in ('developer', 'tester'):
+        decision('close', 5, actor, failure='reviewer must differ')
+    decision('close', 5, 'assistant', '--role', 'model', failure='human reviewer')
+    passed_blob = notebook/'originals-v1'/hashes['new-pass']
+    passed_blob.write_bytes(b'changed')
+    decision('close', 5, 'reviewer', failure='integrity mismatch')
+    passed_blob.write_bytes(b'new-pass')
+    closed = decision('close', 5, 'reviewer')
+    assert closed['event']['evidence_sha256'] == passed['event']['evidence_sha256'] == hashes['new-pass']
+    assert not parsed(notebook, *open_args, 'initial')['created']
+    assert not decision('close', 5, 'reviewer')['created']
+    decision('remediate', 6, 'developer', '--evidence', 'patch', failure='open finding or a failed retest')
+    history = parsed(notebook, 'finding', 'history', 'header')
+    events = history['events']
+    assert [e['action'] for e in events] == ['open', 'remediate', 'retest', 'remediate', 'retest', 'close']
+    assert [e['revision'] for e in events] == list(range(1, 7))
+    assert [e['outcome'] for e in events if e['action'] == 'retest'] == ['failed', 'passed']
+    assert parsed(notebook, 'finding', 'history', 'header', '--limit', '2')['next_after'] == 2
+    assert parsed(notebook, 'finding', 'history', 'header', '--after', '2')['events'] == events[2:]
+    backup, restored = root/'case-backup', root/'case-restored'
+    parsed(notebook, 'backup', '--into', backup)
+    parsed(restored, 'restore', '--from', backup)
+    assert parsed(restored, 'finding', 'history', 'header') == history
+    for event in events:
+        assert parsed(restored, 'artifact', 'verify', event['evidence_id'])['sha256'] == event['evidence_sha256']
+
+
 def run_checks(binary, root):
     home = root / 'home'
     home.mkdir()
@@ -1328,6 +1390,7 @@ def run_checks(binary, root):
 
     assert call(None, '--version').decode().strip() == f'tinybrain {VERSION}'
     verify_native_artifacts(binary, root, env, parsed, call)
+    verify_finding_history(root, call, parsed)
     verify_migration_inventory(root, call, parsed)
     verify_pocketbase_inventory(root, call, parsed)
     verify_session_import(binary, root, env, parsed, call)
@@ -1577,7 +1640,7 @@ def run_checks(binary, root):
             'v3_memory_entry_content_and_owner_verified': True, 'entry_crash_resume_verified': 1002,
             'pocketbase_entry_files_and_restore': True, 'pocketbase_file_import_resume_verified': 1002,
             'live_and_restored_attachment_receipts': True,
-            'native_artifact_stream_recovery_and_backup': True,
+            'native_artifact_stream_recovery_and_backup': True, 'evidence_linked_finding_lifecycle': True,
             'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
             'legacy_entry_and_relationship_source_assessments': True,
             'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,

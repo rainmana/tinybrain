@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/rainmana/tinybrain/releases/latest"><img alt="Download the stable release" src="https://img.shields.io/github/v/release/rainmana/tinybrain?style=for-the-badge&amp;label=Stable&amp;color=237565"></a>
-  <a href="#try-the-v4-alpha"><img alt="Try v4 alpha.4" src="https://img.shields.io/badge/v4_preview-alpha.4-394979?style=for-the-badge"></a>
+  <a href="#try-the-v4-beta"><img alt="Try v4 beta.1" src="https://img.shields.io/badge/v4_preview-beta.1-394979?style=for-the-badge"></a>
 </p>
 
 <p align="center"><a href="#project-checklist">Feature checklist</a> · <a href="v4/README.md#mcp-stdio">Connect Codex or Claude Code</a> · <a href="#star-history">Star history</a></p>
@@ -26,28 +26,26 @@ TinyBrain helps a responder preserve the original evidence, an analyst record wh
 | Version | What you can use | Where to start |
 | --- | --- | --- |
 | **Stable v3.0.1** | The Go application stores sessions, notes, relationships and task progress in SQLite. Use MCP over stdio, or start the local dashboard and HTTP API. | [Stable downloads](https://github.com/rainmana/tinybrain/releases/tag/v3.0.1) · [v3 user guide](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md) |
-| **Published v4 alpha.4** | The Rust CLI embeds HelixDB. Save original observation bytes, verify their SHA-256 digests, and explore imported records through MCP. | [Alpha downloads](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-alpha.4) · [Guide for this exact release](https://github.com/rainmana/tinybrain/blob/v4.0.0-alpha.4/v4/README.md) |
-| **v4 beta.1 candidate** | Start a session in an empty notebook, update tasks and capture a handoff with the evidence and task revisions you selected. Reopen it after restart or backup restore. | [Build from source](v4/README.md#build) · [Snapshot walkthrough](v4/README.md#capture-a-context-snapshot) |
+| **v4.0.0-beta.1** | Start a session in an empty HelixDB notebook, update tasks, capture a handoff with original evidence and resume after restore. | [Beta downloads](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.1) · [Beta usage guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.1/v4/README.md) |
+| **v4 development** | Stream original files and track a finding through remediation, independent retest and reviewer closure. | [Original artifact guide](v4/README.md#store-a-native-original-file) · [Finding walkthrough](v4/README.md#track-an-evidence-linked-finding) |
 
 The v4 CLI and MCP server work locally with embedded HelixDB. The build excludes the upstream telemetry component, and the Linux process suite checks offline operation. You can use the CLI without a model or cloud account. Engagements and portable backups are plaintext. Use OS-level storage protection appropriate to the evidence. Multi-user grants are still planned. [Build evidence and limits](v4/RELEASE.md)
 
-The published alpha.4 includes `serde_json` 1.0.151. The beta.1 candidate updates it to 1.0.157 for three RustSec advisories affecting JSON parsing. [Dependency review](v4/RELEASE.md#what-was-checked)
-
-On the development branch after the beta candidate, `artifact put` streams a local file into an engagement. Retrying verifies its bytes. The CLI can also recover the original from a portable backup. [Native artifact guide](v4/README.md#store-a-native-original-file)
+Beta.1 updates `serde_json` to 1.0.157 for three RustSec advisories affecting JSON parsing. [Tagged dependency review](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.1/v4/RELEASE.md#what-was-checked)
 
 ## Run stable v3
 
 Extract the archive for your operating system and architecture from the stable release. Run `tinybrain serve` (on Windows, `.\tinybrain.exe serve`) to open the API and dashboard. Visit <http://127.0.0.1:8090/_/>. For an MCP client, configure the extracted executable as the command with no arguments. By default v3 stores the notebook in `~/.tinybrain/memory.db`. [Stable packages](https://github.com/rainmana/tinybrain/releases/tag/v3.0.1) · [v3 setup and configuration](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md)
 
-## Try the v4 alpha
+## Try the v4 beta
 
-Download one ZIP and compare its SHA-256 with the corresponding entry in the release manifest. Each archive includes the CLI, MCP server, guide and component notices. [Checksums](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-alpha.4/SHA256SUMS) · [Tested systems and runtime requirements](https://github.com/rainmana/tinybrain/blob/v4.0.0-alpha.4/v4/ALPHA.md)
+Download one ZIP and compare its SHA-256 with the corresponding entry in the release manifest. Each archive includes the CLI, MCP server, guide and component notices. [Checksums](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.1/SHA256SUMS) · [Tested systems and runtime requirements](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.1/v4/RELEASE.md)
 
 | System | Intel or AMD x64 | ARM64 |
 | --- | --- | --- |
-| Linux | [Linux x64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-alpha.4/tinybrain-x86_64-unknown-linux-gnu.zip) | [Linux ARM64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-alpha.4/tinybrain-aarch64-unknown-linux-gnu.zip) |
-| macOS | [Intel Mac ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-alpha.4/tinybrain-x86_64-apple-darwin.zip) | [Apple silicon ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-alpha.4/tinybrain-aarch64-apple-darwin.zip) |
-| Windows | [Windows x64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-alpha.4/tinybrain-x86_64-pc-windows-msvc.zip) | [Windows ARM64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-alpha.4/tinybrain-aarch64-pc-windows-msvc.zip) |
+| Linux | [Linux x64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.1/tinybrain-x86_64-unknown-linux-gnu.zip) | [Linux ARM64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.1/tinybrain-aarch64-unknown-linux-gnu.zip) |
+| macOS | [Intel Mac ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.1/tinybrain-x86_64-apple-darwin.zip) | [Apple silicon ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.1/tinybrain-aarch64-apple-darwin.zip) |
+| Windows | [Windows x64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.1/tinybrain-x86_64-pc-windows-msvc.zip) | [Windows ARM64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.1/tinybrain-aarch64-pc-windows-msvc.zip) |
 
 On Linux or macOS, run these commands from the extracted directory. Choose a new notebook path under your home directory. The last command prints the original note.
 
@@ -58,11 +56,11 @@ printf 'Quartz on page seven.\n' | ./tinybrain --data-dir "$HOME/field-notes" ob
 ./tinybrain --data-dir "$HOME/field-notes" observation get page-7
 ```
 
-On Windows, run `.\tinybrain.exe --data-dir "$HOME\field-notes" init` in PowerShell. A v4 notebook has its own directory. To bring in an older notebook, use the importer with a closed v3 SQLite or v2 PocketBase database and a new destination. [Import guide for alpha.4](https://github.com/rainmana/tinybrain/blob/v4.0.0-alpha.4/v4/README.md#import-legacy-sessions-into-helixdb)
+On Windows, run `.\tinybrain.exe --data-dir "$HOME\field-notes" init` in PowerShell. A v4 notebook has its own directory. To bring in an older notebook, use the importer with a closed v3 SQLite or v2 PocketBase database and a new destination. [Import guide for beta.1](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.1/v4/README.md#import-legacy-sessions-into-helixdb)
 
 ## Project checklist
 
-### Available in the published v4 alpha
+### Available in v4 beta.1
 
 - [x] Store original observation bytes with their source. Retrieve them by ID, verify their hash and search indexed text.
 - [x] Append an annotation and reopen earlier revisions.
@@ -71,15 +69,17 @@ On Windows, run `.\tinybrain.exe --data-dir "$HOME\field-notes" init` in PowerSh
 - [x] Find and read imported snapshots and tasks over MCP.
 - [x] Build and exercise release binaries on Linux, macOS and Windows, each on x64 and ARM64.
 
-[Published alpha and test evidence](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-alpha.4)
-
-### In v4 development
-
 - [x] Start and resume a native session. Create a task, update its progress and recover its revision history.
 - [x] Save a named snapshot with selected task revisions, evidence hashes and a record of what you left out.
 - [x] Register the Linux x64 package in fresh Codex CLI and Claude Code profiles and retrieve saved evidence.
 - [x] Rehearse an interrupted migration from the published alpha on historical SQLite and PocketBase fixtures. Compare all five supported record types and original attachment bytes after restore. [Procedure and limits](v4/README.md#rehearse-an-interrupted-migration)
-- [ ] Deliver evidence-linked security findings, source-backed intelligence relationships, remediation and retest.
+[Beta downloads and test evidence](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.1) · [Compare model reviews on the same synthetic case](docs/v4/LOCAL_MODEL_REVIEW.md)
+
+### In v4 development
+
+- [x] Stream engagement-owned originals, verify hashes and restore files with acquisition records.
+- [x] Link a finding to an original, preserve failed and passing retests, and record an independent reviewer's decision.
+- [ ] Add typed asset and intelligence relationships, conflicting claims and interoperable report imports.
 - [ ] Complete the wider v4 roadmap, including access controls, artifact retention, the dashboard and API, and performance verification.
 
 [Beta checklist](https://github.com/rainmana/tinybrain/issues/15) · [Feature parity matrix](docs/v4/FEATURE_PARITY_MATRIX.md) · [Implementation evidence](docs/v4/IMPLEMENTATION_LEDGER.md)

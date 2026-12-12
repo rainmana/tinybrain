@@ -118,6 +118,25 @@ fn verified(dir: &Path, hash: &str, bytes: u64) -> Result<File> {
     Ok(file)
 }
 
+/// Resolve a citation inside this engagement and verify its original bytes under the caller's lock.
+pub(crate) async fn open_verified(
+    root: &Path,
+    client: &Client,
+    owner: &str,
+    id: &str,
+) -> Result<(Value, File)> {
+    store::validate_id(id)?;
+    let receipt = record(client, owner, id)
+        .await?
+        .context("artifact not found")?;
+    let input = verified(
+        &root.join(DIR),
+        receipt["sha256"].as_str().context("missing digest")?,
+        receipt["bytes"].as_u64().context("missing byte count")?,
+    )?;
+    Ok((receipt, input))
+}
+
 struct Incoming(PathBuf);
 impl Drop for Incoming {
     fn drop(&mut self) {
@@ -346,15 +365,7 @@ pub(crate) async fn execute(path: &Path, command: Command) -> Result<()> {
             Command::Put { .. } => unreachable!(),
             Command::Reconcile => Ok(Some(reconcile(&root, &client, &owner).await?)),
             Command::Verify { ref id } | Command::Get { ref id } => {
-                store::validate_id(id)?;
-                let receipt = record(&client, &owner, id)
-                    .await?
-                    .context("artifact not found")?;
-                let mut input = verified(
-                    &root.join(DIR),
-                    receipt["sha256"].as_str().context("missing digest")?,
-                    receipt["bytes"].as_u64().context("missing byte count")?,
-                )?;
+                let (receipt, mut input) = open_verified(&root, &client, &owner, id).await?;
                 if matches!(command, Command::Get { .. }) {
                     let mut out = io::stdout().lock();
                     io::copy(&mut input, &mut out)?;

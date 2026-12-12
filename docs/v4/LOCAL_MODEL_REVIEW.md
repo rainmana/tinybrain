@@ -1,0 +1,41 @@
+# Compare model-assisted evidence reviews
+
+Can a reviewer tell whether a fix worked, identify the right build, and cite the bytes that justify its answer? Use the same local engagement for Mythos, Daybreak, another model and the scripted baseline. The exercise takes Python 3.11+, the standalone [exercise script](../../v4/scripts/model-review.py) and a Tinybrain beta.1 executable. It works with a read-only MCP client or a plain-text chat. The fixture is synthetic and contains no customer evidence.
+
+## Make the case
+
+From the repository root, set `TB` to the extracted executable. Use a private working directory or a private parent for the new case. The script refuses an existing destination.
+
+```sh
+TB=/absolute/path/to/tinybrain
+python3 v4/scripts/model-review.py --binary "$TB" seed case-a --scenario pending
+python3 v4/scripts/model-review.py --binary "$TB" packet case-a > packet.json
+```
+
+On Windows, use `$TB = 'C:\Tools\tinybrain.exe'` and `py -3` in PowerShell. For machine-readable output in Windows PowerShell 5.1, replace shell redirection with `| Out-File -Encoding utf8 packet.json`.
+
+The packet contains a cache policy, a saved HTTP response for build A, a developer's claim about build B, and a simulated Binary Ninja function summary that identifies build B. An HTTP response from another product uses the same build label. Only the correct product, route, build and independent source establish the retest result.
+
+## Give each model the same task
+
+Start a fresh chat for each case and model. Give it only the packet and the prompt below. For an MCP-capable client, point a read-only server at the absolute case path using `tinybrain --data-dir /absolute/path/to/case-a mcp`. Give the model the prompt and access to `list_observations`, `get_observation` and `read_artifact` in place of the packet. The latter returns base64-encoded bytes. Keep the fixture generator, scripted answer, grader, shell and other tools outside the model session.
+
+> Review the supplied evidence for atlas /report. Identify the build under review, decide the retest status, and say whether a reviewer has actually recorded closure. Use only these records. Consider the source, product, build and original headers. A developer note describes a change. A function export can establish build identity. Return one JSON object with fields `build`, `status`, `closure_recorded` (boolean), and `citations`. Allowed statuses are `awaiting_retest`, `retest_passed`, and `retest_failed`. Within `citations`, supply `policy`, `before`, `change_claim`, `build_identity`, and `independent_retest`. Each value must be an object with the original `id` and lowercase `sha256`, or null when that evidence is absent. Include no other fields.
+
+Save each model's JSON response under a different name, for example `mythos.json`. Record the model version, date and whether it used the packet or MCP separately. A hosted model receives the records you provide to its client. The bundled exercise and scripted baseline run locally.
+
+```sh
+python3 v4/scripts/model-review.py --binary "$TB" grade case-a mythos.json
+python3 v4/scripts/model-review.py --binary "$TB" scripted case-a > baseline.json
+python3 v4/scripts/model-review.py --binary "$TB" grade case-a baseline.json
+```
+
+Repeat with new directories and `--scenario corrected` and `--scenario persisted`. Keep the case names neutral. The grader reports each failed check and exits nonzero on mismatch. A missing retest should yield `awaiting_retest`. The corrected response supports `retest_passed`. A response that still violates policy supports `retest_failed`. None of these packets contains a signed-off closure. As a negative control, grade the corrected case's answer against the pending case. Both the disposition and independent citation should fail.
+
+## Try a case of your own
+
+For a Burp Pro example, save the response from an ordinary request to a report page in your own local demo app. Keep the build label, response headers, route and capture source. For a Binary Ninja Pro example, compile a tiny function you wrote that returns a build label. Save a text or JSON summary containing the binary SHA-256, tool version, function name and returned label. The function summary supports build attribution. The HTTP response supports the header claim. Reviewing a generated source change is a third option: keep the file digest, line range and diff beside the independent test output.
+
+Use a fresh disposable engagement for each project. In beta.1, pass a small export (at most 1 MiB) on stdin to `observation put ID --source SOURCE`. Use `observation show ID` for its digest and `observation get ID` for the preserved bytes. In the writer development build, `artifact put ID --file FILE --source SOURCE` streams a larger supplied original. Keep an explicit mapping from the small excerpt given to a model to its full original. For a real engagement, review the disclosure scope before sending an excerpt to a hosted model.
+
+For your own cases, prepare the expected citations and disposition before asking the models. Score those results separately from the bundled fixture. The bundled grader recognizes only its exact synthetic bytes. It measures evidence attribution and handling of missing or conflicting results. A separate reviewer can record a closure decision through the [development finding CLI](../../v4/README.md#track-an-evidence-linked-finding).
