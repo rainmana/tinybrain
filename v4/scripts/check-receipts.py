@@ -60,6 +60,7 @@ for profile in ('debug', 'release'):
         'attributed_finding_assessments_and_mcp': True,
         'finding_subject_links_and_history': True,
         'verified_source_locations_and_history': True,
+        'hypothesis_reviews_and_citation_verification': True,
         'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
         'legacy_entry_and_relationship_source_assessments': True,
         'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,

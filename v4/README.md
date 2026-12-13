@@ -147,6 +147,39 @@ In the development build, a reviewer can assess a specific decision even after t
 
 The lifecycle and assessment histories have separate sequences. A reviewer can see the original closure and a later objection together. For independent model comparisons, use the read-only server during each blind run and record the results afterward. [Model review guide](../docs/v4/LOCAL_MODEL_REVIEW.md)
 
+## Review a hypothesis across findings
+
+A hypothesis is a claim with its own review history. In the development build, a reviewer can cite the exact decisions that support or contradict it. A review never closes a finding or confirms a claim automatically.
+
+Try this in a disposable engagement after `init`. Two reports have the same title but different build labels. Set `D` to the engagement directory.
+
+```sh
+printf 'Monthly report, build 17\n' | ./tinybrain --data-dir "$D" artifact put web-log --source "Web fixture"
+printf 'Monthly report, build 18\n' | ./tinybrain --data-dir "$D" artifact put pdf-log --source "PDF fixture"
+./tinybrain --data-dir "$D" finding open web-title --asset web --title "Web title" --author qa --confidence high --evidence web-log
+./tinybrain --data-dir "$D" finding open pdf-title --asset pdf --title "PDF title" --author qa --confidence high --evidence pdf-log
+./tinybrain --data-dir "$D" hypothesis propose one-build --claim "Build 17 produced both reports." \
+  --author model-a --role model --stance supports --confidence low \
+  --note "The titles match." --supports web-title@1 --supports pdf-title@1
+./tinybrain --data-dir "$D" hypothesis review one-build --base 1 \
+  --author sam --role human --stance contradicts --confidence high \
+  --note "The web report names build 17. The PDF names build 18 despite the matching title." \
+  --supports web-title@1 --contradicts pdf-title@1
+./tinybrain --data-dir "$D" hypothesis list --finding-id pdf-title
+./tinybrain --data-dir "$D" hypothesis history one-build
+./tinybrain --data-dir "$D" hypothesis verify one-build --sequence 2
+```
+
+The proposal is review 1. The second review keeps both opinions on the record. Each citation uses `FINDING_ID@REVISION` from `finding history`, even if the finding later changes. Supply 1–16 distinct decisions across `--supports` and `--contradicts`. Repeat either flag to cite more decisions. The same revision can appear once per review. Different revisions of one finding may disagree.
+
+- Use `--stance supports`, `contradicts` or `uncertain` for the reviewer's overall judgment, and `--confidence low`, `medium` or `high` for their confidence in it. Explain the evidence in `--note`. Roles are `human`, `model` and `software`. Actor IDs and roles are self-reported.
+- Use the latest review sequence as `--base`. A later review by the same author and role points to their previous review in `supersedes`. Other opinions remain independent. Retrying the same input at its original base returns the saved receipt, even if the citations are reordered. A conflict requires rereading the history. Use a new hypothesis ID for a different claim.
+- List returns IDs in ascending order. Filtering by finding includes citations in earlier reviews. History returns reviews by increasing sequence. Both commands accept `--limit` (1–100, default 20) and `--after` with the previous page's `next_after` value.
+- Each write and explicit verification checks the cited decision and hashes its original file. Verification reports the saved citations and the number of distinct acquisitions checked. Two decisions can share an acquisition. A successful check establishes byte integrity. The reviewer still decides whether the evidence supports the claim. History remains available to diagnose a missing or damaged original.
+
+With MCP, use `list_hypotheses`, `get_hypothesis_history` and `verify_hypothesis_review` to inspect existing work. Propose claims through the CLI. An explicitly write-enabled client can call `append_hypothesis_review` with the same fields and structured references, for example `"supports":[{"finding_id":"web-title","revision":1}]`. Omit an unused direction.
+
+
 ## Start and resume a session
 
 After `init`, create a session in the engagement and keep its returned `session_id`. You can also find it later by name in the session list.
@@ -229,6 +262,10 @@ The read-only server can disclose any pinned source range in the selected engage
 | `get_session` | `session_id` | Native or imported session with its engagement ID |
 | `list_sessions` | Optional `task_type`, `status`, `limit`, `offset` | Filtered page of sessions and next offset |
 | `resume_session` | `session_id` | Session with its first task and snapshot pages |
+| `list_hypotheses` | Optional `finding_id`, `after`, `limit` | Claims, proposer attribution and latest review sequence |
+| `get_hypothesis_history` | `hypothesis_id`, optional `after`, `limit` | Claim, reviews, pinned decisions and evidence digests |
+| `verify_hypothesis_review` | `hypothesis_id`, `sequence` | Rechecked citations and count of distinct acquisitions |
+| `append_hypothesis_review` | `hypothesis_id`, `base`, `author`, `role`, `stance`, `confidence`, `note` and `supports` or `contradicts` arrays | Attributed review receipt. Requires `mcp --allow-write` |
 | `list_findings` | Optional `after`, `limit` | All finding IDs and latest lifecycle revisions, including unlinked findings |
 | `list_finding_repositories` | Optional `after`, `limit` | Repositories in ID order |
 | `list_finding_subjects` | Optional `kind` (`asset`, `component`, `code`), `after`, `limit`. Code filters include `repository_id`, `commit`, `path`, `symbol` | Subject IDs and identity fields, including coordinates and digests for code |

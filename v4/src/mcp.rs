@@ -1,5 +1,5 @@
 //! Stdio capabilities bound to the identity of the engagement selected at launch.
-use crate::findings::{Command as Finding, subjects};
+use crate::findings::{Command as Finding, hypotheses, subjects};
 use crate::migration::session_records::{CONTEXT_SNAPSHOTS, SessionPage, TASK_PROGRESS};
 use crate::migration::sessions::notebook;
 use crate::store::{self, Action, MAX_INLINE, annotations};
@@ -107,6 +107,62 @@ fn result(value: Result<Value>) -> CallToolResult {
 
 #[tool_router]
 impl Server {
+    /// List unverified claims, optionally filtering by any finding cited in their history.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn list_hypotheses(
+        &self,
+        Parameters(input): Parameters<hypotheses::List>,
+    ) -> CallToolResult {
+        result(
+            self.query(Action::Hypothesis(hypotheses::Command::List(input)))
+                .await,
+        )
+    }
+
+    /// Read attributed reviews in sequence order with supporting and contradicting decisions.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn get_hypothesis_history(
+        &self,
+        Parameters(input): Parameters<hypotheses::History>,
+    ) -> CallToolResult {
+        result(
+            self.query(Action::Hypothesis(hypotheses::Command::History(input)))
+                .await,
+        )
+    }
+
+    /// Check the saved decision references and original bytes for one review. This does not confirm the claim.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn verify_hypothesis_review(
+        &self,
+        Parameters(input): Parameters<hypotheses::Verify>,
+    ) -> CallToolResult {
+        result(
+            self.query(Action::Hypothesis(hypotheses::Command::Verify(input)))
+                .await,
+        )
+    }
+
+    /// Append an attributed opinion to an existing claim. Cite one to sixteen finding revisions.
+    #[tool(annotations(
+        read_only_hint = false,
+        destructive_hint = false,
+        open_world_hint = false
+    ))]
+    async fn append_hypothesis_review(
+        &self,
+        Parameters(input): Parameters<hypotheses::ReviewInput>,
+    ) -> CallToolResult {
+        result(
+            async {
+                ensure!(self.allow_write, "write access is disabled");
+                self.query(Action::Hypothesis(hypotheses::Command::Review(input)))
+                    .await
+            }
+            .await,
+        )
+    }
+
     /// Discover all engagement findings by ID, including findings without subject links.
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]
     async fn list_findings(&self, Parameters(page): Parameters<subjects::Page>) -> CallToolResult {
@@ -494,6 +550,7 @@ pub async fn serve(path: PathBuf, allow_write: bool) -> Result<()> {
         tool_router.remove_route("store_observation");
         tool_router.remove_route("append_annotation");
         tool_router.remove_route("append_finding_assessment");
+        tool_router.remove_route("append_hypothesis_review");
     }
     let server = Server {
         path,
