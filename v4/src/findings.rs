@@ -1,5 +1,6 @@
 //! Evidence-linked decisions made by named participants in a local engagement.
 pub(crate) mod assessments;
+pub(crate) mod subjects;
 use crate::{artifacts, store};
 use anyhow::{Context, Result, ensure};
 use clap::{Args, Subcommand, ValueEnum};
@@ -53,6 +54,16 @@ pub(crate) enum Confidence {
 
 #[derive(Subcommand)]
 pub(crate) enum Command {
+    /// List all finding IDs and their current lifecycle revisions.
+    List(subjects::Page),
+    /// List registered assets and software components by subject ID.
+    Subjects(subjects::Subjects),
+    /// Link a finding to a subject, or revise a previous association.
+    Link(subjects::Edit),
+    /// Follow the current links from a finding or a subject.
+    Links(subjects::Links),
+    /// Read all revisions of a finding's link to one subject.
+    LinkHistory(subjects::History),
     /// Create a finding citing an acquired original.
     Open {
         id: String,
@@ -133,10 +144,23 @@ fn validate_author(author: &str) -> Result<()> {
 
 impl Command {
     pub(crate) fn writes(&self) -> bool {
-        !matches!(self, Self::History(_) | Self::Assessments(_))
+        !matches!(
+            self,
+            Self::History(_)
+                | Self::Assessments(_)
+                | Self::List(_)
+                | Self::Subjects(_)
+                | Self::Links(_)
+                | Self::LinkHistory(_)
+        )
     }
     pub(crate) fn validate(&self) -> Result<()> {
         match self {
+            Self::List(input) => input.validate(),
+            Self::Subjects(input) => input.page.validate(),
+            Self::Link(input) => input.validate(),
+            Self::Links(input) => input.validate(),
+            Self::LinkHistory(input) => input.validate(),
             Self::History(input) => validate_page(&input.finding_id, input.limit),
             Self::Assess(input) => input.validate(),
             Self::Assessments(input) => input.validate(),
@@ -382,6 +406,11 @@ pub(crate) async fn apply(
     cmd: Command,
 ) -> Result<Value> {
     let (decision, action, citation) = match cmd {
+        Command::List(input) => return subjects::findings(client, owner, input).await,
+        Command::Subjects(input) => return subjects::list(client, owner, input).await,
+        Command::Link(input) => return subjects::append(root, client, owner, input).await,
+        Command::Links(input) => return subjects::links(client, owner, input).await,
+        Command::LinkHistory(input) => return subjects::history(client, owner, input).await,
         Command::Open {
             id,
             asset,

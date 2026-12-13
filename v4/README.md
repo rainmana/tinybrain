@@ -74,6 +74,35 @@ For a disposable example, initialize a new engagement and acquire three supplied
 
 Set `--role model` or `--role software` for those contributors. The default is human. Opening a finding accepts an optional `--location` such as a file and line. The retester must have a different actor ID from the remediator and cite an acquisition previously unused by this finding. A failed retest requires another remediation before another retest. Closure requires a human reviewer with a third actor ID and re-verifies the passed retest's original. Local actor labels do not authenticate a person. Use `history --after N --limit COUNT` to page through decisions. Retrying the same decision at its original base returns the existing event. Findings travel with the engagement's backup. Cross-engagement grants, shared principals and arbitrary claim relationships remain open work.
 
+### Link findings to assets and components
+
+A **subject** is an engagement-local asset or software component with a stable ID. The original `--asset` label on each finding stays in its opening decision. A reviewer can link findings with different labels to the same subject after checking the source evidence. Two subjects named Atlas can represent different services or builds.
+
+Continue the example above with an inventory file that identifies the service and component. Each `finding link` command verifies the cited native acquisition and saves its digest, the actor and role, basis, optional note and recording time.
+
+```sh
+./tinybrain --data-dir "$D" artifact put build-inventory --source "Build B inventory" --file inventory.txt
+./tinybrain --data-dir "$D" finding list
+./tinybrain --data-dir "$D" finding link report-header atlas-web --kind asset --name "Atlas web" --author sam --basis asserted --evidence build-inventory
+./tinybrain --data-dir "$D" finding link report-header renderer-12 --kind component --name "Renderer" --version 1.2 --author sam --basis observed --evidence build-inventory
+./tinybrain --data-dir "$D" finding subjects --kind component
+./tinybrain --data-dir "$D" finding links --finding-id report-header
+./tinybrain --data-dir "$D" finding links --subject-id renderer-12
+```
+
+Use `observed` for a direct observation, `asserted` for an explicit judgment, and `inferred` for a derived association. The actor role defaults to `human` and also accepts `model` or `software`. The first link registers the subject. Reuse its exact ID, kind, name and optional component version when linking another finding. Use a different ID for a different version. Subject IDs are case-sensitive. A matching name alone creates no association.
+
+A correction has its own evidence and revision number. For example, after acquiring a corrected inventory as `review-copy`, withdraw the component link at revision 1.
+
+```sh
+./tinybrain --data-dir "$D" finding link report-header renderer-12 --kind component --name "Renderer" --version 1.2 --author sam --basis observed --evidence review-copy --base 1 --state withdrawn --note "The inventory belonged to another build."
+./tinybrain --data-dir "$D" finding link-history report-header renderer-12
+```
+
+Link revisions start at 1 for each finding and subject pair. Omit `--base` on creation. To revise or reactivate a link, pass its latest link revision as `--base` and supply the new evidence. Repeating an identical request returns the saved receipt. A different request at an old base fails. Withdrawn links drop out of both directions by default. Use `--include-withdrawn` to inspect them. The subject stays in the catalog, and the finding and assessment histories keep their own revisions.
+
+Use `--limit` (1–100, default 20) and follow `next_after` with `--after`. Lists use ascending IDs, with the opposite endpoint ID as the cursor on a link page. Link history uses ascending revision numbers. MCP clients can read every page through the tools below. Record link changes with the CLI.
+
 ### Record competing assessments
 
 In the development build, a reviewer can assess a specific decision even after the finding closes. For example, revision 3 in the walkthrough above records a passing retest. One reviewer can support it with the saved response. A second can cite another capture that contradicts it.
@@ -169,6 +198,10 @@ Configure an MCP client to launch the absolute path of the built binary with arg
 | `get_session` | `session_id` | Native or imported session with its engagement ID |
 | `list_sessions` | Optional `task_type`, `status`, `limit`, `offset` | Filtered page of sessions and next offset |
 | `resume_session` | `session_id` | Session with its first task and snapshot pages |
+| `list_findings` | Optional `after`, `limit` | All finding IDs and latest lifecycle revisions, including unlinked findings |
+| `list_finding_subjects` | Optional `kind` (`asset` or `component`), `after`, `limit` | Subject IDs, names, kinds and versions |
+| `list_finding_links` | Exactly one of `finding_id` or `subject_id`, optional `include_withdrawn`, `after`, `limit` | Current links with attribution and citation digests |
+| `get_finding_link_history` | `finding_id`, `subject_id`, optional `after`, `limit` | Link decisions, evidence and withdrawals |
 | `get_finding_history` | `finding_id`, optional `after`, `limit` | Lifecycle events and next revision cursor |
 | `list_finding_assessments` | `finding_id`, `revision`, optional `after`, `limit` | Attributed assessments on that decision, latest sequence and next cursor |
 | `append_finding_assessment` | `finding_id`, `revision`, `base`, `author`, `role`, `stance`, `confidence`, `evidence`, `note` | Acquisition-linked assessment and retry receipt. Requires `mcp --allow-write` |
