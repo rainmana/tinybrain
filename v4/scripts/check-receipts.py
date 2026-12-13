@@ -58,6 +58,7 @@ for profile in ('debug', 'release'):
         'live_and_restored_attachment_receipts': True,
         'native_artifact_stream_recovery_and_backup': True, 'evidence_linked_finding_lifecycle': True,
         'attributed_finding_assessments_and_mcp': True,
+        'finding_subject_links_and_history': True,
         'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
         'legacy_entry_and_relationship_source_assessments': True,
         'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,

@@ -31,7 +31,8 @@ def verify_mcp(binary, a, b, root, env, evidence):
         assert set(tools) == {'get_observation','read_artifact','search_observations','list_observations',
                               'list_annotations','get_annotation_history','get_context_snapshot','get_task_progress',
                               'list_context_snapshots','list_task_progress','get_task_progress_history',
-                              'get_session','list_sessions','resume_session','get_finding_history','list_finding_assessments'}
+                              'get_session','list_sessions','resume_session','get_finding_history','list_finding_assessments',
+                              'list_findings','list_finding_subjects','list_finding_links','get_finding_link_history'}
         assert all(t['annotations']['readOnlyHint'] for t in tools.values())
         assert 'id' in tools['get_observation']['inputSchema']['required']
         for name, field in [('get_context_snapshot', 'snapshot_id'), ('get_task_progress', 'task_id')]:
@@ -95,7 +96,10 @@ def verify_mcp(binary, a, b, root, env, evidence):
         try:
             switched = call(request,'get_observation', id='obs.1')['result']
             assert switched['isError'] and 'identity changed' in switched['structuredContent']['error']
-            for tool, args in [('get_finding_history', {'finding_id': 'header'}),
+            for tool, args in [('list_findings', {}), ('list_finding_subjects', {}),
+                               ('list_finding_links', {'finding_id':'header'}),
+                               ('get_finding_link_history', {'finding_id':'header','subject_id':'app'}),
+                               ('get_finding_history', {'finding_id': 'header'}),
                                ('list_finding_assessments', {'finding_id': 'header', 'revision': 1})]:
                 reply = call(request, tool, **args)['result']
                 assert reply['isError'] and 'identity changed' in reply['structuredContent']['error']
@@ -1435,6 +1439,104 @@ def verify_finding_assessments(binary, root, env, call, parsed):
         assert parsed(restored, 'artifact', 'verify', item['evidence'])['sha256'] == item['evidence_sha256']
 
 
+def verify_subject_links(binary, root, env, call, parsed):
+    db, other = root/'linked-findings', root/'unrelated-findings'
+    for directory in (db, other):
+        parsed(directory, 'init')
+    receipt = parsed(db, 'artifact', 'put', 'inventory', '--source', 'build inventory', body=b'Atlas 1.2')
+    parsed(other, 'artifact', 'put', 'foreign', '--source', 'other engagement', body=b'Atlas 1.2')
+    for key, label in [('zone', 'report export'), ('alpha', 'Atlas reports'), ('beta', 'Atlas reports')]:
+        parsed(db, 'finding', 'open', key, '--asset', label, '--author', 'sam', '--title', 'Review '+label,
+               '--confidence', 'medium', '--evidence', 'inventory')
+    history = parsed(db, 'finding', 'history', 'alpha')
+    assert parsed(db, 'finding', 'subjects')['subjects'] == []
+    assert parsed(db, 'finding', 'list', '--limit', '2')['next_after'] == 'beta'
+    all_findings = parsed(db, 'finding', 'list')
+    assert [row['finding_id'] for row in all_findings['findings']] == ['alpha', 'beta', 'zone']
+    by_alpha = ('finding', 'links', '--finding-id', 'alpha')
+    by_library = ('finding', 'links', '--subject-id', 'lib-12')
+    assert parsed(db, *by_alpha)['links'] == []
+    call(db, 'finding', 'links', failure='exactly one')
+    call(db, *by_alpha, '--subject-id', 'lib-12', failure='exactly one')
+
+    def link(key, subject, version='1.2', evidence='inventory', *options, failure=None):
+        args = ['finding', 'link', key, subject, '--author', 'sam', '--basis', 'observed',
+                '--evidence', evidence, '--name', 'Atlas', '--kind', 'component', '--version', version, *options]
+        if failure:
+            return call(db, *args, failure=failure)
+        return parsed(db, *args)
+
+    link('missing', 'lib-12', failure='finding not found')
+    link('alpha', 'lib-12', evidence='foreign', failure='artifact not found')
+    link('alpha', 'lib-12', '1.2', 'inventory', '--state', 'withdrawn', failure='first link must be active')
+    assert parsed(db, 'finding', 'subjects')['subjects'] == []
+    first = link('alpha', 'lib-12')
+    assert first['created'] and first['link']['evidence_sha256'] == receipt['sha256']
+    assert first['link']['revision'] == 1 and first['link']['state'] == 'active'
+    assert link('alpha', 'lib-12') == dict(first, created=False)
+    link('zone', 'lib-12', version='2', failure='different identity')
+    link('zone', 'lib-12')
+    link('beta', 'lib-20', version='2')
+    assert [r['finding_id'] for r in parsed(db, *by_library)['links']] == ['alpha', 'zone']
+    assert parsed(db, *by_library, '--limit', '1')['next_after'] == 'alpha'
+    assert parsed(db, *by_library, '--after', 'alpha')['links'][0]['finding_id'] == 'zone'
+    assert parsed(db, *by_library, '--after', 'zone')['links'] == []
+    assert parsed(db, *by_alpha)['links'] == [first['link']]
+    asset = ('finding', 'link', 'alpha', 'app', '--kind', 'asset', '--name', 'Atlas',
+             '--evidence', 'inventory', '--author', 'analyst', '--basis', 'asserted')
+    call(db, *asset, '--version', '1', failure='only to a component')
+    parsed(db, *asset)
+    assert parsed(db, *by_alpha, '--limit', '1')['next_after'] == 'app'
+    assert parsed(db, *by_alpha, '--after', 'app')['links'] == [first['link']]
+    catalog = parsed(db, 'finding', 'subjects')
+    assert [r['subject_id'] for r in catalog['subjects']] == ['app', 'lib-12', 'lib-20']
+    assert parsed(db, 'finding', 'subjects', '--kind', 'asset')['subjects'] == catalog['subjects'][:1]
+    assert parsed(db, 'finding', 'subjects', '--kind', 'component', '--limit', '1')['next_after'] == 'lib-12'
+    assert parsed(db, 'finding', 'subjects', '--after', 'lib-12')['subjects'] == catalog['subjects'][2:]
+    call(other, *by_library, failure='finding or subject not found')
+    assert parsed(other, 'finding', 'subjects')['subjects'] == []
+
+    correction = ('--base', '1', '--state', 'withdrawn', '--note', 'Reviewed inventory')
+    corrected = link('alpha', 'lib-12', '1.2', 'inventory', *correction)
+    assert corrected['link']['revision'] == 2
+    assert link('alpha', 'lib-12') == dict(first, created=False)
+    link('alpha', 'lib-12', '1.2', 'inventory', '--base', '1', failure='link revision conflict')
+    assert [r['finding_id'] for r in parsed(db, *by_library)['links']] == ['zone']
+    assert [r['subject_id'] for r in parsed(db, *by_alpha)['links']] == ['app']
+    withdrawn = parsed(db, *by_library, '--include-withdrawn')
+    assert withdrawn['links'][0] == corrected['link']
+    audit = ('finding', 'link-history', 'alpha', 'lib-12')
+    timeline = parsed(db, *audit)
+    assert timeline['revisions'] == [first['link'], corrected['link']]
+    assert parsed(db, *audit, '--limit', '1')['next_after'] == 1
+    assert parsed(db, *audit, '--after', '1')['revisions'] == [corrected['link']]
+    assert parsed(db, 'finding', 'history', 'alpha') == history
+    blob = db/'originals-v1'/receipt['sha256']
+    blob.write_bytes(b'changed')
+    link('alpha', 'lib-12', '1.2', 'inventory', '--base', '2', failure='integrity mismatch')
+    blob.write_bytes(b'Atlas 1.2')
+    assert parsed(db, *audit) == timeline
+    backup, restored = root/'subject-backup', root/'subject-restored'
+    parsed(db, 'backup', '--into', backup)
+    parsed(restored, 'restore', '--from', backup)
+    assert parsed(restored, *audit) == timeline
+    assert parsed(restored, *by_library, '--include-withdrawn') == withdrawn
+    with mcp_client(binary, restored, env) as req:
+        def invoke(name, **params):
+            return req('tools/call', {'name': name, 'arguments': params})
+        for name, args, expected in [
+            ('list_findings', {}, all_findings), ('list_finding_subjects', {}, catalog),
+            ('list_finding_links', dict(subject_id='lib-12', include_withdrawn=True), withdrawn),
+            ('list_finding_links', dict(finding_id='alpha'), parsed(db, *by_alpha)),
+            ('get_finding_link_history', dict(finding_id='alpha', subject_id='lib-12'), timeline),
+        ]:
+            assert invoke(name, **args)['result']['structuredContent'] == expected
+            for bad in (dict(limit=0), dict(data_dir=str(other))):
+                reply = invoke(name, **args, **bad)
+                assert 'error' in reply or reply['result']['isError']
+        assert invoke('list_finding_subjects', kind='component', after='lib-12')['result']['structuredContent']['subjects'] == catalog['subjects'][2:]
+
+
 def run_checks(binary, root):
     home = root / 'home'
     home.mkdir()
@@ -1457,6 +1559,7 @@ def run_checks(binary, root):
         return json.loads(call(path, *command, **options))
 
     assert call(None, '--version').decode().strip() == f'tinybrain {VERSION}'
+    verify_subject_links(binary, root, env, call, parsed)
     verify_native_artifacts(binary, root, env, parsed, call)
     verify_finding_history(root, call, parsed)
     verify_finding_assessments(binary, root, env, call, parsed)
@@ -1711,6 +1814,7 @@ def run_checks(binary, root):
             'live_and_restored_attachment_receipts': True,
             'native_artifact_stream_recovery_and_backup': True, 'evidence_linked_finding_lifecycle': True,
             'attributed_finding_assessments_and_mcp': True,
+            'finding_subject_links_and_history': True,
             'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
             'legacy_entry_and_relationship_source_assessments': True,
             'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,

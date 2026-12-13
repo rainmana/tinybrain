@@ -1,4 +1,5 @@
 //! Stdio capabilities bound to the identity of the engagement selected at launch.
+use crate::findings::{Command as Finding, subjects};
 use crate::migration::session_records::{CONTEXT_SNAPSHOTS, SessionPage, TASK_PROGRESS};
 use crate::migration::sessions::notebook;
 use crate::store::{self, Action, MAX_INLINE, annotations};
@@ -106,16 +107,49 @@ fn result(value: Result<Value>) -> CallToolResult {
 
 #[tool_router]
 impl Server {
+    /// Discover all engagement findings by ID, including findings without subject links.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn list_findings(&self, Parameters(page): Parameters<subjects::Page>) -> CallToolResult {
+        result(self.query(Action::Finding(Finding::List(page))).await)
+    }
+
+    /// Discover engagement assets and software components by ID and optional kind.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn list_finding_subjects(
+        &self,
+        Parameters(page): Parameters<subjects::Subjects>,
+    ) -> CallToolResult {
+        result(self.query(Action::Finding(Finding::Subjects(page))).await)
+    }
+
+    /// Supply exactly one of finding_id or subject_id to traverse evidence-linked associations.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn list_finding_links(
+        &self,
+        Parameters(page): Parameters<subjects::Links>,
+    ) -> CallToolResult {
+        result(self.query(Action::Finding(Finding::Links(page))).await)
+    }
+
+    /// Read all revisions of a particular finding-to-subject link, including withdrawals.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn get_finding_link_history(
+        &self,
+        Parameters(page): Parameters<subjects::History>,
+    ) -> CallToolResult {
+        result(
+            self.query(Action::Finding(Finding::LinkHistory(page)))
+                .await,
+        )
+    }
+
     /// Read one finding's immutable lifecycle decisions in ascending revision order.
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]
     async fn get_finding_history(
         &self,
         Parameters(page): Parameters<crate::findings::History>,
     ) -> CallToolResult {
-        result(
-            self.query(Action::Finding(crate::findings::Command::History(page)))
-                .await,
-        )
+        result(self.query(Action::Finding(Finding::History(page))).await)
     }
 
     /// List attributed, evidence-linked assessments of one finding revision in sequence order.
@@ -125,7 +159,7 @@ impl Server {
         Parameters(page): Parameters<crate::findings::assessments::List>,
     ) -> CallToolResult {
         result(
-            self.query(Action::Finding(crate::findings::Command::Assessments(page)))
+            self.query(Action::Finding(Finding::Assessments(page)))
                 .await,
         )
     }
@@ -143,8 +177,7 @@ impl Server {
         result(
             async {
                 ensure!(self.allow_write, "write access is disabled");
-                self.query(Action::Finding(crate::findings::Command::Assess(input)))
-                    .await
+                self.query(Action::Finding(Finding::Assess(input))).await
             }
             .await,
         )
