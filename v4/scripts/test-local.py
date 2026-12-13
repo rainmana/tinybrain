@@ -31,7 +31,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
         assert set(tools) == {'get_observation','read_artifact','search_observations','list_observations',
                               'list_annotations','get_annotation_history','get_context_snapshot','get_task_progress',
                               'list_context_snapshots','list_task_progress','get_task_progress_history',
-                              'get_session','list_sessions','resume_session'}
+                              'get_session','list_sessions','resume_session','get_finding_history','list_finding_assessments'}
         assert all(t['annotations']['readOnlyHint'] for t in tools.values())
         assert 'id' in tools['get_observation']['inputSchema']['required']
         for name, field in [('get_context_snapshot', 'snapshot_id'), ('get_task_progress', 'task_id')]:
@@ -95,6 +95,10 @@ def verify_mcp(binary, a, b, root, env, evidence):
         try:
             switched = call(request,'get_observation', id='obs.1')['result']
             assert switched['isError'] and 'identity changed' in switched['structuredContent']['error']
+            for tool, args in [('get_finding_history', {'finding_id': 'header'}),
+                               ('list_finding_assessments', {'finding_id': 'header', 'revision': 1})]:
+                reply = call(request, tool, **args)['result']
+                assert reply['isError'] and 'identity changed' in reply['structuredContent']['error']
             switched_page = call(request,'list_observations')['result']
             assert switched_page['isError'] and 'identity changed' in switched_page['structuredContent']['error']
             for name, field in [('get_context_snapshot', 'snapshot_id'), ('get_task_progress', 'task_id')]:
@@ -1367,6 +1371,70 @@ def verify_finding_history(root, call, parsed):
         assert parsed(restored, 'artifact', 'verify', event['evidence_id'])['sha256'] == event['evidence_sha256']
 
 
+def verify_finding_assessments(binary, root, env, call, parsed):
+    # The existing lifecycle fixture has a human closure and a passing retest at revision 5.
+    db = root/'case-review'
+    history = parsed(db, 'finding', 'history', 'header')
+    list_args = ('finding', 'assessments', 'header', '--revision', '5')
+    assert parsed(db, *list_args)['latest_sequence'] == 0
+    call(db, 'finding', 'assessments', 'header', '--revision', '7', failure='finding revision not found')
+    common = ('finding', 'assess', 'header', '--revision', '5', '--author', 'sam', '--role', 'human')
+    claim = ('--stance', 'supports', '--confidence', 'medium', '--note', 'Header in captured report')
+    call(db, *common, '--base', '0', *claim, '--evidence', 'elsewhere', failure='artifact not found')
+    call(db, *common, '--base', '4', *claim, '--evidence', 'new-pass', failure='base is ahead')
+    first = parsed(db, *common, '--base', '0', *claim, '--evidence', 'new-pass')
+    assert first['created'] and first['assessment']['sequence'] == 1 and first['assessment']['supersedes'] is None
+    assert first['assessment']['evidence_sha256'] == history['events'][4]['evidence_sha256']
+    args = dict(finding_id='header', revision=5, base=1, author='reader', role='model',
+                stance='contradicts', confidence='high', evidence='failed', note='Independent capture differs')
+
+    def tool(req, name, **arguments):
+        return req('tools/call', {'name': name, 'arguments': arguments})
+
+    with mcp_client(binary, db, env) as req:
+        assert 'append_finding_assessment' not in {t['name'] for t in req('tools/list')['result']['tools']}
+        denied = tool(req, 'append_finding_assessment', **args)
+        assert 'error' in denied or denied['result']['isError']
+        assert tool(req, 'get_finding_history', finding_id='header')['result']['structuredContent'] == history
+        for bad in ({'revision': 0}, {'limit': 101}, {'data_dir': str(root/'foreign-case')}):
+            reply = tool(req, 'list_finding_assessments', **(dict(finding_id='header', revision=5) | bad))
+            assert 'error' in reply or reply['result']['isError']
+
+    with mcp_client(binary, db, env, allow_write=True) as req:
+        second = tool(req, 'append_finding_assessment', **args)['result']['structuredContent']
+        assert second['created'] and second['assessment']['sequence'] == 2 and second['assessment']['supersedes'] is None
+        assert second['assessment']['role'] == 'model' and second['assessment']['stance'] == 'contradicts'
+        assert tool(req, 'append_finding_assessment', **(args | {'note': 'different claim'}))['result']['isError']
+        assert tool(req, 'append_finding_assessment', **args)['result']['structuredContent'] == dict(second, created=False)
+        assert tool(req, 'append_finding_assessment', **(args | {'revision': 6, 'role': 'admin'}))['result']['isError']
+
+    third = parsed(db, *common, '--base', '2', '--stance', 'contradicts', '--confidence', 'low',
+                   '--evidence', 'initial', '--note', 'Updated my interpretation after another review')
+    assert third['assessment']['supersedes'] == 1 and third['assessment']['sequence'] == 3
+    assert parsed(db, *common, '--base', '0', *claim, '--evidence', 'new-pass') == dict(first, created=False)
+    page = parsed(db, *list_args, '--limit', '2')
+    assert page['assessments'] == [first['assessment'], second['assessment']] and page['next_after'] == 2
+    assert parsed(db, *list_args, '--after', '2')['assessments'] == [third['assessment']]
+    assert parsed(db, 'finding', 'assessments', 'header', '--revision', '6')['assessments'] == []
+    call(root/'foreign-case', *list_args, failure='finding revision not found')
+    assert parsed(db, 'finding', 'history', 'header') == history
+
+    blob = db/'originals-v1'/first['assessment']['evidence_sha256']
+    original = blob.read_bytes()
+    blob.write_bytes(b'damaged')
+    call(db, *common, '--base', '3', *claim, '--evidence', 'new-pass', failure='integrity mismatch')
+    blob.write_bytes(original)
+    expected = parsed(db, *list_args)
+    assert expected['latest_sequence'] == 3 and expected['next_after'] is None
+    backup, restored = root/'assessment-backup', root/'assessment-restored'
+    parsed(db, 'backup', '--into', backup)
+    parsed(restored, 'restore', '--from', backup)
+    with mcp_client(binary, restored, env) as req:
+        assert tool(req, 'list_finding_assessments', finding_id='header', revision=5)['result']['structuredContent'] == expected
+    for item in expected['assessments']:
+        assert parsed(restored, 'artifact', 'verify', item['evidence'])['sha256'] == item['evidence_sha256']
+
+
 def run_checks(binary, root):
     home = root / 'home'
     home.mkdir()
@@ -1391,6 +1459,7 @@ def run_checks(binary, root):
     assert call(None, '--version').decode().strip() == f'tinybrain {VERSION}'
     verify_native_artifacts(binary, root, env, parsed, call)
     verify_finding_history(root, call, parsed)
+    verify_finding_assessments(binary, root, env, call, parsed)
     verify_migration_inventory(root, call, parsed)
     verify_pocketbase_inventory(root, call, parsed)
     verify_session_import(binary, root, env, parsed, call)
@@ -1641,6 +1710,7 @@ def run_checks(binary, root):
             'pocketbase_entry_files_and_restore': True, 'pocketbase_file_import_resume_verified': 1002,
             'live_and_restored_attachment_receipts': True,
             'native_artifact_stream_recovery_and_backup': True, 'evidence_linked_finding_lifecycle': True,
+            'attributed_finding_assessments_and_mcp': True,
             'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
             'legacy_entry_and_relationship_source_assessments': True,
             'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,

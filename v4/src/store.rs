@@ -21,6 +21,7 @@ pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 pub enum Action {
+    Finding(crate::findings::Command),
     CreateSession(notebook::Create),
     ListSessions(notebook::List),
     ResumeSession {
@@ -78,6 +79,7 @@ pub enum Action {
 impl Action {
     fn validate(&self) -> Result<()> {
         match self {
+            Self::Finding(command) => command.validate(),
             Self::Doctor => Ok(()),
             Self::CreateSession(args) => args.validate(),
             Self::ListSessions(args) => args.validate(),
@@ -274,15 +276,16 @@ pub(crate) async fn execute_scoped(
     expected_id: Option<&str>,
 ) -> Result<Vec<u8>> {
     action.validate()?;
-    let writer = matches!(
-        action,
-        Action::Put { .. }
-            | Action::Annotate(_)
-            | Action::CreateSnapshot(_)
-            | Action::CreateTask(_)
-            | Action::UpdateTask(_)
-            | Action::CreateSession(_)
-    );
+    let writer = matches!(&action, Action::Finding(cmd) if cmd.writes())
+        || matches!(
+            action,
+            Action::Put { .. }
+                | Action::Annotate(_)
+                | Action::CreateSnapshot(_)
+                | Action::CreateTask(_)
+                | Action::UpdateTask(_)
+                | Action::CreateSession(_)
+        );
     let guard = lock_engagement(path, writer)?;
     let root = locked_root(&guard)?;
     let database = root.join("engagement");
@@ -304,11 +307,11 @@ pub(crate) async fn execute_scoped(
     if writer {
         let engagement_id = close_after(reader, header).await?;
         let client = Client::open(disk(&root)).await?;
-        let result = run_action(&client, &engagement_id, action).await;
+        let result = run_action(&root, &client, &engagement_id, action).await;
         close_after(client, result).await
     } else {
         let result = match header {
-            Ok(engagement_id) => run_action(&reader, &engagement_id, action).await,
+            Ok(engagement_id) => run_action(&root, &reader, &engagement_id, action).await,
             Err(error) => Err(error),
         };
         close_after(reader, result).await
@@ -358,8 +361,16 @@ async fn read_engagement_id(client: &Client) -> Result<String> {
     Ok(engagement_id.to_owned())
 }
 
-async fn run_action(client: &Client, engagement_id: &str, action: Action) -> Result<Vec<u8>> {
+async fn run_action(
+    root: &Path,
+    client: &Client,
+    engagement_id: &str,
+    action: Action,
+) -> Result<Vec<u8>> {
     match action {
+        Action::Finding(command) => Ok(serde_json::to_vec(
+            &crate::findings::apply(root, client, engagement_id, command).await?,
+        )?),
         Action::CreateSnapshot(args) => Ok(serde_json::to_vec(
             &args.create(client, engagement_id).await?,
         )?),

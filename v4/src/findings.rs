@@ -1,12 +1,13 @@
 //! Evidence-linked decisions made by named participants in a local engagement.
-use crate::{artifacts, platform, store};
+pub(crate) mod assessments;
+use crate::{artifacts, store};
 use anyhow::{Context, Result, ensure};
 use clap::{Args, Subcommand, ValueEnum};
 use helix_db::{Client, dsl::prelude::*};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
-    io::{self, Write},
     path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -27,14 +28,14 @@ pub(crate) struct Decision {
     note: String,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, ValueEnum, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Outcome {
     Passed,
     Failed,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, ValueEnum, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Role {
     Human,
@@ -42,7 +43,7 @@ pub(crate) enum Role {
     Software,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, ValueEnum, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Confidence {
     Low,
@@ -91,14 +92,60 @@ pub(crate) enum Command {
         #[command(flatten)]
         decision: Decision,
     },
+    /// Append an attributed interpretation of one immutable decision.
+    Assess(assessments::Create),
+    /// List supporting and contradicting assessments of a decision in sequence order.
+    Assessments(assessments::List),
     /// Read immutable decision events, oldest first.
-    History {
-        id: String,
-        #[arg(long, default_value_t = 0)]
-        after: u32,
-        #[arg(long, default_value_t=20,value_parser=clap::value_parser!(u32).range(1..=100))]
-        limit: u32,
-    },
+    History(History),
+}
+
+fn default_limit() -> u32 {
+    20
+}
+
+#[derive(Args, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct History {
+    finding_id: String,
+    #[arg(long, default_value_t = 0)]
+    #[serde(default)]
+    after: u32,
+    #[arg(long, default_value_t=default_limit())]
+    #[serde(default = "default_limit")]
+    limit: u32,
+}
+
+fn validate_page(id: &str, limit: u32) -> Result<()> {
+    store::validate_id(id)?;
+    ensure!((1..=100).contains(&limit), "limit must be 1 to 100");
+    Ok(())
+}
+
+fn validate_author(author: &str) -> Result<()> {
+    store::validate_id(author)?;
+    ensure!(
+        !author.bytes().any(|b| b.is_ascii_uppercase()),
+        "use a lowercase actor ID"
+    );
+    Ok(())
+}
+
+impl Command {
+    pub(crate) fn writes(&self) -> bool {
+        !matches!(self, Self::History(_) | Self::Assessments(_))
+    }
+    pub(crate) fn validate(&self) -> Result<()> {
+        match self {
+            Self::History(input) => validate_page(&input.finding_id, input.limit),
+            Self::Assess(input) => input.validate(),
+            Self::Assessments(input) => input.validate(),
+            Self::Open { id, .. } => store::validate_id(id),
+            Self::Remediate { decision, .. }
+            | Self::Retest { decision, .. }
+            | Self::Close { decision } => store::validate_id(&decision.id),
+        }
+    }
 }
 
 #[derive(PartialEq, Eq, Serialize, Deserialize)]
@@ -201,19 +248,22 @@ async fn page(
     Ok((head, events))
 }
 
+fn original(id: &str) -> Traversal<OnNodes, ReadOnly> {
+    g().n(NodeRef::var("owner"))
+        .out(Some("HAS_ORIGINAL"))
+        .has_label("NativeArtifactV1")
+        .has("key", id)
+}
+
 async fn save(client: &Client, owner: &str, id: &str, event: &Event) -> Result<()> {
     let revision = i64::from(event.revision);
     let props: Vec<(&str, PropertyValue)> = vec![
         ("revision", revision.into()),
         ("record", serde_json::to_string(event)?.into()),
     ];
-    let query = write_batch().var_as("owner", owner_node(owner)).var_as(
-        "original",
-        g().n(NodeRef::var("owner"))
-            .out(Some("HAS_ORIGINAL"))
-            .has_label("NativeArtifactV1")
-            .has("key", event.entry.evidence_id.as_str()),
-    );
+    let query = write_batch()
+        .var_as("owner", owner_node(owner))
+        .var_as("original", original(&event.entry.evidence_id));
     let query = if revision == 1 {
         query
             .var_as(
@@ -325,7 +375,12 @@ fn validate_transition(action: &Action, decision: &Decision, preceding: &[Event]
     Ok(())
 }
 
-async fn apply(root: &Path, client: &Client, owner: &str, cmd: Command) -> Result<Value> {
+pub(crate) async fn apply(
+    root: &Path,
+    client: &Client,
+    owner: &str,
+    cmd: Command,
+) -> Result<Value> {
     let (decision, action, citation) = match cmd {
         Command::Open {
             id,
@@ -366,8 +421,13 @@ async fn apply(root: &Path, client: &Client, owner: &str, cmd: Command) -> Resul
             outcome,
         } => (decision, Action::Retest { outcome }, Some(evidence)),
         Command::Close { decision } => (decision, Action::Close, None),
-        Command::History { id, after, limit } => {
-            store::validate_id(&id)?;
+        Command::Assess(input) => return assessments::append(root, client, owner, input).await,
+        Command::Assessments(input) => return assessments::list(client, owner, input).await,
+        Command::History(History {
+            finding_id: id,
+            after,
+            limit,
+        }) => {
             let (head, events) = page(client, owner, &id, after, limit).await?;
             ensure!(head > 0, "finding not found");
             let next = events.last().map(|e| e.revision).filter(|r| *r < head);
@@ -377,12 +437,7 @@ async fn apply(root: &Path, client: &Client, owner: &str, cmd: Command) -> Resul
         }
     };
     let id = &decision.id;
-    store::validate_id(id)?;
-    store::validate_id(&decision.author)?;
-    ensure!(
-        !decision.author.bytes().any(|b| b.is_ascii_uppercase()),
-        "use a lowercase actor ID"
-    );
+    validate_author(&decision.author)?;
     if !matches!(action, Action::Open { .. }) {
         store::validate_source(&decision.note)?;
     }
@@ -469,24 +524,4 @@ async fn apply(root: &Path, client: &Client, owner: &str, cmd: Command) -> Resul
     };
     save(client, owner, id, &event).await?;
     Ok(receipt(&event, true))
-}
-
-pub(crate) async fn execute(path: &Path, cmd: Command) -> Result<()> {
-    let writing = !matches!(cmd, Command::History { .. });
-    let guard = platform::lock_engagement(path, writing)?;
-    let root = platform::locked_root(&guard)?;
-    let owner = store::inspect_closed(&root).await?;
-    let db = store::disk(&root);
-    let client = if writing {
-        Client::open(db).await?
-    } else {
-        Client::open_reader(db).await?
-    };
-    let result = apply(&root, &client, &owner, cmd).await;
-    writeln!(
-        io::stdout().lock(),
-        "{}",
-        store::close_after(client, result).await?
-    )?;
-    Ok(())
 }

@@ -74,6 +74,21 @@ For a disposable example, initialize a new engagement and acquire three supplied
 
 Set `--role model` or `--role software` for those contributors. The default is human. Opening a finding accepts an optional `--location` such as a file and line. The retester must have a different actor ID from the remediator and cite an acquisition previously unused by this finding. A failed retest requires another remediation before another retest. Closure requires a human reviewer with a third actor ID and re-verifies the passed retest's original. Local actor labels do not authenticate a person. Use `history --after N --limit COUNT` to page through decisions. Retrying the same decision at its original base returns the existing event. Findings travel with the engagement's backup. Cross-engagement grants, shared principals and arbitrary claim relationships remain open work.
 
+### Record competing assessments
+
+In the development build, a reviewer can assess a specific decision even after the finding closes. For example, revision 3 in the walkthrough above records a passing retest. One reviewer can support it with the saved response. A second can cite another capture that contradicts it.
+
+```sh
+./tinybrain --data-dir "$D" finding assess report-header --revision 3 --base 0 --author sam --role human --stance supports --confidence high --evidence after --note "The build B response contains the required header."
+./tinybrain --data-dir "$D" artifact put second-capture --source "Independent build B check" --file second.http
+./tinybrain --data-dir "$D" finding assess report-header --revision 3 --base 1 --author model-a --role model --stance contradicts --confidence medium --evidence second-capture --note "This capture of the same report route shows a different header."
+./tinybrain --data-dir "$D" finding assessments report-header --revision 3
+```
+
+`--revision` identifies the lifecycle decision. `--base` is the last assessment sequence you saw **on that decision**. A new assessment starts the sequence at 1. To revise an interpretation, use the same actor ID and the current base. Its `supersedes` field points to that actor's preceding assessment of the same decision. Prior entries stay readable, along with the original evidence ID, verified digest, stance, confidence, role, note and timestamp. A retry with the same base and identical fields returns the saved receipt. A conflicting write requires reading the history again. Use `--after` and `--limit` for pagination.
+
+The lifecycle and assessment histories have separate sequences. A reviewer can see the original closure and a later objection together. For independent model comparisons, use the read-only server during each blind run and record the results afterward. [Model review guide](../docs/v4/LOCAL_MODEL_REVIEW.md)
+
 ## Start and resume a session
 
 After `init`, create a session in the engagement and keep its returned `session_id`. You can also find it later by name in the session list.
@@ -154,6 +169,9 @@ Configure an MCP client to launch the absolute path of the built binary with arg
 | `get_session` | `session_id` | Native or imported session with its engagement ID |
 | `list_sessions` | Optional `task_type`, `status`, `limit`, `offset` | Filtered page of sessions and next offset |
 | `resume_session` | `session_id` | Session with its first task and snapshot pages |
+| `get_finding_history` | `finding_id`, optional `after`, `limit` | Lifecycle events and next revision cursor |
+| `list_finding_assessments` | `finding_id`, `revision`, optional `after`, `limit` | Attributed assessments on that decision, latest sequence and next cursor |
+| `append_finding_assessment` | `finding_id`, `revision`, `base`, `author`, `role`, `stance`, `confidence`, `evidence`, `note` | Acquisition-linked assessment and retry receipt. Requires `mcp --allow-write` |
 | `get_observation` | `id` | Source, ingestion time, original size and verified digest |
 | `read_artifact` | `id` | Metadata plus original `content_base64` |
 | `search_observations` | `query`, optional `limit` | Matching IDs and attribution from the engagement's full-text index |

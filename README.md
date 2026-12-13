@@ -79,7 +79,8 @@ On Windows, run `.\tinybrain.exe --data-dir "$HOME\field-notes" init` in PowerSh
 
 - [x] Stream engagement-owned originals, verify hashes and restore files with acquisition records.
 - [x] Link a finding to an original, preserve failed and passing retests, and record an independent reviewer's decision.
-- [ ] Add typed asset and intelligence relationships, conflicting claims and interoperable report imports.
+- [x] Preserve supporting and contradicting assessments of the same finding decision with each reviewer's attribution, confidence and evidence digest. [Example](v4/README.md#record-competing-assessments)
+- [ ] Add typed asset and intelligence relationships, cross-finding hypotheses and interoperable report imports.
 - [ ] Complete the wider v4 roadmap, including access controls, artifact retention, the dashboard and API, and performance verification.
 
 [Beta checklist](https://github.com/rainmana/tinybrain/issues/15) · [Feature parity matrix](docs/v4/FEATURE_PARITY_MATRIX.md) · [Implementation evidence](docs/v4/IMPLEMENTATION_LEDGER.md)

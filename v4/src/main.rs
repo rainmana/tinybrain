@@ -47,7 +47,7 @@ enum Command {
     Init,
     /// Serve this engagement over MCP stdio.
     Mcp {
-        /// Allow the client to create sessions, capture observations, annotate and write task progress.
+        /// Enable MCP writes to this engagement, including finding assessments.
         #[arg(long)]
         allow_write: bool,
     },
@@ -327,7 +327,6 @@ async fn run(cli: Cli) -> Result<()> {
         }
     );
     let output = match cli.command {
-        Command::Finding { command } => return findings::execute(&path, command).await,
         Command::Artifact { command } => return artifacts::execute(&path, command).await,
         Command::MemoryEntry {
             command: EntryCommand::GetFile { id, field, name },
@@ -356,6 +355,7 @@ async fn run(cli: Cli) -> Result<()> {
             // Read bounded input before taking a writer lock. A stalled pipe
             // should not prevent another client from opening the engagement.
             let action = match command {
+                Command::Finding { command } => store::Action::Finding(command),
                 Command::Doctor => store::Action::Doctor,
                 Command::TaskProgress {
                     command: LegacyRecord::Show { id },
@@ -427,8 +427,7 @@ async fn run(cli: Cli) -> Result<()> {
                         .read_to_end(&mut bytes)?;
                     store::Action::Put { id, source, bytes }
                 }
-                Command::Finding { .. }
-                | Command::Artifact { .. }
+                Command::Artifact { .. }
                 | Command::Mcp { .. }
                 | Command::MemoryEntry {
                     command: EntryCommand::GetFile { .. } | EntryCommand::VerifyFile { .. },
