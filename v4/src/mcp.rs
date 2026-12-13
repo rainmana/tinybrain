@@ -106,6 +106,50 @@ fn result(value: Result<Value>) -> CallToolResult {
 
 #[tool_router]
 impl Server {
+    /// Read one finding's immutable lifecycle decisions in ascending revision order.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn get_finding_history(
+        &self,
+        Parameters(page): Parameters<crate::findings::History>,
+    ) -> CallToolResult {
+        result(
+            self.query(Action::Finding(crate::findings::Command::History(page)))
+                .await,
+        )
+    }
+
+    /// List attributed, evidence-linked assessments of one finding revision in sequence order.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn list_finding_assessments(
+        &self,
+        Parameters(page): Parameters<crate::findings::assessments::List>,
+    ) -> CallToolResult {
+        result(
+            self.query(Action::Finding(crate::findings::Command::Assessments(page)))
+                .await,
+        )
+    }
+
+    /// Append an interpretation to an existing finding decision, citing an acquired original.
+    #[tool(annotations(
+        read_only_hint = false,
+        destructive_hint = false,
+        open_world_hint = false
+    ))]
+    async fn append_finding_assessment(
+        &self,
+        Parameters(input): Parameters<crate::findings::assessments::Create>,
+    ) -> CallToolResult {
+        result(
+            async {
+                ensure!(self.allow_write, "write access is disabled");
+                self.query(Action::Finding(crate::findings::Command::Assess(input)))
+                    .await
+            }
+            .await,
+        )
+    }
+
     /// List observation metadata by ascending ID. Filter by exact acquisition source or original SHA-256, or both.
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]
     async fn list_observations(
@@ -395,6 +439,7 @@ pub async fn serve(path: PathBuf, allow_write: bool) -> Result<()> {
         tool_router.remove_route("update_task_progress");
         tool_router.remove_route("store_observation");
         tool_router.remove_route("append_annotation");
+        tool_router.remove_route("append_finding_assessment");
     }
     let server = Server {
         path,
