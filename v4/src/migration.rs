@@ -95,9 +95,20 @@ fn check_sidecars(path: &Path) -> Result<()> {
     Ok(())
 }
 
-fn copy_and_hash(source: File, mut destination: impl Write) -> Result<(u64, String)> {
+pub(crate) fn copy_and_hash(source: File, mut destination: impl Write) -> Result<(u64, String)> {
     let length = source.metadata()?.len();
-    let mut source = source.take(length.saturating_add(1));
+    let result = stream_and_hash(source.take(length.saturating_add(1)), &mut destination)?;
+    ensure!(
+        result.0 == length,
+        "legacy source changed during inspection"
+    );
+    Ok(result)
+}
+
+pub(crate) fn stream_and_hash(
+    mut source: impl Read,
+    mut destination: impl Write,
+) -> Result<(u64, String)> {
     let mut digest = Sha256::new();
     let mut bytes = 0;
     let mut buffer = [0u8; 65536];
@@ -110,7 +121,6 @@ fn copy_and_hash(source: File, mut destination: impl Write) -> Result<(u64, Stri
         digest.update(&buffer[..n]);
         bytes += n as u64;
     }
-    ensure!(bytes == length, "legacy source changed during inspection");
     let hash = digest
         .finalize()
         .iter()

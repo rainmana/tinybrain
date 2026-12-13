@@ -1,5 +1,6 @@
 //! Quiesced, local directory backups of the v1 engagement layout.
 use crate::{
+    artifacts,
     migration::files::{ARTIFACTS, is_digest, recorded_binding, set_digest},
     platform::{self, install_new, lock_engagement, locked_root, regular},
     store::{self, inspect_closed},
@@ -16,6 +17,7 @@ use std::{
 
 const FORMAT: &str = "tinybrain.backup.v1";
 const WITH_ARTIFACTS: &str = "tinybrain.backup.v2";
+const WITH_NATIVE: &str = "tinybrain.backup.v3";
 const MANIFEST: &str = "manifest.json";
 const MAX_MANIFEST: u64 = 16 * 1024 * 1024;
 const MAX_FILES: usize = 50_000;
@@ -27,13 +29,13 @@ fn inventory(root: &Path, destination: Option<&Path>) -> Result<Files> {
     let mut pending = vec![PathBuf::from("engagement")];
     for entry in fs::read_dir(root)? {
         let entry = entry?;
-        if entry.file_name() == ARTIFACTS {
+        if entry.file_name() == ARTIFACTS || entry.file_name() == artifacts::DIR {
             let meta = entry.path().symlink_metadata()?;
             ensure!(
                 meta.is_dir() && !platform::is_link(&meta),
                 "invalid artifact directory"
             );
-            pending.push(PathBuf::from(ARTIFACTS));
+            pending.push(PathBuf::from(entry.file_name()));
         } else {
             ensure!(
                 entry.file_name() == "engagement",
@@ -53,6 +55,7 @@ fn inventory(root: &Path, destination: Option<&Path>) -> Result<Files> {
         );
         let artifact = relative
             .strip_prefix(ARTIFACTS)
+            .or_else(|_| relative.strip_prefix(artifacts::DIR))
             .ok()
             .filter(|p| !p.as_os_str().is_empty());
         if let Some(name) = artifact {
@@ -173,7 +176,10 @@ fn read_manifest(root: &Path) -> Result<Value> {
     );
     let manifest: Value = serde_json::from_slice(&data)?;
     ensure!(
-        manifest["format"] == FORMAT || manifest["format"] == WITH_ARTIFACTS,
+        matches!(
+            manifest["format"].as_str(),
+            Some(FORMAT | WITH_ARTIFACTS | WITH_NATIVE)
+        ),
         "unsupported backup format"
     );
     Ok(manifest)
@@ -188,7 +194,12 @@ fn compare_manifest(manifest: &Value, files: &Files) -> Result<()> {
 }
 
 fn format(files: &Files) -> &'static str {
-    if files.keys().any(|key| key.starts_with("artifacts/")) {
+    if files.keys().any(|key| {
+        key.split_once('/')
+            .is_some_and(|(dir, _)| dir == artifacts::DIR)
+    }) {
+        WITH_NATIVE
+    } else if files.keys().any(|key| key.starts_with("artifacts/")) {
         WITH_ARTIFACTS
     } else {
         FORMAT
@@ -197,8 +208,34 @@ fn format(files: &Files) -> &'static str {
 
 async fn verify_graph_files(root: &Path, files: &Files) -> Result<()> {
     let reader = helix_db::Client::open_reader(store::disk(root)).await?;
-    let result = recorded_binding(&reader).await;
-    let binding = store::close_after(reader, result).await?;
+    let result = async {
+        Ok((
+            recorded_binding(&reader).await?,
+            artifacts::references(&reader).await?,
+        ))
+    }
+    .await;
+    let (binding, mut native) = store::close_after(reader, result).await?;
+    for path in files.keys() {
+        if let Some((dir, hash)) = path.split_once('/')
+            && dir == artifacts::DIR
+        {
+            let bytes = native
+                .remove(hash)
+                .context("unreferenced native artifact; run artifact reconcile")?;
+            ensure!(
+                platform::child_file(&root.join(dir), &[], hash)?
+                    .metadata()?
+                    .len()
+                    == bytes,
+                "native artifact size mismatch"
+            );
+        }
+    }
+    ensure!(
+        native.is_empty(),
+        "missing native artifact; run artifact reconcile"
+    );
     if let Some(binding) = binding {
         let data: Value = serde_json::from_str(&binding)?;
         ensure!(
@@ -207,7 +244,7 @@ async fn verify_graph_files(root: &Path, files: &Files) -> Result<()> {
         );
     } else {
         ensure!(
-            format(files) == FORMAT,
+            !files.keys().any(|key| key.starts_with("artifacts/")),
             "artifact files without an import checkpoint"
         );
     }

@@ -426,6 +426,16 @@ def verify_entry_files(binary, root, env, parsed, call):
         for selected in (dest, restored):
             assert parsed(selected, 'memory-entry', 'verify-file', entry, field, path.name) == receipt
         assert call(restored, 'memory-entry', 'get-file', entry, field, path.name) == content
+    mixed = root / 'mixed-artifacts'
+    mixed_backup = root / 'mixed-backup'
+    mixed_restore = root / 'mixed-restore'
+    parsed(mixed, 'restore', '--from', backup)
+    parsed(mixed, 'artifact', 'put', 'review', '--source', 'reviewer', body=b'review notes')
+    assert parsed(mixed, 'backup', '--into', mixed_backup)['format'] == 'tinybrain.backup.v3'
+    parsed(mixed_restore, 'restore', '--from', mixed_backup)
+    assert call(mixed_restore, 'artifact', 'get', 'review') == b'review notes'
+    for field, path in paths:
+        assert call(mixed_restore, 'memory-entry', 'get-file', entry, field, path.name) == path.read_bytes()
     blob = restored/'artifacts'/expected[0]['sha256']
     blob.write_bytes(b'corrupt')
     call(restored,'memory-entry','get-file',entry,paths[0][0],paths[0][1].name,failure='digest mismatch')
@@ -1232,6 +1242,69 @@ def verify_session_import(binary, root, env, parsed, call):
     assert empty['verified_sessions'] == empty['new_sessions'] == 0
 
 
+def verify_native_artifacts(binary, root, env, parsed, call):
+    directory = root / 'native-originals'
+    owner = parsed(directory, 'init')['engagement_id']
+    original = bytes(range(256)) * 8193
+    digest = hashlib.sha256(original).hexdigest()
+    put = ('artifact', 'put', 'capture-1', '--source', 'offline sensor export', '--sha256', digest)
+    # Keep the pipe open so killing the process interrupts an actual in-progress copy.
+    with subprocess.Popen([binary, '--data-dir', directory, *put], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env) as child:
+        try:
+            child.stdin.write(original[:262144])
+            child.stdin.flush()
+            call(directory, 'artifact', 'put', 'other', '--source', 'review', failure='busy')
+        finally:
+            child.kill()
+            child.communicate(timeout=30)
+    assert parsed(directory, 'artifact', 'reconcile')['staged']
+    call(directory, 'artifact', 'verify', 'capture-1', failure='artifact not found')
+    call(directory, *put, body=b'wrong', failure='expected SHA-256')
+    assert parsed(directory, 'artifact', 'reconcile')['clean']
+    assert parsed(directory, 'doctor')['schema'] == '1' and not (directory / 'originals-v1').exists()
+    receipt = parsed(directory, *put, body=original)
+    assert receipt.pop('created') and receipt['engagement_id'] == owner
+    assert receipt['artifact_id'] == 'capture-1' and receipt['source'] == 'offline sensor export'
+    assert receipt['sha256'] == digest and receipt['bytes'] == len(original)
+    assert parsed(directory, 'doctor')['schema'] == '2'
+    assert parsed(directory, *put, body=original) == dict(receipt, created=False)
+    call(directory, 'artifact', 'put', 'capture-1', '--source', 'changed', body=original, failure='different evidence')
+    file = root / 'original-source.bin'
+    file.write_bytes(original)
+    second = parsed(directory, 'artifact', 'put', 'separate-acquisition', '--source', 'review copy', '--file', file)
+    assert second['created'] and second['sha256'] == digest and second['artifact_id'] != receipt['artifact_id']
+    blobs = directory / 'originals-v1'
+    assert [p.name for p in blobs.iterdir()] == [digest]
+    backup, restored = root / 'native-backup', root / 'native-restore'
+    assert parsed(directory, 'backup', '--into', backup)['format'] == 'tinybrain.backup.v3'
+    assert parsed(None, 'verify-backup', backup)['engagement_id'] == owner
+    assert parsed(restored, 'restore', '--from', backup)['format'] == 'tinybrain.backup.v3'
+    for notebook in (directory, restored):
+        assert parsed(notebook, 'artifact', 'verify', 'capture-1') == receipt
+        assert call(notebook, 'artifact', 'get', 'separate-acquisition') == original
+        report = parsed(notebook, 'artifact', 'reconcile')
+        assert report['clean'] and report['verified_blobs'] == 1
+    other = root / 'unrelated-owner'
+    parsed(other, 'init')
+    call(other, 'artifact', 'verify', 'capture-1', failure='artifact not found')
+    # Model the durable blob left by an interruption before the graph commit.
+    orphan = hashlib.sha256(b'pending').hexdigest()
+    (blobs / orphan).write_bytes(b'pending')
+    report = parsed(directory, 'artifact', 'reconcile')
+    assert not report['clean'] and report['orphans'] == [orphan]
+    call(directory, 'backup', '--into', root / 'orphan-backup', failure='unreferenced native artifact')
+    assert parsed(directory, 'artifact', 'put', 'recovered', '--source', 'original submission',
+                  body=b'pending')['sha256'] == orphan
+    (blobs / digest).write_bytes(b'changed')
+    assert parsed(directory, 'artifact', 'reconcile')['corrupt'] == [digest]
+    call(directory, 'artifact', 'get', 'capture-1', failure='integrity mismatch')
+    call(directory, 'backup', '--into', root / 'damaged-backup', failure='SHA-256 mismatch')
+    (blobs / digest).unlink()
+    assert parsed(directory, 'artifact', 'reconcile')['missing'] == [digest]
+    call(directory, 'backup', '--into', root / 'missing-backup', failure='missing native artifact')
+
+
 def run_checks(binary, root):
     home = root / 'home'
     home.mkdir()
@@ -1254,6 +1327,7 @@ def run_checks(binary, root):
         return json.loads(call(path, *command, **options))
 
     assert call(None, '--version').decode().strip() == f'tinybrain {VERSION}'
+    verify_native_artifacts(binary, root, env, parsed, call)
     verify_migration_inventory(root, call, parsed)
     verify_pocketbase_inventory(root, call, parsed)
     verify_session_import(binary, root, env, parsed, call)
@@ -1503,6 +1577,7 @@ def run_checks(binary, root):
             'v3_memory_entry_content_and_owner_verified': True, 'entry_crash_resume_verified': 1002,
             'pocketbase_entry_files_and_restore': True, 'pocketbase_file_import_resume_verified': 1002,
             'live_and_restored_attachment_receipts': True,
+            'native_artifact_stream_recovery_and_backup': True,
             'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
             'legacy_entry_and_relationship_source_assessments': True,
             'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,

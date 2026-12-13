@@ -5,6 +5,7 @@ use std::io::{Read, Write};
 use std::path::PathBuf;
 use store::annotations;
 
+mod artifacts;
 mod backup;
 mod mcp;
 mod migration;
@@ -26,6 +27,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Stream, verify and reconcile native original files.
+    Artifact {
+        #[command(subcommand)]
+        command: artifacts::Command,
+    },
     /// Inspect or import data from a legacy Tinybrain database.
     Migration {
         #[command(subcommand)]
@@ -315,6 +321,7 @@ async fn run(cli: Cli) -> Result<()> {
         }
     );
     let output = match cli.command {
+        Command::Artifact { command } => return artifacts::execute(&path, command).await,
         Command::MemoryEntry {
             command: EntryCommand::GetFile { id, field, name },
         } => {
@@ -413,7 +420,8 @@ async fn run(cli: Cli) -> Result<()> {
                         .read_to_end(&mut bytes)?;
                     store::Action::Put { id, source, bytes }
                 }
-                Command::Mcp { .. }
+                Command::Artifact { .. }
+                | Command::Mcp { .. }
                 | Command::MemoryEntry {
                     command: EntryCommand::GetFile { .. } | EntryCommand::VerifyFile { .. },
                 }
