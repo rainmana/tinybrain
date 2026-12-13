@@ -76,7 +76,7 @@ Set `--role model` or `--role software` for those contributors. The default is h
 
 ### Link findings to assets and components
 
-A **subject** is an engagement-local asset or software component with a stable ID. The original `--asset` label on each finding stays in its opening decision. A reviewer can link findings with different labels to the same subject after checking the source evidence. Two subjects named Atlas can represent different services or builds.
+A **subject** is an engagement-local asset, software component or code location with a stable ID. The original `--asset` label on each finding stays in its opening decision. A reviewer can link findings with different labels to the same subject after checking the source evidence. Two subjects named Atlas can represent different services or builds.
 
 Continue the example above with an inventory file that identifies the service and component. Each `finding link` command verifies the cited native acquisition and saves its digest, the actor and role, basis, optional note and recording time.
 
@@ -102,6 +102,35 @@ A correction has its own evidence and revision number. For example, after acquir
 Link revisions start at 1 for each finding and subject pair. Omit `--base` on creation. To revise or reactivate a link, pass its latest link revision as `--base` and supply the new evidence. Repeating an identical request returns the saved receipt. A different request at an old base fails. Withdrawn links drop out of both directions by default. Use `--include-withdrawn` to inspect them. The subject stays in the catalog, and the finding and assessment histories keep their own revisions.
 
 Use `--limit` (1–100, default 20) and follow `next_after` with `--after`. Lists use ascending IDs, with the opposite endpoint ID as the cursor on a link page. Link history uses ascending revision numbers. MCP clients can read every page through the tools below. Record link changes with the CLI.
+
+### Pin a finding to source lines
+
+In the development build, use `finding locate` to connect a finding to a code subject. A code subject identifies a repository, commit, relative path, inclusive line range, optional symbol and a saved copy of the file. The original `--location` text on the finding stays intact.
+
+Continue the `report-header` example with a synthetic file and commit ID. Here the developer’s `change` record suggests which function was edited. For an actual review, supply the complete file from the recorded revision and the full lowercase Git commit ID (40 or 64 hex digits).
+
+```sh
+REV=1234567890abcdef1234567890abcdef12345678
+printf '// Atlas fixture\nfn title() {\n    println!("Report");\n}\n' | \
+  ./tinybrain --data-dir "$D" artifact put title-source --source "Atlas fixture $REV"
+./tinybrain --data-dir "$D" finding locate report-header title-v1 \
+  --repository-id atlas --repository-name "Atlas reports" --commit "$REV" \
+  --path src/report.rs --start-line 2 --end-line 4 --symbol report::title \
+  --source-id title-source --evidence change --author sam --basis inferred
+./tinybrain --data-dir "$D" finding repositories
+./tinybrain --data-dir "$D" finding subjects --repository-id atlas --commit "$REV" --path src/report.rs
+./tinybrain --data-dir "$D" finding links --subject-id title-v1
+./tinybrain --data-dir "$D" finding source title-v1
+```
+
+`--source-id` names the acquired file. `--evidence` names the original supporting this particular link decision. They can be the same acquisition. Every link edit checks both originals in this engagement. TinyBrain treats repository details and symbol names as claims from the contributor. It never contacts a remote, opens the supplied repository path or executes source. Use a slash-separated path relative to the repository root without drive letters, colons, backslashes, empty components, control characters, `.` or `..` segments.
+
+`finding source` rechecks the entire file and selected bytes before returning `content_base64`. Decode it as untrusted data. The `location` object includes `source_sha256`, `range_sha256`, zero-based `byte_offset` and `byte_length`. Lines start at 1 and end at LF or end of file. Original line endings, including CRLF, are preserved. A final LF creates no extra line. Select at most 1 MiB at a time, even when the original is larger.
+
+The first successful link registers the repository ID and name. Reuse that pair across commits. Reuse a subject ID only for the same coordinates and acquisition. A changed revision or line range gets a new subject ID. To withdraw a link, repeat `finding locate` with its coordinates, the latest `--base`, `--state withdrawn` and the evidence for the correction. The location and its source stay readable for historical review. Use `finding link-history report-header title-v1` for the decisions. Use `finding subjects --kind code` to list locations. Repository ID, commit, path and symbol filters are exact and case-sensitive.
+
+Keep a backup before adding the first code location if you need to return to dev.4. That build understands asset and component subjects. A page containing a code subject or link requires dev.5 or newer.
+
 
 ### Record competing assessments
 
@@ -190,7 +219,9 @@ claude mcp add --scope local --transport stdio tinybrain -- /absolute/path/to/ti
 
 For read-only access, omit `--allow-write`. Open the client, list the tools for `tinybrain`, and use `list_sessions` to find saved work. With writes enabled, call `create_session` with `{"name":"Field notes","task_type":"general"}`. Pass its `session_id` to `resume_session` when you return.
 
-Configure an MCP client to launch the absolute path of the built binary with arguments `["--data-dir", "/absolute/path/to/assessment", "mcp"]`. The launch binds the session to the persisted engagement UUID. The official Rust MCP SDK negotiates the protocol and serves discovery over stdio. Search and retrieval return structured JSON. Artifact bytes are base64 in MCP results and raw on CLI stdout.
+Configure an MCP client to launch the absolute path of the built binary with arguments `["--data-dir", "/absolute/path/to/assessment", "mcp"]`. The launch binds the session to the persisted engagement UUID. The official Rust MCP SDK negotiates the protocol and serves discovery over stdio. Search and retrieval return structured JSON. MCP returns artifact bytes as base64. The CLI emits raw bytes for `artifact get` and `observation get`. Both interfaces return base64 for a selected code range.
+
+The read-only server can disclose any pinned source range in the selected engagement, including ranges whose links were withdrawn. A client may forward results to its model provider. Use a separate engagement with approved material when testing an external model.
 
 | Tool | Input | Result |
 |---|---|---|
@@ -199,7 +230,9 @@ Configure an MCP client to launch the absolute path of the built binary with arg
 | `list_sessions` | Optional `task_type`, `status`, `limit`, `offset` | Filtered page of sessions and next offset |
 | `resume_session` | `session_id` | Session with its first task and snapshot pages |
 | `list_findings` | Optional `after`, `limit` | All finding IDs and latest lifecycle revisions, including unlinked findings |
-| `list_finding_subjects` | Optional `kind` (`asset` or `component`), `after`, `limit` | Subject IDs, names, kinds and versions |
+| `list_finding_repositories` | Optional `after`, `limit` | Repositories in ID order |
+| `list_finding_subjects` | Optional `kind` (`asset`, `component`, `code`), `after`, `limit`. Code filters include `repository_id`, `commit`, `path`, `symbol` | Subject IDs and identity fields, including coordinates and digests for code |
+| `read_finding_source` | `subject_id` of a code location | Verified range as `content_base64` with its coordinates and digests |
 | `list_finding_links` | Exactly one of `finding_id` or `subject_id`, optional `include_withdrawn`, `after`, `limit` | Current links with attribution and citation digests |
 | `get_finding_link_history` | `finding_id`, `subject_id`, optional `after`, `limit` | Link decisions, evidence and withdrawals |
 | `get_finding_history` | `finding_id`, optional `after`, `limit` | Lifecycle events and next revision cursor |
