@@ -32,6 +32,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
                               'list_annotations','get_annotation_history','get_context_snapshot','get_task_progress',
                               'list_context_snapshots','list_task_progress','get_task_progress_history',
                               'get_session','list_sessions','resume_session','get_finding_history','list_finding_assessments',
+                              'list_finding_repositories','read_finding_source',
                               'list_findings','list_finding_subjects','list_finding_links','get_finding_link_history'}
         assert all(t['annotations']['readOnlyHint'] for t in tools.values())
         assert 'id' in tools['get_observation']['inputSchema']['required']
@@ -97,6 +98,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
             switched = call(request,'get_observation', id='obs.1')['result']
             assert switched['isError'] and 'identity changed' in switched['structuredContent']['error']
             for tool, args in [('list_findings', {}), ('list_finding_subjects', {}),
+                               ('list_finding_repositories', {}), ('read_finding_source', {'subject_id':'app'}),
                                ('list_finding_links', {'finding_id':'header'}),
                                ('get_finding_link_history', {'finding_id':'header','subject_id':'app'}),
                                ('get_finding_history', {'finding_id': 'header'}),
@@ -1537,6 +1539,118 @@ def verify_subject_links(binary, root, env, call, parsed):
         assert invoke('list_finding_subjects', kind='component', after='lib-12')['result']['structuredContent']['subjects'] == catalog['subjects'][2:]
 
 
+def verify_code_locations(binary, root, env, call, parsed):
+    db, other = root/'code-locations', root/'other-locations'
+    for directory in (db, other):
+        parsed(directory, 'init')
+    first = b'// ' + b'x' * (1024 * 1024) + b'\r\n'
+    excerpt = 'fn title() {\r\n    print!("café");\r\n}'.encode()
+    raw = first + excerpt
+    source = parsed(db, 'artifact', 'put', 'src', '--source', 'supplied source', body=raw)
+    report = parsed(db, 'artifact', 'put', 'memo', '--source', 'review', body=b'Review\n')
+    parsed(other, 'artifact', 'put', 'foreign', '--source', 'other case', body=raw)
+    for key in ('a', 'b'):
+        parsed(db, 'finding', 'open', key, '--asset', 'report', '--location', 'old:22',
+               '--title', 'Rendered title', '--author', 'sam', '--confidence', 'medium', '--evidence', 'memo')
+    history = parsed(db, 'finding', 'history', 'a')
+    commit = 'a1' * 20
+    path = 'src/Display Name.rs'
+
+    def locate(key='title', finding='a', failure=None, **overrides):
+        fields = dict(repository_id='atlas', repository_name='Atlas', commit=commit, path=path,
+                      symbol='ui::title', source_id='src', start_line=2, end_line=4, author='sam',
+                      basis='observed', evidence='memo') | overrides
+        args = ['finding', 'locate', finding, key]
+        for name, value in fields.items():
+            if value is not None:
+                args.extend(['--' + name.replace('_', '-'), str(value)])
+        if failure:
+            return call(db, *args, failure=failure)
+        return parsed(db, *args)
+
+    for invalid in ('../file', 'src/./lib', '/abs', 'a//b', 'C:/work', 'a\\b'):
+        locate(path=invalid, failure='repository-relative')
+    for invalid in ('main', commit[:8], '0'*40, 'G'*64):
+        locate(commit=invalid, failure='Git commit ID')
+    locate(start_line=0, failure='positive inclusive')
+    locate(end_line=1, failure='positive inclusive')
+    locate(end_line=5, failure='exceeds source')
+    locate(start_line=1, failure='exceeds 1 MiB')
+    locate(source_id='memo', start_line=1, end_line=2, failure='exceeds source')
+    locate(source_id='foreign', failure='artifact not found')
+    locate(evidence='foreign', failure='artifact not found')
+    locate(finding='missing', failure='finding not found')
+    assert parsed(db, 'finding', 'repositories')['repositories'] == []
+    assert parsed(db, 'finding', 'subjects')['subjects'] == []
+
+    event = locate()
+    location = event['link']['location']
+    assert event['created'] and event['link']['evidence_sha256'] == report['sha256']
+    assert location['source_sha256'] == source['sha256'] and location['path'] == path
+    assert location['range_sha256'] == hashlib.sha256(excerpt).hexdigest()
+    assert (location['byte_offset'], location['byte_length']) == (len(first), len(excerpt))
+    assert locate() == dict(event, created=False)
+    locate('other', repository_name='Elsewhere', failure='repository ID')
+    locate(commit='b'*40, failure='different identity')
+    locate(end_line=3, failure='different identity')
+    locate(finding='b')
+    locate('body', start_line=3, end_line=3, symbol=None)
+    locate('next', commit='c'*64)
+    locate('fork', repository_id='fork')
+    read = ('finding', 'source', 'title')
+    call(other, *read, failure='code subject not found')
+    snippet = parsed(db, *read)
+    assert snippet['location'] == location and base64.b64decode(snippet['content_base64']) == excerpt
+    single = parsed(db, 'finding', 'source', 'body')
+    assert base64.b64decode(single['content_base64']) == excerpt.splitlines(keepends=True)[1]
+    repos = parsed(db, 'finding', 'repositories')
+    assert [r['repository_id'] for r in repos['repositories']] == ['atlas', 'fork']
+    assert parsed(db, 'finding', 'repositories', '--limit', '1')['next_after'] == 'atlas'
+    assert parsed(db, 'finding', 'repositories', '--after', 'atlas')['repositories'] == repos['repositories'][1:]
+    filters = ['finding', 'subjects', '--repository-id', 'atlas', '--commit', commit, '--path', path]
+    call(db, *filters, '--kind', 'asset', failure='only to code')
+    assert parsed(db, *filters, '--limit', '1')['next_after'] == 'body'
+    matches = parsed(db, *filters, '--symbol', 'ui::title')
+    assert [r['subject_id'] for r in matches['subjects']] == ['title']
+    assert parsed(db, *filters, '--after', 'body') == matches
+    assert parsed(db, *filters, '--symbol', 'ui::Title')['subjects'] == []
+    reverse = ('finding', 'links', '--subject-id', 'title')
+    assert [r['finding_id'] for r in parsed(db, *reverse)['links']] == ['a', 'b']
+    blob = db/'originals-v1'/source['sha256']
+    blob.write_bytes(b'!' + raw[1:])
+    call(db, *read, failure='integrity mismatch')
+    locate(base=1, state='withdrawn', failure='integrity mismatch')
+    blob.write_bytes(raw)
+    withdrawn = locate(base=1, state='withdrawn', note='Review correction')
+    locate(base=1, state='active', failure='link revision conflict')
+    assert locate() == dict(event, created=False)
+    by_subject = parsed(db, *reverse)
+    assert [r['finding_id'] for r in by_subject['links']] == ['b']
+    timeline = parsed(db, 'finding', 'link-history', 'a', 'title')
+    assert timeline['revisions'] == [event['link'], withdrawn['link']]
+    assert parsed(db, 'finding', 'history', 'a') == history
+    backup, restored = root/'code-backup', root/'code-restored'
+    parsed(db, 'backup', '--into', backup)
+    parsed(restored, 'restore', '--from', backup)
+    assert parsed(restored, *read) == snippet
+    with mcp_client(binary, restored, env) as req:
+        for name, args, expected in [
+            ('list_finding_repositories', {}, repos),
+            ('list_finding_subjects', dict(kind='code', repository_id='atlas', commit=commit,
+                                           path=path, symbol='ui::title', limit=1), matches),
+            ('list_finding_links', dict(subject_id='title'), by_subject),
+            ('get_finding_link_history', dict(finding_id='a', subject_id='title'), timeline),
+            ('read_finding_source', dict(subject_id='title'), snippet),
+        ]:
+            reply = req('tools/call', {'name': name, 'arguments': args})
+            assert reply['result']['structuredContent'] == expected, (name,reply)
+            bad = req('tools/call', {'name': name, 'arguments': dict(args, data_dir=str(other))})
+            assert 'error' in bad or bad['result']['isError']
+        (restored/'originals-v1'/source['sha256']).write_bytes(b'changed')
+        bad = req('tools/call', {'name': 'read_finding_source', 'arguments': {'subject_id':'title'}})
+        assert bad['result']['isError'] and 'integrity mismatch' in bad['result']['structuredContent']['error']
+
+
 def run_checks(binary, root):
     home = root / 'home'
     home.mkdir()
@@ -1559,6 +1673,7 @@ def run_checks(binary, root):
         return json.loads(call(path, *command, **options))
 
     assert call(None, '--version').decode().strip() == f'tinybrain {VERSION}'
+    verify_code_locations(binary, root, env, call, parsed)
     verify_subject_links(binary, root, env, call, parsed)
     verify_native_artifacts(binary, root, env, parsed, call)
     verify_finding_history(root, call, parsed)
@@ -1815,6 +1930,7 @@ def run_checks(binary, root):
             'native_artifact_stream_recovery_and_backup': True, 'evidence_linked_finding_lifecycle': True,
             'attributed_finding_assessments_and_mcp': True,
             'finding_subject_links_and_history': True,
+            'verified_source_locations_and_history': True,
             'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
             'legacy_entry_and_relationship_source_assessments': True,
             'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,

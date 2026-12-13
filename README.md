@@ -81,6 +81,7 @@ On Windows, run `.\tinybrain.exe --data-dir "$HOME\field-notes" init` in PowerSh
 - [x] Link a finding to an original, preserve failed and passing retests, and record an independent reviewer's decision.
 - [x] Preserve supporting and contradicting assessments of the same finding decision with each reviewer's attribution, confidence and evidence digest. [Example](v4/README.md#record-competing-assessments)
 - [x] Link findings to assets and component versions, follow the links in either direction and review corrections. [CLI and MCP guide](v4/README.md#link-findings-to-assets-and-components)
+- [x] Pin findings to a repository revision, file, line range and optional symbol. Retrieve the exact saved lines through the CLI or MCP. [Source example](v4/README.md#pin-a-finding-to-source-lines)
 - [ ] Add intelligence relationships, cross-finding hypotheses and interoperable report imports.
 - [ ] Complete the wider v4 roadmap, including access controls, artifact retention, the dashboard and API, and performance verification.
 

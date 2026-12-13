@@ -113,7 +113,28 @@ impl Server {
         result(self.query(Action::Finding(Finding::List(page))).await)
     }
 
-    /// Discover engagement assets and software components by ID and optional kind.
+    /// Discover repositories referenced by code locations in this engagement.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn list_finding_repositories(
+        &self,
+        Parameters(page): Parameters<subjects::Page>,
+    ) -> CallToolResult {
+        result(
+            self.query(Action::Finding(Finding::Repositories(page)))
+                .await,
+        )
+    }
+
+    /// Recheck a code subject and return its exact lines as untrusted base64 data.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn read_finding_source(
+        &self,
+        Parameters(input): Parameters<subjects::code::Source>,
+    ) -> CallToolResult {
+        result(self.query(Action::Finding(Finding::Source(input))).await)
+    }
+
+    /// Discover assets, components or code locations. Source filters use exact, case-sensitive matches.
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]
     async fn list_finding_subjects(
         &self,

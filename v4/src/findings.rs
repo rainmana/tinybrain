@@ -56,7 +56,13 @@ pub(crate) enum Confidence {
 pub(crate) enum Command {
     /// List all finding IDs and their current lifecycle revisions.
     List(subjects::Page),
-    /// List registered assets and software components by subject ID.
+    /// Link a finding to lines in a verified original at a pinned repository revision.
+    Locate(Box<subjects::code::Locate>),
+    /// List engagement-local repository identities in ID order.
+    Repositories(subjects::Page),
+    /// Recheck and read the original bytes of a code subject's line range.
+    Source(subjects::code::Source),
+    /// List registered assets, software components and code locations by subject ID.
     Subjects(subjects::Subjects),
     /// Link a finding to a subject, or revise a previous association.
     Link(subjects::Edit),
@@ -149,6 +155,8 @@ impl Command {
             Self::History(_)
                 | Self::Assessments(_)
                 | Self::List(_)
+                | Self::Repositories(_)
+                | Self::Source(_)
                 | Self::Subjects(_)
                 | Self::Links(_)
                 | Self::LinkHistory(_)
@@ -156,8 +164,10 @@ impl Command {
     }
     pub(crate) fn validate(&self) -> Result<()> {
         match self {
-            Self::List(input) => input.validate(),
-            Self::Subjects(input) => input.page.validate(),
+            Self::List(input) | Self::Repositories(input) => input.validate(),
+            Self::Source(input) => input.validate(),
+            Self::Locate(input) => input.validate(),
+            Self::Subjects(input) => input.validate(),
             Self::Link(input) => input.validate(),
             Self::Links(input) => input.validate(),
             Self::LinkHistory(input) => input.validate(),
@@ -407,6 +417,11 @@ pub(crate) async fn apply(
 ) -> Result<Value> {
     let (decision, action, citation) = match cmd {
         Command::List(input) => return subjects::findings(client, owner, input).await,
+        Command::Repositories(input) => {
+            return subjects::code::repositories(client, owner, input).await;
+        }
+        Command::Source(input) => return subjects::code::source(root, client, owner, input).await,
+        Command::Locate(input) => return subjects::code::locate(root, client, owner, *input).await,
         Command::Subjects(input) => return subjects::list(client, owner, input).await,
         Command::Link(input) => return subjects::append(root, client, owner, input).await,
         Command::Links(input) => return subjects::links(client, owner, input).await,

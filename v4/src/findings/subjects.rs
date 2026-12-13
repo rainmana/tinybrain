@@ -1,4 +1,5 @@
 //! Engagement-owned identities and evidence-backed, revisioned finding associations.
+pub(crate) mod code;
 use super::{Role, default_limit, finding, original, owner_node, validate_author, validate_page};
 use crate::{artifacts, store};
 use anyhow::{Context, Result, bail, ensure};
@@ -41,7 +42,10 @@ pub(crate) struct Subjects {
     kind: Option<Kind>,
     #[command(flatten)]
     #[serde(flatten)]
-    pub(super) page: Page,
+    filters: code::Filters,
+    #[command(flatten)]
+    #[serde(flatten)]
+    page: Page,
 }
 
 #[derive(Args, Deserialize, JsonSchema)]
@@ -96,6 +100,7 @@ impl History {
 enum Kind {
     Asset,
     Component,
+    Code,
 }
 
 impl Kind {
@@ -103,6 +108,7 @@ impl Kind {
         match self {
             Self::Asset => "asset",
             Self::Component => "component",
+            Self::Code => "code",
         }
     }
 }
@@ -133,6 +139,9 @@ struct Subject {
     /// Optional component version. A different version needs a different ID.
     #[arg(long)]
     version: Option<String>,
+    #[arg(skip)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    location: Option<Box<code::Location>>,
 }
 
 #[derive(Args, Serialize, Deserialize, PartialEq, Eq)]
@@ -141,6 +150,13 @@ pub(crate) struct Edit {
     #[command(flatten)]
     #[serde(flatten)]
     subject: Subject,
+    #[command(flatten)]
+    #[serde(flatten)]
+    decision: Decision,
+}
+
+#[derive(Args, Serialize, Deserialize, PartialEq, Eq)]
+struct Decision {
     /// Latest link revision for this pair. Zero creates the first link.
     #[arg(long, default_value_t = 0)]
     base: u32,
@@ -171,6 +187,16 @@ impl Edit {
             );
             store::validate_source(version)?;
         }
+        ensure!(
+            self.subject.kind != Kind::Code,
+            "use finding locate for code subjects"
+        );
+        self.decision.validate()
+    }
+}
+
+impl Decision {
+    fn validate(&self) -> Result<()> {
         validate_author(&self.author)?;
         store::validate_id(&self.evidence)?;
         if let Some(note) = &self.note {
@@ -258,8 +284,15 @@ pub(super) async fn findings(client: &Client, owner: &str, page: Page) -> Result
     Ok(json!({"engagement_id":owner,"findings":findings,"next_after":next}))
 }
 
+impl Subjects {
+    pub(super) fn validate(&self) -> Result<()> {
+        self.page.validate()?;
+        self.filters.validate(self.kind)
+    }
+}
+
 pub(super) async fn list(client: &Client, owner: &str, input: Subjects) -> Result<Value> {
-    let mut nodes = subjects();
+    let mut nodes = input.filters.apply(subjects());
     if let Some(kind) = input.kind {
         nodes = nodes.has("kind", kind.label());
     }
@@ -346,7 +379,7 @@ fn decode(row: &Value) -> Result<Revision> {
         serde_json::from_str(row["record"].as_str().context("missing link record")?)?;
     ensure!(
         row["revision"] == revision.revision
-            && revision.edit.base.checked_add(1) == Some(revision.revision),
+            && revision.edit.decision.base.checked_add(1) == Some(revision.revision),
         "invalid link revision"
     );
     Ok(revision)
@@ -438,7 +471,7 @@ pub(super) async fn append(root: &Path, client: &Client, owner: &str, edit: Edit
     let page = History {
         finding_id: edit.finding_id.clone(),
         subject_id: edit.subject.subject_id.clone(),
-        after: edit.base,
+        after: edit.decision.base,
         limit: 1,
     };
     let (subject, head, rows) = window(client, owner, &page).await?;
@@ -446,8 +479,9 @@ pub(super) async fn append(root: &Path, client: &Client, owner: &str, edit: Edit
         subject.as_ref().is_none_or(|s| *s == edit.subject),
         "subject ID already has different identity fields"
     );
-    ensure!(edit.base <= head, "link revision conflict");
-    let (receipt, _) = artifacts::open_verified(root, client, owner, &edit.evidence).await?;
+    ensure!(edit.decision.base <= head, "link revision conflict");
+    let (receipt, _) =
+        artifacts::open_verified(root, client, owner, &edit.decision.evidence).await?;
     let digest = receipt["sha256"]
         .as_str()
         .context("missing original digest")?;
@@ -468,34 +502,42 @@ pub(super) async fn append(root: &Path, client: &Client, owner: &str, edit: Edit
         evidence_sha256: digest.to_owned(),
         edit,
     };
-    save(client, owner, &revision, subject.is_none()).await?;
+    let new_repository = match &revision.edit.subject.location {
+        Some(location) => location.check_repository(client, owner).await?,
+        None => false,
+    };
+    save(client, owner, &revision, subject.is_none(), new_repository).await?;
     Ok(response(&revision, true))
 }
 
-async fn save(client: &Client, owner: &str, row: &Revision, new_subject: bool) -> Result<()> {
+async fn save(
+    client: &Client,
+    owner: &str,
+    row: &Revision,
+    new_subject: bool,
+    new_repository: bool,
+) -> Result<()> {
     let edit = &row.edit;
     let subject = &edit.subject;
     let record = serde_json::to_string(row)?;
     let number = i64::from(row.revision);
-    let active = edit.state == State::Active;
+    let active = edit.decision.state == State::Active;
     let batch = write_batch()
         .var_as("owner", owner_node(owner))
         .var_as("finding", finding(&edit.finding_id))
-        .var_as("original", original(&edit.evidence));
+        .var_as("original", original(&edit.decision.evidence));
     let batch = if new_subject {
         let identity = serde_json::to_string(subject)?;
-        batch
-            .var_as(
-                "subject",
-                g().add_n(
-                    "FindingSubjectV1",
-                    vec![
-                        ("key", subject.subject_id.as_str()),
-                        ("kind", subject.kind.label()),
-                        ("record", identity.as_str()),
-                    ],
-                ),
-            )
+        let mut fields = vec![
+            ("key", subject.subject_id.as_str()),
+            ("kind", subject.kind.label()),
+            ("record", identity.as_str()),
+        ];
+        if let Some(location) = &subject.location {
+            fields.extend(location.index_fields());
+        }
+        let batch = batch
+            .var_as("subject", g().add_n("FindingSubjectV1", fields))
             .var_as(
                 "owned",
                 g().n(NodeRef::var("owner")).add_e(
@@ -503,14 +545,18 @@ async fn save(client: &Client, owner: &str, row: &Revision, new_subject: bool) -
                     NodeRef::var("subject"),
                     Vec::<(&str, &str)>::new(),
                 ),
-            )
+            );
+        match &subject.location {
+            Some(location) => location.connect(batch, new_repository),
+            None => batch,
+        }
     } else {
         batch.var_as(
             "subject",
             subjects().has("key", subject.subject_id.as_str()),
         )
     };
-    let batch = if edit.base == 0 {
+    let batch = if edit.decision.base == 0 {
         let props: Vec<(&str, PropertyValue)> = vec![
             ("finding_id", edit.finding_id.as_str().into()),
             ("subject_id", subject.subject_id.as_str().into()),
