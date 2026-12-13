@@ -1,0 +1,492 @@
+//! Evidence-linked decisions made by named participants in a local engagement.
+use crate::{artifacts, platform, store};
+use anyhow::{Context, Result, ensure};
+use clap::{Args, Subcommand, ValueEnum};
+use helix_db::{Client, dsl::prelude::*};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{
+    io::{self, Write},
+    path::Path,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+#[derive(Args)]
+pub(crate) struct Decision {
+    id: String,
+    /// Current finding revision. An exact retry at the same base returns the saved event.
+    #[arg(long)]
+    base: u32,
+    /// Stable local actor identifier (lowercase ASCII).
+    #[arg(long)]
+    author: String,
+    #[arg(long, value_enum, default_value = "human")]
+    role: Role,
+    /// Attributed reason for this decision.
+    #[arg(long)]
+    note: String,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Outcome {
+    Passed,
+    Failed,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Role {
+    Human,
+    Model,
+    Software,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Confidence {
+    Low,
+    Medium,
+    High,
+}
+
+#[derive(Subcommand)]
+pub(crate) enum Command {
+    /// Create a finding citing an acquired original.
+    Open {
+        id: String,
+        #[arg(long)]
+        asset: String,
+        #[arg(long)]
+        title: String,
+        #[arg(long)]
+        author: String,
+        #[arg(long, value_enum, default_value = "human")]
+        role: Role,
+        #[arg(long, value_enum)]
+        confidence: Confidence,
+        #[arg(long)]
+        location: Option<String>,
+        #[arg(long)]
+        evidence: String,
+    },
+    /// Record remediation and cite the change record.
+    Remediate {
+        #[command(flatten)]
+        decision: Decision,
+        #[arg(long)]
+        evidence: String,
+    },
+    /// Record an independent retest and its newly acquired evidence.
+    Retest {
+        #[command(flatten)]
+        decision: Decision,
+        #[arg(long)]
+        evidence: String,
+        #[arg(long, value_enum)]
+        outcome: Outcome,
+    },
+    /// Record a reviewer's closure decision on a passing retest.
+    Close {
+        #[command(flatten)]
+        decision: Decision,
+    },
+    /// Read immutable decision events, oldest first.
+    History {
+        id: String,
+        #[arg(long, default_value_t = 0)]
+        after: u32,
+        #[arg(long, default_value_t=20,value_parser=clap::value_parser!(u32).range(1..=100))]
+        limit: u32,
+    },
+}
+
+#[derive(PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "action")]
+enum Action {
+    Open {
+        asset: String,
+        title: String,
+        confidence: Confidence,
+        location: Option<String>,
+    },
+    Remediate,
+    Retest {
+        outcome: Outcome,
+    },
+    Close,
+}
+
+#[derive(PartialEq, Eq, Serialize, Deserialize)]
+struct Entry {
+    #[serde(flatten)]
+    action: Action,
+    author: String,
+    role: Role,
+    note: String,
+    evidence_id: String,
+    evidence_sha256: String,
+}
+#[derive(Serialize, Deserialize)]
+struct Event {
+    revision: u32,
+    recorded_unix_ms: u64,
+    #[serde(flatten)]
+    entry: Entry,
+}
+
+fn owner_node(owner: &str) -> Traversal<OnNodes, ReadOnly> {
+    g().n_with_label_where("TinybrainEngagement", SourcePredicate::eq("id", owner))
+}
+
+fn finding(id: &str) -> Traversal<OnNodes, ReadOnly> {
+    g().n(NodeRef::var("owner"))
+        .out(Some("HAS_FINDING"))
+        .has_label("FindingV1")
+        .has("key", id)
+}
+
+async fn page(
+    client: &Client,
+    owner: &str,
+    id: &str,
+    after: u32,
+    limit: u32,
+) -> Result<(u32, Vec<Event>)> {
+    let query = read_batch()
+        .var_as("owner", owner_node(owner))
+        .var_as("finding", finding(id))
+        .var_as(
+            "head",
+            g().n(NodeRef::var("finding")).values(vec!["revision"]),
+        )
+        .var_as(
+            "events",
+            g().n(NodeRef::var("finding"))
+                .out(Some("HAS_FINDING_EVENT"))
+                .where_(Predicate::gt("revision", i64::from(after)))
+                .order_by("revision", Order::Asc)
+                .limit(limit as usize)
+                .values(vec!["revision", "record"]),
+        )
+        .returning(["head", "events"]);
+    let rows: Value = client.query(QueryRequest::read(query)).send().await?;
+    let head: u32 = match rows["head"]
+        .as_array()
+        .context("invalid finding header")?
+        .as_slice()
+    {
+        [] => 0,
+        [one] => serde_json::from_value(one["revision"].clone())?,
+        _ => anyhow::bail!("duplicate finding"),
+    };
+    let mut events = Vec::new();
+    for row in rows["events"]
+        .as_array()
+        .context("invalid finding history")?
+    {
+        let event: Event =
+            serde_json::from_str(row["record"].as_str().context("missing finding event")?)?;
+        ensure!(
+            row["revision"] == event.revision
+                && u64::from(event.revision) == u64::from(after) + events.len() as u64 + 1,
+            "finding event out of sequence"
+        );
+        events.push(event);
+    }
+    ensure!(
+        events.len() == head.saturating_sub(after).min(limit) as usize,
+        "incomplete finding history"
+    );
+    Ok((head, events))
+}
+
+async fn save(client: &Client, owner: &str, id: &str, event: &Event) -> Result<()> {
+    let revision = i64::from(event.revision);
+    let props: Vec<(&str, PropertyValue)> = vec![
+        ("revision", revision.into()),
+        ("record", serde_json::to_string(event)?.into()),
+    ];
+    let query = write_batch().var_as("owner", owner_node(owner)).var_as(
+        "original",
+        g().n(NodeRef::var("owner"))
+            .out(Some("HAS_ORIGINAL"))
+            .has_label("NativeArtifactV1")
+            .has("key", event.entry.evidence_id.as_str()),
+    );
+    let query = if revision == 1 {
+        query
+            .var_as(
+                "finding",
+                g().add_n(
+                    "FindingV1",
+                    vec![
+                        ("key", PropertyValue::from(id)),
+                        ("revision", revision.into()),
+                    ],
+                ),
+            )
+            .var_as(
+                "ownership",
+                g().n(NodeRef::var("owner")).add_e(
+                    "HAS_FINDING",
+                    NodeRef::var("finding"),
+                    Vec::<(&str, &str)>::new(),
+                ),
+            )
+    } else {
+        query.var_as("finding", finding(id).set_property("revision", revision))
+    };
+    let query = query
+        .var_as("event", g().add_n("FindingEventV1", props))
+        .var_as(
+            "linked",
+            g().n(NodeRef::var("finding"))
+                .add_e(
+                    "HAS_FINDING_EVENT",
+                    NodeRef::var("event"),
+                    Vec::<(&str, &str)>::new(),
+                )
+                .count(),
+        )
+        .var_as(
+            "cited",
+            g().n(NodeRef::var("event"))
+                .add_e(
+                    "CITES_ORIGINAL",
+                    NodeRef::var("original"),
+                    Vec::<(&str, &str)>::new(),
+                )
+                .count(),
+        )
+        .returning(["linked", "cited"]);
+    let result: Value = client.query(QueryRequest::write(query)).send().await?;
+    ensure!(
+        result == json!({"linked":1,"cited":1}),
+        "unexpected finding or evidence link count"
+    );
+    Ok(())
+}
+
+fn validate_transition(action: &Action, decision: &Decision, preceding: &[Event]) -> Result<()> {
+    let latest = &preceding
+        .last()
+        .context("finding has no prior decision")?
+        .entry;
+    match action {
+        Action::Open { .. } => anyhow::bail!("finding already exists"),
+        Action::Remediate => ensure!(
+            matches!(
+                latest.action,
+                Action::Open { .. }
+                    | Action::Retest {
+                        outcome: Outcome::Failed
+                    }
+            ),
+            "remediation requires an open finding or a failed retest"
+        ),
+        Action::Retest { .. } => {
+            ensure!(
+                matches!(latest.action, Action::Remediate),
+                "retest requires remediation"
+            );
+            ensure!(
+                decision.author != latest.author,
+                "retester must differ from remediator"
+            );
+        }
+        Action::Close => {
+            ensure!(
+                matches!(
+                    latest.action,
+                    Action::Retest {
+                        outcome: Outcome::Passed
+                    }
+                ),
+                "closure requires a passing retest"
+            );
+            ensure!(
+                decision.role == Role::Human,
+                "closure requires a human reviewer"
+            );
+            let [remediation, _] = preceding else {
+                anyhow::bail!("missing remediation before retest")
+            };
+            ensure!(
+                matches!(remediation.entry.action, Action::Remediate),
+                "invalid remediation history"
+            );
+            ensure!(
+                decision.author != latest.author && decision.author != remediation.entry.author,
+                "reviewer must differ from remediator and retester"
+            );
+        }
+    }
+    Ok(())
+}
+
+async fn apply(root: &Path, client: &Client, owner: &str, cmd: Command) -> Result<Value> {
+    let (decision, action, citation) = match cmd {
+        Command::Open {
+            id,
+            asset,
+            title,
+            confidence,
+            location,
+            role,
+            author,
+            evidence,
+        } => {
+            if let Some(location) = &location {
+                store::validate_source(location)?;
+            }
+            store::validate_source(&asset)?;
+            store::validate_source(&title)?;
+            (
+                Decision {
+                    id,
+                    author,
+                    role,
+                    base: 0,
+                    note: String::new(),
+                },
+                Action::Open {
+                    asset,
+                    title,
+                    confidence,
+                    location,
+                },
+                Some(evidence),
+            )
+        }
+        Command::Remediate { decision, evidence } => (decision, Action::Remediate, Some(evidence)),
+        Command::Retest {
+            decision,
+            evidence,
+            outcome,
+        } => (decision, Action::Retest { outcome }, Some(evidence)),
+        Command::Close { decision } => (decision, Action::Close, None),
+        Command::History { id, after, limit } => {
+            store::validate_id(&id)?;
+            let (head, events) = page(client, owner, &id, after, limit).await?;
+            ensure!(head > 0, "finding not found");
+            let next = events.last().map(|e| e.revision).filter(|r| *r < head);
+            return Ok(
+                json!({"format":"tinybrain.finding.history.v1","engagement_id":owner,"finding_id":id,"latest_revision":head,"events":events,"next_after":next}),
+            );
+        }
+    };
+    let id = &decision.id;
+    store::validate_id(id)?;
+    store::validate_id(&decision.author)?;
+    ensure!(
+        !decision.author.bytes().any(|b| b.is_ascii_uppercase()),
+        "use a lowercase actor ID"
+    );
+    if !matches!(action, Action::Open { .. }) {
+        store::validate_source(&decision.note)?;
+    }
+    let base = decision.base;
+    let revision = base.checked_add(1).context("finding revisions exhausted")?;
+    let (head, window) = page(client, owner, id, base.saturating_sub(2), 3).await?;
+    ensure!(base <= head, "finding revision conflict");
+    let preceding = &window[..window.partition_point(|e| e.revision <= base)];
+    if base == 0 {
+        ensure!(
+            matches!(action, Action::Open { .. }),
+            "open the finding before recording a decision"
+        );
+    }
+    let evidence = match citation {
+        Some(id) => id,
+        None => preceding
+            .last()
+            .context("closure requires a passing retest")?
+            .entry
+            .evidence_id
+            .clone(),
+    };
+    let (original, _) = artifacts::open_verified(root, client, owner, &evidence).await?;
+    if base > 0 {
+        validate_transition(&action, &decision, preceding)?;
+        if matches!(action, Action::Retest { .. }) {
+            let query = read_batch()
+                .var_as("owner", owner_node(owner))
+                .var_as("finding", finding(id))
+                .var_as(
+                    "prior",
+                    g().n(NodeRef::var("finding"))
+                        .out(Some("HAS_FINDING_EVENT"))
+                        .where_(Predicate::lt("revision", i64::from(revision)))
+                        .out(Some("CITES_ORIGINAL"))
+                        .has("key", evidence.as_str())
+                        .limit(1)
+                        .count(),
+                )
+                .returning(["prior"]);
+            let prior: Value = client.query(QueryRequest::read(query)).send().await?;
+            ensure!(
+                prior["prior"] == 0,
+                "retest requires a distinct acquisition"
+            );
+        }
+        if matches!(action, Action::Close) {
+            ensure!(
+                preceding
+                    .last()
+                    .is_some_and(|event| original["sha256"] == event.entry.evidence_sha256),
+                "retest citation digest changed"
+            );
+        }
+    }
+    let entry = Entry {
+        action,
+        author: decision.author,
+        role: decision.role,
+        note: decision.note,
+        evidence_id: evidence,
+        evidence_sha256: original["sha256"]
+            .as_str()
+            .context("invalid cached digest")?
+            .to_owned(),
+    };
+    let receipt = |event: &Event, created: bool| json!({"format":"tinybrain.finding.event.v1","engagement_id":owner,"finding_id":id,"event":event,"created":created});
+    if head > base {
+        let old = window
+            .iter()
+            .find(|e| e.revision == revision)
+            .context("missing committed decision")?;
+        ensure!(old.entry == entry, "finding revision conflict");
+        return Ok(receipt(old, false));
+    }
+    let event = Event {
+        revision,
+        recorded_unix_ms: SystemTime::now()
+            .duration_since(UNIX_EPOCH)?
+            .as_millis()
+            .try_into()?,
+        entry,
+    };
+    save(client, owner, id, &event).await?;
+    Ok(receipt(&event, true))
+}
+
+pub(crate) async fn execute(path: &Path, cmd: Command) -> Result<()> {
+    let writing = !matches!(cmd, Command::History { .. });
+    let guard = platform::lock_engagement(path, writing)?;
+    let root = platform::locked_root(&guard)?;
+    let owner = store::inspect_closed(&root).await?;
+    let db = store::disk(&root);
+    let client = if writing {
+        Client::open(db).await?
+    } else {
+        Client::open_reader(db).await?
+    };
+    let result = apply(&root, &client, &owner, cmd).await;
+    writeln!(
+        io::stdout().lock(),
+        "{}",
+        store::close_after(client, result).await?
+    )?;
+    Ok(())
+}

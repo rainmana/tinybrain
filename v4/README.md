@@ -55,6 +55,25 @@ Omit `--file` to stream stdin. Supply `--sha256 HEX` if you know the expected lo
 
 Reconciliation is read-only. A `clean: false` report identifies an interrupted staging file, orphan digest names, missing objects or corrupt content. Retry an interrupted put using the same original, ID and source. A verified orphan can be adopted on retry; an unrelated orphan stays on disk. A portable backup refuses an incomplete or inconsistent file set. Restore a trusted prior backup to a **new** directory for missing or corrupt committed evidence. Keep the affected engagement for examination. Staging and blobs live inside the private engagement in `originals-v1/`. PocketBase imports retain their existing `artifacts/` namespace. Shared users, encryption, remote providers and automatic retention are outside this local writer.
 
+## Track an evidence-linked finding
+
+The development CLI records an opening claim, remediation, an independent retest and a human reviewer's closure. Every decision cites one engagement-owned original by acquisition ID and SHA-256. The explicit actor ID and role are local assertions. The single-user deployment trusts the OS account. Beta.1 users can run the [model comparison exercise](../docs/v4/LOCAL_MODEL_REVIEW.md) using inline observations.
+
+For a disposable example, initialize a new engagement and acquire three supplied files. Set `D` to that engagement's path.
+
+```sh
+./tinybrain --data-dir "$D" artifact put before --source "QA, build A" --file before.http
+./tinybrain --data-dir "$D" artifact put change --source "Developer, build B" --file change.txt
+./tinybrain --data-dir "$D" artifact put after --source "Independent QA, build B" --file after.http
+./tinybrain --data-dir "$D" finding open report-header --asset atlas/report --title "Report cache policy" --author analyst --confidence high --evidence before
+./tinybrain --data-dir "$D" finding remediate report-header --base 1 --author dev --note "Updated the report response" --evidence change
+./tinybrain --data-dir "$D" finding retest report-header --base 2 --author qa --outcome passed --note "Verified the required header on build B" --evidence after
+./tinybrain --data-dir "$D" finding close report-header --base 3 --author reviewer --note "Reviewed the independent capture"
+./tinybrain --data-dir "$D" finding history report-header
+```
+
+Set `--role model` or `--role software` for those contributors. The default is human. Opening a finding accepts an optional `--location` such as a file and line. The retester must have a different actor ID from the remediator and cite an acquisition previously unused by this finding. A failed retest requires another remediation before another retest. Closure requires a human reviewer with a third actor ID and re-verifies the passed retest's original. Local actor labels do not authenticate a person. Use `history --after N --limit COUNT` to page through decisions. Retrying the same decision at its original base returns the existing event. Findings travel with the engagement's backup. Cross-engagement grants, shared principals and arbitrary claim relationships remain open work.
+
 ## Start and resume a session
 
 After `init`, create a session in the engagement and keep its returned `session_id`. You can also find it later by name in the session list.
