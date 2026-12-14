@@ -215,6 +215,30 @@ The first comparison returns `after`. The second returns `during`. Neither estab
 
 MCP clients can list, compare, read history and verify. Recording and withdrawing events require the CLI.
 
+## Reproduce a timeline report
+
+Continue the [maintenance example](#reconstruct-an-evidence-timeline) before withdrawing the export. The two reports below answer the same question using different evidence. Sequence 2 places the export after maintenance. Sequence 3 places it inside the window following the clock correction.
+
+```sh
+./tinybrain --data-dir "$D" report create first-review --title "Export before clock review" \
+  --author qa --role human --as-of 2 --event maintenance --event export
+./tinybrain --data-dir "$D" report create corrected-review --title "Export after clock review" \
+  --author qa --role human --as-of 3 --event maintenance --event export
+./tinybrain --data-dir "$D" report list --event-id export
+./tinybrain --data-dir "$D" report show corrected-review
+./tinybrain --data-dir "$D" report export first-review > first-review.json
+./tinybrain --data-dir "$D" report verify first-review --stdin < first-review.json
+```
+
+Read `analysis.comparisons` from left to right. The earlier start comes first, so `maintenance` is `before` the export in the first report and `contains` it in the second. The comparison describes timing. It cannot explain the delay.
+
+- **Choose the inputs.** Take `--as-of` from `timeline list`. Select 2–16 distinct event IDs active at that sequence. The report includes only those events. It records their exact revisions, occurrence times, notes, basis, optional finding decisions and acquisition receipts. Later arrivals, edits and withdrawals leave the saved report intact. Repeating the same request in a different event order returns the saved receipt. Use a new report ID when changing inputs or attribution.
+- **Inspect the calculation.** Method `tinybrain.timeline.pairs.v1` sorts by UTC start millisecond and event ID, counts observed, reported and inferred events, then compares every pair once using the [timeline rules](#reconstruct-an-evidence-timeline). The `selection` lists requested IDs in ID order. The `inputs` object contains events in occurrence order and distinct acquisitions in ID order. Two acquisitions may have the same file digest.
+- **Verify the result.** `report show` reads the saved document and checks the stored digest and revision links without opening original files. `report verify` and `report export` recheck the cited decisions and files, recompute the analysis at the saved sequence and require identical bytes. Supply `--stdin` to compare an exported file or `--sha256` with the lowercase digest from a separately kept receipt. Export and verification stop if an original is missing or damaged. A failed shell redirection can leave an empty file, so export to a new path and check the exit status.
+- **Keep a trusted copy.** The SHA-256 in the receipt covers the exact UTF-8 export, with sorted object keys, compact JSON and one trailing LF. `inputs_sha256` uses that encoding for just `inputs`. Changing whitespace changes the digest. Keep the receipt and a backup separately. The report includes source labels and notes in plaintext and omits original file contents. Verification requires the engagement and its originals. Digests do not authenticate authors or establish the accuracy of a claim.
+
+`report list` accepts `--event-id` across all revisions, `--limit` (1–100, default 20) and `--after` with the previous `next_after` ID. MCP can list, read and verify reports. Creation, byte export and stdin comparison stay in the CLI.
+
 ## Start and resume a session
 
 After `init`, create a session in the engagement and keep its returned `session_id`. You can also find it later by name in the session list.
@@ -297,6 +321,9 @@ The read-only server can disclose any pinned source range in the selected engage
 | `get_session` | `session_id` | Native or imported session with its engagement ID |
 | `list_sessions` | Optional `task_type`, `status`, `limit`, `offset` | Filtered page of sessions and next offset |
 | `resume_session` | `session_id` | Session with its first task and snapshot pages |
+| `list_reports` | Optional `event_id`, `after`, `limit` | Saved timeline reports and their export digests |
+| `get_report` | `report_id` | Stored analysis, selection, exact revisions and acquisition receipts |
+| `verify_report` | `report_id`, optional `sha256` | Rebuilt digest, byte length and counts of verified events and acquisitions |
 | `list_timeline_events` | Optional `from`, `until`, `finding_id`, `as_of`, `after`, `limit` | Active events by occurrence, snapshot sequence and continuation cursor |
 | `get_timeline_event_history` | `event_id`, optional `after`, `limit` | Attributed revisions including withdrawals |
 | `compare_timeline_events` | `left` and `right` event IDs, optional `as_of` | Relation of the left event to the right, with both revisions |

@@ -33,6 +33,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
                               'list_context_snapshots','list_task_progress','get_task_progress_history',
                               'get_session','list_sessions','resume_session','get_finding_history','list_finding_assessments',
                               'list_finding_repositories','read_finding_source',
+                              'list_reports','get_report','verify_report',
                               'list_timeline_events','get_timeline_event_history','compare_timeline_events','verify_timeline_event',
                               'list_hypotheses','get_hypothesis_history','verify_hypothesis_review',
                               'list_findings','list_finding_subjects','list_finding_links','get_finding_link_history'}
@@ -101,6 +102,8 @@ def verify_mcp(binary, a, b, root, env, evidence):
             assert switched['isError'] and 'identity changed' in switched['structuredContent']['error']
             for tool, args in [('list_findings', {}), ('list_finding_subjects', {}),
                                ('list_finding_repositories', {}), ('read_finding_source', {'subject_id':'app'}),
+                               ('list_reports', {}), ('get_report', {'report_id':'review'}),
+                               ('verify_report', {'report_id':'review'}),
                                ('list_timeline_events', {}), ('get_timeline_event_history', {'event_id':'shared'}),
                                ('compare_timeline_events', {'left':'a','right':'b'}),
                                ('verify_timeline_event', {'event_id':'shared','revision':1}),
@@ -1658,6 +1661,135 @@ def verify_code_locations(binary, root, env, call, parsed):
         assert bad['result']['isError'] and 'integrity mismatch' in bad['result']['structuredContent']['error']
 
 
+def verify_reports(binary, root, env, call, parsed):
+    db, other = root/'reports', root/'other-reports'
+    owner = parsed(db, 'init')['engagement_id']
+    parsed(other, 'init')
+    raw = b'fixture payload outside the report'
+    sha = hashlib.sha256(raw).hexdigest()
+    for target, key in [(db,'log'), (db,'calibration'), (other,'private')]:
+        parsed(target, 'artifact', 'put', key, '--source', 'synthetic '+key, body=raw)
+    parsed(db, 'finding', 'open', 'delay', '--asset', 'reports', '--title', 'Export',
+           '--confidence', 'medium', '--author', 'qa', '--evidence', 'log')
+
+    def record(target, key, start, basis, *args):
+        return parsed(target, 'timeline', 'record', key, '--at', start, '--basis', basis, '--author', 'qa',
+                      '--role', 'human', '--note', 'Event '+key, *args)['event']
+
+    def canonical(value):
+        return (json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':'))+'\n').encode()
+
+    start, end = '2026-03-01T13:00:00Z', '2026-03-01T13:30:00Z'
+    close = record(db, 'close', end, 'reported', '--evidence', 'log')
+    window = record(db, 'window', start, 'observed', '--end', end, '--decision', 'delay@1')
+    finish = record(db, 'finish', '2026-03-01T06:10:00-07:00', 'inferred', '--evidence', 'calibration')
+    record(other, 'local-only', start, 'observed', '--evidence', 'private')
+    parsed(db, 'finding', 'remediate', 'delay', '--base', '1', '--author', 'ops',
+           '--note', 'Clock update', '--evidence', 'calibration')
+    common = ('--title', 'QA "clock" – example', '--author', 'reviewer', '--role', 'human')
+    selection = ('--event', 'finish', '--event', 'close', '--event', 'window')
+    create = ('report', 'create', 'review', '--as-of', '3', *common)
+    verify = ('report', 'verify', 'review')
+    show = ('report', 'show', 'review')
+    export = ('report', 'export', 'review')
+    for args, reason in [
+        (selection[:2], 'select 2 to 16'),
+        (selection[:2]*2, 'duplicate report event'),
+        ((*selection, '--event', 'local-only'), 'must be active'),
+        ((*selection, '--event', '../bad'), 'ID must be'),
+        (tuple(a for i in range(17) for a in ('--event',str(i))), 'select 2 to 16'),
+    ]:
+        call(db, *create, *args, failure=reason)
+    for seq, reason in [('0','positive timeline sequence'), ('1','must be active'), ('4','future')]:
+        call(db, *create[:4], seq, *common, *selection, failure=reason)
+    assert parsed(db, 'report', 'list')['reports'] == []
+    receipt = parsed(db, *create, *selection)
+    assert receipt['created'] and receipt['engagement_id'] == owner and receipt['as_of'] == 3
+    saved = parsed(db, *show)
+    doc = saved['report']
+    data = call(db, *export)
+    assert data == canonical(doc) and raw not in data
+    assert hashlib.sha256(data).hexdigest() == receipt['sha256'] == saved['sha256']
+    assert len(data) == receipt['bytes'] == saved['bytes']
+    assert doc['method'] == 'tinybrain.timeline.pairs.v1' and doc['engagement_id'] == owner
+    assert doc['selection'] == dict(report_id='review', title=common[1], author='reviewer',
+                                    role='human', as_of=3, event_ids=['close','finish','window'])
+    inputs = doc['inputs']
+    assert doc['inputs_sha256'] == hashlib.sha256(canonical(inputs)).hexdigest()
+    assert inputs['events'] == [window, finish, close]
+    # The same file can be acquired twice. Distinct provenance must survive.
+    assert [(r['artifact_id'], r['source'], r['sha256']) for r in inputs['originals']] == [
+        (k,'synthetic '+k,sha) for k in ('calibration','log')]
+    assert doc['analysis'] == dict(basis_counts=dict(observed=1, reported=1, inferred=1),
+        comparisons=[dict(left='window', right='finish', relation='contains'),
+                     dict(left='window', right='close', relation='before'),
+                     dict(left='finish', right='close', relation='before')])
+    checked = parsed(db, *verify, '--sha256', receipt['sha256'])
+    assert checked['matched_external_digest'] and checked['verified_events'] == 3 and checked['verified_originals'] == 2
+    assert not parsed(db, *verify)['matched_external_digest']
+    assert parsed(db, *verify, '--stdin', body=data) == checked
+    for changed in [data.rstrip(), data+b'\n', b'', data.replace(b'contains', b'overlaps')]:
+        call(db, *verify, '--stdin', body=changed, failure='report digest mismatch')
+    call(db, *verify, '--stdin', body=b'x'*(1024*1024+1), failure='exceeds 1 MiB')
+    call(db, *verify, '--sha256', 'xyz', failure='invalid report SHA-256')
+    call(db, *verify, '--stdin', '--sha256', receipt['sha256'], failure='cannot be used with')
+    for args in [show, export, verify]:
+        call(other, *args, failure='report not found')
+    assert parsed(other, 'report', 'list', '--event-id', 'finish')['reports'] == []
+    edited = record(db, 'finish', end, 'reported', '--base', '1', '--evidence', 'log')
+    parsed(db, 'timeline', 'withdraw', 'window', '--base', '1', '--role', 'human',
+           '--author', 'qa', '--note', 'Old schedule', '--evidence', 'log')
+    record(db, 'late', start, 'observed', '--evidence', 'calibration')
+    assert parsed(db, *create, *selection[2:], *selection[:2]) == dict(receipt, created=False)
+    call(db, *create, *selection[:4], failure='report ID conflict')
+    call(db, *create[:5], '--title', 'Revision', *common[2:], *selection, failure='report ID conflict')
+    call(db, 'report', 'create', 'bad', '--as-of', '6', *common, *selection, failure='must be active')
+    parsed(db, 'report', 'create', 'alpha', '--as-of', '6', *common, *selection[:4])
+    new = parsed(db, 'report', 'show', 'alpha')['report']
+    assert new['inputs']['events'] == [close, edited]
+    assert new['analysis']['comparisons'] == [dict(left='close', right='finish', relation='same_interval')]
+    assert call(db, *export) == data and parsed(db, *show) == saved
+    assert parsed(db, *verify, '--stdin', body=data) == checked
+    catalog = parsed(db, 'report', 'list')
+    assert [r['report_id'] for r in catalog['reports']] == ['alpha','review']
+    assert catalog['reports'][1]['sha256'] == receipt['sha256']
+    assert parsed(db, 'report', 'list', '--event-id', 'window')['reports'] == catalog['reports'][1:]
+    reverse = ('report', 'list', '--event-id', 'finish')
+    assert parsed(db, *reverse) == catalog
+    assert parsed(db, *reverse, '--limit', '1')['next_after'] == 'alpha'
+    assert parsed(db, *reverse, '--after', 'alpha')['reports'] == catalog['reports'][1:]
+    backup, restored = root/'reports-backup', root/'reports-restored'
+    parsed(db, 'backup', '--into', backup)
+    parsed(restored, 'restore', '--from', backup)
+    assert call(restored, *export) == data
+    with mcp_client(binary, restored, env) as req:
+        def invoke(name, args):
+            return req('tools/call', dict(name=name, arguments=args))
+
+        def denied(reply):
+            assert 'error' in reply or reply['result']['isError'], reply
+
+        tools = {t['name']:t for t in req('tools/list')['result']['tools']}
+        assert 'stdin' not in tools['verify_report']['inputSchema']['properties']
+        for name, args, expected in [
+            ('list_reports', dict(event_id='finish'), catalog),
+            ('get_report', dict(report_id='review'), saved),
+            ('verify_report', dict(report_id='review', sha256=receipt['sha256']), checked),
+        ]:
+            assert invoke(name, args)['result']['structuredContent'] == expected
+            denied(invoke(name, dict(args, data_dir=str(other))))
+        denied(invoke('verify_report', dict(report_id='review', stdin=True)))
+        denied(invoke('verify_report', dict(report_id='review', sha256='0'*64)))
+        denied(invoke('list_reports', dict(limit=101)))
+        (restored/'originals-v1'/sha).write_bytes(b'damaged')
+        denied(invoke('verify_report', dict(report_id='review')))
+        assert invoke('get_report', dict(report_id='review'))['result']['structuredContent'] == saved
+    for args in [verify, export, (*create,*selection), ('report','create','extra',*create[3:],*selection)]:
+        call(restored, *args, failure='integrity mismatch')
+    assert parsed(restored, 'report', 'list') == catalog
+    assert parsed(restored, *show) == saved
+
+
 def verify_timeline(binary, root, env, call, parsed):
     db, other = root/'chronology', root/'other-chronology'
     owner = parsed(db, 'init')['engagement_id']
@@ -1937,6 +2069,7 @@ def run_checks(binary, root):
         return json.loads(call(path, *command, **options))
 
     assert call(None, '--version').decode().strip() == f'tinybrain {VERSION}'
+    verify_reports(binary, root, env, call, parsed)
     verify_timeline(binary, root, env, call, parsed)
     verify_hypotheses(binary, root, env, call, parsed)
     verify_code_locations(binary, root, env, call, parsed)
@@ -2199,6 +2332,7 @@ def run_checks(binary, root):
             'verified_source_locations_and_history': True,
             'hypothesis_reviews_and_citation_verification': True,
             'evidence_timeline_and_temporal_relations': True,
+            'reproducible_timeline_reports_and_export': True,
             'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
             'legacy_entry_and_relationship_source_assessments': True,
             'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,

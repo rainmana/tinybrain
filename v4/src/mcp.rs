@@ -1,5 +1,5 @@
 //! Stdio capabilities bound to the identity of the engagement selected at launch.
-use crate::findings::{Command as Finding, hypotheses, subjects, timeline};
+use crate::findings::{Command as Finding, hypotheses, reports, subjects, timeline};
 use crate::migration::session_records::{CONTEXT_SNAPSHOTS, SessionPage, TASK_PROGRESS};
 use crate::migration::sessions::notebook;
 use crate::store::{self, Action, MAX_INLINE, annotations};
@@ -107,6 +107,36 @@ fn result(value: Result<Value>) -> CallToolResult {
 
 #[tool_router]
 impl Server {
+    /// List saved timeline reports, optionally by a cited event, including earlier revisions.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn list_reports(&self, Parameters(input): Parameters<reports::List>) -> CallToolResult {
+        result(
+            self.query(Action::Report(reports::Command::List(input)))
+                .await,
+        )
+    }
+
+    /// Read a saved report and its export digest. The original files are not rechecked.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn get_report(&self, Parameters(input): Parameters<reports::Show>) -> CallToolResult {
+        result(
+            self.query(Action::Report(reports::Command::Show(input)))
+                .await,
+        )
+    }
+
+    /// Reproduce a saved report from pinned events and original files, optionally checking an export digest.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn verify_report(
+        &self,
+        Parameters(input): Parameters<reports::Verify>,
+    ) -> CallToolResult {
+        result(
+            self.query(Action::Report(reports::Command::Verify(input)))
+                .await,
+        )
+    }
+
     /// List active events in occurrence order. Repeat the same filters with next_after to retain the snapshot.
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]
     async fn list_timeline_events(
