@@ -180,6 +180,41 @@ The proposal is review 1. The second review keeps both opinions on the record. E
 With MCP, use `list_hypotheses`, `get_hypothesis_history` and `verify_hypothesis_review` to inspect existing work. Propose claims through the CLI. An explicitly write-enabled client can call `append_hypothesis_review` with the same fields and structured references, for example `"supports":[{"finding_id":"web-title","revision":1}]`. Omit an unused direction.
 
 
+## Reconstruct an evidence timeline
+
+Did the export finish during the maintenance window? The first log places it just after the window. A later clock check puts it inside. Run this example in a fresh, initialized engagement with `D` set to its data directory. The sequence numbers assume an empty timeline.
+
+```sh
+printf 'Maintenance 12:00 to 12:10 UTC\nExport finished 12:11 UTC\n' |
+  ./tinybrain --data-dir "$D" artifact put job-log --source "QA job log"
+printf 'Export clock ran two minutes fast\n' |
+  ./tinybrain --data-dir "$D" artifact put clock-check --source "QA clock check"
+./tinybrain --data-dir "$D" finding open delay --asset reports --title "Late export" \
+  --author qa --confidence medium --evidence job-log
+./tinybrain --data-dir "$D" timeline record maintenance --at 2026-02-01T12:00:00Z \
+  --end 2026-02-01T12:10:00Z --basis reported --author ops --role human \
+  --note "Scheduled maintenance" --evidence job-log
+./tinybrain --data-dir "$D" timeline record export --at 2026-02-01T12:11:00Z \
+  --basis observed --author reader --role software --note "Recorded finish" --decision delay@1
+./tinybrain --data-dir "$D" timeline record export --base 1 --at 2026-02-01T12:09:00Z \
+  --basis inferred --author qa --role human --note "Subtract two minutes" --evidence clock-check
+./tinybrain --data-dir "$D" timeline compare export maintenance --as-of 2
+./tinybrain --data-dir "$D" timeline compare export maintenance
+./tinybrain --data-dir "$D" timeline list --as-of 2 --finding-id delay
+./tinybrain --data-dir "$D" timeline history export
+./tinybrain --data-dir "$D" timeline verify export --revision 1
+```
+
+The first comparison returns `after`. The second returns `during`. Neither establishes why the export was delayed. The finding retains its own decision history. The corrected event cites the clock check directly, so the filter `--finding-id delay` matches it only in the earlier view.
+
+- **Occurrence time.** Give `--at` and optional exclusive `--end` as RFC 3339 timestamps with a known offset and up to three fractional digits. Leap seconds and `-00:00` are rejected. Tinybrain preserves the supplied offset and compares UTC milliseconds. A point occupies one millisecond. Adjacent intervals count as `before` or `after`. Other results are `same_interval`, `contains`, `during` and `overlaps`, from the left event's perspective.
+- **Review history.** Each edit gets an event `revision`, a local `recorded_unix_ms` and a timeline-wide `sequence` for this engagement. `--as-of N` includes edits through sequence N, even when an event arrived late or the machine clock changed. Zero gives an empty timeline. This snapshot covers timeline entries only. Save the engagement backup with the sequence number for reproducibility.
+- **Citations.** Supply either `--decision FINDING_ID@REVISION` or `--evidence ACQUISITION_ID`. Each write, retry and `verify` checks the original bytes against the acquisition digest. Verification also checks a cited decision's evidence. History can still be read if a file is damaged. Authors and roles are self-reported. A verified digest cannot establish a timestamp's accuracy.
+- **Corrections.** Supply the full replacement with `--base` set to the last event revision. To withdraw an event, run `timeline withdraw export --base 2 --role human --author qa --note "Duplicate" --evidence clock-check`. A withdrawal has `occurrence: null` and hides the event from subsequent lists and comparisons. Use the withdrawal revision as the next base to reinstate it. An identical retry at the original base returns the saved revision. Conflicting edits require rereading history.
+- **Pages.** List orders active events by start time and then ID. Use `--from` and `--until` to include intervals intersecting a window, including its start and excluding its end. History orders edits by revision. Both accept `--limit` (1–100, default 20) and `--after` with the previous `next_after`. Repeat the same list filters. The cursor retains the original snapshot across edits.
+
+MCP clients can list, compare, read history and verify. Recording and withdrawing events require the CLI.
+
 ## Start and resume a session
 
 After `init`, create a session in the engagement and keep its returned `session_id`. You can also find it later by name in the session list.
@@ -262,6 +297,10 @@ The read-only server can disclose any pinned source range in the selected engage
 | `get_session` | `session_id` | Native or imported session with its engagement ID |
 | `list_sessions` | Optional `task_type`, `status`, `limit`, `offset` | Filtered page of sessions and next offset |
 | `resume_session` | `session_id` | Session with its first task and snapshot pages |
+| `list_timeline_events` | Optional `from`, `until`, `finding_id`, `as_of`, `after`, `limit` | Active events by occurrence, snapshot sequence and continuation cursor |
+| `get_timeline_event_history` | `event_id`, optional `after`, `limit` | Attributed revisions including withdrawals |
+| `compare_timeline_events` | `left` and `right` event IDs, optional `as_of` | Relation of the left event to the right, with both revisions |
+| `verify_timeline_event` | `event_id`, `revision` | Rechecked original digest and optional finding decision |
 | `list_hypotheses` | Optional `finding_id`, `after`, `limit` | Claims, proposer attribution and latest review sequence |
 | `get_hypothesis_history` | `hypothesis_id`, optional `after`, `limit` | Claim, reviews, pinned decisions and evidence digests |
 | `verify_hypothesis_review` | `hypothesis_id`, `sequence` | Rechecked citations and count of distinct acquisitions |

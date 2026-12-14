@@ -1,8 +1,8 @@
 //! An immutable claim and competing reviews of exact finding decisions.
 //! A review never writes to a finding or changes the status of a claim.
 use super::{
-    Confidence, Role, default_limit, finding, owner_node, page, subjects, validate_author,
-    validate_page,
+    Confidence, Reference, Role, default_limit, finding, owner_node, page, subjects,
+    validate_author, validate_page,
 };
 use crate::{artifacts, store};
 use anyhow::{Context, Result, bail, ensure};
@@ -14,7 +14,6 @@ use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
-    str::FromStr,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -39,26 +38,6 @@ pub(crate) enum Command {
     History(History),
     /// Recheck one review's finding decisions and original file digests.
     Verify(Verify),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct Reference {
-    finding_id: String,
-    /// Exact lifecycle revision, starting at one.
-    #[schemars(range(min = 1))]
-    revision: u32,
-}
-
-impl FromStr for Reference {
-    type Err = anyhow::Error;
-    fn from_str(s: &str) -> Result<Self> {
-        let (finding_id, revision) = s.split_once('@').context("expected FINDING_ID@REVISION")?;
-        Ok(Self {
-            finding_id: finding_id.to_owned(),
-            revision: revision.parse().context("invalid finding revision")?,
-        })
-    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum, Serialize, Deserialize, JsonSchema)]

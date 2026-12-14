@@ -22,6 +22,7 @@ pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
 
 pub enum Action {
     Finding(crate::findings::Command),
+    Timeline(crate::findings::timeline::Command),
     Hypothesis(crate::findings::hypotheses::Command),
     CreateSession(notebook::Create),
     ListSessions(notebook::List),
@@ -81,6 +82,7 @@ impl Action {
     fn validate(&self) -> Result<()> {
         match self {
             Self::Finding(command) => command.validate(),
+            Self::Timeline(command) => command.validate(),
             Self::Hypothesis(command) => command.validate(),
             Self::Doctor => Ok(()),
             Self::CreateSession(args) => args.validate(),
@@ -279,6 +281,7 @@ pub(crate) async fn execute_scoped(
 ) -> Result<Vec<u8>> {
     action.validate()?;
     let writer = matches!(&action, Action::Finding(cmd) if cmd.writes())
+        || matches!(&action, Action::Timeline(cmd) if cmd.writes())
         || matches!(&action, Action::Hypothesis(cmd) if cmd.writes())
         || matches!(
             action,
@@ -371,6 +374,9 @@ async fn run_action(
     action: Action,
 ) -> Result<Vec<u8>> {
     match action {
+        Action::Timeline(command) => Ok(serde_json::to_vec(
+            &command.apply(root, client, engagement_id).await?,
+        )?),
         Action::Hypothesis(command) => Ok(serde_json::to_vec(
             &command.apply(root, client, engagement_id).await?,
         )?),

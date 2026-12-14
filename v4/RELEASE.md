@@ -1,6 +1,8 @@
-# Tinybrain 4.0.0-beta.1.dev.6
+# Tinybrain 4.0.0-beta.1.dev.7
 
-This development build adds [evidence-backed hypotheses](README.md#review-a-hypothesis-across-findings). Reviewers can compare specific decisions from several findings, record disagreement and recheck the original files. Hypotheses have a separate history and never change finding status. Use the CLI for proposals. Read-only MCP supports discovery, history and verification. Appending a review through MCP requires `--allow-write`.
+This development build adds [evidence timelines](README.md#reconstruct-an-evidence-timeline). Record when an event occurred, correct or withdraw it, and compare what reviewers saw before and after a change. Each revision cites an acquired original or an exact finding decision. Read-only MCP supports timeline queries, history, comparison and citation verification. Use the CLI for edits. Earlier builds cannot display timelines. Keep a backup before upgrading.
+
+The CLI also supports [evidence-backed hypotheses](README.md#review-a-hypothesis-across-findings). Reviewers can compare specific decisions from several findings, record disagreement and recheck the original files. Hypotheses have a separate history and never change finding status. Use the CLI for proposals. Read-only MCP supports discovery, history and verification. Appending a review through MCP requires `--allow-write`.
 
 The CLI and MCP also support [repository and source references](README.md#pin-a-finding-to-source-lines). Use `finding locate` to pin a finding to a supplied source file, commit and line range. Use `finding source` or read-only MCP to verify and retrieve the selected bytes. Repository and symbol attribution comes from the contributor. Keep a backup before first use if you need dev.4 to read all subject and link pages.
 
@@ -14,7 +16,7 @@ Start a session in an empty engagement, create or revise a task, freeze context 
 
 ## Upgrade from alpha.4
 
-Check your platform ZIP against the release’s SHA256SUMS and run `tinybrain --version` (expected `tinybrain 4.0.0-beta.1.dev.6` for this development build). Stop writers and make a backup with your previous executable. Restore it into a **new** directory with `tinybrain --data-dir NEW_DIR restore --from BACKUP`. Point the beta CLI or MCP client at that directory, run `doctor`, and check your sessions and evidence before resuming work. The backup and original engagement remain available for rollback with the old version. Preserve any new beta work separately before rolling back. Fresh users can start with `init` and `session create`.
+Check your platform ZIP against the release’s SHA256SUMS and run `tinybrain --version` (expected `tinybrain 4.0.0-beta.1.dev.7` for this development build). Stop writers and make a backup with your previous executable. Restore it into a **new** directory with `tinybrain --data-dir NEW_DIR restore --from BACKUP`. Point the beta CLI or MCP client at that directory, run `doctor`, and check your sessions and evidence before resuming work. The backup and original engagement remain available for rollback with the old version. Preserve any new beta work separately before rolling back. Fresh users can start with `init` and `session create`.
 
 ## Upgrade from alpha.3
 

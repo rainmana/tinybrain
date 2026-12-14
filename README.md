@@ -83,7 +83,8 @@ On Windows, run `.\tinybrain.exe --data-dir "$HOME\field-notes" init` in PowerSh
 - [x] Link findings to assets and component versions, follow the links in either direction and review corrections. [CLI and MCP guide](v4/README.md#link-findings-to-assets-and-components)
 - [x] Pin findings to a repository revision, file, line range and optional symbol. Retrieve the exact saved lines through the CLI or MCP. [Source example](v4/README.md#pin-a-finding-to-source-lines)
 - [x] Compare findings in a hypothesis, preserve opposing reviews and verify the original evidence for each citation. [Review walkthrough](v4/README.md#review-a-hypothesis-across-findings)
-- [ ] Add intelligence relationships, temporal claims and interoperable report imports.
+- [x] Compare event times and reconstruct earlier timelines after late evidence, corrections or withdrawals. [Timeline walkthrough](v4/README.md#reconstruct-an-evidence-timeline)
+- [ ] Add intelligence relationships and interoperable report imports.
 - [ ] Complete the wider v4 roadmap, including access controls, artifact retention, the dashboard and API, and performance verification.
 
 [Beta checklist](https://github.com/rainmana/tinybrain/issues/15) · [Feature parity matrix](docs/v4/FEATURE_PARITY_MATRIX.md) · [Implementation evidence](docs/v4/IMPLEMENTATION_LEDGER.md)

@@ -1,5 +1,5 @@
 //! Stdio capabilities bound to the identity of the engagement selected at launch.
-use crate::findings::{Command as Finding, hypotheses, subjects};
+use crate::findings::{Command as Finding, hypotheses, subjects, timeline};
 use crate::migration::session_records::{CONTEXT_SNAPSHOTS, SessionPage, TASK_PROGRESS};
 use crate::migration::sessions::notebook;
 use crate::store::{self, Action, MAX_INLINE, annotations};
@@ -107,6 +107,54 @@ fn result(value: Result<Value>) -> CallToolResult {
 
 #[tool_router]
 impl Server {
+    /// List active events in occurrence order. Repeat the same filters with next_after to retain the snapshot.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn list_timeline_events(
+        &self,
+        Parameters(input): Parameters<timeline::List>,
+    ) -> CallToolResult {
+        result(
+            self.query(Action::Timeline(timeline::Command::List(input)))
+                .await,
+        )
+    }
+
+    /// Read attributed corrections and withdrawals of one event in revision order.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn get_timeline_event_history(
+        &self,
+        Parameters(input): Parameters<timeline::History>,
+    ) -> CallToolResult {
+        result(
+            self.query(Action::Timeline(timeline::Command::History(input)))
+                .await,
+        )
+    }
+
+    /// Compare two active events in one timeline snapshot. Ordering does not imply causation.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn compare_timeline_events(
+        &self,
+        Parameters(input): Parameters<timeline::Compare>,
+    ) -> CallToolResult {
+        result(
+            self.query(Action::Timeline(timeline::Command::Compare(input)))
+                .await,
+        )
+    }
+
+    /// Recheck the original bytes and any finding reference for an exact event revision. This does not verify the claimed time.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn verify_timeline_event(
+        &self,
+        Parameters(input): Parameters<timeline::Verify>,
+    ) -> CallToolResult {
+        result(
+            self.query(Action::Timeline(timeline::Command::Verify(input)))
+                .await,
+        )
+    }
+
     /// List unverified claims, optionally filtering by any finding cited in their history.
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]
     async fn list_hypotheses(
