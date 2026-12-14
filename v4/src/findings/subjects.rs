@@ -22,7 +22,7 @@ pub(crate) struct Page {
     #[arg(long, default_value_t=default_limit())]
     #[serde(default = "default_limit")]
     #[schemars(range(min = 1, max = 100))]
-    limit: u32,
+    pub(super) limit: u32,
 }
 
 impl Page {
@@ -233,7 +233,7 @@ fn from_finding() -> Traversal<OnNodes, ReadOnly> {
 }
 
 // Use a stable endpoint ID as the cursor. The extra row distinguishes the last full page.
-fn ordered(
+pub(super) fn ordered(
     nodes: Traversal<OnNodes, ReadOnly>,
     key: &str,
     page: &Page,
@@ -247,7 +247,11 @@ fn ordered(
         .limit(page.limit as usize + 1)
 }
 
-fn split_page(result: &mut Value, key: &str, limit: u32) -> Result<(Vec<Value>, Option<String>)> {
+pub(super) fn split_page(
+    result: &mut Value,
+    key: &str,
+    limit: u32,
+) -> Result<(Vec<Value>, Option<String>)> {
     let mut rows: Vec<Value> = serde_json::from_value(result["rows"].take())?;
     let next = if rows.len() > limit as usize {
         rows.pop();

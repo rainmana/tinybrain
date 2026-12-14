@@ -28,6 +28,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Propose or review a claim using evidence from specific finding decisions.
+    Hypothesis {
+        #[command(subcommand)]
+        command: findings::hypotheses::Command,
+    },
     /// Record and review an evidence-linked finding.
     Finding {
         #[command(subcommand)]
@@ -355,6 +360,7 @@ async fn run(cli: Cli) -> Result<()> {
             // Read bounded input before taking a writer lock. A stalled pipe
             // should not prevent another client from opening the engagement.
             let action = match command {
+                Command::Hypothesis { command } => store::Action::Hypothesis(command),
                 Command::Finding { command } => store::Action::Finding(command),
                 Command::Doctor => store::Action::Doctor,
                 Command::TaskProgress {

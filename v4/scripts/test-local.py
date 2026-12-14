@@ -33,6 +33,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
                               'list_context_snapshots','list_task_progress','get_task_progress_history',
                               'get_session','list_sessions','resume_session','get_finding_history','list_finding_assessments',
                               'list_finding_repositories','read_finding_source',
+                              'list_hypotheses','get_hypothesis_history','verify_hypothesis_review',
                               'list_findings','list_finding_subjects','list_finding_links','get_finding_link_history'}
         assert all(t['annotations']['readOnlyHint'] for t in tools.values())
         assert 'id' in tools['get_observation']['inputSchema']['required']
@@ -99,6 +100,8 @@ def verify_mcp(binary, a, b, root, env, evidence):
             assert switched['isError'] and 'identity changed' in switched['structuredContent']['error']
             for tool, args in [('list_findings', {}), ('list_finding_subjects', {}),
                                ('list_finding_repositories', {}), ('read_finding_source', {'subject_id':'app'}),
+                               ('list_hypotheses', {}), ('get_hypothesis_history', {'hypothesis_id':'shared'}),
+                               ('verify_hypothesis_review', {'hypothesis_id':'shared','sequence':1}),
                                ('list_finding_links', {'finding_id':'header'}),
                                ('get_finding_link_history', {'finding_id':'header','subject_id':'app'}),
                                ('get_finding_history', {'finding_id': 'header'}),
@@ -1651,6 +1654,119 @@ def verify_code_locations(binary, root, env, call, parsed):
         assert bad['result']['isError'] and 'integrity mismatch' in bad['result']['structuredContent']['error']
 
 
+def verify_hypotheses(binary, root, env, call, parsed):
+    db, other = root/'claims', root/'other-claims'
+    owner = parsed(db, 'init')['engagement_id']
+    parsed(other, 'init')
+    digests = {}
+    for key, target in [('report', db), ('export', db), ('build', db), ('foreign', other)]:
+        receipt = parsed(target, 'artifact', 'put', key, '--source', 'synthetic QA', body=key.encode())
+        digests[key] = receipt['sha256']
+        if key != 'build':
+            parsed(target, 'finding', 'open', key, '--title', key, '--asset', key, '--author', 'qa',
+                   '--confidence', 'high', '--evidence', key)
+    claim = 'Both outputs came from the same build.'
+    proposal = ('hypothesis', 'propose', 'shared', '--claim', claim, '--author', 'reviewer',
+                '--role', 'model', '--stance', 'uncertain', '--confidence', 'low', '--note', 'Matching titles')
+    refs = ('--supports', 'report@1', '--supports', 'export@1')
+    history = ('hypothesis', 'history', 'shared')
+    verify = ('hypothesis', 'verify', 'shared', '--sequence', '1')
+    call(db, *proposal, failure='cite 1 to 16')
+    call(db, *proposal, '--supports', 'report', failure='FINDING_ID@REVISION')
+    call(db, *proposal, '--supports', 'report@0', failure='starts at 1')
+    call(db, *proposal, *refs, '--contradicts', 'report@1', failure='only once')
+    call(db, *proposal, *refs, '--contradicts', 'foreign@1', failure='finding revision not found')
+    call(db, *proposal, *refs, '--contradicts', 'report@2', failure='finding revision not found')
+    call(db, *proposal, *('--supports', 'report@1')*17, failure='cite 1 to 16')
+    assert parsed(db, 'hypothesis', 'list')['hypotheses'] == []
+    first = parsed(db, *proposal, *refs)
+    assert first['created'] and first['claim'] == claim and first['engagement_id'] == owner
+    review = first['review']
+    assert review['sequence'] == 1 and review['role'] == 'model' and review['stance'] == 'uncertain'
+    assert review['supersedes'] is None and review['citations'] == [
+        dict(finding_id=k, revision=1, direction='supports', evidence_id=k, evidence_sha256=digests[k])
+        for k in ('export', 'report')]
+    call(other, *history, failure='hypothesis not found')
+    call(other, *verify, failure='review not found')
+    assert parsed(other, 'hypothesis', 'list', '--finding-id', 'report')['hypotheses'] == []
+    parsed(db, 'finding', 'remediate', 'report', '--base', '1', '--author', 'dev',
+           '--note', 'Rebuild', '--evidence', 'build')
+    decisions = parsed(db, 'finding', 'history', 'report')
+    assert parsed(db, *proposal, *refs[2:], *refs[:2]) == dict(first, created=False)
+    call(db, *proposal, '--contradicts', 'report@2', failure='sequence conflict')
+    call(db, *(arg if arg != claim else 'Another claim' for arg in proposal), *refs, failure='claim conflict')
+    checked = parsed(db, *verify)
+    assert checked['verified_citations'] == review['citations'] and checked['verified_originals'] == 2
+    update = dict(hypothesis_id='shared', base=1, role='human', author='reviewer',
+                  stance='contradicts', confidence='high', note='The build labels differ',
+                  supports=[dict(finding_id='report', revision=1)],
+                  contradicts=[dict(finding_id='report', revision=2), dict(finding_id='export', revision=1)])
+
+    def invoke(req, name, **args):
+        return req('tools/call', {'name':name, 'arguments':args})
+
+    def denied(reply):
+        assert 'error' in reply or reply['result']['isError'], reply
+
+    with mcp_client(binary, db, env) as req:
+        assert 'append_hypothesis_review' not in {t['name'] for t in req('tools/list')['result']['tools']}
+        denied(invoke(req, 'append_hypothesis_review', **update))
+    with mcp_client(binary, db, env, allow_write=True) as req:
+        for invalid in [dict(base=0), dict(base=2), dict(role='admin'), dict(claim='changed'),
+                        dict(hypothesis_id='absent'), dict(data_dir=str(other)), dict(supports=[], contradicts=[]),
+                        dict(contradicts=update['supports']), dict(supports=[dict(finding_id='report',revision=0)]),
+                        dict(supports=[dict(finding_id='report',revision=1,evidence_id='foreign')])]:
+            denied(invoke(req, 'append_hypothesis_review', **(update | invalid)))
+        response = invoke(req, 'append_hypothesis_review', **update)
+        assert not response['result'].get('isError'), response
+        second = response['result']['structuredContent']
+        assert second['created'] and second['review']['sequence'] == 2
+        assert second['review']['supersedes'] is None
+        assert [(c['direction'],c['evidence_id']) for c in second['review']['citations']] == [
+            ('supports','report'), ('contradicts','export'), ('contradicts','build')]
+        assert invoke(req, 'append_hypothesis_review', **update)['result']['structuredContent'] == dict(second, created=False)
+        denied(invoke(req, 'append_hypothesis_review', **(update | dict(confidence='low'))))
+
+    revise = ('hypothesis', 'review', 'shared', '--base', '2', '--author', 'reviewer', '--role', 'model',
+              '--stance', 'contradicts', '--confidence', 'medium', '--note', 'Read the build record',
+              '--contradicts', 'report@2')
+    third = parsed(db, *revise)['review']
+    assert third['supersedes'] == 1
+    assert parsed(db, *history, '--limit', '2')['next_after'] == 2
+    assert parsed(db, *history, '--after', '2')['reviews'] == [third]
+    assert parsed(db, *history, '--after', '3')['reviews'] == []
+    timeline = parsed(db, *history)
+    assert timeline['reviews'] == [review, second['review'], third] and timeline['latest_sequence'] == 3
+    assert parsed(db, 'finding', 'history', 'report') == decisions
+    for key, ref in [('alpha','report@1'), ('beta','export@1')]:
+        parsed(db, 'hypothesis', 'propose', key, '--claim', key, *proposal[5:], '--supports', ref)
+    reverse = ('hypothesis', 'list', '--finding-id', 'report')
+    catalog = parsed(db, *reverse)
+    assert [h['hypothesis_id'] for h in catalog['hypotheses']] == ['alpha','shared']
+    assert catalog['hypotheses'][1]['sequence'] == 3
+    assert parsed(db, *reverse, '--limit', '1')['next_after'] == 'alpha'
+    assert parsed(db, *reverse, '--after', 'alpha')['hypotheses'] == catalog['hypotheses'][1:]
+    backup, restored = root/'claim-backup', root/'claim-restored'
+    parsed(db, 'backup', '--into', backup)
+    parsed(restored, 'restore', '--from', backup)
+    assert parsed(restored, *history) == timeline
+    with mcp_client(binary, restored, env) as req:
+        for name, args, expected in [
+            ('list_hypotheses', dict(finding_id='report'), catalog),
+            ('get_hypothesis_history', dict(hypothesis_id='shared'), timeline),
+            ('verify_hypothesis_review', dict(hypothesis_id='shared', sequence=1), checked),
+        ]:
+            assert invoke(req, name, **args)['result']['structuredContent'] == expected
+            denied(invoke(req, name, **args, data_dir=str(other)))
+        denied(invoke(req, 'verify_hypothesis_review', hypothesis_id='shared', sequence=4))
+        (restored/'originals-v1'/digests['report']).write_bytes(b'broken')
+        denied(invoke(req, 'verify_hypothesis_review', hypothesis_id='shared', sequence=1))
+    call(restored, *verify, failure='integrity mismatch')
+    call(restored, *proposal, *refs, failure='integrity mismatch')
+    call(restored, *revise[:4], '3', *revise[5:], '--supports', 'report@1', failure='integrity mismatch')
+    assert parsed(restored, *history) == timeline
+
+
 def run_checks(binary, root):
     home = root / 'home'
     home.mkdir()
@@ -1673,6 +1789,7 @@ def run_checks(binary, root):
         return json.loads(call(path, *command, **options))
 
     assert call(None, '--version').decode().strip() == f'tinybrain {VERSION}'
+    verify_hypotheses(binary, root, env, call, parsed)
     verify_code_locations(binary, root, env, call, parsed)
     verify_subject_links(binary, root, env, call, parsed)
     verify_native_artifacts(binary, root, env, parsed, call)
@@ -1931,6 +2048,7 @@ def run_checks(binary, root):
             'attributed_finding_assessments_and_mcp': True,
             'finding_subject_links_and_history': True,
             'verified_source_locations_and_history': True,
+            'hypothesis_reviews_and_citation_verification': True,
             'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
             'legacy_entry_and_relationship_source_assessments': True,
             'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,

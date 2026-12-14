@@ -1,5 +1,6 @@
 //! Evidence-linked decisions made by named participants in a local engagement.
 pub(crate) mod assessments;
+pub(crate) mod hypotheses;
 pub(crate) mod subjects;
 use crate::{artifacts, store};
 use anyhow::{Context, Result, ensure};
