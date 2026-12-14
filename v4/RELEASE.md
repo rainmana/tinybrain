@@ -1,6 +1,8 @@
-# Tinybrain 4.0.0-beta.1.dev.8
+# Tinybrain 4.0.0-beta.1.dev.9
 
-This development build adds [reproducible timeline reports](README.md#reproduce-a-timeline-report). Select 2–16 events at a timeline sequence. Each report pins the exact revisions, acquisition metadata, evidence hashes and calculation method. The CLI can export deterministic JSON and compare a previously saved file. The CLI and read-only MCP can list, inspect and reproduce saved reports. Report notes and source labels may contain sensitive information. Keep the receipt separately and preserve a backup containing the original files.
+This development build adds [versioned templates for timeline reports](README.md#edit-and-pin-a-report-template). Start with the included [handoff](templates/handoff.json) or [evidence register](templates/evidence-register.json). Edit, export and reimport definitions through the CLI. Read-only MCP can inspect template revisions and verify the resulting reports. Reports created with a template use JSON v2. Earlier builds can read v1 reports only. Preserve a backup before upgrading.
+
+The CLI supports [reproducible timeline reports](README.md#reproduce-a-timeline-report). Select 2–16 events at a timeline sequence. Each report pins the exact revisions, acquisition metadata, evidence hashes and calculation method. The CLI can export deterministic JSON and compare a previously saved file. The CLI and read-only MCP can list, inspect and reproduce saved reports. Report notes and source labels may contain sensitive information. Keep the receipt separately and preserve a backup containing the original files.
 
 The CLI supports [evidence timelines](README.md#reconstruct-an-evidence-timeline). Record when an event occurred, correct or withdraw it, and compare what reviewers saw before and after a change. Each revision cites an acquired original or an exact finding decision. Read-only MCP supports timeline queries, history, comparison and citation verification. Use the CLI for edits. Earlier builds cannot display timelines. Keep a backup before upgrading.
 
@@ -18,7 +20,7 @@ Start a session in an empty engagement, create or revise a task, freeze context 
 
 ## Upgrade from alpha.4
 
-Check your platform ZIP against the release’s SHA256SUMS and run `tinybrain --version` (expected `tinybrain 4.0.0-beta.1.dev.8` for this development build). Stop writers and make a backup with your previous executable. Restore it into a **new** directory with `tinybrain --data-dir NEW_DIR restore --from BACKUP`. Point the beta CLI or MCP client at that directory, run `doctor`, and check your sessions and evidence before resuming work. The backup and original engagement remain available for rollback with the old version. Preserve any new beta work separately before rolling back. Fresh users can start with `init` and `session create`.
+Check your platform ZIP against the release’s SHA256SUMS and run `tinybrain --version` (expected `tinybrain 4.0.0-beta.1.dev.9` for this development build). Stop writers and make a backup with your previous executable. Restore it into a **new** directory with `tinybrain --data-dir NEW_DIR restore --from BACKUP`. Point the beta CLI or MCP client at that directory, run `doctor`, and check your sessions and evidence before resuming work. The backup and original engagement remain available for rollback with the old version. Preserve any new beta work separately before rolling back. Fresh users can start with `init` and `session create`.
 
 ## Upgrade from alpha.3
 

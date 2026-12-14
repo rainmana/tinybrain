@@ -63,6 +63,9 @@ for profile in ('debug', 'release'):
         'hypothesis_reviews_and_citation_verification': True,
         'evidence_timeline_and_temporal_relations': True,
         'reproducible_timeline_reports_and_export': True,
+        'versioned_report_templates_and_rendering': True,
+        'report_template_sha256': {str(p.relative_to(ROOT)): digest(p) for p in
+                                   sorted((ROOT/'templates').glob('*.json'))},
         'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
         'legacy_entry_and_relationship_source_assessments': True,
         'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,

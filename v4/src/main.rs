@@ -28,6 +28,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Edit, inspect or export a versioned timeline report template.
+    Template {
+        #[command(subcommand)]
+        command: findings::templates::Command,
+    },
     /// Preserve and reproduce an analysis of selected timeline revisions.
     Report {
         #[command(subcommand)]
@@ -341,6 +346,9 @@ async fn run(cli: Cli) -> Result<()> {
             command: Observation::Get { .. }
         } | Command::Report {
             command: findings::reports::Command::Export { .. }
+                | findings::reports::Command::Render { .. }
+        } | Command::Template {
+            command: findings::templates::Command::Export(_)
         }
     );
     let output = match cli.command {
@@ -372,6 +380,10 @@ async fn run(cli: Cli) -> Result<()> {
             // Read bounded input before taking a writer lock. A stalled pipe
             // should not prevent another client from opening the engagement.
             let action = match command {
+                Command::Template { mut command } => {
+                    command.read_input()?;
+                    store::Action::Template(command)
+                }
                 Command::Report { mut command } => {
                     command.read_input()?;
                     store::Action::Report(command)

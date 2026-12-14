@@ -237,7 +237,56 @@ Read `analysis.comparisons` from left to right. The earlier start comes first, s
 - **Verify the result.** `report show` reads the saved document and checks the stored digest and revision links without opening original files. `report verify` and `report export` recheck the cited decisions and files, recompute the analysis at the saved sequence and require identical bytes. Supply `--stdin` to compare an exported file or `--sha256` with the lowercase digest from a separately kept receipt. Export and verification stop if an original is missing or damaged. A failed shell redirection can leave an empty file, so export to a new path and check the exit status.
 - **Keep a trusted copy.** The SHA-256 in the receipt covers the exact UTF-8 export, with sorted object keys, compact JSON and one trailing LF. `inputs_sha256` uses that encoding for just `inputs`. Changing whitespace changes the digest. Keep the receipt and a backup separately. The report includes source labels and notes in plaintext and omits original file contents. Verification requires the engagement and its originals. Digests do not authenticate authors or establish the accuracy of a claim.
 
-`report list` accepts `--event-id` across all revisions, `--limit` (1–100, default 20) and `--after` with the previous `next_after` ID. MCP can list, read and verify reports. Creation, byte export and stdin comparison stay in the CLI.
+`report list` accepts either `--event-id` or `--template-id` across all revisions, `--limit` (1–100, default 20) and `--after` with the previous `next_after` ID. MCP can list, read and verify reports. Creation, byte export and stdin comparison stay in the CLI.
+
+## Edit and pin a report template
+
+Each native package includes a [timeline handoff](templates/handoff.json) and an [evidence register](templates/evidence-register.json). Both are ordinary UTF-8 JSON files. Use them as starting points for your own timeline reports. No model or network connection is required.
+
+Continue the [maintenance example](#reconstruct-an-evidence-timeline) from the package directory. This saves the handoff at revision 1 and uses it to render a review. The second edit replaces the definition with the evidence register. The first report keeps its original layout.
+
+```sh
+./tinybrain --data-dir "$D" template put review --base 0 --author qa --role human \
+  --note "Initial handoff" < templates/handoff.json
+./tinybrain --data-dir "$D" report create shift-one --title "Clock review" \
+  --author qa --role human --as-of 3 --event maintenance --event export --template review@1
+./tinybrain --data-dir "$D" report render shift-one
+./tinybrain --data-dir "$D" template put review --base 1 --author qa --role human \
+  --note "Include the acquisition register" < templates/evidence-register.json
+./tinybrain --data-dir "$D" template history review
+./tinybrain --data-dir "$D" template show review --revision 1
+./tinybrain --data-dir "$D" report create shift-two --title "Evidence register" \
+  --author qa --role human --as-of 3 --event maintenance --event export --template review@2
+./tinybrain --data-dir "$D" report list --template-id review
+./tinybrain --data-dir "$D" report render shift-two
+./tinybrain --data-dir "$D" report verify shift-one
+./tinybrain --data-dir "$D" template export review --revision 2 > register.json
+./tinybrain --data-dir "$D" template put copy --base 0 --author qa --role human \
+  --note "Imported register" < register.json
+```
+
+To edit a template, change the exported JSON in a text editor and pipe it to `template put` with the last revision as `--base`. Use a new ID and base zero to make a separate copy. Repeating the same definition, author, role and note at the original base returns the original receipt. On a conflict, reread history before choosing which changes to keep. `template list` and `template history` accept `--limit` (1–100, default 20) and `--after` with the previous `next_after`. History uses revision numbers. List uses template IDs.
+
+### Definition and field reference
+
+Use `"format": "tinybrain.timeline.template.v1"`, a `name` and 1–12 ordered `sections`. Each section has a literal `heading`, a `scope` and `text`. Each heading appears once. Tinybrain repeats the text in the report's existing input or comparison order. Separate fields with literal text. For instance, `{{left}} {{relation}} {{right}}` prints one comparison per line.
+
+| Scope | Repeats | Available fields inside `{{…}}` |
+|---|---|---|
+| `report` | Once | `title`, `report_id`, `author`, `role`, `as_of`, `event_count`, `original_count`, `pair_count`, `observed`, `reported`, `inferred` |
+| `event` | Each selected event | `event_id`, `revision`, `sequence`, `author`, `role`, `note`, `basis`, `at`, `end` (or `point`), `evidence_id`, `evidence_sha256` |
+| `comparison` | Each pair | `left`, `relation`, `right` |
+| `original` | Each distinct acquisition | `artifact_id`, `source`, `sha256`, `bytes`, `acquired_unix_ms` |
+
+Names and headings are single lines of up to 128 UTF-8 bytes. Braces are reserved for exact field names in section text. Unknown fields, expressions, malformed placeholders, extra JSON properties and control characters other than line feeds in section text are rejected. Inserted values are used once, with control characters escaped. Both the input and canonical definition must fit in 16 KiB. Rendering stops at 128 KiB. The complete report must fit in 1 MiB.
+
+### What the digests cover
+
+- `template export` emits the definition alone. Its SHA-256 covers sorted keys, compact UTF-8 JSON and a final LF. Use `template put --sha256` to compare that digest when reimporting. Local IDs, editor history and evidence stay in the original engagement. Review literal template text before sharing it.
+- `report create --template ID@REVISION` produces a v2 JSON report. Its inputs include the definition, editor metadata and digest. `report render` verifies the report before emitting plain text. `report verify` returns `rendered_sha256` for the exact text and `template_sha256` for the definition. `--stdin` on report verification still compares the full JSON export.
+- A template can omit information in the text view. Use the complete JSON for review and retain a trusted digest separately. Neither a heading nor an editor's statement changes the calculated relations. Reports without a template keep the v1 encoding. Older builds cannot interpret templated reports.
+
+Read-only MCP can list templates, inspect a revision, read history and retrieve the rendered text in `get_report` under `report.presentation.text`. Use `verify_report` to recheck the original evidence and the rendered text. Template edits and portable exports use the CLI.
 
 ## Start and resume a session
 
@@ -321,7 +370,10 @@ The read-only server can disclose any pinned source range in the selected engage
 | `get_session` | `session_id` | Native or imported session with its engagement ID |
 | `list_sessions` | Optional `task_type`, `status`, `limit`, `offset` | Filtered page of sessions and next offset |
 | `resume_session` | `session_id` | Session with its first task and snapshot pages |
-| `list_reports` | Optional `event_id`, `after`, `limit` | Saved timeline reports and their export digests |
+| `list_report_templates` | Optional `after`, `limit` | Local template IDs, names, latest revisions and digests |
+| `get_report_template` | `template_id`, `revision` | Exact definition, attribution and digest |
+| `get_report_template_history` | `template_id`, optional `after`, `limit` | Template edits, authors, notes and digests |
+| `list_reports` | Optional `event_id` or `template_id`, `after`, `limit` | Saved timeline reports and their export digests |
 | `get_report` | `report_id` | Stored analysis, selection, exact revisions and acquisition receipts |
 | `verify_report` | `report_id`, optional `sha256` | Rebuilt digest, byte length and counts of verified events and acquisitions |
 | `list_timeline_events` | Optional `from`, `until`, `finding_id`, `as_of`, `after`, `limit` | Active events by occurrence, snapshot sequence and continuation cursor |

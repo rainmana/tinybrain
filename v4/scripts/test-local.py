@@ -33,6 +33,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
                               'list_context_snapshots','list_task_progress','get_task_progress_history',
                               'get_session','list_sessions','resume_session','get_finding_history','list_finding_assessments',
                               'list_finding_repositories','read_finding_source',
+                              'list_report_templates','get_report_template','get_report_template_history',
                               'list_reports','get_report','verify_report',
                               'list_timeline_events','get_timeline_event_history','compare_timeline_events','verify_timeline_event',
                               'list_hypotheses','get_hypothesis_history','verify_hypothesis_review',
@@ -102,6 +103,8 @@ def verify_mcp(binary, a, b, root, env, evidence):
             assert switched['isError'] and 'identity changed' in switched['structuredContent']['error']
             for tool, args in [('list_findings', {}), ('list_finding_subjects', {}),
                                ('list_finding_repositories', {}), ('read_finding_source', {'subject_id':'app'}),
+                               ('list_report_templates', {}), ('get_report_template', {'template_id':'brief','revision':1}),
+                               ('get_report_template_history', {'template_id':'brief'}),
                                ('list_reports', {}), ('get_report', {'report_id':'review'}),
                                ('verify_report', {'report_id':'review'}),
                                ('list_timeline_events', {}), ('get_timeline_event_history', {'event_id':'shared'}),
@@ -1661,6 +1664,186 @@ def verify_code_locations(binary, root, env, call, parsed):
         assert bad['result']['isError'] and 'integrity mismatch' in bad['result']['structuredContent']['error']
 
 
+def verify_templates(binary, root, env, call, parsed):
+    db, other = root/'templates', root/'other-templates'
+    owner = parsed(db, 'init')['engagement_id']
+    parsed(other, 'init')
+    artifact = parsed(db, 'artifact', 'put', 'log', '--source', 'Fixture {{author}}', body=b'two times')
+    for key, time, basis in [('a','12:00','observed'), ('b','13:00','inferred')]:
+        parsed(db, 'timeline', 'record', key, '--at', '2026-03-01T'+time+':00Z', '--author', 'qa',
+               '--role', 'software', '--note', 'See {{title}}\nnext', '--basis', basis, '--evidence', 'log')
+
+    def canonical(value):
+        return (json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':'))+'\n').encode()
+
+    def put(key='brief', base=0):
+        return ('template', 'put', key, '--base', str(base), '--author', 'editor',
+                '--role', 'human', '--note', 'Revision '+str(base+1))
+
+    def create(key, pin):
+        return ('report', 'create', key, '--as-of', '2', '--event', 'b', '--event', 'a',
+                '--author', 'reviewer', '--role', 'human', '--title', 'Clock review', '--template', pin)
+
+    def section(scope, heading, text):
+        return dict(scope=scope, heading=heading, text=text)
+
+    spec = dict(format='tinybrain.timeline.template.v1', name='QA – brief', sections=[
+        section('report','Overview','{{title}} by {{author}} at {{as_of}}\n{{observed}} observed, {{inferred}} inferred'),
+        section('event','Events','{{event_id}}@{{revision}} {{basis}} {{note}}'),
+        section('comparison','Order','{{left}} {{relation}} {{right}}'),
+        section('original','Sources','{{artifact_id}} {{source}} {{sha256}}')])
+    portable = canonical(spec)
+    digest = hashlib.sha256(portable).hexdigest()
+    for invalid, reason in [
+        (dict(spec, format='unknown'), 'unsupported template format'),
+        (dict(spec, name='{{title}}'), 'name or heading'),
+        (dict(spec, sections=[]), '1 to 12'),
+        (dict(spec, sections=spec['sections']*4), '1 to 12'),
+        (dict(spec, command='example'), 'invalid template JSON'),
+        (dict(spec, sections=[dict(spec['sections'][0], extra=True)]), 'invalid template JSON'),
+        (dict(spec, sections=[section('report','Overview','{{note}}')]), 'unknown template placeholder'),
+        (dict(spec, sections=[section('event','Events','{{event_id')]), 'malformed template placeholder'),
+        (dict(spec, sections=[section('original','Sources','{{source}}}')]), 'malformed template placeholder'),
+        (dict(spec, sections=[section('comparison','Pairs','{{left + right}}')]), 'unknown template placeholder'),
+        (dict(spec, sections=[section('event','Rows','\x1b[2J')]), 'invalid template text'),
+    ]:
+        call(db, *put(), body=canonical(invalid), failure=reason)
+    call(db, *put(), body=b' '*16385, failure='exceeds 16 KiB')
+    call(db, *put(), body=b'{"name":"extra",'+portable[1:], failure='invalid template JSON')
+    call(db, *put(), '--sha256', '0'*64, body=portable, failure='template digest mismatch')
+    call(db, *put(base=1), body=portable, failure='revision conflict')
+    assert parsed(db, 'template', 'list')['templates'] == []
+
+    show = ('template', 'show', 'brief', '--revision', '1')
+    export = ('template', 'export', 'brief', '--revision', '1')
+    history = ('template', 'history', 'brief')
+    first = parsed(db, *put(), body=json.dumps(spec, indent=2).encode())
+    assert first['created'] and first['template']['sha256'] == digest and first['engagement_id'] == owner
+    shown = parsed(db, *show)
+    assert shown['template']['definition'] == spec
+    assert dict({k:v for k,v in shown['template'].items() if k!='definition'}, name=spec['name']) == first['template']
+    assert call(db, *export) == portable
+    call(other, *show, failure='template revision not found')
+    call(other, *export, failure='template revision not found')
+    call(db, *show[:-1], '0', failure='starts at 1')
+    call(db, *create('invalid', 'brief'), failure='TEMPLATE_ID@REVISION')
+    call(db, *create('invalid', 'brief@0'), failure='starts at 1')
+    call(db, *create('invalid', 'brief@2'), failure='template revision not found')
+    assert parsed(db, 'report', 'list')['reports'] == []
+    report = create('early', 'brief@1')
+    old = parsed(db, *report)
+    raw = call(db, 'report', 'export', 'early')
+    doc = json.loads(raw)
+    assert doc['format'] == 'tinybrain.timeline.report.v2'
+    assert doc['selection']['template'] == dict(template_id='brief', revision=1)
+    assert doc['inputs']['template'] == shown['template']
+    assert hashlib.sha256(canonical(doc['inputs'])).hexdigest() == doc['inputs_sha256']
+    assert canonical(doc) == raw and hashlib.sha256(raw).hexdigest() == old['sha256']
+    text = ('Overview\nClock review by reviewer at 2\n1 observed, 1 inferred\n\n'
+            'Events\na@1 observed See {{title}}\\nnext\nb@1 inferred See {{title}}\\nnext\n\n'
+            'Order\na before b\n\nSources\nlog Fixture {{author}} '+artifact['sha256']+'\n').encode()
+    assert call(db, 'report', 'render', 'early') == text
+    assert doc['presentation'] == dict(method='tinybrain.timeline.text.v1',
+        sha256=hashlib.sha256(text).hexdigest(), text=text.decode())
+    checked = parsed(db, 'report', 'verify', 'early')
+    assert checked['template_sha256'] == digest and checked['rendered_sha256'] == doc['presentation']['sha256']
+    call(db, 'report', 'verify', 'early', '--stdin', body=raw.replace(b'Overview', b'Summary'), failure='report digest mismatch')
+
+    edit = dict(spec, name='Short', sections=[section('report','Summary','{{event_count}} events by {{author}}')])
+    second = parsed(db, *put(base=1), body=canonical(edit))
+    assert second['created'] and second['template']['revision'] == 2
+    assert parsed(db, *put(), '--sha256', digest, body=portable) == dict(first, created=False)
+    assert parsed(db, *put(base=1), body=canonical(edit)) == dict(second, created=False)
+    call(db, *put(), body=canonical(edit), failure='revision conflict')
+    call(db, *put(base=1), body=portable, failure='revision conflict')
+    call(db, *create('early', 'brief@2'), failure='report ID conflict')
+    assert parsed(db, *report) == dict(old, created=False)
+    assert parsed(db, *show) == shown
+    assert call(db, *export) == portable
+    changes = parsed(db, *history)
+    assert changes['latest_revision'] == 2 and changes['revisions'] == [first['template'], second['template']]
+    assert parsed(db, *history, '--limit', '1')['next_after'] == 1
+    assert parsed(db, *history, '--after', '1')['revisions'] == [second['template']]
+    parsed(db, *create('late', 'brief@2'))
+    assert call(db, 'report', 'render', 'late') == b'Summary\n2 events by reviewer\n'
+    assert call(db, 'report', 'render', 'early') == text
+    assert call(db, 'report', 'export', 'early') == raw
+    # Reimport assigns local IDs and editor metadata. It carries no graph links.
+    parsed(other, *put('foreign'), '--sha256', digest, body=portable)
+    assert call(other, 'template', 'export', 'foreign', '--revision', '1') == portable
+    call(db, *create('bad', 'foreign@1'), failure='template revision not found')
+    assert parsed(other, 'report', 'list', '--template-id', 'foreign')['reports'] == []
+    parsed(db, *put('copy'), '--sha256', digest, body=portable)
+    parsed(db, *create('copy-report', 'copy@1'))
+    assert call(db, 'report', 'render', 'copy-report') == text
+    plain = create('plain', 'brief@1')[:-2]
+    parsed(db, *plain)
+    assert parsed(db, 'report', 'export', 'plain')['format'] == 'tinybrain.timeline.report.v1'
+    call(db, 'report', 'render', 'plain', failure='no template')
+    templates = parsed(db, 'template', 'list')
+    assert [t['template_id'] for t in templates['templates']] == ['brief','copy']
+    assert templates['templates'][0] == dict(template_id='brief', name='Short',
+        latest_revision=2, sha256=second['template']['sha256'])
+    assert parsed(db, 'template', 'list', '--limit', '1')['next_after'] == 'brief'
+    assert parsed(db, 'template', 'list', '--after', 'brief')['templates'] == templates['templates'][1:]
+    reports = parsed(db, 'report', 'list', '--template-id', 'brief')
+    assert [r['report_id'] for r in reports['reports']] == ['early','late']
+    call(db, 'report', 'list', '--event-id', 'a', '--template-id', 'brief', failure='choose event_id')
+    large = dict(spec, sections=[section('report', 'Summary', '{{title}}'*65)])
+    parsed(db, *put('large'), body=canonical(large))
+    huge = create('too-large', 'large@1')
+    call(db, *('x'*2048 if a=='Clock review' else a for a in huge), failure='rendered report exceeds')
+    assert parsed(db, 'report', 'list', '--template-id', 'large')['reports'] == []
+    fixtures = {}
+    for key, expected in [('handoff', b'a  before  b'), ('evidence-register', artifact['sha256'].encode())]:
+        filename = 'templates/'+key+'.json'
+        content = (Path(__file__).resolve().parents[1]/filename).read_bytes()
+        fixtures[filename] = hashlib.sha256(content).hexdigest()
+        parsed(db, *put(key), body=content)
+        parsed(db, *create(key, key+'@1'))
+        original_text = call(db, 'report', 'render', key)
+        assert expected in original_text
+        definition = json.loads(content)
+        definition['sections'][0]['heading'] = 'Updated heading'
+        parsed(db, *put(key, 1), body=canonical(definition))
+        assert call(db, 'report', 'render', key) == original_text
+        exported = call(db, 'template', 'export', key, '--revision', '2')
+        assert exported == canonical(definition)
+        parsed(db, *put(key+'-copy'), body=exported)
+        parsed(db, *create(key+'-copy', key+'-copy@1'))
+        assert call(db, 'report', 'render', key+'-copy').startswith(b'Updated heading\n')
+    templates = parsed(db, 'template', 'list')
+    parsed(db, 'timeline', 'withdraw', 'b', '--base', '1', '--author', 'qa',
+           '--role', 'human', '--note', 'Clock update', '--evidence', 'log')
+    backup, restored = root/'templates-backup', root/'templates-restored'
+    parsed(db, 'backup', '--into', backup)
+    parsed(restored, 'restore', '--from', backup)
+    assert call(restored, 'report', 'export', 'early') == raw
+    assert call(restored, 'report', 'render', 'early') == text
+    assert call(restored, *export) == portable
+    with mcp_client(binary, restored, env) as req:
+        def invoke(name, args):
+            return req('tools/call', dict(name=name, arguments=args))
+        for name, args, expected in [
+            ('list_report_templates', {}, templates),
+            ('get_report_template', dict(template_id='brief', revision=1), shown),
+            ('get_report_template_history', dict(template_id='brief'), changes),
+            ('list_reports', dict(template_id='brief'), reports),
+            ('verify_report', dict(report_id='early'), checked),
+        ]:
+            assert invoke(name, args)['result']['structuredContent'] == expected
+            reply = invoke(name, dict(args, data_dir=str(other)))
+            assert 'error' in reply or reply['result']['isError']
+        assert invoke('get_report', dict(report_id='early'))['result']['structuredContent']['report'] == doc
+    original = restored/'originals-v1'/artifact['sha256']
+    assert original.read_bytes() == b'two times'
+    original.write_bytes(b'damaged')
+    for mode in ('render','verify','export'):
+        call(restored, 'report', mode, 'early', failure='integrity mismatch')
+    assert parsed(restored, 'report', 'show', 'early')['report'] == doc
+    return fixtures
+
+
 def verify_reports(binary, root, env, call, parsed):
     db, other = root/'reports', root/'other-reports'
     owner = parsed(db, 'init')['engagement_id']
@@ -2069,6 +2252,7 @@ def run_checks(binary, root):
         return json.loads(call(path, *command, **options))
 
     assert call(None, '--version').decode().strip() == f'tinybrain {VERSION}'
+    template_digests = verify_templates(binary, root, env, call, parsed)
     verify_reports(binary, root, env, call, parsed)
     verify_timeline(binary, root, env, call, parsed)
     verify_hypotheses(binary, root, env, call, parsed)
@@ -2333,6 +2517,8 @@ def run_checks(binary, root):
             'hypothesis_reviews_and_citation_verification': True,
             'evidence_timeline_and_temporal_relations': True,
             'reproducible_timeline_reports_and_export': True,
+            'versioned_report_templates_and_rendering': True,
+            'report_template_sha256': template_digests,
             'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
             'legacy_entry_and_relationship_source_assessments': True,
             'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,
