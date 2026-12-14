@@ -62,6 +62,7 @@ for profile in ('debug', 'release'):
         'verified_source_locations_and_history': True,
         'hypothesis_reviews_and_citation_verification': True,
         'evidence_timeline_and_temporal_relations': True,
+        'reproducible_timeline_reports_and_export': True,
         'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
         'legacy_entry_and_relationship_source_assessments': True,
         'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,

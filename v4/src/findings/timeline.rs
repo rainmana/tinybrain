@@ -1,5 +1,6 @@
 //! Evidence-backed occurrence times. Sequence orders local edits even if the
 //! system clock moves backwards. Only the derived visibility index is mutable.
+pub(crate) mod reports;
 use super::{
     Reference, Role, default_limit, finding, original, owner_node, page, validate_author,
     validate_page,
@@ -12,6 +13,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
+    collections::BTreeMap,
     path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -273,26 +275,38 @@ impl Command {
                     window(client, owner, &input.event_id, input.revision - 1, 1).await?;
                 let row = rows.pop().context("timeline revision not found")?;
                 let entry = &row.entry;
-                let (id, digest) = resolve(
-                    root,
-                    client,
-                    owner,
-                    entry.decision.as_ref(),
-                    Some(&entry.evidence_id),
-                )
-                .await?;
-                ensure!(
-                    id == entry.evidence_id && digest == entry.evidence_sha256,
-                    "timeline citation mismatch"
-                );
+                verify_citation(root, client, owner, entry, &mut BTreeMap::new()).await?;
                 Ok(
                     json!({"format":"tinybrain.timeline.verification.v1","engagement_id":owner,
                     "event_id":input.event_id,"revision":row.revision,"sequence":row.sequence,
-                    "decision":entry.decision,"evidence_id":id,"evidence_sha256":digest}),
+                    "decision":entry.decision,"evidence_id":entry.evidence_id,"evidence_sha256":entry.evidence_sha256}),
                 )
             }
         }
     }
+}
+
+async fn verify_citation(
+    root: &Path,
+    client: &Client,
+    owner: &str,
+    entry: &Entry,
+    originals: &mut BTreeMap<String, Value>,
+) -> Result<()> {
+    let (id, digest) = resolve(
+        root,
+        client,
+        owner,
+        entry.decision.as_ref(),
+        Some(&entry.evidence_id),
+        originals,
+    )
+    .await?;
+    ensure!(
+        id == entry.evidence_id && digest == entry.evidence_sha256,
+        "timeline citation mismatch"
+    );
+    Ok(())
 }
 
 async fn resolve(
@@ -301,6 +315,7 @@ async fn resolve(
     owner: &str,
     target: Option<&Reference>,
     evidence: Option<&str>,
+    originals: &mut BTreeMap<String, Value>,
 ) -> Result<(String, String)> {
     let (id, expected) = if let Some(target) = target {
         let after = target
@@ -313,8 +328,11 @@ async fn resolve(
     } else {
         (evidence.context("missing original")?.to_owned(), None)
     };
-    let (metadata, _) = artifacts::open_verified(root, client, owner, &id).await?;
-    let digest = metadata["sha256"]
+    if !originals.contains_key(&id) {
+        let (metadata, _) = artifacts::open_verified(root, client, owner, &id).await?;
+        originals.insert(id.clone(), metadata);
+    }
+    let digest = originals[&id]["sha256"]
         .as_str()
         .context("missing acquisition digest")?;
     ensure!(
@@ -448,8 +466,15 @@ async fn append(
             "event already withdrawn"
         );
     }
-    let (evidence_id, evidence_sha256) =
-        resolve(root, client, owner, decision.as_ref(), evidence.as_deref()).await?;
+    let (evidence_id, evidence_sha256) = resolve(
+        root,
+        client,
+        owner,
+        decision.as_ref(),
+        evidence.as_deref(),
+        &mut BTreeMap::new(),
+    )
+    .await?;
     let entry = Entry {
         event_id,
         author,
@@ -725,7 +750,15 @@ async fn compare(client: &Client, owner: &str, input: Compare) -> Result<Value> 
     };
     let (left, (a, b)) = read("left")?;
     let (right, (c, d)) = read("right")?;
-    let relation = if b <= c {
+    let relation = relation((a, b), (c, d));
+    Ok(
+        json!({"format":"tinybrain.timeline.comparison.v1","engagement_id":owner,"as_of":as_of,
+        "left":left,"right":right,"relation":relation}),
+    )
+}
+
+fn relation((a, b): (i64, i64), (c, d): (i64, i64)) -> &'static str {
+    if b <= c {
         "before"
     } else if d <= a {
         "after"
@@ -737,9 +770,5 @@ async fn compare(client: &Client, owner: &str, input: Compare) -> Result<Value> 
         "during"
     } else {
         "overlaps"
-    };
-    Ok(
-        json!({"format":"tinybrain.timeline.comparison.v1","engagement_id":owner,"as_of":as_of,
-        "left":left,"right":right,"relation":relation}),
-    )
+    }
 }

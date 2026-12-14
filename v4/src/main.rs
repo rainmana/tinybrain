@@ -28,6 +28,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Preserve and reproduce an analysis of selected timeline revisions.
+    Report {
+        #[command(subcommand)]
+        command: findings::reports::Command,
+    },
     /// Reconstruct a chronology or compare events as of an earlier revision sequence.
     Timeline {
         #[command(subcommand)]
@@ -334,6 +339,8 @@ async fn run(cli: Cli) -> Result<()> {
         &cli.command,
         Command::Observation {
             command: Observation::Get { .. }
+        } | Command::Report {
+            command: findings::reports::Command::Export { .. }
         }
     );
     let output = match cli.command {
@@ -365,6 +372,10 @@ async fn run(cli: Cli) -> Result<()> {
             // Read bounded input before taking a writer lock. A stalled pipe
             // should not prevent another client from opening the engagement.
             let action = match command {
+                Command::Report { mut command } => {
+                    command.read_input()?;
+                    store::Action::Report(command)
+                }
                 Command::Timeline { command } => store::Action::Timeline(command),
                 Command::Hypothesis { command } => store::Action::Hypothesis(command),
                 Command::Finding { command } => store::Action::Finding(command),

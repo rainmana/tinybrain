@@ -84,6 +84,7 @@ On Windows, run `.\tinybrain.exe --data-dir "$HOME\field-notes" init` in PowerSh
 - [x] Pin findings to a repository revision, file, line range and optional symbol. Retrieve the exact saved lines through the CLI or MCP. [Source example](v4/README.md#pin-a-finding-to-source-lines)
 - [x] Compare findings in a hypothesis, preserve opposing reviews and verify the original evidence for each citation. [Review walkthrough](v4/README.md#review-a-hypothesis-across-findings)
 - [x] Compare event times and reconstruct earlier timelines after late evidence, corrections or withdrawals. [Timeline walkthrough](v4/README.md#reconstruct-an-evidence-timeline)
+- [x] Save an analysis of selected timeline events and reproduce its exact JSON after edits or restore. [Report walkthrough](v4/README.md#reproduce-a-timeline-report)
 - [ ] Add intelligence relationships and interoperable report imports.
 - [ ] Complete the wider v4 roadmap, including access controls, artifact retention, the dashboard and API, and performance verification.
 

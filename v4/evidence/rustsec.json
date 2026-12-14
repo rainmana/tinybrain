@@ -1,7 +1,7 @@
 {
   "tool": "cargo-audit 0.23.0",
   "rustsec_database_commit": "9af89d8dc6de67777f9d58b78106c8add835ea2b",
-  "cargo_lock_sha256": "2f1620f738dbf1ed5587f305641a70ccd36b8307b6c48a2a00b0cc5e77299e98",
+  "cargo_lock_sha256": "6ae784b036db049ccb4dde8f676f10d1ee42faf8ed5c2c1e04ff196bc0f220a5",
   "scope": "All locked crates against the local database. Paths describe normal and build dependencies for this host. Yank status was not queried.",
   "vulnerabilities": [],
   "warnings": {
@@ -12,7 +12,7 @@
         "title": "Bincode is unmaintained",
         "patched": [],
         "host_dependency_path": [
-          "tinybrain@4.0.0-beta.1.dev.7",
+          "tinybrain@4.0.0-beta.1.dev.8",
           "helix-db@3.0.0",
           "db@0.1.0",
           "bincode@1.3.3"
@@ -24,7 +24,7 @@
         "title": "chrono is unmaintained",
         "patched": [],
         "host_dependency_path": [
-          "tinybrain@4.0.0-beta.1.dev.7",
+          "tinybrain@4.0.0-beta.1.dev.8",
           "helix-db@3.0.0",
           "chrono@0.4.45"
         ]
@@ -35,7 +35,7 @@
         "title": "humantime is unmaintained",
         "patched": [],
         "host_dependency_path": [
-          "tinybrain@4.0.0-beta.1.dev.7",
+          "tinybrain@4.0.0-beta.1.dev.8",
           "helix-db@3.0.0",
           "db@0.1.0",
           "slatedb@0.17.0",
@@ -49,7 +49,7 @@
         "title": "paste - no longer maintained",
         "patched": [],
         "host_dependency_path": [
-          "tinybrain@4.0.0-beta.1.dev.7",
+          "tinybrain@4.0.0-beta.1.dev.8",
           "helix-db@3.0.0",
           "db@0.1.0",
           "foyer@0.22.6",
@@ -63,7 +63,7 @@
         "title": "unsafe-libyaml is unmaintained",
         "patched": [],
         "host_dependency_path": [
-          "tinybrain@4.0.0-beta.1.dev.7",
+          "tinybrain@4.0.0-beta.1.dev.8",
           "helix-db@3.0.0",
           "db@0.1.0",
           "slatedb@0.17.0",
@@ -82,7 +82,7 @@
           ">=0.18.2"
         ],
         "host_dependency_path": [
-          "tinybrain@4.0.0-beta.1.dev.7",
+          "tinybrain@4.0.0-beta.1.dev.8",
           "helix-db@3.0.0",
           "db@0.1.0",
           "tantivy@0.26.1",
