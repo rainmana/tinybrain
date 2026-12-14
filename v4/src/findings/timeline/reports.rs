@@ -1,5 +1,6 @@
 //! Immutable reports over explicitly selected timeline events. The stored
 //! document preserves historical output. Verification independently rebuilds it.
+pub(crate) mod templates;
 use super::{
     Basis, FIELDS, Revision, decode, owner_node, relation, revisions, snapshot, verify_citation,
     visible,
@@ -22,6 +23,7 @@ use std::{
 };
 
 const FORMAT: &str = "tinybrain.timeline.report.v1";
+const TEMPLATED_FORMAT: &str = "tinybrain.timeline.report.v2";
 const METHOD: &str = "tinybrain.timeline.pairs.v1";
 const MAX_EVENTS: usize = 16;
 
@@ -37,6 +39,8 @@ pub(crate) enum Command {
     Verify(Verify),
     /// Rebuild and verify before writing the deterministic UTF-8 JSON to stdout.
     Export { report_id: String },
+    /// Reproduce and verify a templated report before writing its plain text.
+    Render { report_id: String },
 }
 
 #[derive(Args, Serialize, Deserialize, PartialEq, Eq)]
@@ -56,12 +60,19 @@ pub(crate) struct Recipe {
     /// Repeat for each selected event. Their input order is immaterial.
     #[arg(long = "event", required = true, value_name = "EVENT_ID")]
     event_ids: Vec<String>,
+    /// Pin an exact local template revision and include the rendered text.
+    #[arg(long, value_name = "TEMPLATE_ID@REVISION")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    template: Option<templates::Pin>,
 }
 
 impl Recipe {
     fn validate(&self) -> Result<()> {
         store::validate_id(&self.report_id)?;
         store::validate_source(&self.title)?;
+        if let Some(pin) = &self.template {
+            pin.validate()?;
+        }
         validate_author(&self.author)?;
         ensure!(
             self.as_of > 0,
@@ -86,6 +97,9 @@ pub(crate) struct List {
     /// Include reports using any revision of this event, even after withdrawal.
     #[arg(long)]
     event_id: Option<String>,
+    /// Only reports pinned to a revision of this template. Omit event_id.
+    #[arg(long)]
+    template_id: Option<String>,
     #[command(flatten)]
     #[serde(flatten)]
     page: subjects::Page,
@@ -138,7 +152,11 @@ impl Command {
         match self {
             Self::Create(input) => input.validate(),
             Self::List(input) => {
-                if let Some(id) = &input.event_id {
+                ensure!(
+                    input.event_id.is_none() || input.template_id.is_none(),
+                    "choose event_id or template_id"
+                );
+                if let Some(id) = input.event_id.as_ref().or(input.template_id.as_ref()) {
                     store::validate_id(id)?;
                 }
                 input.page.validate()
@@ -151,7 +169,9 @@ impl Command {
                 );
                 store::validate_id(&input.report_id)
             }
-            Self::Export { report_id } => store::validate_id(report_id),
+            Self::Export { report_id } | Self::Render { report_id } => {
+                store::validate_id(report_id)
+            }
         }
     }
 
@@ -193,11 +213,23 @@ impl Command {
                     "report digest mismatch"
                 );
                 let inputs = &report.document["inputs"];
-                json!({"format":"tinybrain.report.verification.v1","engagement_id":owner,
+                let mut reply = json!({"format":"tinybrain.report.verification.v1","engagement_id":owner,
                     "report_id":input.report_id,"method":METHOD,"sha256":report.sha256,
                     "bytes":report.bytes.len(),"matched_external_digest":input.sha256.is_some(),
                     "verified_events":inputs["events"].as_array().context("missing events")?.len(),
-                    "verified_originals":inputs["originals"].as_array().context("missing originals")?.len()})
+                    "verified_originals":inputs["originals"].as_array().context("missing originals")?.len()});
+                if let Some(presentation) = report.document.get("presentation") {
+                    reply["rendered_sha256"] = presentation["sha256"].clone();
+                    reply["template_sha256"] = inputs["template"]["sha256"].clone();
+                }
+                reply
+            }
+            Self::Render { report_id } => {
+                let report = reproduce(root, client, owner, &report_id).await?;
+                let text = report.document["presentation"]["text"]
+                    .as_str()
+                    .context("report has no template")?;
+                return Ok(text.as_bytes().to_vec());
             }
             Self::Export { report_id } => {
                 return Ok(reproduce(root, client, owner, &report_id).await?.bytes);
@@ -207,7 +239,7 @@ impl Command {
     }
 }
 
-// Version one uses sorted object keys, compact JSON, integer numbers, UTF-8
+// Both report formats use sorted object keys, compact JSON, integer numbers, UTF-8
 // and exactly one LF. No build, path, locale or export time enters the digest.
 fn encode(value: &mut Value) -> Result<Vec<u8>> {
     value.sort_all_objects();
@@ -319,13 +351,21 @@ async fn generate(root: &Path, client: &Client, owner: &str, recipe: &Recipe) ->
     }
     let mut inputs =
         json!({"events":events,"originals":originals.into_values().collect::<Vec<_>>()});
-    let inputs_sha256 = store::sha256_hex(&encode(&mut inputs)?);
-    Report::new(
-        json!({"format":FORMAT,"engagement_id":owner,"method":METHOD,
-        "selection":recipe,"inputs":inputs,"inputs_sha256":inputs_sha256,
-        "analysis":{"basis_counts":{"observed":observed,"reported":reported,"inferred":inferred},
-            "comparisons":comparisons}}),
-    )
+    let selection = serde_json::to_value(recipe)?;
+    let analysis = json!({"basis_counts":{"observed":observed,"reported":reported,"inferred":inferred},
+        "comparisons":comparisons});
+    // A report without a template retains the exact v1 schema and encoding.
+    let mut document = json!({"format":FORMAT,"engagement_id":owner,"method":METHOD,
+        "selection":selection,"analysis":analysis});
+    if let Some(pin) = &recipe.template {
+        let template = pin.resolve(client, owner).await?;
+        document["format"] = json!(TEMPLATED_FORMAT);
+        document["presentation"] = template.presentation(&selection, &inputs, &analysis)?;
+        inputs["template"] = serde_json::to_value(template)?;
+    }
+    document["inputs_sha256"] = json!(store::sha256_hex(&encode(&mut inputs)?));
+    document["inputs"] = inputs;
+    Report::new(document)
 }
 
 fn reports() -> Traversal<OnNodes, ReadOnly> {
@@ -352,7 +392,15 @@ async fn load(client: &Client, owner: &str, id: &str) -> Result<Option<Report>> 
                 .limit(MAX_EVENTS + 1)
                 .values(FIELDS.to_vec()),
         )
-        .returning(["rows", "pins"]);
+        .var_as(
+            "template",
+            g().n(NodeRef::var("report"))
+                .out(Some("PINS_REPORT_TEMPLATE"))
+                .has_label("ReportTemplateRevisionV1")
+                .limit(2)
+                .values(templates::FIELDS.to_vec()),
+        )
+        .returning(["rows", "pins", "template"]);
     let result: Value = client.query(QueryRequest::read(query)).send().await?;
     let rows = result["rows"].as_array().context("invalid report lookup")?;
     let [row] = rows.as_slice() else {
@@ -369,9 +417,40 @@ async fn load(client: &Client, owner: &str, id: &str) -> Result<Option<Report>> 
         "stored report integrity mismatch"
     );
     ensure!(
-        report.document["format"] == FORMAT && report.document["method"] == METHOD,
+        report.document["method"] == METHOD,
         "unsupported report method"
     );
+    let linked = result["template"]
+        .as_array()
+        .context("invalid report template links")?;
+    let doc = &report.document;
+    match (
+        doc["format"].as_str(),
+        report.recipe()?.template,
+        linked.as_slice(),
+    ) {
+        (Some(FORMAT), None, []) => {
+            ensure!(
+                doc["inputs"].get("template").is_none() && doc.get("presentation").is_none(),
+                "unexpected report template"
+            );
+        }
+        (Some(TEMPLATED_FORMAT), Some(pin), [row]) => {
+            let saved = templates::decode(row)?;
+            let presentation = &doc["presentation"];
+            let text = presentation["text"]
+                .as_str()
+                .context("missing rendered report")?;
+            ensure!(
+                doc["inputs"]["template"] == json!(saved)
+                    && saved.matches(&pin)
+                    && presentation["method"] == "tinybrain.timeline.text.v1"
+                    && presentation["sha256"] == store::sha256_hex(text.as_bytes()),
+                "report template integrity mismatch"
+            );
+        }
+        _ => anyhow::bail!("unsupported report format or template link mismatch"),
+    }
     let pins = result["pins"]
         .as_array()
         .context("missing report links")?
@@ -430,11 +509,29 @@ async fn save(client: &Client, owner: &str, recipe: &Recipe, report: &Report) ->
                     Vec::<(&str, &str)>::new(),
                 )
                 .count(),
-        )
-        .returning(["owned", "pinned"]);
+        );
+    let batch = if let Some(pin) = &recipe.template {
+        batch
+            .var_as("template", pin.node())
+            .var_as(
+                "templated",
+                g().n(NodeRef::var("report"))
+                    .add_e(
+                        "PINS_REPORT_TEMPLATE",
+                        NodeRef::var("template"),
+                        Vec::<(&str, &str)>::new(),
+                    )
+                    .count(),
+            )
+            .returning(["owned", "pinned", "templated"])
+    } else {
+        batch.returning(["owned", "pinned"])
+    };
     let result: Value = client.query(QueryRequest::write(batch)).send().await?;
     ensure!(
-        result["owned"] == 1 && result["pinned"] == events.len(),
+        result["owned"] == 1
+            && result["pinned"] == events.len()
+            && (recipe.template.is_none() || result["templated"] == 1),
         "unexpected report link count"
     );
     Ok(())
@@ -446,7 +543,12 @@ async fn list(client: &Client, owner: &str, input: List) -> Result<Value> {
             .has("event_id", id)
             .in_(Some("PINS_TIMELINE_REVISION"))
             .has_label("TimelineReportV1"),
-        None => reports(),
+        None => match input.template_id {
+            Some(id) => templates::revisions(&id)
+                .in_(Some("PINS_REPORT_TEMPLATE"))
+                .has_label("TimelineReportV1"),
+            None => reports(),
+        },
     };
     let batch = read_batch()
         .var_as("owner", owner_node(owner))

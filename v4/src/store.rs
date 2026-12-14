@@ -22,6 +22,7 @@ pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
 
 pub enum Action {
     Finding(crate::findings::Command),
+    Template(crate::findings::templates::Command),
     Report(crate::findings::reports::Command),
     Timeline(crate::findings::timeline::Command),
     Hypothesis(crate::findings::hypotheses::Command),
@@ -83,6 +84,7 @@ impl Action {
     fn validate(&self) -> Result<()> {
         match self {
             Self::Finding(command) => command.validate(),
+            Self::Template(command) => command.validate(),
             Self::Report(command) => command.validate(),
             Self::Timeline(command) => command.validate(),
             Self::Hypothesis(command) => command.validate(),
@@ -283,6 +285,7 @@ pub(crate) async fn execute_scoped(
 ) -> Result<Vec<u8>> {
     action.validate()?;
     let writer = matches!(&action, Action::Finding(cmd) if cmd.writes())
+        || matches!(&action, Action::Template(cmd) if cmd.writes())
         || matches!(&action, Action::Report(cmd) if cmd.writes())
         || matches!(&action, Action::Timeline(cmd) if cmd.writes())
         || matches!(&action, Action::Hypothesis(cmd) if cmd.writes())
@@ -377,6 +380,7 @@ async fn run_action(
     action: Action,
 ) -> Result<Vec<u8>> {
     match action {
+        Action::Template(command) => command.apply(client, engagement_id).await,
         Action::Report(command) => command.apply(root, client, engagement_id).await,
         Action::Timeline(command) => Ok(serde_json::to_vec(
             &command.apply(root, client, engagement_id).await?,

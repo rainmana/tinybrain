@@ -1,0 +1,26 @@
+{
+  "format": "tinybrain.timeline.template.v1",
+  "name": "Timeline handoff",
+  "sections": [
+    {
+      "heading": "Review",
+      "scope": "report",
+      "text": "{{title}}\nPrepared by {{author}} ({{role}}) at timeline sequence {{as_of}}.\n{{event_count}} events from {{original_count}} acquisitions. Observed {{observed}}, reported {{reported}}, inferred {{inferred}}."
+    },
+    {
+      "heading": "Timeline",
+      "scope": "event",
+      "text": "{{at}}  {{event_id}}@{{revision}} [{{basis}}] {{note}} ({{evidence_id}})"
+    },
+    {
+      "heading": "Timing comparisons",
+      "scope": "comparison",
+      "text": "{{left}}  {{relation}}  {{right}}"
+    },
+    {
+      "heading": "Interpretation",
+      "scope": "report",
+      "text": "Timing alone cannot establish cause. See report {{report_id}} for the evidence and method."
+    }
+  ]
+}

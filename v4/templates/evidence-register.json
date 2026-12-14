@@ -1,0 +1,21 @@
+{
+  "format": "tinybrain.timeline.template.v1",
+  "name": "Evidence register",
+  "sections": [
+    {
+      "heading": "Report",
+      "scope": "report",
+      "text": "{{title}} ({{report_id}})\nTimeline sequence {{as_of}}. {{pair_count}} comparisons."
+    },
+    {
+      "heading": "Citations",
+      "scope": "event",
+      "text": "{{event_id}}@{{revision}} recorded by {{author}} ({{role}}) at sequence {{sequence}}. Acquisition {{evidence_id}}, SHA-256 {{evidence_sha256}}."
+    },
+    {
+      "heading": "Acquisitions",
+      "scope": "original",
+      "text": "{{artifact_id}}  {{source}}\n  {{bytes}} bytes, acquired at Unix millisecond {{acquired_unix_ms}}\n  SHA-256 {{sha256}}"
+    }
+  ]
+}

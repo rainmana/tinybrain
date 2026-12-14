@@ -41,6 +41,15 @@ def verify(directory, target, commit, version):
         check = report['acceptance']
         require(check['cli_version'] == check['mcp_version'] == version and check['mcp_stdio'] == 'passed',
                 'CLI or MCP version mismatch')
+        templates = {'templates/handoff.json', 'templates/evidence-register.json'}
+        require(check.get('versioned_report_templates_and_rendering') is True and
+                {name for name in names if name.startswith('templates/')} == templates,
+                'Missing template acceptance or unexpected template files')
+        for name in templates:
+            content = bundle.read(name)
+            require(content == (ROOT/name).read_bytes() and
+                    hashlib.sha256(content).hexdigest() == check['report_template_sha256'][name],
+                    'Packaged template differs from tested definition')
         require(report['helix_metrics_in_build_graph'] is False, 'Helix metrics present')
         if 'linux' in target:
             require(report['linux_network_check'] == {'socket_denial_control': 'EPERM',
