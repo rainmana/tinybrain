@@ -33,6 +33,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
                               'list_context_snapshots','list_task_progress','get_task_progress_history',
                               'get_session','list_sessions','resume_session','get_finding_history','list_finding_assessments',
                               'list_finding_repositories','read_finding_source',
+                              'list_timeline_events','get_timeline_event_history','compare_timeline_events','verify_timeline_event',
                               'list_hypotheses','get_hypothesis_history','verify_hypothesis_review',
                               'list_findings','list_finding_subjects','list_finding_links','get_finding_link_history'}
         assert all(t['annotations']['readOnlyHint'] for t in tools.values())
@@ -100,6 +101,9 @@ def verify_mcp(binary, a, b, root, env, evidence):
             assert switched['isError'] and 'identity changed' in switched['structuredContent']['error']
             for tool, args in [('list_findings', {}), ('list_finding_subjects', {}),
                                ('list_finding_repositories', {}), ('read_finding_source', {'subject_id':'app'}),
+                               ('list_timeline_events', {}), ('get_timeline_event_history', {'event_id':'shared'}),
+                               ('compare_timeline_events', {'left':'a','right':'b'}),
+                               ('verify_timeline_event', {'event_id':'shared','revision':1}),
                                ('list_hypotheses', {}), ('get_hypothesis_history', {'hypothesis_id':'shared'}),
                                ('verify_hypothesis_review', {'hypothesis_id':'shared','sequence':1}),
                                ('list_finding_links', {'finding_id':'header'}),
@@ -1654,6 +1658,150 @@ def verify_code_locations(binary, root, env, call, parsed):
         assert bad['result']['isError'] and 'integrity mismatch' in bad['result']['structuredContent']['error']
 
 
+def verify_timeline(binary, root, env, call, parsed):
+    db, other = root/'chronology', root/'other-chronology'
+    owner = parsed(db, 'init')['engagement_id']
+    parsed(other, 'init')
+    for key, target in [('log', db), ('clock', db), ('foreign', other)]:
+        parsed(target, 'artifact', 'put', key, '--source', 'synthetic QA', body=key.encode())
+    digest = hashlib.sha256(b'log').hexdigest()
+    parsed(db, 'finding', 'open', 'batch', '--title', 'Delayed export', '--asset', 'report',
+           '--confidence', 'medium', '--author', 'qa', '--evidence', 'log')
+    parsed(db, 'finding', 'remediate', 'batch', '--base', '1', '--author', 'ops',
+           '--note', 'Adjust clock', '--evidence', 'clock')
+    decisions = parsed(db, 'finding', 'history', 'batch')
+
+    def timeline(*args):
+        return parsed(db, 'timeline', *args)
+
+    def ids(page):
+        return [row['event_id'] for row in page['events']]
+
+    def record(key, at, *extra):
+        return ('record', key, '--author', 'qa', '--role', 'software', '--note', 'Export fixture',
+                '--basis', 'observed', '--at', at, *extra)
+
+    start, mid, end = '2026-02-01T00:00:00Z', '2026-02-01T00:00:01Z', '2026-02-01T00:00:02Z'
+    point = record('export', '2026-01-31T17:00:01-07:00', '--decision', 'batch@1')
+    source = ('--evidence', 'clock')
+    for args, reason in [
+        (record('bad', start, '--evidence', 'foreign'), 'artifact not found'),
+        (record('bad', start, '--decision', 'batch@3'), 'finding revision not found'),
+        (record('bad', start, '--decision', 'batch@0'), 'starts at 1'),
+        ((*point, *source), 'cannot be used with'),
+        (record('bad', start, '--end', start, *source), 'end must follow'),
+        (record('bad', end, '--end', start, *source), 'end must follow'),
+        (('list', '--from', mid, '--until', start), 'until must follow'),
+        (('list', '--limit', '101'), 'limit must be'),
+        (('list', '--as-of', '1'), 'future'),
+        (('list', '--after', 'garbage'), 'cursor'),
+        (('verify', 'export', '--revision', '0'), 'starts at 1'),
+    ]:
+        call(db, 'timeline', *args, failure=reason)
+    for invalid in [start[:-1], '2026-02-30T13:00:00Z', start[:-1]+'-00:00',
+                    start[:-1]+'.0001Z', '2016-12-31T23:59:60Z', '2026-02-01 00:00:00Z']:
+        call(db, 'timeline', *record('bad', invalid, *source), failure='RFC 3339')
+    assert timeline('list')['as_of'] == 0
+    first = timeline(*point)
+    event = first['event']
+    assert first['created'] and first['engagement_id'] == owner
+    assert event['sequence'] == event['revision'] == 1 and event['recorded_unix_ms'] > 0
+    assert event['evidence_id'] == 'log' and event['evidence_sha256'] == digest
+    assert event['decision'] == dict(finding_id='batch', revision=1)
+    assert event['occurrence'] == dict(at=point[11], end=None, basis='observed')
+    timeline(*record('batch', start, '--end', end, *source))
+    timeline(*record('copy', mid, *source))
+    timeline(*record('finish', end, *source))
+    history = ('history', 'export')
+    verify = ('verify', 'export', '--revision', '1')
+    checked = timeline(*verify)
+    assert checked['evidence_sha256'] == digest and checked['decision'] == event['decision']
+    assert timeline('list', '--as-of', '0')['events'] == []
+    assert timeline('list', '--finding-id', 'batch')['events'] == [event]
+    assert ids(timeline('list', '--from', mid, '--until', end)) == ['batch', 'copy', 'export']
+    assert ids(timeline('list', '--from', end)) == ['finish']
+    assert ids(timeline('list', '--until', mid)) == ['batch']
+    for a, b, relation in [('export','copy','same_interval'), ('batch','export','contains'),
+                           ('export','batch','during'), ('batch','finish','before'), ('finish','batch','after')]:
+        assert timeline('compare', a, b)['relation'] == relation
+    original = timeline('list')
+    assert ids(original) == ['batch', 'copy', 'export', 'finish'] and original['as_of'] == 4
+    page = timeline('list', '--limit', '2')
+    assert page['events'] == original['events'][:2]
+    cursor = page['next_after']
+    for suffix in [('--as-of', '3'), ('--finding-id', 'batch'), ('--from', start)]:
+        call(db, 'timeline', 'list', '--after', cursor, *suffix, failure='cursor')
+    call(other, 'timeline', 'list', '--after', cursor, failure='cursor')
+    call(other, 'timeline', *history, failure='event not found')
+    call(other, 'timeline', *verify, failure='revision not found')
+    call(other, 'timeline', *point, failure='finding revision not found')
+    timeline(*record('late', '1969-12-31T23:59:59.999Z', *source))
+    correction = ('record', 'export', '--base', '1', '--at', mid, '--end', '2026-02-01T00:00:02.001Z',
+                  '--basis', 'inferred', '--decision', 'batch@2', '--author', 'analyst', '--role', 'model',
+                  '--note', 'Clock correction')
+    edited = timeline(*correction)['event']
+    assert edited['sequence'] == 6 and edited['revision'] == 2 and edited['evidence_id'] == 'clock'
+    assert edited['role'] == 'model' and edited['occurrence']['basis'] == 'inferred'
+    assert timeline('compare', 'batch', 'export')['relation'] == 'overlaps'
+    assert timeline('list', '--finding-id', 'batch')['events'] == [edited]
+    withdraw = ('withdraw', 'export', '--base', '2', '--author', 'qa', '--role', 'human',
+                '--note', 'Duplicate', *source)
+    removed = timeline(*withdraw)
+    assert removed['event']['occurrence'] is None
+    assert timeline(*withdraw) == dict(removed, created=False)
+    assert timeline(*point) == dict(first, created=False)
+    call(db, 'timeline', *withdraw[:3], '3', *withdraw[4:], failure='already withdrawn')
+    call(db, 'timeline', *correction[:-1], 'Other', failure='revision conflict')
+    call(db, 'timeline', *point, '--base', '4', failure='revision conflict')
+    call(db, 'timeline', 'compare', 'batch', 'export', failure='active event')
+    comparison = timeline('compare', 'batch', 'export', '--as-of', '4')
+    assert comparison['relation'] == 'contains' and comparison['right'] == event
+    assert timeline('list', '--as-of', '4') == original
+    rest = timeline('list', '--after', cursor)
+    assert rest['events'] == original['events'][2:] and rest['as_of'] == 4 and rest['next_after'] is None
+    current = timeline('list')
+    assert ids(current) == ['late', 'batch', 'copy', 'finish'] and current['as_of'] == 7
+    assert timeline('list', '--finding-id', 'batch')['events'] == []
+    edits = timeline(*history)
+    assert edits['revisions'] == [event, edited, removed['event']] and edits['latest_revision'] == 3
+    assert timeline(*history, '--limit', '2')['next_after'] == 2
+    assert timeline(*history, '--after', '2')['revisions'] == [removed['event']]
+    assert timeline(*verify) == checked
+    assert parsed(db, 'finding', 'history', 'batch') == decisions
+    backup, restored = root/'chronology-backup', root/'chronology-restored'
+    parsed(db, 'backup', '--into', backup)
+    parsed(restored, 'restore', '--from', backup)
+    assert parsed(restored, 'timeline', 'list') == current
+    with mcp_client(binary, restored, env) as req:
+        def invoke(name, args):
+            return req('tools/call', dict(name=name, arguments=args))
+
+        def denied(reply):
+            assert 'error' in reply or reply['result']['isError'], reply
+
+        for name, args, expected in [
+            ('list_timeline_events', dict(after=cursor), rest),
+            ('list_timeline_events', dict(as_of=4), original),
+            ('get_timeline_event_history', dict(event_id='export'), edits),
+            ('compare_timeline_events', dict(left='batch', right='export', as_of=4), comparison),
+            ('verify_timeline_event', dict(event_id='export', revision=1), checked),
+        ]:
+            assert invoke(name, args)['result']['structuredContent'] == expected
+            denied(invoke(name, dict(args, data_dir=str(other))))
+        denied(invoke('list_timeline_events', dict(limit=0)))
+        denied(invoke('compare_timeline_events', dict(left='batch', right='export')))
+        (restored/'originals-v1'/digest).write_bytes(b'broken')
+        denied(invoke('verify_timeline_event', dict(event_id='export', revision=1)))
+    call(restored, 'timeline', *verify, failure='integrity mismatch')
+    call(restored, 'timeline', *point, failure='integrity mismatch')
+    call(restored, 'timeline', *point, '--base', '3', failure='integrity mismatch')
+    assert parsed(restored, 'timeline', *history) == edits
+    revived = timeline(*point, '--base', '3')['event']
+    assert revived['revision'] == 4 and revived['sequence'] == 8
+    assert timeline('list', '--as-of', '7') == current
+    assert timeline('list', '--finding-id', 'batch')['events'] == [revived]
+
+
 def verify_hypotheses(binary, root, env, call, parsed):
     db, other = root/'claims', root/'other-claims'
     owner = parsed(db, 'init')['engagement_id']
@@ -1789,6 +1937,7 @@ def run_checks(binary, root):
         return json.loads(call(path, *command, **options))
 
     assert call(None, '--version').decode().strip() == f'tinybrain {VERSION}'
+    verify_timeline(binary, root, env, call, parsed)
     verify_hypotheses(binary, root, env, call, parsed)
     verify_code_locations(binary, root, env, call, parsed)
     verify_subject_links(binary, root, env, call, parsed)
@@ -2049,6 +2198,7 @@ def run_checks(binary, root):
             'finding_subject_links_and_history': True,
             'verified_source_locations_and_history': True,
             'hypothesis_reviews_and_citation_verification': True,
+            'evidence_timeline_and_temporal_relations': True,
             'both_legacy_relationship_layouts_verified': True, 'relationship_crash_resume_verified': 1002,
             'legacy_entry_and_relationship_source_assessments': True,
             'context_snapshot_crash_resume_verified': 1002, 'both_context_snapshot_layouts_verified': True,

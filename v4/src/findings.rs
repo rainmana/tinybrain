@@ -2,6 +2,7 @@
 pub(crate) mod assessments;
 pub(crate) mod hypotheses;
 pub(crate) mod subjects;
+pub(crate) mod timeline;
 use crate::{artifacts, store};
 use anyhow::{Context, Result, ensure};
 use clap::{Args, Subcommand, ValueEnum};
@@ -11,8 +12,29 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     path::Path,
+    str::FromStr,
     time::{SystemTime, UNIX_EPOCH},
 };
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Reference {
+    finding_id: String,
+    /// Exact lifecycle revision, starting at one.
+    #[schemars(range(min = 1))]
+    revision: u32,
+}
+
+impl FromStr for Reference {
+    type Err = anyhow::Error;
+    fn from_str(s: &str) -> Result<Self> {
+        let (finding_id, revision) = s.split_once('@').context("expected FINDING_ID@REVISION")?;
+        Ok(Self {
+            finding_id: finding_id.to_owned(),
+            revision: revision.parse().context("invalid finding revision")?,
+        })
+    }
+}
 
 #[derive(Args)]
 pub(crate) struct Decision {

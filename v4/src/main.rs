@@ -28,6 +28,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Reconstruct a chronology or compare events as of an earlier revision sequence.
+    Timeline {
+        #[command(subcommand)]
+        command: findings::timeline::Command,
+    },
     /// Propose or review a claim using evidence from specific finding decisions.
     Hypothesis {
         #[command(subcommand)]
@@ -360,6 +365,7 @@ async fn run(cli: Cli) -> Result<()> {
             // Read bounded input before taking a writer lock. A stalled pipe
             // should not prevent another client from opening the engagement.
             let action = match command {
+                Command::Timeline { command } => store::Action::Timeline(command),
                 Command::Hypothesis { command } => store::Action::Hypothesis(command),
                 Command::Finding { command } => store::Action::Finding(command),
                 Command::Doctor => store::Action::Doctor,
