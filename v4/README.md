@@ -2,7 +2,7 @@
 
 HelixDB replaces PocketBase as the v4 storage engine. Tinybrain stores a security observation, its source, its ingestion time, and its original bytes in an isolated local Helix database. The CLI and MCP server can retrieve those bytes and verify their SHA-256 digest. The native build matrix covers Linux, macOS and Windows on x64 and ARM64. Each passing CI job runs the evidence, MCP and backup checks on its own release executable.
 
-This notebook is the evidence foundation for security engineering, incident response, intelligence analysis and research. Humans, agents and deterministic programs can verify originals independently of a model. The security roadmap tracks typed findings, intelligence mappings and retests separately from notebook and migration readiness. [Product scope](../docs/v4/SECURITY_ROADMAP.md)
+This notebook is the evidence foundation for security engineering, incident response, intelligence analysis and research. Humans, agents and deterministic programs can verify originals independently of a model. The security roadmap tracks typed findings, intelligence mappings and retests separately from notebook and migration readiness. [Product scope](https://github.com/rainmana/tinybrain/blob/main/docs/v4/SECURITY_ROADMAP.md)
 
 ## Build
 
@@ -23,6 +23,8 @@ Open **v4 native builds** for the commit you want. Each runner checks the archit
 
 Each native runner updates a task in a live import and a restored backup produced by the published alpha.4 binary, then reopens its original row and revision history. Each runner also checks the four snapshot and task MCP tools against live imports and restored backups made with the published alpha.3 binary. Both v3 SQLite and v2 PocketBase inputs are covered. Each runner also upgrades a live engagement and a backup made by the published alpha.2. It checks original tasks, context snapshots, memory entries and PocketBase files for the two supported source layouts. Pull requests from `release/v4.*` branches and builds of v4 tags also check upgrades from the published alpha.1 on each platform. Both an existing engagement and a restored alpha.1 backup must import the original entries, attachment bytes and directed relationships.
 
+Each native job [rehearses the Beta 1 upgrade](#rehearse-the-beta-1-upgrade) using the published Beta 1 package. The release collector checks the resulting receipt against the candidate ZIP, its executable, the baseline ZIP hash and the test inputs.
+
 ## Local CLI
 
 Run the examples from the extracted ZIP directory. For a source build, set `TB=./target/release/tinybrain` first. Use an existing private parent directory. Pick a **new** engagement path. The CLI refuses to overwrite an existing directory.
@@ -42,7 +44,7 @@ Each new `observation put` stores one Observation, one Artifact and a native `CA
 
 ## Store a native original file
 
-Choose an engagement-local acquisition ID and identify the source. For example, an incident responder can preserve a supplied log export and later verify it independently of their analysis. Back up the engagement before its **first** native artifact write. That write advances the engagement to schema 2; reopening the resulting engagement or its v3 portable backup requires a writer-capable version. The pre-write backup can still be restored with the beta.1 or alpha executable that produced it.
+Choose an engagement-local acquisition ID and identify the source. For example, an incident responder can preserve a supplied log export and later verify it independently of their analysis. Back up the engagement before its **first** native artifact write. That write advances the engagement to schema 2. Use Beta 2 to reopen the resulting engagement or restore its v3 portable backup. [Upgrade and rollback](RELEASE.md#upgrade-from-beta1) The pre-write backup can still be restored with the beta.1 or alpha executable that produced it.
 
 ```sh
 "$TB" --data-dir "$D" artifact put log-01 --source "Provided by the incident owner" --file incident.log
@@ -53,11 +55,11 @@ Choose an engagement-local acquisition ID and identify the source. For example, 
 
 Omit `--file` to stream stdin. Supply `--sha256 HEX` if you know the expected lowercase SHA-256 before ingestion. Each original is read in 64 KiB chunks. The write holds the engagement lock until completion. Verified retrieval checks the entire file before emitting its first byte. Helix owns the acquisition ID, source, time, digest, length and engagement edge. Two IDs can point to one stored blob while retaining their separate provenance. An identical retry returns `created: false`. A changed source or different content for the same ID fails.
 
-Reconciliation is read-only. A `clean: false` report identifies an interrupted staging file, orphan digest names, missing objects or corrupt content. Retry an interrupted put using the same original, ID and source. A verified orphan can be adopted on retry; an unrelated orphan stays on disk. A portable backup refuses an incomplete or inconsistent file set. Restore a trusted prior backup to a **new** directory for missing or corrupt committed evidence. Keep the affected engagement for examination. Staging and blobs live inside the private engagement in `originals-v1/`. PocketBase imports retain their existing `artifacts/` namespace. Shared users, encryption, remote providers and automatic retention are outside this local writer.
+Reconciliation is read-only. A `clean: false` report identifies an interrupted staging file, orphan digest names, missing objects or corrupt content. Retry an interrupted put using the same original, ID and source. A verified orphan can be adopted on retry. An unrelated orphan stays on disk. A portable backup refuses an incomplete or inconsistent file set. Restore a trusted prior backup to a **new** directory for missing or corrupt committed evidence. Keep the affected engagement for examination. Staging and blobs live inside the private engagement in `originals-v1/`. PocketBase imports retain their existing `artifacts/` namespace. Shared users, encryption, remote providers and automatic retention are outside this local writer.
 
 ## Track an evidence-linked finding
 
-The development CLI records an opening claim, remediation, an independent retest and a human reviewer's closure. Every decision cites one engagement-owned original by acquisition ID and SHA-256. The explicit actor ID and role are local assertions. The single-user deployment trusts the OS account. Beta.1 users can run the [model comparison exercise](../docs/v4/LOCAL_MODEL_REVIEW.md) using inline observations.
+The CLI records an opening claim, remediation, an independent retest and a human reviewer's closure. Every decision cites one engagement-owned original by acquisition ID and SHA-256. The explicit actor ID and role are local assertions. The single-user deployment trusts the OS account. Beta.1 users can run the [model comparison exercise](https://github.com/rainmana/tinybrain/blob/main/docs/v4/LOCAL_MODEL_REVIEW.md) using inline observations.
 
 For a disposable example, initialize a new engagement and acquire three supplied files. Set `D` to that engagement's path.
 
@@ -105,7 +107,7 @@ Use `--limit` (1–100, default 20) and follow `next_after` with `--after`. List
 
 ### Pin a finding to source lines
 
-In the development build, use `finding locate` to connect a finding to a code subject. A code subject identifies a repository, commit, relative path, inclusive line range, optional symbol and a saved copy of the file. The original `--location` text on the finding stays intact.
+Use `finding locate` to connect a finding to a code subject. A code subject identifies a repository, commit, relative path, inclusive line range, optional symbol and a saved copy of the file. The original `--location` text on the finding stays intact.
 
 Continue the `report-header` example with a synthetic file and commit ID. Here the developer’s `change` record suggests which function was edited. For an actual review, supply the complete file from the recorded revision and the full lowercase Git commit ID (40 or 64 hex digits).
 
@@ -134,7 +136,7 @@ Keep a backup before adding the first code location if you need to return to dev
 
 ### Record competing assessments
 
-In the development build, a reviewer can assess a specific decision even after the finding closes. For example, revision 3 in the walkthrough above records a passing retest. One reviewer can support it with the saved response. A second can cite another capture that contradicts it.
+A reviewer can assess a specific decision even after the finding closes. For example, revision 3 in the walkthrough above records a passing retest. One reviewer can support it with the saved response. A second can cite another capture that contradicts it.
 
 ```sh
 ./tinybrain --data-dir "$D" finding assess report-header --revision 3 --base 0 --author sam --role human --stance supports --confidence high --evidence after --note "The build B response contains the required header."
@@ -145,11 +147,11 @@ In the development build, a reviewer can assess a specific decision even after t
 
 `--revision` identifies the lifecycle decision. `--base` is the last assessment sequence you saw **on that decision**. A new assessment starts the sequence at 1. To revise an interpretation, use the same actor ID and the current base. Its `supersedes` field points to that actor's preceding assessment of the same decision. Prior entries stay readable, along with the original evidence ID, verified digest, stance, confidence, role, note and timestamp. A retry with the same base and identical fields returns the saved receipt. A conflicting write requires reading the history again. Use `--after` and `--limit` for pagination.
 
-The lifecycle and assessment histories have separate sequences. A reviewer can see the original closure and a later objection together. For independent model comparisons, use the read-only server during each blind run and record the results afterward. [Model review guide](../docs/v4/LOCAL_MODEL_REVIEW.md)
+The lifecycle and assessment histories have separate sequences. A reviewer can see the original closure and a later objection together. For independent model comparisons, use the read-only server during each blind run and record the results afterward. [Model review guide](https://github.com/rainmana/tinybrain/blob/main/docs/v4/LOCAL_MODEL_REVIEW.md)
 
 ## Review a hypothesis across findings
 
-A hypothesis is a claim with its own review history. In the development build, a reviewer can cite the exact decisions that support or contradict it. A review never closes a finding or confirms a claim automatically.
+A hypothesis is a claim with its own review history. A reviewer can cite the exact decisions that support or contradict it. A review never closes a finding or confirms a claim automatically.
 
 Try this in a disposable engagement after `init`. Two reports have the same title but different build labels. Set `D` to the engagement directory.
 
@@ -305,7 +307,7 @@ The default MCP server exposes `get_session`, `list_sessions` and `resume_sessio
 
 ## Capture a context snapshot
 
-In a development build, save a named handoff under a native or imported session. A snapshot includes the notes you supply, the selected task revisions and the digests of selected observations. Each omission is a note about material intentionally left out. Empty selections are allowed.
+Save a named handoff under a native or imported session. A snapshot includes the notes you supply, the selected task revisions and the digests of selected observations. Each omission is a note about material intentionally left out. Empty selections are allowed.
 
 After the local CLI example above, set `SESSION_ID` to the ID returned by `session create`. The command prints a `context_snapshot_id`.
 
@@ -533,7 +535,7 @@ The importer resolves file references from the collection schema, rejects links 
 
 ## Verify an imported attachment
 
-In development builds, verify a file by the original entry ID, field and filename from `memory-entry show`. For example, with an engagement path in `D` and the recorded values in the three named variables, run:
+Verify a file by the original entry ID, field and filename from `memory-entry show`. For example, with an engagement path in `D` and the recorded values in the three named variables, run:
 
 ```sh
 "$TB" --data-dir "$D" memory-entry verify-file "$ENTRY_ID" "$FIELD" "$FILENAME"
@@ -601,9 +603,24 @@ Zero is retained and SQL NULL is omitted. Finite SQLite REALs are displayed as J
 
 Backup holds an exclusive Tinybrain lock and copies the closed engine tree into a new private directory. Its manifest records the engagement UUID and SHA-256 of every engine file. Backups containing imported attachment bytes use the v2 backup format and also check the content-addressed file set against the Helix import checkpoint. Use this build or a compatible newer build to restore them. Native originals use the v3 backup format. Engagements with neither type of external file continue to produce v1 backups. Verification hashes the file set without opening the archived engine. Restore verifies the copied files and opens the staged copy to check its identity and schema before publishing at a new path. The manifest provides integrity checking relative to a trusted copy and contains no signature. The backup is plaintext. Current limits are 50,000 files, 50,000 directories and a 16 MiB manifest. Use separate backup destinations and keep them on protected storage.
 
+## Rehearse the Beta 1 upgrade
+
+For your own notebook, use the [upgrade and rollback instructions](RELEASE.md#upgrade-from-beta1). For a disposable test, use Python 3.11+ in the repository's `v4/` directory and download the [published Beta 1 ZIP](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.1) and the matching candidate ZIP for the current checkout. Keep the ZIPs in separate directories. This example uses Linux x64 with libseccomp installed.
+
+```sh
+TARGET=x86_64-unknown-linux-gnu
+python3 ../docs/v4/tools/deny_network.py python3 scripts/test-beta1-upgrade.py \
+  "$TARGET" "$HOME/beta1/tinybrain-$TARGET.zip" "$HOME/candidate/tinybrain-$TARGET.zip" \
+  --receipt beta1-upgrade.json
+```
+
+On macOS or Windows use your native target and invoke `scripts/test-beta1-upgrade.py` directly with Python. The Linux launcher denies Internet sockets. For a local source build, replace the second ZIP with your executable and add `--built-binary`. Only a ZIP run can supply the receipt for release assembly.
+
+The test accepts no engagement path. It uses temporary directories and checks the Beta 1 ZIP against the pinned manifest before execution. It creates two notebooks, one with three imported PocketBase attachments. It checks both the live data and the restored backups after the original source has been moved offline. Beta 2 advances a task while an older snapshot stays frozen. The test compares original bytes, annotations and task history, writes a native original and compares report JSON and text across a v3 restore. Finally it uses Beta 1 to reopen the pre-upgrade state and checks every file of the rollback backup for changes.
+
 ## Rehearse an interrupted migration
 
-From `v4/`, use Python 3.11+ with the published alpha.4 ZIP and a development ZIP built for your machine. The script creates disposable copies of the historical SQLite and PocketBase fixtures in a temporary directory. It takes no production database path. This example uses a provisioned Linux x64 machine with libseccomp and both ZIPs already downloaded.
+From `v4/`, use Python 3.11+ with the published alpha.4 ZIP and a candidate ZIP built for your machine. The script creates disposable copies of the historical SQLite and PocketBase fixtures in a temporary directory. It takes no production database path. This example uses a provisioned Linux x64 machine with libseccomp and both ZIPs already downloaded.
 
 ```sh
 python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-recovery.py x86_64-unknown-linux-gnu \
@@ -616,6 +633,21 @@ To reproduce the local Linux receipt from a checkout, supply `--built-binary` an
 The historical writers supplied the base databases. The rehearsal adds 1,000 review tasks and an unknown binary column to each copy. It preserves two sessions in each layout, original entries and snapshots, relationship directions, missing endpoints where present and three PocketBase attachment references. It adds one v3 notification as an example of data outside the five supported importers. For this rehearsal the published alpha.4 writer is terminated during task import. The candidate resumes, repeats the import, verifies a full backup, and compares live and restored public reads to an independently read SQLite inventory. The original database and storage are moved away before comparison, and the live notebook is moved away before restore. The receipt records executable and source hashes, checkpoint counts, file totals and backup format.
 
 For a real migration, retain the closed source database and complete uploads directory. If any count, field or hash differs, preserve the receipt and continue using that original with its historical version. Restore v4 backups only into a fresh directory. Unsupported tables and attachments in other collections still require the historical originals. The rehearsal covers controlled data on the two supported layouts. User-specific schemas, multi-user access and security knowledge parity have separate acceptance gates.
+
+## Measure a local notebook
+
+This optional Linux exercise uses disposable synthetic records. It takes a trusted executable and creates its own temporary directories. Verify the ZIP first. Run on an idle machine from the repository's `v4/` directory with Python 3.11+ and libseccomp. Set `TB` to the extracted binary's absolute path.
+
+```sh
+python3 ../docs/v4/tools/deny_network.py python3 scripts/benchmark-notebook.py "$TB" \
+  --records 1000 --reads 100 > notebook-results.json
+```
+
+The CLI and MCP versions must match this checkout. For a comparison using the published Beta 1 executable, add `--expected-version 4.0.0-beta.1` and choose a separate output file. Keep the ZIP's `build.json` and `sbom.cdx.json` with the measurements. The results include the CPU, kernel, resource limits where available and executable hash. Treat them as local diagnostics.
+
+One MCP client writes distinct 256-byte observations in order. Each receipt must match the original digest. Three CLI backup and restore pairs use fresh paths. The client checks the last restored copy with the live notebook moved offline. Five `doctor` samples include fresh process startup and opening the database. A read-only MCP session warms up once per operation, then checks exact bytes and a unique full-text hit for each selected record across the insertion order.
+
+Times include local transport and response decoding. The JSON retains raw nanoseconds and nearest-rank p50, p95 and p99 for operations with at least 100 samples. Each file size total counts logical bytes. Peak RSS is the largest child high-water mark on Linux. The test leaves OS caches intact and stops on any failed check. It sets no release thresholds. Larger corpora, multiple clients, graph and vector queries and power-loss behavior require separate tests.
 
 ## Verification and scope
 
@@ -630,4 +662,4 @@ The Helix database dependency excludes its upstream query telemetry crate and an
 
 The [RustSec scan](evidence/rustsec.json) covers all locked Rust dependencies. It reports zero entries in the vulnerability category, five unmaintained packages and one memory-safety warning for `lru 0.16.4` through Tantivy. The fixed cache release falls outside Tantivy 0.26's version range. Tantivy's document-store cache uses integer keys. The reported failure requires a panicking key destructor. A Tantivy upgrade still requires checking existing search indexes. To reproduce the scan, install cargo-audit 0.23.0, check out the recorded RustSec advisory database commit and run `python3 scripts/audit-dependencies.py /path/to/advisory-db` from this directory. This offline scan skips registry yank checks.
 
-This slice supports private, local engagement directories under a trusted OS account. Shared multi-user authorization, migration of assessments in other record types, remote artifact storage and automated retention, a persistent writer service, semantic models, the remaining v3 MCP tools and arguments, remote interfaces and additional platforms remain planned. Use the existing v3 binary to access historical data. The architecture and broader contract are in the [phase-zero review](https://github.com/rainmana/tinybrain/blob/32aa9c25b1c31caea52b28ea9dbd214864e98514/docs/v4/README.md).
+Beta 2 supports private, local engagement directories under a trusted OS account. Shared multi-user authorization, migration of assessments in other record types, remote artifact storage and automated retention, a persistent writer service, semantic models, the remaining v3 MCP tools and arguments, remote interfaces and additional platforms remain planned. Use the existing v3 binary to access historical data. The architecture and broader contract are in the [phase-zero review](https://github.com/rainmana/tinybrain/blob/32aa9c25b1c31caea52b28ea9dbd214864e98514/docs/v4/README.md).

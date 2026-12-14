@@ -1,26 +1,70 @@
-# Tinybrain 4.0.0-beta.1.dev.9
+# Tinybrain 4.0.0-beta.2
 
-This development build adds [versioned templates for timeline reports](README.md#edit-and-pin-a-report-template). Start with the included [handoff](templates/handoff.json) or [evidence register](templates/evidence-register.json). Edit, export and reimport definitions through the CLI. Read-only MCP can inspect template revisions and verify the resulting reports. Reports created with a template use JSON v2. Earlier builds can read v1 reports only. Preserve a backup before upgrading.
+Beta 2 is for a single practitioner using the CLI or stdio MCP in a trusted local OS account. Use private, encrypted storage. Engagements, backups and report exports contain plaintext. Keep a separate copy of irreplaceable originals. The MCP server starts read-only, but an attached client can send what it reads to its model provider. Connect only clients approved for the data. Shared grants, remote storage and application-level encryption remain open.
 
-The CLI supports [reproducible timeline reports](README.md#reproduce-a-timeline-report). Select 2–16 events at a timeline sequence. Each report pins the exact revisions, acquisition metadata, evidence hashes and calculation method. The CLI can export deterministic JSON and compare a previously saved file. The CLI and read-only MCP can list, inspect and reproduce saved reports. Report notes and source labels may contain sensitive information. Keep the receipt separately and preserve a backup containing the original files.
+## New since beta.1
 
-The CLI supports [evidence timelines](README.md#reconstruct-an-evidence-timeline). Record when an event occurred, correct or withdraw it, and compare what reviewers saw before and after a change. Each revision cites an acquired original or an exact finding decision. Read-only MCP supports timeline queries, history, comparison and citation verification. Use the CLI for edits. Earlier builds cannot display timelines. Keep a backup before upgrading.
+- [Stream a local original](README.md#store-a-native-original-file), verify its digest, reconcile files with their acquisition records and restore them from a portable v3 backup. Existing inline observations still work.
+- [Track a finding](README.md#track-an-evidence-linked-finding) across remediation, retests and review. Preserve competing assessments and cite assets, components and [source locations](README.md#pin-a-finding-to-source-lines).
+- [Review a hypothesis](README.md#review-a-hypothesis-across-findings) using the exact decisions that support or contradict it. [Reconstruct a timeline](README.md#reconstruct-an-evidence-timeline) before and after a correction.
+- [Reproduce a report](README.md#reproduce-a-timeline-report) over 2–16 selected events. [Edit and pin a template](README.md#edit-and-pin-a-report-template) for a [handoff](templates/handoff.json) or [evidence register](templates/evidence-register.json). A template can omit facts. Keep the complete JSON and a trusted digest separately. Reports without templates retain JSON v1. A pinned template produces JSON v2 and verified plain text.
 
-The CLI also supports [evidence-backed hypotheses](README.md#review-a-hypothesis-across-findings). Reviewers can compare specific decisions from several findings, record disagreement and recheck the original files. Hypotheses have a separate history and never change finding status. Use the CLI for proposals. Read-only MCP supports discovery, history and verification. Appending a review through MCP requires `--allow-write`.
+## Upgrade from beta.1
 
-The CLI and MCP also support [repository and source references](README.md#pin-a-finding-to-source-lines). Use `finding locate` to pin a finding to a supplied source file, commit and line range. Use `finding source` or read-only MCP to verify and retrieve the selected bytes. Repository and symbol attribution comes from the contributor. Keep a backup before first use if you need dev.4 to read all subject and link pages.
+**Keep the original notebook and its Beta 1 backup.** The first successful `artifact put` advances that copy of the engagement to schema 2. Beta 1 cannot open it or restore its v3 backup. A normal inline `observation put` does not trigger that change.
 
-You can also link findings to assets and versioned components. The CLI records evidence-backed links and withdrawals. Read-only MCP can discover findings and subjects, follow links and review their history. [Finding links](README.md#link-findings-to-assets-and-components) The CLI and MCP can read lifecycle and assessment histories. Assessment writes over MCP require the write option. It includes the streamed originals and portable v3 backups introduced in dev.1. Back up before the first native artifact write to retain a rollback copy for beta.1. [Native artifact guide](README.md#store-a-native-original-file)
+1. Check the downloaded ZIP against its `SHA256SUMS` entry. Extract Beta 2 separately. Leave Beta 1 installed. Run each executable with `--version` and check for `4.0.0-beta.1` and `4.0.0-beta.2` respectively.
+2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
+3. Use Beta 1 to make the backup, verify it, then use Beta 2 to restore it into a new directory. Stop on any failure.
 
-The local notebook is for one practitioner working in a trusted local OS account. It supports the Rust CLI and stdio MCP server on Linux, macOS and Windows, on x64 and ARM64. Engagements and backups are plaintext. Shared access grants, a dashboard, remote artifact storage and threat intelligence relationships remain in development. The [CLI guide](README.md) covers supported commands and storage limits.
+From the Beta 2 ZIP directory on Linux or macOS, adapt these paths first.
 
-## New since alpha.4
+```sh
+(
+  set -eu
+  OLD="$HOME/beta1/tinybrain"
+  SOURCE="$HOME/field-notes"
+  BACKUP="$HOME/field-notes-before-beta2"
+  COPY="$HOME/field-notes-beta2"
+  "$OLD" --data-dir "$SOURCE" backup --into "$BACKUP"
+  "$OLD" verify-backup "$BACKUP"
+  ./tinybrain verify-backup "$BACKUP"
+  ./tinybrain --data-dir "$COPY" restore --from "$BACKUP"
+  ./tinybrain --data-dir "$COPY" doctor
+  ./tinybrain --data-dir "$COPY" session list
+)
+```
 
-Start a session in an empty engagement, create or revise a task, freeze context with the selected task revisions and evidence hashes, then resume after restart or restore. For a migrated PocketBase attachment, `memory-entry verify-file ID FIELD NAME` returns its source database, owner, length and independently recomputed SHA-256. The beta also includes the patched JSON parser described below.
+On Windows, use PowerShell from the extracted Beta 2 directory.
+
+```powershell
+$old = "$HOME\beta1\tinybrain.exe"
+$source = "$HOME\field-notes"
+$backup = "$HOME\field-notes-before-beta2"
+$copy = "$HOME\field-notes-beta2"
+& $old --data-dir $source backup --into $backup
+if ($LASTEXITCODE) { throw "Backup failed" }
+& $old verify-backup $backup
+if ($LASTEXITCODE) { throw "Beta 1 verification failed" }
+.\tinybrain.exe verify-backup $backup
+if ($LASTEXITCODE) { throw "Beta 2 verification failed" }
+.\tinybrain.exe --data-dir $copy restore --from $backup
+if ($LASTEXITCODE) { throw "Restore failed" }
+.\tinybrain.exe --data-dir $copy doctor
+if ($LASTEXITCODE) { throw "Notebook check failed" }
+.\tinybrain.exe --data-dir $copy session list
+if ($LASTEXITCODE) { throw "Session check failed" }
+```
+
+Compare the engagement ID from `doctor` with the backup receipt. Use `session resume SESSION_ID` and check a known task, snapshot and original observation. If you imported PocketBase files, run `memory-entry verify-file ID FIELD NAME`. Only then point your MCP client at the Beta 2 executable and the restored copy. Avoid alternating between writers.
+
+**To roll back**, stop Beta 2. Preserve new work separately with Beta 2 and keep its matching executable. Reopen the untouched original with Beta 1 or restore the pre-upgrade backup into another unused directory with Beta 1. Changes made after the backup stay in the new copy. There is no automatic merge or downgrade.
+
+For a new notebook, follow the [local CLI example](README.md#local-cli). To rehearse the transition without your own data, see the [upgrade test](README.md#rehearse-the-beta-1-upgrade).
 
 ## Upgrade from alpha.4
 
-Check your platform ZIP against the release’s SHA256SUMS and run `tinybrain --version` (expected `tinybrain 4.0.0-beta.1.dev.9` for this development build). Stop writers and make a backup with your previous executable. Restore it into a **new** directory with `tinybrain --data-dir NEW_DIR restore --from BACKUP`. Point the beta CLI or MCP client at that directory, run `doctor`, and check your sessions and evidence before resuming work. The backup and original engagement remain available for rollback with the old version. Preserve any new beta work separately before rolling back. Fresh users can start with `init` and `session create`.
+Use the same separate-copy procedure with your alpha.4 executable as the backup writer. Beta 2 also includes the native sessions, revisioned tasks, frozen context snapshots and attachment verification added in Beta 1.
 
 ## Upgrade from alpha.3
 
@@ -76,8 +120,16 @@ Rerun the relevant import command with the same source bytes after an interrupti
 
 ## What was checked
 
-Each native runner executes the CLI and MCP acceptance suite on the binary extracted from its ZIP, including backup, restore and interrupted session, memory-entry, PocketBase file, relationship, context snapshot and task progress imports. Each runner opens live imports and restored backups made by the published alpha.3, then checks all four MCP tools against source records with the original database offline. This includes v1 backups from SQLite imports and v2 backups with three PocketBase attachments checked byte for byte. Each runner also extends an alpha.2 engagement and its restored backup for both legacy layouts. On release pull requests and tags, each runner also uses the published alpha.1 binary to create a session import and a v1 backup, then exercises both upgrade paths with the candidate ZIP. Linux also runs under Internet socket denial and a network syscall trace. The native targets are x64 and ARM64 for Linux (glibc), macOS and Windows (MSVC). Use trusted local storage. The release workflow produces a SHA-256 manifest for checking the downloaded ZIPs.
+All six native runners exercise the CLI and MCP executable extracted from the ZIP. The workflow also runs three synthetic evidence reviews. These scripted checks test the workflow and its grading logic. They do not measure model judgment.
 
-`build.json` identifies the source commit, target and executable digest. `sbom.cdx.json` inventories the packages Cargo compiled, including host build dependencies, the Rust standard library and the identified native libraries. `notices/index.json` maps packages to the enclosed upstream notices. The Rust library copyright document also covers its bundled dependencies. Platform-provided libraries and external build tools are outside this inventory. The macOS bindings retain upstream's Apple SDK licensing note.
+Each runner checks the published Beta 1 ZIP against its pinned checksum before launching it. The upgrade test uses a native notebook and a second notebook with imported PocketBase files. It compares the live notebook and a restored copy, advances a task beyond its frozen snapshot, adds a new original and reproduces a report after a v3 restore. It checks that Beta 1 refuses the upgraded schema and restores the unchanged Beta 1 backup. Release assembly requires a matching `beta1-upgrade.json` in each native Actions artifact. The test receipt stays outside the release ZIP and records its hash.
 
-`evidence/rustsec.json` records the advisory database revision, whole-lockfile results and dependency paths on Linux. This build updates `serde_json` from 1.0.151 to 1.0.157 for RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659. The updated lockfile has zero vulnerability matches, five unmaintained dependencies and one unsoundness warning at the recorded database revision. Tantivy 0.26.1 uses lru 0.16.4 in its document-store reader with integer cache keys and calls get and put. The reported pop issue involves a panicking key destructor. The warning remains open in the lockfile. Upgrading this dependency through Tantivy requires testing existing search indexes. The scan skips registry yank status.
+The workflow exercises upgrades from alpha.2 through alpha.4 and recovery after an interrupted import. Release pull requests and tags also exercise alpha.1. Linux runs the acceptance suite with Internet socket denial and network tracing. The Windows and macOS results cover native execution without that Linux-specific control.
+
+## Package inventory and remaining warnings
+
+`build.json` identifies the commit, target and executable digest. `sbom.cdx.json` lists compiled packages, including host build dependencies, Rust standard library and identified native libraries. `notices/index.json` maps them to upstream notices. Platform-provided libraries and external build tools are outside the inventory. The macOS bindings retain upstream's Apple SDK licensing note.
+
+[The RustSec receipt](evidence/rustsec.json) covers the entire lockfile at the recorded advisory database revision. Dependency versions match Beta 1, including `serde_json` 1.0.157. The scan found zero vulnerability matches, five unmaintained crates (`bincode`, `chrono`, `humantime`, `paste` and `unsafe-libyaml`) and one memory-safety warning. It skips registry yank status.
+
+[RUSTSEC-2026-0253](https://rustsec.org/advisories/RUSTSEC-2026-0253.html) concerns `LruCache::pop` when a key destructor panics. Tantivy 0.26.1 uses `lru` 0.16.4 with integer keys and `get` and `put` in its document-store reader. The warning remains open. Moving to a fixed version through Tantivy needs compatibility tests for existing indexes.

@@ -72,6 +72,18 @@ jobs:
         run: python scripts/package-native.py "$TARGET" build.jsonl
       - name: Replay three synthetic model reviews with the packaged executable
         run: python scripts/test-model-review.py "$TARGET" "dist/tinybrain-$TARGET.zip"
+      - name: Upgrade the published beta.1 notebook and verify rollback
+        run: |
+          previous="$RUNNER_TEMP/tinybrain-beta1.zip"
+          curl --fail --location --silent --show-error --retry 3 --output "$previous" \
+            "https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.1/tinybrain-$TARGET.zip"
+          command=(python scripts/test-beta1-upgrade.py "$TARGET" "$previous"
+                   "dist/tinybrain-$TARGET.zip" --receipt dist/beta1-upgrade.json)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python ../docs/v4/tools/deny_network.py "${command[@]}"
+          else
+            "${command[@]}"
+          fi
       - name: Check live imports and restored backups from published alpha.2 through alpha.4
         run: |
           for alpha in 2 3 4; do
@@ -127,6 +139,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
+      - name: Check recorded Linux acceptance, upgrade and dependency evidence
+        run: python v4/scripts/check-receipts.py
       - uses: actions/download-artifact@v4
         with:
           pattern: tinybrain-*
