@@ -27,7 +27,7 @@ TinyBrain helps a responder preserve the original evidence, an analyst record wh
 | --- | --- | --- |
 | **Stable v3.0.1** | The Go application stores sessions, notes, relationships and task progress in SQLite. Use MCP over stdio, or start the local dashboard and HTTP API. | [Stable downloads](https://github.com/rainmana/tinybrain/releases/tag/v3.0.1) · [v3 user guide](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md) |
 | **v4.0.0-beta.1** | Start a session in an empty HelixDB notebook, update tasks, capture a handoff with original evidence and resume after restore. | [Beta downloads](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.1) · [Beta usage guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.1/v4/README.md) |
-| **v4 development** | Stream original files and track a finding through remediation, independent retest and reviewer closure. | [Original artifact guide](v4/README.md#store-a-native-original-file) · [Finding walkthrough](v4/README.md#track-an-evidence-linked-finding) |
+| **Beta 2 candidate** | Preserve original files, review findings and reproduce timeline reports from pinned evidence. | [Upgrade and rollback](v4/RELEASE.md#upgrade-from-beta1) · [Candidate guide](v4/README.md) |
 
 The v4 CLI and MCP server work locally with embedded HelixDB. The build excludes the upstream telemetry component, and the Linux process suite checks offline operation. You can use the CLI without a model or cloud account. Engagements and portable backups are plaintext. Use OS-level storage protection appropriate to the evidence. Multi-user grants are still planned. [Build evidence and limits](v4/RELEASE.md)
 
@@ -68,14 +68,16 @@ On Windows, run `.\tinybrain.exe --data-dir "$HOME\field-notes" init` in PowerSh
 - [x] Import sessions, memory entries, relationships, context snapshots and task progress from supported SQLite and PocketBase layouts. The PocketBase entry importer also copies local memory-entry attachments.
 - [x] Find and read imported snapshots and tasks over MCP.
 - [x] Build and exercise release binaries on Linux, macOS and Windows, each on x64 and ARM64.
-
 - [x] Start and resume a native session. Create a task, update its progress and recover its revision history.
 - [x] Save a named snapshot with selected task revisions, evidence hashes and a record of what you left out.
 - [x] Register the Linux x64 package in fresh Codex CLI and Claude Code profiles and retrieve saved evidence.
 - [x] Rehearse an interrupted migration from the published alpha on historical SQLite and PocketBase fixtures. Compare all five supported record types and original attachment bytes after restore. [Procedure and limits](v4/README.md#rehearse-an-interrupted-migration)
+
 [Beta downloads and test evidence](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.1) · [Compare model reviews on the same synthetic case](docs/v4/LOCAL_MODEL_REVIEW.md)
 
-### In v4 development
+### In the Beta 2 candidate
+
+The download links above still point to the published Beta 1. To try the candidate, use the [native builds](v4/README.md#github-actions-builds) and restore a verified backup into a new directory. **The first successful `artifact put` makes that copy unreadable by Beta 1.** [Keep a rollback copy](v4/RELEASE.md#upgrade-from-beta1)
 
 - [x] Stream engagement-owned originals, verify hashes and restore files with acquisition records.
 - [x] Link a finding to an original, preserve failed and passing retests, and record an independent reviewer's decision.
@@ -86,6 +88,9 @@ On Windows, run `.\tinybrain.exe --data-dir "$HOME\field-notes" init` in PowerSh
 - [x] Compare event times and reconstruct earlier timelines after late evidence, corrections or withdrawals. [Timeline walkthrough](v4/README.md#reconstruct-an-evidence-timeline)
 - [x] Save an analysis of selected timeline events and reproduce its exact JSON after edits or restore. [Report walkthrough](v4/README.md#reproduce-a-timeline-report)
 - [x] Edit and reuse timeline handoffs and evidence registers. Pin the template revision to reproduce the original text after edits. [Template guide](v4/README.md#edit-and-pin-a-report-template)
+
+### Still planned
+
 - [ ] Add intelligence relationships and interoperable report imports.
 - [ ] Complete the wider v4 roadmap, including access controls, artifact retention, the dashboard and API, and performance verification.
 

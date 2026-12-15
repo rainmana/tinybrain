@@ -13,7 +13,7 @@ VERSION = tomllib.loads(MANIFEST.read_text())["package"]["version"]
 
 
 @contextmanager
-def mcp_client(binary, directory, env, allow_write=False):
+def mcp_client(binary, directory, env, allow_write=False, *, expected_version=VERSION):
     command = [binary, '--data-dir', directory, 'mcp']
     if allow_write:
         command.append('--allow-write')
@@ -51,7 +51,7 @@ def mcp_client(binary, directory, env, allow_write=False):
                 'protocolVersion':'2025-11-25', 'capabilities':{},
                 'clientInfo':{'name':'tinybrain-local-test','version':'1'}})['result']
             assert handshake['serverInfo']['name'] == 'tinybrain'
-            assert handshake['serverInfo']['version'] == VERSION, handshake['serverInfo']
+            assert handshake['serverInfo']['version'] == expected_version, handshake['serverInfo']
             assert 'tools' in handshake['capabilities']
             send({'method':'notifications/initialized'})
             yield request

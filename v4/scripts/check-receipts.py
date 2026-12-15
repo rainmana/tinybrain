@@ -5,6 +5,8 @@ import re
 import tomllib
 from pathlib import Path
 
+from upgrade_evidence import check_upgrade
+
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / 'evidence'
 
@@ -31,6 +33,7 @@ expected = {key.lower(): value for key, value in re.findall(
 require(set(expected) == {'commit', 'tree'}, 'missing Helix source pin')
 security = read('rustsec.json')
 require(security['cargo_lock_sha256'] == lock, 'RustSec receipt covers a different lockfile')
+require(security['vulnerabilities'] == [], 'Unresolved RustSec vulnerabilities')
 deps = (EVIDENCE / 'dependencies.tsv').read_text().splitlines()[1:]
 require(all(line.split('\t')[0] != 'helix-metrics' for line in deps), 'metrics in package inventory')
 
@@ -84,6 +87,9 @@ for profile in ('debug', 'release'):
     require(re.search(rb'AF_INET|AF_PACKET|connect\(', trace.read_bytes()) is None,
             f'unexpected network activity in {profile} trace')
 
+check_upgrade(EVIDENCE / 'linux-beta1-upgrade.json', 'x86_64-unknown-linux-gnu', version,
+              read('linux-release.json')['binary_sha256'], None)
+
 recovery = read('linux-recovery-rehearsal.json')
 require(recovery['format'] == 'tinybrain.recovery-rehearsal.v1'
         and recovery['target'] == 'x86_64-unknown-linux-gnu'
@@ -118,4 +124,4 @@ for run in engine['runs']:
         results = read(f'engine/helix-{label}.log')
         require(all(results.get(key) is True for key in ('disk_graph', 'filter', 'text', 'vector',
                                                          'rollback', 'read_only')), f'failed engine assertions in {label}')
-print('Linux debug, optimized, engine replay and RustSec receipts match their recorded inputs.')
+print('Linux debug, optimized, beta.1 upgrade, engine replay and RustSec receipts match their recorded inputs.')

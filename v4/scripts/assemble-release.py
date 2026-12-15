@@ -8,6 +8,8 @@ import tempfile
 import tomllib
 import zipfile
 
+from upgrade_evidence import check_upgrade
+
 TARGETS = {f'{arch}-{system}' for arch in ('x86_64', 'aarch64') for system in
            ('unknown-linux-gnu', 'apple-darwin', 'pc-windows-msvc')}
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,6 +38,7 @@ def verify(directory, target, commit, version):
             lock_digest = hashlib.file_digest(stream, 'sha256').hexdigest()
         require(audit['cargo_lock_sha256'] == lock_digest and audit == json.loads(
             (ROOT / 'evidence/rustsec.json').read_bytes()), 'Advisory receipt mismatch')
+        require(audit['vulnerabilities'] == [], 'Unresolved RustSec vulnerabilities')
         require(report['target'] == target and report['commit'] == commit and report['version'] == version,
                 'Build identity mismatch')
         check = report['acceptance']
@@ -56,10 +59,14 @@ def verify(directory, target, commit, version):
                     'internet_socket_or_connect_attempts': 0}, 'Missing Linux offline evidence')
         notes = bundle.read('RELEASE.md').decode('utf-8').splitlines()
         require(notes and notes[0] == f'# Tinybrain {version}', 'Release notes version mismatch')
+        for name in ('README.md', 'RELEASE.md'):
+            require(bundle.read(name).decode('utf-8').splitlines() == (ROOT / name).read_text(
+                encoding='utf-8').splitlines(), f'Packaged guide differs from source: {name}')
         exe = 'tinybrain.exe' if 'windows' in target else 'tinybrain'
         with bundle.open(exe) as stream:
             binary_hash = hashlib.file_digest(stream, 'sha256').hexdigest()
         require(report['binary_sha256'] == binary_hash, 'Executable digest mismatch')
+        check_upgrade(directory / 'beta1-upgrade.json', target, version, binary_hash, checksum)
         props = {p['name']: p['value'] for p in bom['metadata']['properties']}
         root = bom['metadata']['component']
         require(bom['bomFormat'] == 'CycloneDX' and props['tinybrain:target'] == target

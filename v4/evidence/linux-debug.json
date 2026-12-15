@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "cli_version": "4.0.0-beta.1.dev.9",
-  "mcp_version": "4.0.0-beta.1.dev.9",
+  "cli_version": "4.0.0-beta.2",
+  "mcp_version": "4.0.0-beta.2",
   "v3_sqlite_inventory_and_orphans": true,
   "v3_sqlite_source_preserved": true,
   "v2_pocketbase_inventory_and_orphans": true,
@@ -70,7 +70,7 @@
   "kernel": "6.18.64",
   "rust": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
   "app_source_sha256": {
-    "Cargo.toml": "c1ac14b044f05c5728dda761f5e807fa66595e78bda49af0992cbe4e113cf5f4",
+    "Cargo.toml": "6cc8e6a0ddafa7b121422a644f720eb1c582d363d7935865c0edf28b84ee2096",
     "src/artifacts.rs": "1ed9fdb756d1cccc1fae11be5dccc7b2578e850e1ca8f9b62beae3e768bb8e01",
     "src/backup.rs": "ade043c37a3cfb17253fa0d6f47f2d32f6d14c2cf50c68074d35622d42e26d3c",
     "src/findings/assessments.rs": "5449543a6ffdc5061f0f365d57051680b3c260629e1f43123ece58924898c47e",
@@ -105,11 +105,11 @@
     "src/store.rs": "6c2eb81c74a564fc6ea582a4f4246461de9dcf5ea37e0811cf6975f5efbaae6a"
   },
   "acceptance_fixture_sha256": "45e24ae9e3e614c883ea69164b3fba30b5c0df3439c1ec9de5c0ada5b1056272",
-  "mcp_test_client_sha256": "bddc429db4db10f020e746f23d9852fd04e53f7b0b49b77fc1f4cbe00149d4fc",
+  "mcp_test_client_sha256": "0bba3c50135eda8db42169a3c4778784c25e1101efd5934c31cff5cde8696de4",
   "upgrade_packages_sha256": "d86c74a5c7005df99f191d03c798f881fe3c961bb935e2f089b9b11c14a270c8",
   "legacy_schema_sha256": "0739910f7fd24736dc6de6f0cb409fd007f92d8aca33e188a8fe1710f927dbb5",
-  "binary_sha256": "47cfcddda5c363882b400db0611e7ed6cf1e1018f4c44e07d2685cd6d39ddafb",
-  "cargo_lock_sha256": "168315b94e8b32fca209dbf7adc958c4b98ab909f2b42c7fe65c5c6858f67fe1",
+  "binary_sha256": "94be0cea710e7be768c7f4929d17fb84927bfa12a5cc7d15e0b8430e8789e624",
+  "cargo_lock_sha256": "3b62d39a5855aae3c00917e4f99e800e90a0f998f9bc42b5a54da72f95f90ee3",
   "helix_base": "5be60bdaa13ea8890ae35b65a0780ec8cce80dc8",
   "helix_patched_tree": "a7c7e3b97d5797686fcddb48d52bf6cb03533839",
   "normal_build_packages": 394,
@@ -117,6 +117,6 @@
   "telemetry_level_during_cli_tests": "basic",
   "denial_positive_control": "EPERM",
   "internet_socket_or_connect_attempts": 0,
-  "network_trace_sha256": "cd5e66896b9fa695e7f0de996345b97d7a891620e47f2cf9e5aec3e20b226abb",
+  "network_trace_sha256": "045d88056f1639673608d642814be31b312f52c2b76f2e9e98d993cb038269fb",
   "binary_marker_check": "endpoint, level variable and upstream transport starter absent"
 }
