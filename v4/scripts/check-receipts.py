@@ -6,6 +6,7 @@ import tomllib
 from pathlib import Path
 
 from upgrade_evidence import check_upgrade
+from writer_evidence import check_writer
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / 'evidence'
@@ -40,6 +41,7 @@ require(all(line.split('\t')[0] != 'helix-metrics' for line in deps), 'metrics i
 for profile in ('debug', 'release'):
     report = read(f'linux-{profile}.json')
     trace = EVIDENCE / f'{profile}-network.trace'
+    check_writer(report)
     checks = {
         'cli_version': version, 'mcp_version': version,
         'build_profile': profile, 'cargo_lock_sha256': lock, 'helix_base': expected['commit'],

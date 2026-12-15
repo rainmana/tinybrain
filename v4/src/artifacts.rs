@@ -232,7 +232,7 @@ async fn put(
         )
         .returning(["owned"]);
     // Open the engine writer only after verified bytes have been published.
-    let client = Client::open(store::disk(root)).await?;
+    let client = store::open_writer(root).await?;
     let result = async {
         let saved: Value = client.query(QueryRequest::write(write)).send().await?;
         ensure!(saved["owned"] == 1, "unexpected artifact ownership count");

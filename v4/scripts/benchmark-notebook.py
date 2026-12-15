@@ -64,11 +64,13 @@ def measure(binary, version, root, records, reads):
             assert receipt['bytes'] == len(body) and receipt['sha256'] == hashlib.sha256(body).hexdigest()
 
     sizes = {'engagement': tree_bytes(live)}
+    backup_inventory = []
     for i in range(3):
         backup, restored = root / f'backup-{i}', root / f'restored-{i}'
         saved = timed('backup', read, binary, '--data-dir', live, 'backup', '--into', backup)
         assert saved['engagement_id'] == owner and read(binary, 'verify-backup', backup) == saved
         assert timed('restore', read, binary, '--data-dir', restored, 'restore', '--from', backup) == saved
+        backup_inventory.append(dict(files=saved['files'], manifest_bytes=(backup / 'manifest.json').stat().st_size))
     sizes.update(backup=tree_bytes(backup), restored=tree_bytes(restored))
     live.rename(root / 'offline')
     for _ in range(5):
@@ -86,7 +88,8 @@ def measure(binary, version, root, records, reads):
             hits = call(request, 'search' if i >= 0 else None, 'search_observations', query=token)['hits']
             assert [(hit['key'], hit['source']) for hit in hits] == [(key, 'fieldbook')]
     return dict(records=records, bytes_per_record=256, corpus_sha256=corpus.hexdigest(),
-                logical_bytes=sizes, operations={k: summary(v) for k, v in times.items()})
+                logical_bytes=sizes, backup_inventory=backup_inventory,
+                operations={k: summary(v) for k, v in times.items()})
 
 
 def main():

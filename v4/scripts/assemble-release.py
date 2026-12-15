@@ -9,6 +9,7 @@ import tomllib
 import zipfile
 
 from upgrade_evidence import check_upgrade
+from writer_evidence import check_writer
 
 TARGETS = {f'{arch}-{system}' for arch in ('x86_64', 'aarch64') for system in
            ('unknown-linux-gnu', 'apple-darwin', 'pc-windows-msvc')}
@@ -44,6 +45,7 @@ def verify(directory, target, commit, version):
         check = report['acceptance']
         require(check['cli_version'] == check['mcp_version'] == version and check['mcp_stdio'] == 'passed',
                 'CLI or MCP version mismatch')
+        check_writer(check)
         templates = {'templates/handoff.json', 'templates/evidence-register.json'}
         require(check.get('versioned_report_templates_and_rendering') is True and
                 {name for name in names if name.startswith('templates/')} == templates,

@@ -13,7 +13,8 @@ VERSION = tomllib.loads(MANIFEST.read_text())["package"]["version"]
 
 
 @contextmanager
-def mcp_client(binary, directory, env, allow_write=False, *, expected_version=VERSION):
+def mcp_client(binary, directory, env, allow_write=False, *, expected_version=VERSION,
+               kill_after_calls=False):
     command = [binary, '--data-dir', directory, 'mcp']
     if allow_write:
         command.append('--allow-write')
@@ -55,6 +56,11 @@ def mcp_client(binary, directory, env, allow_write=False, *, expected_version=VE
             assert 'tools' in handshake['capabilities']
             send({'method':'notifications/initialized'})
             yield request
+            if kill_after_calls:
+                assert child.poll() is None, 'MCP exited before abrupt stop'
+                child.kill()
+                status = child.wait(timeout=8)
+                assert status != 0, 'Expected abrupt MCP termination'
         finally:
             child.stdin.close()
             try:
