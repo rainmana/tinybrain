@@ -35,7 +35,7 @@ def tree_bytes(path):
     return sum(p.stat().st_size for p in path.rglob('*') if p.is_file())
 
 
-def measure(binary, version, root, records, reads, retries):
+def measure(binary, version, root, records, reads, retries, batch_size=1, records_per_second=None):
     live = root / 'live'
     owner = read(binary, '--data-dir', live, 'init')['engagement_id']
     times = {}
@@ -55,13 +55,33 @@ def measure(binary, version, root, records, reads, retries):
 
     corpus = hashlib.sha256()
     with mcp_client(binary, live, os.environ.copy(), allow_write=True, expected_version=version) as request:
-        for i in range(records):
-            key, _, body = sample(i)
-            corpus.update(body)
-            receipt = call(request, 'store', 'store_observation', id=key, source='fieldbook',
-                           content_base64=base64.b64encode(body).decode())
-            assert receipt['engagement_id'] == owner and receipt['observation_id'] == key and receipt['created']
-            assert receipt['bytes'] == len(body) and receipt['sha256'] == hashlib.sha256(body).hexdigest()
+        started = previous = time.perf_counter_ns()
+        store_offsets = []
+        for start in range(0, records, batch_size):
+            items, expected = [], []
+            for i in range(start, min(start + batch_size, records)):
+                key, _, body = sample(i)
+                corpus.update(body)
+                items.append(dict(id=key, source='fieldbook', content_base64=base64.b64encode(body).decode()))
+                expected.append(dict(engagement_id=owner, observation_id=key, source='fieldbook',
+                                     sha256=hashlib.sha256(body).hexdigest(), bytes=len(body), created=True))
+            # Model a producer filling one request at a time. A slow write can
+            # delay the next send, but never leads to a catch-up burst.
+            if records_per_second:
+                due = previous + len(items) * 1_000_000_000 // records_per_second
+                remaining = due - time.perf_counter_ns()
+                if remaining > 0:
+                    time.sleep(remaining / 1_000_000_000)
+            previous = time.perf_counter_ns()
+            store_offsets.append(previous - started)
+            if batch_size == 1:
+                reply = call(request, 'store', 'store_observation', **items[0])
+                assert reply == expected[0]
+            else:
+                reply = call(request, 'store', 'store_observations', observations=items)
+                assert reply == dict(engagement_id=owner, observations=expected)
+
+        store_elapsed = time.perf_counter_ns() - started
 
     sizes = {'engagement': tree_bytes(live)}
     backup_inventory = []
@@ -96,7 +116,9 @@ def measure(binary, version, root, records, reads, retries):
                 assert result == dict(engagement_id=owner, observation_id=key, source='fieldbook',
                                       sha256=hashlib.sha256(body).hexdigest(), bytes=len(body), created=False)
         assert read(binary, '--data-dir', restored, 'doctor') == state
-    return dict(records=records, bytes_per_record=256, corpus_sha256=corpus.hexdigest(),
+    return dict(records=records, batch_size=batch_size, bytes_per_record=256,
+                corpus_sha256=corpus.hexdigest(), records_per_second_limit=records_per_second,
+                store_elapsed_ns=store_elapsed, store_request_offsets_ns=store_offsets,
                 logical_bytes=sizes, backup_inventory=backup_inventory,
                 operations={k: summary(v) for k, v in times.items()})
 
@@ -110,15 +132,24 @@ def main():
     parser.add_argument('--expected-version', default=VERSION, help='CLI and MCP version, defaults to Cargo.toml')
     parser.add_argument('--records', type=int, default=1000)
     parser.add_argument('--reads', type=int, default=100)
+    parser.add_argument('--batch-size', type=int, default=1,
+                        help='observations per store request (1 to 32, defaults to the single-item tool)')
+    parser.add_argument('--records-per-second', type=int,
+                        help='pace input before each request, including the first (default unpaced)')
     parser.add_argument('--retries', action='store_true', help='also retry each sampled record on the restored copy')
     args = parser.parse_args()
     if not 1 <= args.reads <= args.records <= 1_000_000:
         parser.error('require 1 <= reads <= records <= 1000000')
+    if not 1 <= args.batch_size <= 32:
+        parser.error('require 1 <= batch-size <= 32')
+    if args.records_per_second is not None and not 1 <= args.records_per_second <= 1_000_000:
+        parser.error('require 1 <= records-per-second <= 1000000')
     binary = args.binary.resolve(strict=True)
     assert run(binary, '--version').decode().strip() == f'tinybrain {args.expected_version}'
     sha = digest(binary)
     with tempfile.TemporaryDirectory(prefix='tinybrain-benchmark-') as work:
-        result = measure(binary, args.expected_version, Path(work), args.records, args.reads, args.retries)
+        result = measure(binary, args.expected_version, Path(work), args.records, args.reads, args.retries,
+                         args.batch_size, args.records_per_second)
     assert digest(binary) == sha
     cpu = next((s.partition(':')[2].strip() for s in Path('/proc/cpuinfo').read_text().splitlines()
                 if s.startswith('model name')), None)

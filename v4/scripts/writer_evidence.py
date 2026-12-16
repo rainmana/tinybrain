@@ -15,3 +15,9 @@ def check_writer(report):
     if (not isinstance(samples, list) or len(samples) != WRITES or
             any(type(value) is not int or value <= 0 for value in samples)):
         raise ValueError('Expected one elapsed time per acknowledged write')
+
+    batch = report.get('observation_batch')
+    if (not isinstance(batch, dict) or batch.get('restored_after_kill') != 32 or
+            batch.get('decoded_bytes') != 1024 * 1024 or batch.get('late_conflicts_rejected') is not True or
+            batch.get('retry_wal_unchanged') is not True):
+        raise ValueError('Missing batch conflict, retry or recovery evidence')

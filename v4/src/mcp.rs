@@ -2,9 +2,11 @@
 use crate::findings::{Command as Finding, hypotheses, reports, subjects, templates, timeline};
 use crate::migration::session_records::{CONTEXT_SNAPSHOTS, SessionPage, TASK_PROGRESS};
 use crate::migration::sessions::notebook;
-use crate::store::{self, Action, MAX_INLINE, annotations};
+use crate::store::{
+    self, Action, annotations,
+    ingest::{self, Batch, Put},
+};
 use anyhow::{Context, Result, ensure};
-use base64::{Engine, engine::general_purpose::STANDARD};
 use rmcp::{
     RoleServer, ServerHandler, ServiceExt,
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
@@ -67,15 +69,6 @@ struct TaskLookup {
 struct Search {
     query: String,
     limit: Option<u32>,
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct Put {
-    id: String,
-    source: String,
-    /// Standard base64 encoding of up to 1 MiB of original bytes.
-    content_base64: String,
 }
 
 impl Server {
@@ -621,19 +614,25 @@ impl Server {
         result(
             async {
                 ensure!(self.allow_write, "write access is disabled");
-                ensure!(
-                    input.content_base64.len() <= MAX_INLINE.div_ceil(3) * 4,
-                    "encoded artifact too large"
-                );
-                let bytes = STANDARD
-                    .decode(input.content_base64)
-                    .context("invalid base64")?;
-                self.query(Action::Put {
-                    id: input.id,
-                    source: input.source,
-                    bytes,
-                })
-                .await
+                self.query(Action::Put(input.single()?)).await
+            }
+            .await,
+        )
+    }
+
+    /// Store 1 to 32 observations together (1 MiB total). Retry the same request safely.
+    /// A conflict rejects the entire batch. Receipts follow input order.
+    #[tool(annotations(
+        read_only_hint = false,
+        destructive_hint = false,
+        idempotent_hint = true,
+        open_world_hint = false
+    ))]
+    async fn store_observations(&self, Parameters(input): Parameters<Batch>) -> CallToolResult {
+        result(
+            async {
+                ensure!(self.allow_write, "write access is disabled");
+                self.query(Action::Put(input.decode()?)).await
             }
             .await,
         )
@@ -662,6 +661,7 @@ pub async fn serve(path: PathBuf, allow_write: bool) -> Result<()> {
         tool_router.remove_route("create_task_progress");
         tool_router.remove_route("update_task_progress");
         tool_router.remove_route("store_observation");
+        tool_router.remove_route("store_observations");
         tool_router.remove_route("append_annotation");
         tool_router.remove_route("append_finding_assessment");
         tool_router.remove_route("append_hypothesis_review");
@@ -675,7 +675,7 @@ pub async fn serve(path: PathBuf, allow_write: bool) -> Result<()> {
     };
     let transport =
         AsyncRwTransport::<RoleServer, _, _>::new(tokio::io::stdin(), tokio::io::stdout())
-            .with_max_line_length(2 * 1024 * 1024);
+            .with_max_line_length(ingest::MAX_REQUEST);
     server.serve(transport).await?.waiting().await?;
     Ok(())
 }

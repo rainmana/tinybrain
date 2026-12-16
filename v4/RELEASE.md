@@ -1,6 +1,8 @@
-# Tinybrain 4.0.0-beta.2.dev.2
+# Tinybrain 4.0.0-beta.2.dev.3
 
-This development build follows the [Beta 2 candidate](https://github.com/rainmana/tinybrain/commit/feb7a22e0bfb97837a8542620d60dfe1fbdb8dad). Backup and restore can sync up to four copied files at once. They still verify the staged copy before publication. Identical observation retries can confirm an existing original without starting a new writer. After an interruption the next new write can still wait several seconds for storage recovery, even when a retry succeeded quickly. The previous development build’s shorter storage polling intervals remain in effect. A burst of writes can increase disk usage and backup time. [Check file counts and retry timing](README.md#measure-a-local-notebook) before a large import. The engagement schema, backup formats and retention settings are unchanged.
+This development build follows the [Beta 2 candidate](https://github.com/rainmana/tinybrain/commit/feb7a22e0bfb97837a8542620d60dfe1fbdb8dad). Use [`observation put-batch` or `store_observations`](README.md#store-observations-in-batches) to commit up to 32 inline observations together, with a combined limit of 1 MiB. A conflict rejects the whole request. If you lose the reply, resend the same IDs, sources and bytes. The server exposes this tool only with `mcp --allow-write`. The engagement schema, backup formats and retention settings are unchanged.
+
+This build retains earlier improvements to storage polling, backup file syncs and immutable retries. A new write after an interruption can still pause for storage recovery. [Measure writes and backup file counts](README.md#measure-a-local-notebook) before a large import.
 
 This build is for a single practitioner using the CLI or stdio MCP in a trusted local OS account. Use private, encrypted storage. Engagements, backups and report exports contain plaintext. Keep a separate copy of irreplaceable originals. The MCP server starts read-only, but an attached client can send what it reads to its model provider. Connect only clients approved for the data. Shared grants, remote storage and application-level encryption remain open.
 
@@ -13,9 +15,9 @@ This build is for a single practitioner using the CLI or stdio MCP in a trusted 
 
 ## Upgrade from beta.1
 
-**Keep the original notebook and its Beta 1 backup.** The first successful `artifact put` advances that copy of the engagement to schema 2. Beta 1 cannot open it or restore its v3 backup. A normal inline `observation put` does not trigger that change.
+**Keep the original notebook and its Beta 1 backup.** The first successful `artifact put` advances that copy of the engagement to schema 2. Beta 1 cannot open it or restore its v3 backup. Inline `observation put` and `observation put-batch` preserve the existing schema.
 
-1. Check the downloaded ZIP against its `SHA256SUMS` entry. Extract this build separately. Leave Beta 1 installed. Run each executable with `--version` and check for `4.0.0-beta.1` and `4.0.0-beta.2.dev.2` respectively.
+1. Check the downloaded ZIP against its `SHA256SUMS` entry. Extract this build separately. Leave Beta 1 installed. Run each executable with `--version` and check for `4.0.0-beta.1` and `4.0.0-beta.2.dev.3` respectively.
 2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
 3. Use Beta 1 to make the backup, verify it, then use this build to restore it into a new directory. Stop on any failure.
 
@@ -124,7 +126,7 @@ Rerun the relevant import command with the same source bytes after an interrupti
 
 All six native runners exercise the CLI and MCP executable extracted from the ZIP. The workflow also runs three synthetic evidence reviews. These scripted checks test the workflow and its grading logic. They do not measure model judgment.
 
-Each runner also stops the MCP process immediately after 32 acknowledged writes. It retries a stored observation, rejects changes to the source or bytes and checks that the write-ahead log stays unchanged. It independently hashes every backup file and verifies every original and full-text hit after restore. The [verification guide](README.md#verification-and-scope) explains what this covers.
+Each runner checks a 32-item batch with 1 MiB of decoded originals through an abrupt stop, retry and verified restore. It also stops the MCP process immediately after 32 individually acknowledged writes. It retries a stored observation, rejects changes to the source or bytes and checks that the write-ahead log stays unchanged. It independently hashes every backup file and verifies every original and full-text hit after restore. The [verification guide](README.md#verification-and-scope) explains what this covers.
 
 Each runner checks the published Beta 1 ZIP against its pinned checksum before launching it. The upgrade test uses a native notebook and a second notebook with imported PocketBase files. It compares the live notebook and a restored copy, advances a task beyond its frozen snapshot, adds a new original and reproduces a report after a v3 restore. It checks that Beta 1 refuses the upgraded schema and restores the unchanged Beta 1 backup. Release assembly requires a matching `beta1-upgrade.json` in each native Actions artifact. The test receipt stays outside the release ZIP and records its hash.
 
