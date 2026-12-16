@@ -271,7 +271,7 @@ pub(crate) async fn import(source: &Path, into: &Path, storage: Option<&Path>) -
                 Err(e) => return Err(e.into()),
                 Ok(_) => anyhow::bail!("artifact directory exists before file import"),
             }
-            let writer = Client::open(store::disk(&root)).await?;
+            let writer = store::open_writer(&root).await?;
             let result = files::bind(
                 &writer,
                 binding.as_deref().context("missing attachment binding")?,
@@ -282,7 +282,7 @@ pub(crate) async fn import(source: &Path, into: &Path, storage: Option<&Path>) -
         f.install(&root)?;
     }
     if existing < total {
-        let writer = Client::open(store::disk(&root)).await?;
+        let writer = store::open_writer(&root).await?;
         let result = append(&writer, db, &after, existing, files).await;
         store::close_after(writer, result).await?;
     }

@@ -27,7 +27,9 @@ TinyBrain helps a responder preserve the original evidence, an analyst record wh
 | --- | --- | --- |
 | **Stable v3.0.1** | The Go application stores sessions, notes, relationships and task progress in SQLite. Use MCP over stdio, or start the local dashboard and HTTP API. | [Stable downloads](https://github.com/rainmana/tinybrain/releases/tag/v3.0.1) · [v3 user guide](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md) |
 | **v4.0.0-beta.1** | Start a session in an empty HelixDB notebook, update tasks, capture a handoff with original evidence and resume after restore. | [Beta downloads](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.1) · [Beta usage guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.1/v4/README.md) |
-| **Beta 2 candidate** | Preserve original files, review findings and reproduce timeline reports from pinned evidence. | [Upgrade and rollback](v4/RELEASE.md#upgrade-from-beta1) · [Candidate guide](v4/README.md) |
+| **Beta 2 candidate** | Preserve original files, review findings and reproduce timeline reports from pinned evidence. | [Upgrade and rollback](https://github.com/rainmana/tinybrain/blob/feb7a22e0bfb97837a8542620d60dfe1fbdb8dad/v4/RELEASE.md#upgrade-from-beta1) · [Candidate guide](https://github.com/rainmana/tinybrain/blob/feb7a22e0bfb97837a8542620d60dfe1fbdb8dad/v4/README.md) |
+
+Development builds after the Beta 2 candidate shorten the wait for local storage maintenance during repeated writes. [Measure a disposable notebook](v4/README.md#measure-a-local-notebook) or [review the restart check](v4/README.md#verification-and-scope).
 
 The v4 CLI and MCP server work locally with embedded HelixDB. The build excludes the upstream telemetry component, and the Linux process suite checks offline operation. You can use the CLI without a model or cloud account. Engagements and portable backups are plaintext. Use OS-level storage protection appropriate to the evidence. Multi-user grants are still planned. [Build evidence and limits](v4/RELEASE.md)
 

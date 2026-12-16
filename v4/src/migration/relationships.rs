@@ -380,7 +380,7 @@ pub(crate) async fn import(path: &Path, into: &Path) -> Result<Value> {
     let (after, existing, mut counts) = store::close_after(reader, checked).await?;
     snapshot.verify_source(path)?;
     if existing < total {
-        let writer = Client::open(store::disk(&root)).await?;
+        let writer = store::open_writer(&root).await?;
         let result = append(&writer, &source, &after, existing).await;
         store::close_after(writer, result).await?;
         let reader = Client::open_reader(store::disk(&root)).await?;

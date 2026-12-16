@@ -16,10 +16,12 @@ import struct
 import subprocess
 import tempfile
 import threading
+import time
 import zipfile
 
 from mcp_test_client import VERSION, mcp_client
 from upgrade_packages import kill_after_batch
+from writer_evidence import WRITES
 
 
 def verify_mcp(binary, a, b, root, env, evidence):
@@ -2230,6 +2232,55 @@ def verify_hypotheses(binary, root, env, call, parsed):
     assert parsed(restored, *history) == timeline
 
 
+def verify_acknowledged_writes(binary, root, env, call, parsed):
+    live, backup, restored = (root / name for name in ('writer', 'writer-backup', 'writer-restored'))
+    owner = parsed(live, 'init')['engagement_id']
+    source = 'restart fixture'
+    samples, expected = [], {}
+
+    def tool(request, name, **arguments):
+        reply = request('tools/call', {'name': name, 'arguments': arguments})['result']
+        assert not reply.get('isError'), reply
+        return reply['structuredContent']
+
+    # Cross multiple compaction cycles with one short-lived writer per call.
+    # Stop the server after its last reply, without a graceful stdin shutdown.
+    with mcp_client(binary, live, env, allow_write=True, kill_after_calls=True) as request:
+        for i in range(WRITES):
+            key, token = f'record-{i}', f'quartz{i:07}'
+            body = f'Synthetic log entry {token}\n'.encode()
+            payload = base64.b64encode(body).decode()
+            digest = hashlib.sha256(body).hexdigest()
+            start = time.perf_counter_ns()
+            receipt = tool(request, 'store_observation', id=key, source=source, content_base64=payload)
+            samples.append(time.perf_counter_ns() - start)
+            assert receipt == dict(engagement_id=owner, observation_id=key, source=source,
+                                   sha256=digest, bytes=len(body), created=True)
+            expected[key] = (token, body, digest)
+
+    saved = parsed(live, 'backup', '--into', backup)
+    assert saved['engagement_id'] == owner and parsed(None, 'verify-backup', backup) == saved
+    assert parsed(restored, 'restore', '--from', backup) == saved
+    live.rename(root / 'writer-offline')
+    state = parsed(restored, 'doctor')
+    assert state['engagement_id'] == owner
+    assert state['counts'] == dict(observations=WRITES, artifacts=WRITES)
+
+    last = next(reversed(expected))
+    put = ('observation', 'put', last, '--source', source)
+    assert parsed(restored, *put, body=expected[last][1])['created'] is False
+    call(restored, *put, body=b'conflict', failure='different evidence or source')
+    with mcp_client(binary, restored, env) as request:
+        for key, (token, body, digest) in expected.items():
+            artifact = tool(request, 'read_artifact', id=key)
+            assert artifact['engagement_id'] == owner and artifact['observation_id'] == key
+            assert artifact['source'] == source and artifact['sha256'] == digest
+            assert base64.b64decode(artifact['content_base64'], validate=True) == body
+            hits = tool(request, 'search_observations', query=token)['hits']
+            assert [(hit['key'], hit['source']) for hit in hits] == [(key, source)]
+    return dict(restored_after_kill=len(expected), store_ns=samples)
+
+
 def run_checks(binary, root):
     home = root / 'home'
     home.mkdir()
@@ -2252,6 +2303,7 @@ def run_checks(binary, root):
         return json.loads(call(path, *command, **options))
 
     assert call(None, '--version').decode().strip() == f'tinybrain {VERSION}'
+    writer_restart = verify_acknowledged_writes(binary, root, env, call, parsed)
     template_digests = verify_templates(binary, root, env, call, parsed)
     verify_reports(binary, root, env, call, parsed)
     verify_timeline(binary, root, env, call, parsed)
@@ -2504,6 +2556,7 @@ def run_checks(binary, root):
     assert call(b,'observation','get','mcp-write') == b'feldspar'
     call(a,'observation','get','mcp-write',failure='not found')
     return {'schema': 1, 'cli_version': VERSION, 'mcp_version': VERSION,
+            'writer_restart': writer_restart,
             'v3_sqlite_inventory_and_orphans': True, 'v3_sqlite_source_preserved': True,
             'v2_pocketbase_inventory_and_orphans': True, 'v2_pocketbase_metadata_and_source_verified': True,
             'legacy_session_import': True, 'session_crash_resume_verified': 1002,

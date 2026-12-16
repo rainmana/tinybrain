@@ -310,7 +310,7 @@ impl SessionRecords {
         let (after, existing) = store::close_after(reader, checked).await?;
         snapshot.verify_source(path)?;
         if existing < total {
-            let writer = Client::open(store::disk(&root)).await?;
+            let writer = store::open_writer(&root).await?;
             let result = self.append(&writer, db, &after, existing).await;
             store::close_after(writer, result).await?;
             let reader = Client::open_reader(store::disk(&root)).await?;

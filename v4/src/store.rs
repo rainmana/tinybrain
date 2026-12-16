@@ -8,7 +8,10 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use helix_db::{Client, HelixDbSource, dsl::prelude::*};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{path::Path, time::SystemTime};
+use std::{
+    path::Path,
+    time::{Duration, SystemTime},
+};
 
 pub const MAX_INLINE: usize = 1024 * 1024;
 const SCHEMA: &str = "1";
@@ -161,6 +164,24 @@ pub(crate) fn disk(root: &Path) -> HelixDbSource {
     }
 }
 
+/// Local writers are short-lived. When level zero fills, the final flush can
+/// wait for compaction, the worker to pick up the job and a manifest refresh.
+/// Keep the normal flush and backpressure rules, but poll on a local timescale.
+pub(crate) async fn open_writer(root: &Path) -> Result<Client> {
+    const POLL: Duration = Duration::from_millis(50);
+    let source = disk(root);
+    let config = source.embedded_default_config();
+    let mut settings = config.slate().to_writer_settings(None);
+    settings.manifest_poll_interval = POLL;
+    if let Some(compactor) = &mut settings.compactor_options {
+        compactor.poll_interval = POLL;
+        if let Some(worker) = &mut compactor.worker {
+            worker.compactions_poll_interval = POLL;
+        }
+    }
+    Ok(Client::open_with_config(source, config.with_slate_settings(settings)).await?)
+}
+
 pub(crate) async fn close_after<T>(client: Client, result: Result<T>) -> Result<T> {
     let closed = client.close().await;
     match (result, closed) {
@@ -228,7 +249,7 @@ pub(crate) async fn init_with_source(path: &Path, session_source: Option<&str>) 
     );
     ensure!(!path.try_exists()?, "engagement destination already exists");
     let stage = platform::stage(platform::parent(path), ".tinybrain-init-")?;
-    let client = Client::open(disk(stage.path())).await?;
+    let client = open_writer(stage.path()).await?;
     let id = uuid::Uuid::new_v4().to_string();
     let mut fields = vec![("schema", SCHEMA), ("id", id.as_str())];
     if let Some(source) = session_source {
@@ -318,7 +339,7 @@ pub(crate) async fn execute_scoped(
     });
     if writer {
         let engagement_id = close_after(reader, header).await?;
-        let client = Client::open(disk(&root)).await?;
+        let client = open_writer(&root).await?;
         let result = run_action(&root, &client, &engagement_id, action).await;
         close_after(client, result).await
     } else {
