@@ -29,6 +29,10 @@ Helix current writer fencing requires **one writer owner per engagement database
 
 The current local CLI and stdio MCP server take the engagement lock for each operation. [Opening a writer](../../v4/src/store.rs) uses Helix's embedded defaults with three SlateDB polling intervals set to 50 ms. When level zero fills, the final flush may wait for compaction scheduling, worker pickup and a fresh manifest. This reduces time spent waiting for background work at the cost of more frequent wakeups during an open write, especially on long imports. Readers retain their defaults. The lock covers the final close. There is no idle writer between requests. Keep the normal write-ahead log, flush, compaction limits and error handling when revisiting these settings.
 
+An inline observation is immutable. A fresh reader under the exclusive lock can confirm an existing observation only after the engagement identity and schema match and the original graph link, size, digest, bytes and source pass validation. A match is an existing receipt, never an acknowledgment of a new write. A miss must be rechecked with the writer before insertion. This rule does not generalize to mutable records.
+
+The [backup and restore path](../../v4/src/backup.rs) keeps path validation, opening, copying and hashing on a single thread. Four scoped workers receive already-written file handles to sync. Each has one pending slot, so a slow device applies backpressure. Every worker must finish successfully before the second inventory and staged publication. No worker receives an untrusted path. Read-only backup verification requires no workers.
+
 ## Storage and isolation
 
 - Each engagement gets a separate Helix disk database and separate content-addressed artifact directory, owned by the local principal with directory/file modes 0700/0600 or platform ACL equivalents. A small local configuration manifest maps engagement IDs to paths; it contains no alternative database or graph state.

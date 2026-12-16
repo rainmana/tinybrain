@@ -338,6 +338,16 @@ pub(crate) async fn execute_scoped(
         Ok(id)
     });
     if writer {
+        // An already visible original is immutable. Resolve a retry while
+        // holding the exclusive lock, after checking the bound identity. A
+        // reader miss is inconclusive and must be rechecked by the writer.
+        if let (Ok(owner), Action::Put { id, source, bytes }) = (&header, &action) {
+            match existing_receipt(&reader, owner, id, source, bytes).await {
+                Ok(Some(receipt)) => return close_after(reader, Ok(receipt)).await,
+                Err(error) => return close_after(reader, Err(error)).await,
+                Ok(None) => {}
+            }
+        }
         let engagement_id = close_after(reader, header).await?;
         let client = open_writer(&root).await?;
         let result = run_action(&root, &client, &engagement_id, action).await;
@@ -540,66 +550,91 @@ async fn run_action(
             )?)
         }
         Action::Put { id, source, bytes } => {
+            if let Some(receipt) =
+                existing_receipt(client, engagement_id, &id, &source, &bytes).await?
+            {
+                return Ok(receipt);
+            }
             let digest = sha256_hex(&bytes);
-            let created = if let Some(original) = retrieve(client, &id).await? {
-                ensure!(
-                    original.bytes == bytes && original.source == source,
-                    "observation ID already refers to different evidence or source"
-                );
-                false
-            } else {
-                let encoded = STANDARD.encode(&bytes);
-                let time = SystemTime::now()
-                    .duration_since(SystemTime::UNIX_EPOCH)?
-                    .as_millis()
-                    .to_string();
-                let size = bytes.len().to_string();
-                let mut fields = vec![
-                    ("key", id.as_str()),
-                    ("source", source.as_str()),
-                    ("ingested_unix_ms", time.as_str()),
-                ];
-                if let Ok(text) = std::str::from_utf8(&bytes) {
-                    fields.push(("text", text));
-                }
-                let write = QueryRequest::write(
-                    write_batch()
-                        .var_as("obs", g().add_n("Observation", fields))
-                        .var_as(
-                            "artifact",
-                            g().add_n(
-                                "Artifact",
-                                vec![
-                                    ("sha256", digest.as_str()),
-                                    ("size", size.as_str()),
-                                    ("base64", encoded.as_str()),
-                                ],
-                            ),
-                        )
-                        .var_as(
-                            "links",
-                            g().n(NodeRef::var("obs"))
-                                .add_e(
-                                    "CAPTURED_AS",
-                                    NodeRef::var("artifact"),
-                                    Vec::<(&str, &str)>::new(),
-                                )
-                                .count(),
-                        )
-                        .returning(["links"]),
-                );
-                let result: Value = client.query(write).send().await?;
-                ensure!(
-                    result == json!({"links":1}),
-                    "unexpected evidence write result; verify observation before retrying"
-                );
-                true
-            };
-            Ok(serde_json::to_vec(
-                &json!({"engagement_id":engagement_id,"observation_id":id,"source":source,"sha256":digest,"bytes":bytes.len(),"created":created}),
-            )?)
+            let encoded = STANDARD.encode(&bytes);
+            let time = SystemTime::now()
+                .duration_since(SystemTime::UNIX_EPOCH)?
+                .as_millis()
+                .to_string();
+            let size = bytes.len().to_string();
+            let mut fields = vec![
+                ("key", id.as_str()),
+                ("source", source.as_str()),
+                ("ingested_unix_ms", time.as_str()),
+            ];
+            if let Ok(text) = std::str::from_utf8(&bytes) {
+                fields.push(("text", text));
+            }
+            let write = QueryRequest::write(
+                write_batch()
+                    .var_as("obs", g().add_n("Observation", fields))
+                    .var_as(
+                        "artifact",
+                        g().add_n(
+                            "Artifact",
+                            vec![
+                                ("sha256", digest.as_str()),
+                                ("size", size.as_str()),
+                                ("base64", encoded.as_str()),
+                            ],
+                        ),
+                    )
+                    .var_as(
+                        "links",
+                        g().n(NodeRef::var("obs"))
+                            .add_e(
+                                "CAPTURED_AS",
+                                NodeRef::var("artifact"),
+                                Vec::<(&str, &str)>::new(),
+                            )
+                            .count(),
+                    )
+                    .returning(["links"]),
+            );
+            let result: Value = client.query(write).send().await?;
+            ensure!(
+                result == json!({"links":1}),
+                "unexpected evidence write result; verify observation before retrying"
+            );
+            receipt(engagement_id, &id, &source, &digest, bytes.len(), true)
         }
     }
+}
+
+fn receipt(
+    owner: &str,
+    id: &str,
+    source: &str,
+    digest: &str,
+    size: usize,
+    created: bool,
+) -> Result<Vec<u8>> {
+    Ok(serde_json::to_vec(&json!({
+        "engagement_id":owner, "observation_id":id, "source":source,
+        "sha256":digest, "bytes":size, "created":created
+    }))?)
+}
+
+async fn existing_receipt(
+    client: &Client,
+    owner: &str,
+    id: &str,
+    source: &str,
+    bytes: &[u8],
+) -> Result<Option<Vec<u8>>> {
+    let Some(original) = retrieve(client, id).await? else {
+        return Ok(None);
+    };
+    ensure!(
+        original.bytes == bytes && original.source == source,
+        "observation ID already refers to different evidence or source"
+    );
+    receipt(owner, id, source, &original.sha256, bytes.len(), false).map(Some)
 }
 
 pub(crate) async fn observation_digest(client: &Client, id: &str) -> Result<String> {

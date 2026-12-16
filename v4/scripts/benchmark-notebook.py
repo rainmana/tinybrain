@@ -35,7 +35,7 @@ def tree_bytes(path):
     return sum(p.stat().st_size for p in path.rglob('*') if p.is_file())
 
 
-def measure(binary, version, root, records, reads):
+def measure(binary, version, root, records, reads, retries):
     live = root / 'live'
     owner = read(binary, '--data-dir', live, 'init')['engagement_id']
     times = {}
@@ -87,6 +87,15 @@ def measure(binary, version, root, records, reads):
             assert exact['sha256'] == hashlib.sha256(body).hexdigest()
             hits = call(request, 'search' if i >= 0 else None, 'search_observations', query=token)['hits']
             assert [(hit['key'], hit['source']) for hit in hits] == [(key, 'fieldbook')]
+    if retries:
+        with mcp_client(binary, restored, os.environ.copy(), allow_write=True, expected_version=version) as request:
+            for i in range(-1, reads):
+                key, _, body = sample(max(i, 0) * (records - 1) // max(1, reads - 1))
+                result = call(request, 'retry' if i >= 0 else None, 'store_observation', id=key,
+                              source='fieldbook', content_base64=base64.b64encode(body).decode())
+                assert result == dict(engagement_id=owner, observation_id=key, source='fieldbook',
+                                      sha256=hashlib.sha256(body).hexdigest(), bytes=len(body), created=False)
+        assert read(binary, '--data-dir', restored, 'doctor') == state
     return dict(records=records, bytes_per_record=256, corpus_sha256=corpus.hexdigest(),
                 logical_bytes=sizes, backup_inventory=backup_inventory,
                 operations={k: summary(v) for k, v in times.items()})
@@ -101,6 +110,7 @@ def main():
     parser.add_argument('--expected-version', default=VERSION, help='CLI and MCP version, defaults to Cargo.toml')
     parser.add_argument('--records', type=int, default=1000)
     parser.add_argument('--reads', type=int, default=100)
+    parser.add_argument('--retries', action='store_true', help='also retry each sampled record on the restored copy')
     args = parser.parse_args()
     if not 1 <= args.reads <= args.records <= 1_000_000:
         parser.error('require 1 <= reads <= records <= 1000000')
@@ -108,7 +118,7 @@ def main():
     assert run(binary, '--version').decode().strip() == f'tinybrain {args.expected_version}'
     sha = digest(binary)
     with tempfile.TemporaryDirectory(prefix='tinybrain-benchmark-') as work:
-        result = measure(binary, args.expected_version, Path(work), args.records, args.reads)
+        result = measure(binary, args.expected_version, Path(work), args.records, args.reads, args.retries)
     assert digest(binary) == sha
     cpu = next((s.partition(':')[2].strip() for s in Path('/proc/cpuinfo').read_text().splitlines()
                 if s.startswith('model name')), None)

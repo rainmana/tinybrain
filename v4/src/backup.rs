@@ -13,6 +13,8 @@ use std::{
     fs::{self, File},
     io::{Read, Write},
     path::{Path, PathBuf},
+    sync::mpsc,
+    thread,
 };
 
 const FORMAT: &str = "tinybrain.backup.v1";
@@ -23,9 +25,53 @@ const MAX_MANIFEST: u64 = 16 * 1024 * 1024;
 const MAX_FILES: usize = 50_000;
 type Files = BTreeMap<String, String>;
 
+/// Keep traversal, opening and hashing on the calling thread. Only hand off
+/// already-written handles. One queued file per worker bounds open descriptors.
+fn inventory(root: &Path, destination: Option<&Path>) -> Result<Files> {
+    let Some(dest) = destination else {
+        return walk(root, None, |_| unreachable!());
+    };
+    thread::scope(|scope| {
+        let mut queues = Vec::new();
+        let mut workers = Vec::new();
+        for _ in 0..4 {
+            let (tx, rx) = mpsc::sync_channel::<File>(1);
+            workers.push(thread::Builder::new().spawn_scoped(scope, move || {
+                for file in rx {
+                    file.sync_all()?;
+                }
+                Ok::<_, std::io::Error>(())
+            })?);
+            queues.push(tx);
+        }
+        let mut round_robin = queues.iter().cycle();
+        let result = walk(root, Some(dest), |file| {
+            round_robin
+                .next()
+                .unwrap()
+                .send(file)
+                .context("backup sync worker stopped")
+        });
+        // Drain and join on failure too. Report a sync error before a secondary
+        // channel error. Verification and publication can only follow success.
+        drop(queues);
+        for worker in workers {
+            worker
+                .join()
+                .map_err(|_| anyhow::anyhow!("backup sync worker panicked"))??;
+        }
+        result
+    })
+}
+
 /// Hash actual file names from directory enumeration. Manifest strings never
 /// become paths. The optional destination is a private empty staging tree.
-fn inventory(root: &Path, destination: Option<&Path>) -> Result<Files> {
+fn walk(
+    root: &Path,
+    destination: Option<&Path>,
+    mut sync: impl FnMut(File) -> Result<()>,
+) -> Result<Files> {
+    let mut buffer = [0u8; 65536];
     let mut pending = vec![PathBuf::from("engagement")];
     for entry in fs::read_dir(root)? {
         let entry = entry?;
@@ -81,7 +127,6 @@ fn inventory(root: &Path, destination: Option<&Path>) -> Result<Files> {
         let mut input = regular(&source)?;
         let mut output = target.map(File::create_new).transpose()?;
         let mut digest = Sha256::new();
-        let mut buffer = [0u8; 65536];
         loop {
             let length = input.read(&mut buffer)?;
             if length == 0 {
@@ -93,7 +138,7 @@ fn inventory(root: &Path, destination: Option<&Path>) -> Result<Files> {
             }
         }
         if let Some(file) = output {
-            file.sync_all()?;
+            sync(file)?;
         }
         let hash: String = digest
             .finalize()

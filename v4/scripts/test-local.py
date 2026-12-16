@@ -2258,17 +2258,37 @@ def verify_acknowledged_writes(binary, root, env, call, parsed):
                                    sha256=digest, bytes=len(body), created=True)
             expected[key] = (token, body, digest)
 
+    # A fresh reader may update checkpoint bookkeeping. Retrying an immutable
+    # original must not append a WAL record or start writer maintenance.
+    def wal_files():
+        return {p.name: hashlib.sha256(p.read_bytes()).digest()
+                for p in (live / 'engagement' / 'wal').glob('*.sst')}
+
+    last = next(reversed(expected))
+    put = ('observation', 'put', last, '--source', source)
+    wal = wal_files()
+    assert wal
+    retry = parsed(live, *put, body=expected[last][1])
+    assert retry == dict(receipt, created=False)
+    call(live, *put, body=b'conflict', failure='different evidence or source')
+    call(live, *put[:-1], 'other', body=expected[last][1], failure='different evidence or source')
+    assert wal_files() == wal
+
     saved = parsed(live, 'backup', '--into', backup)
     assert saved['engagement_id'] == owner and parsed(None, 'verify-backup', backup) == saved
+    # Independently enumerate the payload and check every copied file.
+    manifest = json.loads((backup / 'manifest.json').read_bytes())
+    payload = backup / 'payload'
+    hashes = {p.relative_to(payload).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+              for p in payload.rglob('*') if p.is_file()}
+    assert len(hashes) == saved['files'] and hashes == manifest['files']
     assert parsed(restored, 'restore', '--from', backup) == saved
     live.rename(root / 'writer-offline')
     state = parsed(restored, 'doctor')
     assert state['engagement_id'] == owner
     assert state['counts'] == dict(observations=WRITES, artifacts=WRITES)
 
-    last = next(reversed(expected))
-    put = ('observation', 'put', last, '--source', source)
-    assert parsed(restored, *put, body=expected[last][1])['created'] is False
+    assert parsed(restored, *put, body=expected[last][1]) == retry
     call(restored, *put, body=b'conflict', failure='different evidence or source')
     with mcp_client(binary, restored, env) as request:
         for key, (token, body, digest) in expected.items():
@@ -2278,10 +2298,11 @@ def verify_acknowledged_writes(binary, root, env, call, parsed):
             assert base64.b64decode(artifact['content_base64'], validate=True) == body
             hits = tool(request, 'search_observations', query=token)['hits']
             assert [(hit['key'], hit['source']) for hit in hits] == [(key, source)]
-    return dict(restored_after_kill=len(expected), store_ns=samples)
+    return dict(restored_after_kill=len(expected), store_ns=samples,
+                retry_wal_unchanged=True, backup_files_rehashed=len(hashes))
 
 
-def run_checks(binary, root):
+def run_checks(binary, root, *, traced_imports=False):
     home = root / 'home'
     home.mkdir()
     env = {**os.environ, 'HOME': str(home), 'XDG_CONFIG_HOME': str(home / 'config'),
@@ -2289,6 +2310,10 @@ def run_checks(binary, root):
     env.pop('DO_NOT_TRACK', None)
 
     def call(path, *command, body=b'', failure=None, timeout=45):
+        # Tracing every process can dominate the 1,002-row migration tests.
+        # Only the local strace launcher requests additional time for imports.
+        if traced_imports and len(command) >= 2 and command[0] == 'migration' and command[1].startswith('import-'):
+            timeout = 900
         prefix = [binary, '--data-dir', path] if path is not None else [binary]
         proc = subprocess.run([*prefix, *command], input=body,
                               capture_output=True, env=env, timeout=timeout)
@@ -2643,6 +2668,9 @@ if __name__ == '__main__':
         raise SystemExit('Acceptance checks require Python assertions to be enabled')
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument('binary', type=Path)
-    binary = args.parse_args().binary.resolve(strict=True)
+    args.add_argument('--traced-imports', action='store_true',
+                      help='allow longer bulk imports in the local strace harness')
+    options = args.parse_args()
+    binary = options.binary.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix='tinybrain-v4-tests-') as tmp:
-        print(json.dumps(run_checks(binary, Path(tmp)), indent=2))
+        print(json.dumps(run_checks(binary, Path(tmp), traced_imports=options.traced_imports), indent=2))

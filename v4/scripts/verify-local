@@ -29,7 +29,7 @@ else:
     raise RuntimeError('network denial control failed')
 PY
 strace -f -qq -e trace=network -o "$scratch/network.trace" \
-    python3 ../docs/v4/tools/deny_network.py python3 scripts/test-local.py "$bin" > "$scratch/result"
+    python3 ../docs/v4/tools/deny_network.py python3 scripts/test-local.py "$bin" --traced-imports > "$scratch/result"
 if grep -Eq 'AF_INET|AF_PACKET|connect\(' "$scratch/network.trace"; then
     echo "Unexpected network attempt during a local operation" >&2
     exit 1
