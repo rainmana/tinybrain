@@ -64,8 +64,15 @@ jobs:
       - name: Install Linux offline verification tools
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends strace libseccomp2
+          # Both packages come from Ubuntu. Unrelated runner feeds can be unavailable.
+          sources=/etc/apt/sources.list.d/ubuntu.sources
+          if [[ ! -s "$sources" ]]; then
+            sources=/etc/apt/sources.list
+          fi
+          empty=$(mktemp -d)
+          ubuntu=(-o "Dir::Etc::sourcelist=$sources" -o "Dir::Etc::sourceparts=$empty")
+          sudo apt-get "${ubuntu[@]}" update -qq
+          sudo apt-get "${ubuntu[@]}" install -y --no-install-recommends strace libseccomp2
       - name: Build the native release binary
         run: cargo build --locked --release --target "$TARGET" --bin tinybrain --message-format=json-render-diagnostics > build.jsonl
       - name: Exercise the release binary and package the verified build
