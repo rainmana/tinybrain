@@ -46,7 +46,7 @@ If a write loses its reply, check `observation show` with the original ID. Retry
 
 ## Store observations in batches
 
-Use `observation put-batch` to import small inline originals that belong together. The CLI reads one JSON object from stdin. A client launched with `mcp --allow-write` can pass the same object as the arguments to `store_observations`. This feature requires development build `4.0.0-beta.2.dev.3` or later.
+Use `observation put-batch` to import small inline originals that belong together. The CLI reads one JSON object from stdin. A client launched with `mcp --allow-write` can pass the same object as the arguments to `store_observations`. This feature ships in Beta 2.
 
 The example adds one line of text (`Quartz` followed by a newline) and two binary bytes (`00 ff`) to the engagement above.
 
@@ -671,13 +671,13 @@ python3 ../docs/v4/tools/deny_network.py python3 scripts/benchmark-notebook.py "
   --records 1000 --reads 100 > notebook-results.json
 ```
 
-By default the CLI and MCP versions must match this checkout. To compare with the Beta 2 candidate, add `--expected-version 4.0.0-beta.2` and choose a separate output file. For the published Beta 1 executable, use `--expected-version 4.0.0-beta.1`. Keep the ZIP's `build.json` and `sbom.cdx.json` with the measurements. The results include the CPU, kernel, resource limits where available and executable hash. Treat them as local diagnostics.
+By default the CLI and MCP versions must match this checkout. For the published Beta 1 executable, use `--expected-version 4.0.0-beta.1`. Keep the ZIP's `build.json` and `sbom.cdx.json` with the measurements. The results include the CPU, kernel, resource limits where available and executable hash. Treat them as local diagnostics.
 
-For this development build, rerun with `--batch-size 32` and a different output file. The default (`1`) uses `store_observation`. Larger sizes use `store_observations`, including the final partial batch. Compare `corpus_sha256`, `store_elapsed_ns`, `backup_inventory` and the restored read and search timings. Each `operations.store` sample measures **one request**. For total ingestion throughput, divide `records` by `store_elapsed_ns` in seconds.
+To measure batching in Beta 2, rerun with `--batch-size 32` and a different output file. The default (`1`) uses `store_observation`. Larger sizes use `store_observations`, including the final partial batch. Compare `corpus_sha256`, `store_elapsed_ns`, `backup_inventory` and the restored read and search timings. Each `operations.store` sample measures **one request**. For total ingestion throughput, divide `records` by `store_elapsed_ns` in seconds.
 
 To pace the input at two records per second, add `--records-per-second 2` to both runs. The client allows time to fill each batch, including the first one, and sends only one request at a time. A slow response can lower the achieved rate. The client never speeds up to catch up. `store_request_offsets_ns` records actual send offsets from the start of ingestion. Total elapsed time includes pacing and receipt checks. Per-request timings exclude pacing.
 
-Add `--retries` to measure identical submissions to the last restored notebook after the read tests. The benchmark retries one warmup and the same sampled IDs, checks for `created: false` and verifies that the counts and identity are unchanged. Compare `operations.retry` with another run on the same host. To test the previous development build, use `--expected-version 4.0.0-beta.2.dev.2` with the default batch size. This measures already committed retries. It does not simulate an interrupted request.
+Add `--retries` to measure identical submissions to the last restored notebook after the read tests. The benchmark retries one warmup and the same sampled IDs, checks for `created: false` and verifies that the counts and identity are unchanged. Compare `operations.retry` with another run on the same host. For Beta 1, use the default batch size. This measures already committed retries. It does not simulate an interrupted request.
 
 One MCP client writes distinct 256-byte observations in order. Each receipt must match the original digest. Three CLI backup and restore pairs use fresh paths. The client checks the last restored copy with the live notebook moved offline. Five `doctor` samples include fresh process startup and opening the database. A read-only MCP session warms up once per operation, then checks exact bytes and a unique full-text hit for each selected record across the insertion order.
 
