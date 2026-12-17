@@ -165,7 +165,20 @@ pub(crate) async fn open_writer(root: &Path) -> Result<Client> {
             worker.compactions_poll_interval = POLL;
         }
     }
-    Ok(Client::open_with_config(source, config.with_slate_settings(settings)).await?)
+    // Each table carries its own codec. Keep the engine default unless the
+    // operator opts in for this process. Setting Slate options resets the
+    // codec, so apply the override last, including for compaction and WAL.
+    let mut config = config.with_slate_settings(settings);
+    if let Some(value) = std::env::var_os("TINYBRAIN_SST_COMPRESSION") {
+        const USAGE: &str = "TINYBRAIN_SST_COMPRESSION must be none or zstd";
+        let codec = value
+            .to_str()
+            .context(USAGE)?
+            .parse()
+            .map_err(|_| anyhow::anyhow!(USAGE))?;
+        config = config.with_sst_compression(codec);
+    }
+    Ok(Client::open_with_config(source, config).await?)
 }
 
 pub(crate) async fn close_after<T>(client: Client, result: Result<T>) -> Result<T> {

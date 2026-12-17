@@ -88,9 +88,18 @@ def measure(binary, version, root, records, reads, retries, batch_size=1, record
     for i in range(3):
         backup, restored = root / f'backup-{i}', root / f'restored-{i}'
         saved = timed('backup', read, binary, '--data-dir', live, 'backup', '--into', backup)
-        assert saved['engagement_id'] == owner and read(binary, 'verify-backup', backup) == saved
+        inventory = dict(files=saved['files'], manifest_bytes=(backup / 'manifest.json').stat().st_size)
+        if version == VERSION:
+            verified = read(binary, 'verify-backup', backup, '--storage')
+            usage = verified.pop('storage')
+            assert usage['manifest_bytes'] == inventory['manifest_bytes']
+            assert usage['total_bytes'] == tree_bytes(backup)
+            inventory['storage'] = usage
+        else:
+            verified = read(binary, 'verify-backup', backup)
+        assert saved['engagement_id'] == owner and verified == saved
         assert timed('restore', read, binary, '--data-dir', restored, 'restore', '--from', backup) == saved
-        backup_inventory.append(dict(files=saved['files'], manifest_bytes=(backup / 'manifest.json').stat().st_size))
+        backup_inventory.append(inventory)
     sizes.update(backup=tree_bytes(backup), restored=tree_bytes(restored))
     live.rename(root / 'offline')
     for _ in range(5):
@@ -136,6 +145,8 @@ def main():
                         help='observations per store request (1 to 32, defaults to the single-item tool)')
     parser.add_argument('--records-per-second', type=int,
                         help='pace input before each request, including the first (default unpaced)')
+    parser.add_argument('--sst-compression', choices=('none', 'zstd'), default='none',
+                        help='table compression for this run, overriding the inherited setting')
     parser.add_argument('--retries', action='store_true', help='also retry each sampled record on the restored copy')
     args = parser.parse_args()
     if not 1 <= args.reads <= args.records <= 1_000_000:
@@ -144,6 +155,9 @@ def main():
         parser.error('require 1 <= batch-size <= 32')
     if args.records_per_second is not None and not 1 <= args.records_per_second <= 1_000_000:
         parser.error('require 1 <= records-per-second <= 1000000')
+    if args.sst_compression != 'none' and args.expected_version != VERSION:
+        parser.error('compression comparisons require a binary matching this checkout')
+    os.environ['TINYBRAIN_SST_COMPRESSION'] = args.sst_compression
     binary = args.binary.resolve(strict=True)
     assert run(binary, '--version').decode().strip() == f'tinybrain {args.expected_version}'
     sha = digest(binary)
@@ -162,7 +176,7 @@ def main():
     print(json.dumps(dict(format='tinybrain.notebook-benchmark.v1', host=host, version=args.expected_version,
                           benchmark_sha256=digest(Path(__file__)), binary_sha256=sha, clients=1,
                           mcp_client_sha256=digest(Path(__file__).with_name('mcp_test_client.py')),
-                          warmups_per_read_operation=1,
+                          sst_compression=args.sst_compression, warmups_per_read_operation=1,
                           peak_child_rss_kib=resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,
                           **result)))
 

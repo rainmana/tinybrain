@@ -16,7 +16,8 @@ mod store;
 #[derive(Parser)]
 #[command(
     version,
-    about = "Store and retrieve original research evidence in a local engagement"
+    about = "Store and retrieve original research evidence in a local engagement",
+    after_help = "Set TINYBRAIN_SST_COMPRESSION=zstd to compress new engine tables and write-ahead logs. Default: none."
 )]
 struct Cli {
     /// Private engagement directory. Its parent must already exist.
@@ -82,7 +83,12 @@ enum Command {
         from: PathBuf,
     },
     /// Verify the backup format and complete engine file set against its SHA-256 manifest.
-    VerifyBackup { path: PathBuf },
+    VerifyBackup {
+        path: PathBuf,
+        /// Include logical bytes by component and remaining backup limits.
+        #[arg(long)]
+        storage: bool,
+    },
     /// Read the persisted engagement identity, schema version and record counts.
     Doctor,
     /// Find observations by text in this engagement using the native Helix index.
@@ -333,12 +339,12 @@ async fn run(cli: Cli) -> Result<()> {
         println!("{result}");
         return Ok(());
     }
-    if let Command::VerifyBackup { path } = &cli.command {
+    if let Command::VerifyBackup { path, storage } = &cli.command {
         ensure!(
             cli.data_dir.is_none(),
             "verify-backup uses the backup path only"
         );
-        println!("{}", backup::verify(path)?);
+        println!("{}", backup::verify(path, *storage)?);
         return Ok(());
     }
     let path = cli.data_dir.context("--data-dir is required")?;

@@ -25,12 +25,65 @@ const MAX_MANIFEST: u64 = 16 * 1024 * 1024;
 const MAX_FILES: usize = 50_000;
 type Files = BTreeMap<String, String>;
 
+/// Classify only enumerated, hashed files. A table in `compacted` may
+/// contain live data or belong to a checkpoint. Never infer reclaimable bytes.
+#[derive(Default)]
+struct Storage {
+    payload_bytes: u64,
+    components: BTreeMap<&'static str, Component>,
+}
+
+#[derive(Default, serde::Serialize)]
+struct Component {
+    files: usize,
+    bytes: u64,
+}
+
+impl Storage {
+    fn record(&mut self, relative: &Path, bytes: u64) -> Result<()> {
+        let group = if relative.starts_with(artifacts::DIR) {
+            "originals"
+        } else if relative.starts_with(ARTIFACTS) {
+            "imported_artifacts"
+        } else {
+            match relative.iter().nth(1).and_then(|name| name.to_str()) {
+                Some("compacted") => "compacted",
+                Some("compactions") => "compactions",
+                Some("manifest") => "manifest",
+                Some("wal") => "wal",
+                Some("fts") => "fts",
+                _ => "other_engine",
+            }
+        };
+        self.payload_bytes = self
+            .payload_bytes
+            .checked_add(bytes)
+            .context("backup size overflow")?;
+        let component = self.components.entry(group).or_default();
+        component.files += 1;
+        component.bytes += bytes;
+        Ok(())
+    }
+
+    fn report(&self, files: usize, manifest_bytes: u64) -> Result<Value> {
+        Ok(json!({
+            "components": self.components,
+            "payload_bytes": self.payload_bytes,
+            "manifest_bytes": manifest_bytes,
+            "total_bytes": self.payload_bytes.checked_add(manifest_bytes).context("backup size overflow")?,
+            "remaining_files": MAX_FILES - files,
+            "remaining_manifest_bytes": MAX_MANIFEST - manifest_bytes
+        }))
+    }
+}
+
+fn inventory(root: &Path, storage: Option<&mut Storage>) -> Result<Files> {
+    walk(root, None, storage, |_| unreachable!())
+}
+
 /// Keep traversal, opening and hashing on the calling thread. Only hand off
 /// already-written handles. One queued file per worker bounds open descriptors.
-fn inventory(root: &Path, destination: Option<&Path>) -> Result<Files> {
-    let Some(dest) = destination else {
-        return walk(root, None, |_| unreachable!());
-    };
+fn copy_payload(root: &Path, dest: &Path) -> Result<Files> {
     thread::scope(|scope| {
         let mut queues = Vec::new();
         let mut workers = Vec::new();
@@ -45,7 +98,7 @@ fn inventory(root: &Path, destination: Option<&Path>) -> Result<Files> {
             queues.push(tx);
         }
         let mut round_robin = queues.iter().cycle();
-        let result = walk(root, Some(dest), |file| {
+        let result = walk(root, Some(dest), None, |file| {
             round_robin
                 .next()
                 .unwrap()
@@ -69,6 +122,7 @@ fn inventory(root: &Path, destination: Option<&Path>) -> Result<Files> {
 fn walk(
     root: &Path,
     destination: Option<&Path>,
+    mut storage: Option<&mut Storage>,
     mut sync: impl FnMut(File) -> Result<()>,
 ) -> Result<Files> {
     let mut buffer = [0u8; 65536];
@@ -127,11 +181,13 @@ fn walk(
         let mut input = regular(&source)?;
         let mut output = target.map(File::create_new).transpose()?;
         let mut digest = Sha256::new();
+        let mut bytes = 0u64;
         loop {
             let length = input.read(&mut buffer)?;
             if length == 0 {
                 break;
             }
+            bytes += length as u64;
             digest.update(&buffer[..length]);
             if let Some(ref mut file) = output {
                 file.write_all(&buffer[..length])?;
@@ -150,6 +206,9 @@ fn walk(
                 name.to_str() == Some(hash.as_str()),
                 "artifact SHA-256 mismatch"
             );
+        }
+        if let Some(stats) = storage.as_deref_mut() {
+            stats.record(&relative, bytes)?;
         }
         files.insert(
             relative
@@ -210,7 +269,7 @@ fn payload(root: &Path) -> Result<PathBuf> {
     Ok(dir)
 }
 
-fn read_manifest(root: &Path) -> Result<Value> {
+fn read_manifest(root: &Path) -> Result<(Value, u64)> {
     let mut data = Vec::new();
     regular(&root.join(MANIFEST))?
         .take(MAX_MANIFEST + 1)
@@ -227,7 +286,7 @@ fn read_manifest(root: &Path) -> Result<Value> {
         ),
         "unsupported backup format"
     );
-    Ok(manifest)
+    Ok((manifest, data.len() as u64))
 }
 
 fn compare_manifest(manifest: &Value, files: &Files) -> Result<()> {
@@ -303,7 +362,7 @@ pub async fn create(source: &Path, destination: &Path) -> Result<Value> {
     let id = inspect_closed(&root).await?;
     let dest = stage.path().join("payload");
     fs::create_dir(&dest)?;
-    let files = inventory(&root, Some(&dest))?;
+    let files = copy_payload(&root, &dest)?;
     ensure!(
         files == inventory(&dest, None)?,
         "copied backup failed verification"
@@ -324,12 +383,13 @@ pub async fn create(source: &Path, destination: &Path) -> Result<Value> {
     Ok(json!({"engagement_id":id,"files":files.len(),"format":manifest["format"]}))
 }
 
-pub fn verify(source: &Path) -> Result<Value> {
+pub fn verify(source: &Path, storage: bool) -> Result<Value> {
     let guard = lock_engagement(source, false)?;
     let root = locked_root(&guard)?;
-    let manifest = read_manifest(&root)?;
+    let (manifest, manifest_bytes) = read_manifest(&root)?;
     let data = payload(&root)?;
-    let files = inventory(&data, None)?;
+    let mut stats = storage.then(Storage::default);
+    let files = inventory(&data, stats.as_mut())?;
     compare_manifest(&manifest, &files)?;
     // Even a Helix reader may update storage bookkeeping. Keep verification
     // byte-preserving and open only the new staged copy during restore.
@@ -337,15 +397,19 @@ pub fn verify(source: &Path) -> Result<Value> {
         .as_str()
         .context("missing backup identity")?;
     uuid::Uuid::parse_str(id).context("invalid backup identity")?;
-    Ok(json!({"engagement_id":id,"files":files.len(),"format":manifest["format"]}))
+    let mut receipt = json!({"engagement_id":id,"files":files.len(),"format":manifest["format"]});
+    if let Some(stats) = stats {
+        receipt["storage"] = stats.report(files.len(), manifest_bytes)?;
+    }
+    Ok(receipt)
 }
 
 pub async fn restore(source: &Path, destination: &Path) -> Result<Value> {
     let guard = lock_engagement(source, false)?;
     let root = locked_root(&guard)?;
     let stage = new_stage(&root, destination)?;
-    let manifest = read_manifest(&root)?;
-    let files = inventory(&payload(&root)?, Some(stage.path()))?;
+    let (manifest, _) = read_manifest(&root)?;
+    let files = copy_payload(&payload(&root)?, stage.path())?;
     compare_manifest(&manifest, &files)?;
     compare_manifest(&manifest, &inventory(stage.path(), None)?)?;
     let id = inspect_closed(stage.path()).await?;

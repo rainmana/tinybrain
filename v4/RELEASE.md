@@ -1,23 +1,28 @@
-# Tinybrain 4.0.0-beta.2.dev.3
+# Tinybrain 4.0.0-beta.3.dev.1
 
-This development build follows the [Beta 2 candidate](https://github.com/rainmana/tinybrain/commit/feb7a22e0bfb97837a8542620d60dfe1fbdb8dad). Use [`observation put-batch` or `store_observations`](README.md#store-observations-in-batches) to commit up to 32 inline observations together, with a combined limit of 1 MiB. A conflict rejects the whole request. If you lose the reply, resend the same IDs, sources and bytes. The server exposes this tool only with `mcp --allow-write`. The engagement schema, backup formats and retention settings are unchanged.
+This development build follows [Beta 2](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2). Use [`verify-backup --storage`](README.md#measure-backup-storage-and-try-compression) to inspect a backup. To compress newly written engine tables and write-ahead logs, set `TINYBRAIN_SST_COMPRESSION=zstd` for the writer. Compression is off by default. Decompression can require additional CPU time and memory. Keep a verified backup and compare on a working copy first. The engagement schema, backup formats, retention and compaction scheduling stay unchanged.
 
-This build retains earlier improvements to storage polling, backup file syncs and immutable retries. A new write after an interruption can still pause for storage recovery. [Measure writes and backup file counts](README.md#measure-a-local-notebook) before a large import.
+Beta 2 preserves original files, records findings and competing assessments, and reproduces timeline reports from pinned evidence. It also adds batch ingestion and reduces the time spent waiting for storage maintenance, backup file syncs and retries.
+
+**Before upgrading from Beta 1**, keep your original notebook and a verified backup. Use the [upgrade and rollback steps](#upgrade-from-beta1) on a separate copy. For published Beta 2 downloads, use the [Beta 2 checksums](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.2/SHA256SUMS). Development builds have their own checksums.
 
 This build is for a single practitioner using the CLI or stdio MCP in a trusted local OS account. Use private, encrypted storage. Engagements, backups and report exports contain plaintext. Keep a separate copy of irreplaceable originals. The MCP server starts read-only, but an attached client can send what it reads to its model provider. Connect only clients approved for the data. Shared grants, remote storage and application-level encryption remain open.
 
 ## New since beta.1
 
+- [Store 1–32 observations together](README.md#store-observations-in-batches) with `observation put-batch` or the write-enabled MCP tool `store_observations`. The entire request can contain 1 MiB of decoded originals. A conflict rejects the whole batch. If the reply is lost, retry with the same IDs, sources and bytes.
 - [Stream a local original](README.md#store-a-native-original-file), verify its digest, reconcile files with their acquisition records and restore them from a portable v3 backup. Existing inline observations still work.
 - [Track a finding](README.md#track-an-evidence-linked-finding) across remediation, retests and review. Preserve competing assessments and cite assets, components and [source locations](README.md#pin-a-finding-to-source-lines).
 - [Review a hypothesis](README.md#review-a-hypothesis-across-findings) using the exact decisions that support or contradict it. [Reconstruct a timeline](README.md#reconstruct-an-evidence-timeline) before and after a correction.
 - [Reproduce a report](README.md#reproduce-a-timeline-report) over 2–16 selected events. [Edit and pin a template](README.md#edit-and-pin-a-report-template) for a [handoff](templates/handoff.json) or [evidence register](templates/evidence-register.json). A template can omit facts. Keep the complete JSON and a trusted digest separately. Reports without templates retain JSON v1. A pinned template produces JSON v2 and verified plain text.
 
+Allow extra disk space for database maintenance and verified backup copies. Storage use can fluctuate as the engine compacts data, and a new write after an interruption can pause during recovery. [Measure a disposable notebook](README.md#measure-a-local-notebook) before large imports.
+
 ## Upgrade from beta.1
 
 **Keep the original notebook and its Beta 1 backup.** The first successful `artifact put` advances that copy of the engagement to schema 2. Beta 1 cannot open it or restore its v3 backup. Inline `observation put` and `observation put-batch` preserve the existing schema.
 
-1. Check the downloaded ZIP against its `SHA256SUMS` entry. Extract this build separately. Leave Beta 1 installed. Run each executable with `--version` and check for `4.0.0-beta.1` and `4.0.0-beta.2.dev.3` respectively.
+1. Check the downloaded ZIP against its `SHA256SUMS` entry. Extract this build separately. Leave Beta 1 installed. Run each executable with `--version` and check for `4.0.0-beta.1` and `4.0.0-beta.3.dev.1` respectively.
 2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
 3. Use Beta 1 to make the backup, verify it, then use this build to restore it into a new directory. Stop on any failure.
 
