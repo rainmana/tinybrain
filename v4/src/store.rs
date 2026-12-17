@@ -1,5 +1,7 @@
 pub(crate) mod annotations;
 pub(crate) mod catalog;
+#[cfg(test)]
+mod compaction_tests;
 pub(crate) mod ingest;
 mod reader;
 use crate::migration::session_records::{SessionPage, SessionRecords};
@@ -172,9 +174,8 @@ fn disk(root: &Path) -> HelixDbSource {
 /// Local writers are short-lived. When level zero fills, the final flush can
 /// wait for compaction, the worker to pick up the job and a manifest refresh.
 /// Keep the normal flush and backpressure rules, but poll on a local timescale.
-pub(crate) async fn open_writer(root: &Path) -> Result<Client> {
+fn local_writer_config(source: &HelixDbSource) -> helix_db::DbConfig {
     const POLL: Duration = Duration::from_millis(50);
-    let source = disk(root);
     let config = source.embedded_default_config();
     let mut settings = config.slate().to_writer_settings(None);
     settings.manifest_poll_interval = POLL;
@@ -182,12 +183,20 @@ pub(crate) async fn open_writer(root: &Path) -> Result<Client> {
         compactor.poll_interval = POLL;
         if let Some(worker) = &mut compactor.worker {
             worker.compactions_poll_interval = POLL;
+            // Every writer owns the exclusive engagement lock or a private
+            // creation stage. Only a previous worker can own a job at startup.
+            compactor.exclusive_local_worker = true;
         }
     }
+    config.with_slate_settings(settings)
+}
+
+pub(crate) async fn open_writer(root: &Path) -> Result<Client> {
+    let source = disk(root);
     // Each table carries its own codec. Keep the engine default unless the
     // operator opts in for this process. Setting Slate options resets the
     // codec, so apply the override last, including for compaction and WAL.
-    let mut config = config.with_slate_settings(settings);
+    let mut config = local_writer_config(&source);
     if let Some(value) = std::env::var_os("TINYBRAIN_SST_COMPRESSION") {
         const USAGE: &str = "TINYBRAIN_SST_COMPRESSION must be none or zstd";
         let codec = value

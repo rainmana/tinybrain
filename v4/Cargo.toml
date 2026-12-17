@@ -1,13 +1,16 @@
 [package]
 name = "tinybrain"
-version = "4.0.0-beta.3.dev.3"
+version = "4.0.0-beta.3.dev.4"
 edition = "2024"
 rust-version = "1.97.1"
 publish = false
 license = "MIT"
 
 [workspace]
-exclude = [".deps/helix"]
+exclude = [".deps/helix", ".deps/slatedb"]
+
+[patch."https://github.com/HelixDB/slatedb.git"]
+slatedb = { path = ".deps/slatedb/slatedb" }
 
 [dependencies]
 helix-db = { path = ".deps/helix/sdks/rust", features = ["embedded"] }
@@ -29,6 +32,9 @@ rmcp = { version = "=3.12.0", default-features = false, features = ["server", "m
 serde = { version = "1", features = ["derive"] }
 schemars = "1"
 rusqlite = { version = "0.43.0", default-features = false, features = ["bundled"] }
+
+[dev-dependencies]
+slatedb = { path = ".deps/slatedb/slatedb" }
 
 # Replay the unchanged phase-zero assertions against the patched dependency.
 [[example]]

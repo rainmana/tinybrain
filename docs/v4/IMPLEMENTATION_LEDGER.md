@@ -324,3 +324,30 @@ The [interruption rehearsal](../../v4/scripts/rehearse-compaction.py) can now in
 A separate 12 stops per codec without inspection recovered all 60 and 50 originals. The longest immediate retries took 0.21 and 0.17 seconds respectively, while the longest following writes took 30.04 and 30.07 seconds. The pinned SlateDB coordinator leaves running jobs with their assigned worker on restart and waits for the heartbeat timeout before reclaiming them. The trigger observes table filenames and cannot prove which job was active. The current build preserves the timeout. Slow devices, power loss and safe recovery of work owned by a stopped process remain open.
 
 The [debug](../../v4/evidence/linux-debug.json) and [optimized](../../v4/evidence/linux-release.json) Linux runs passed with Internet sockets denied and zero connection attempts. The [interrupted alpha.4 import](../../v4/evidence/linux-recovery-rehearsal.json), [Beta 1 upgrade and rollback](../../v4/evidence/linux-beta1-upgrade.json) and mixed-table comparison with published Beta 2 passed. The [RustSec receipt](../../v4/evidence/rustsec.json) records no matching vulnerabilities, five unmaintained packages and the existing `lru` warning.
+
+### Recovery after an interrupted local compaction
+
+Development build `4.0.0-beta.3.dev.4` lets the next [local writer](../../v4/src/store.rs) reschedule a job left by a stopped process. A reader or an identical retry can finish without opening a writer. That can leave recovery until the next fresh write. Use the same ID, source and bytes to [retry a lost reply](../../v4/README.md#resume-an-interrupted-write).
+
+The [SlateDB patch](../../v4/patches/slatedb-local-worker.patch) applies to commit `747f75d851c0105a204ef1b113597e62b752f82b`. [Source preparation](../../v4/scripts/prepare-helix.py) checks the patched tree `aa0c1d4ebd19ccb0530c5b06c86aae00ce7990f8` alongside the existing Helix tree. [Package assembly](../../v4/scripts/assemble-release.py) checks the recorded revision and patch identity for all three SlateDB crates. The storage format, compaction thresholds, ten-second heartbeat and 30-second timeout are unchanged.
+
+The [restart test](../../v4/src/store/compaction_tests.rs) captures a worker claim during real compaction output. Only the exclusive embedded writer released that claim at startup. It kept the job ID, inputs and resume context. Both the default configuration and a coordinator without an embedded worker left the original claim intact. The test passed 20 consecutive times on Linux x64.
+
+In a separate Linux test, a candidate writer stayed suspended for 33 seconds after two new table names appeared. Both the candidate and Beta 2 refused a competing write, diagnostics and backup before and after the wait. File hashes stayed unchanged during the pause. After the writer resumed, Beta 2 added a record and restored the candidate backup. All five originals matched. This depends on [every process honoring the notebook lock](THREAT_MODEL.md#reader-snapshots-and-maintenance).
+
+The [Linux interruption rehearsal](../../v4/scripts/rehearse-compaction.py) now accepts `--beta2-zip`. The initial comparison timed one fresh write after each retry and missed the delay in all 24 trials. An unfinished job can block a later flush as level zero fills. The paired test now times eight fresh writes per copy. It interrupts the published Beta 2 writer, checks that both copies have identical file hashes and runs the two recoveries in parallel. Both binaries must agree on which retries created records. Each must also restore the candidate backup and reproduce every original with the source offline.
+
+On a shared Linux x64 host, the optimized build ran with `--inspect-before-retry --stops 6` and the published Beta 2 ZIP per setting. Only the candidate uses the compression option. Each row covers 48 fresh writes per binary. Times include CLI startup and shutdown.
+
+| Candidate setting and raw timings | Beta 2 writes over 20 s | Slowest Beta 2 write | Slowest candidate write | Originals restored by each build |
+| --- | ---: | ---: | ---: | ---: |
+| [Off](../../v4/evidence/compaction/4.0.0-beta.3.dev.4-none.json) | 3 | 29.349 s | 0.414 s | 67 |
+| [Zstandard](../../v4/evidence/compaction/4.0.0-beta.3.dev.4-zstd.json) | 4 | 29.048 s | 0.378 s | 57 |
+
+The seven long waits occurred on the fourth or fifth fresh write. Ten interrupted originals were visible before retry. Both binaries created only the other two. Inspection left the files unchanged. In separate runs interrupting the candidate, 24 immediate retries recovered 109 originals. The longest following write took 0.43 seconds. With inspection first, 22 of another 24 interrupted originals were visible. All 114 originals matched after restore.
+
+A separate Linux check interrupted Beta 2 with a running job and used `strace` to delay every candidate `fsync` by 20 ms during retry and eight fresh writes. All 534 delayed calls succeeded across the two compression settings. Both builds restored all 12 originals per setting. This simulates latency only. No flush failed.
+
+The stop trigger watches for two new table names. It cannot establish the exact compaction phase. Timing varies with host load and the state of the notebook. These observations set no latency guarantee. Slow devices, sustained mixed workloads and power loss still need separate tests.
+
+The [Linux debug](../../v4/evidence/linux-debug.json) and [optimized](../../v4/evidence/linux-release.json) suites passed with Internet sockets denied and zero connection attempts. [Engine replay](../../v4/evidence/engine/helix-probe-runs.json), [interrupted alpha.4 import](../../v4/evidence/linux-recovery-rehearsal.json), [Beta 1 upgrade and rollback](../../v4/evidence/linux-beta1-upgrade.json) and mixed-table compatibility with Beta 2 passed. The [RustSec receipt](../../v4/evidence/rustsec.json) has zero vulnerability matches, five unmaintained packages and the existing `lru` warning.

@@ -1,0 +1,55 @@
+diff --git a/slatedb/src/config.rs b/slatedb/src/config.rs
+--- a/slatedb/src/config.rs
++++ b/slatedb/src/config.rs
+@@ -1375,6 +1375,12 @@
+     #[serde(serialize_with = "serialize_duration")]
+     pub worker_heartbeat_timeout: Duration,
+
++    /// At startup, release jobs that the previous local worker owned.
++    /// Enable only if an exclusive lock covers all writers and workers.
++    /// Keep the lock until the embedded worker stops.
++    #[serde(skip)]
++    pub exclusive_local_worker: bool,
++
+     /// Controls wrapper-level retries for this compactor's object-store
+     /// operations. Defaults to unbounded retries.
+     #[serde(default)]
+@@ -1399,6 +1405,7 @@
+             commit_compacted_interval: Duration::from_secs(1),
+             checkpoint_lifetime: default_compactor_checkpoint_lifetime(),
+             worker_heartbeat_timeout: Duration::from_secs(30),
++            exclusive_local_worker: false,
+             object_store_max_retries: None,
+         }
+     }
+@@ -1421,6 +1428,7 @@
+             .field("commit_compacted_interval", &self.commit_compacted_interval)
+             .field("checkpoint_lifetime", &self.checkpoint_lifetime)
+             .field("worker_heartbeat_timeout", &self.worker_heartbeat_timeout)
++            .field("exclusive_local_worker", &self.exclusive_local_worker)
+             .field("object_store_max_retries", &self.object_store_max_retries)
+             .finish()
+     }
+diff --git a/slatedb/src/compactor_state_protocols.rs b/slatedb/src/compactor_state_protocols.rs
+--- a/slatedb/src/compactor_state_protocols.rs
++++ b/slatedb/src/compactor_state_protocols.rs
+@@ -149,12 +149,16 @@
+             let mut dirty_compactions = compactions.prepare_dirty()?;
+             // Reset unclaimed scheduled compactions back to submitted on restart.
+             // Scheduled compactions have no worker yet, so they always reset.
+-            // Stale Running compactions are left alone here: reclaim_stale_workers
+-            // reclaims them on the first tick (and before scheduling), so handling
+-            // them at startup too would just duplicate that logic.
++            // The caller can guarantee that no previous worker remains.
++            // In that case, use the normal timeout transition before the new
++            // worker starts. Keep the job context so the worker can resume.
++            let exclusive = options.exclusive_local_worker && options.worker.is_some();
+             dirty_compactions.value.iter_mut().for_each(|c| {
+                 if matches!(c.status(), CompactionStatus::Scheduled) {
+                     c.set_status(CompactionStatus::Submitted);
++                    c.set_worker(None);
++                } else if exclusive && c.status() == CompactionStatus::Running {
++                    c.set_status(CompactionStatus::Scheduled);
+                     c.set_worker(None);
+                 }
+             });

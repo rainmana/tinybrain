@@ -1,0 +1,251 @@
+{
+  "format": "tinybrain.compaction-rehearsal.v1",
+  "version": "4.0.0-beta.3.dev.4",
+  "binary_sha256": "c0b0db6f67e47502af289913aa789211adc608f218d1fb50651e17bbf665de52",
+  "script_sha256": "196f2e0d79afe363a5fa6cb9e1c6da0fad041a3c000d9b316012bdf8afb8c5e5",
+  "codec": "zstd",
+  "trials": [
+    {
+      "index": 3,
+      "reply_seen": false,
+      "retry_created": false,
+      "retry_ns": 56213751,
+      "next_write_ns": 206980392,
+      "following_writes_ns": [
+        206980392,
+        211363534,
+        198638698,
+        199852987,
+        163637070,
+        285418597,
+        185653018,
+        272008739
+      ],
+      "beta2": {
+        "retry_created": false,
+        "retry_ns": 60073360,
+        "next_write_ns": 199933022,
+        "following_writes_ns": [
+          199933022,
+          220093494,
+          239122927,
+          190927990,
+          29047583772,
+          242818618,
+          156934470,
+          234581598
+        ]
+      },
+      "visible_before_retry": true,
+      "files_checked": 130,
+      "inspection_ns": 144737337
+    },
+    {
+      "index": 4,
+      "reply_seen": false,
+      "retry_created": false,
+      "retry_ns": 71419946,
+      "next_write_ns": 199647934,
+      "following_writes_ns": [
+        199647934,
+        242802026,
+        295158807,
+        252557603,
+        243510630,
+        203700930,
+        237255291,
+        298960875
+      ],
+      "beta2": {
+        "retry_created": false,
+        "retry_ns": 80175809,
+        "next_write_ns": 234578660,
+        "following_writes_ns": [
+          234578660,
+          154393929,
+          203914493,
+          342089113,
+          246952040,
+          242537857,
+          282179493,
+          258666071
+        ]
+      },
+      "visible_before_retry": true,
+      "files_checked": 281,
+      "inspection_ns": 174820603
+    },
+    {
+      "index": 5,
+      "reply_seen": false,
+      "retry_created": false,
+      "retry_ns": 69969736,
+      "next_write_ns": 152627890,
+      "following_writes_ns": [
+        152627890,
+        175401906,
+        321169315,
+        169921327,
+        240549714,
+        119055449,
+        152692268,
+        157640869
+      ],
+      "beta2": {
+        "retry_created": false,
+        "retry_ns": 80050169,
+        "next_write_ns": 175592405,
+        "following_writes_ns": [
+          175592405,
+          219408272,
+          237281982,
+          212595558,
+          28727770342,
+          225581553,
+          133469537,
+          209412258
+        ]
+      },
+      "visible_before_retry": true,
+      "files_checked": 434,
+      "inspection_ns": 280635775
+    },
+    {
+      "index": 6,
+      "reply_seen": false,
+      "retry_created": false,
+      "retry_ns": 85632321,
+      "next_write_ns": 178130926,
+      "following_writes_ns": [
+        178130926,
+        329417922,
+        153990650,
+        168046840,
+        153153962,
+        154608334,
+        125542700,
+        166244900
+      ],
+      "beta2": {
+        "retry_created": false,
+        "retry_ns": 77898510,
+        "next_write_ns": 208107862,
+        "following_writes_ns": [
+          208107862,
+          323754337,
+          233263499,
+          193258451,
+          28563834114,
+          175199366,
+          170078300,
+          177863517
+        ]
+      },
+      "visible_before_retry": true,
+      "files_checked": 579,
+      "inspection_ns": 225231147
+    },
+    {
+      "index": 7,
+      "reply_seen": false,
+      "retry_created": false,
+      "retry_ns": 61183741,
+      "next_write_ns": 188700959,
+      "following_writes_ns": [
+        188700959,
+        205178655,
+        146655211,
+        152718021,
+        178341201,
+        203550981,
+        186270624,
+        186608169
+      ],
+      "beta2": {
+        "retry_created": false,
+        "retry_ns": 56873758,
+        "next_write_ns": 219621010,
+        "following_writes_ns": [
+          219621010,
+          204643235,
+          194944781,
+          165608714,
+          188826243,
+          171023168,
+          195224420,
+          165115929
+        ]
+      },
+      "visible_before_retry": true,
+      "files_checked": 738,
+      "inspection_ns": 244925892
+    },
+    {
+      "index": 8,
+      "reply_seen": false,
+      "retry_created": false,
+      "retry_ns": 72870618,
+      "next_write_ns": 237781562,
+      "following_writes_ns": [
+        237781562,
+        179662520,
+        201134112,
+        213624014,
+        377580485,
+        163751942,
+        157457120,
+        185387361
+      ],
+      "beta2": {
+        "retry_created": false,
+        "retry_ns": 84009998,
+        "next_write_ns": 197934229,
+        "following_writes_ns": [
+          197934229,
+          198801791,
+          234546498,
+          199516883,
+          28510702615,
+          233060948,
+          227619639,
+          149025813
+        ]
+      },
+      "visible_before_retry": true,
+      "files_checked": 885,
+      "inspection_ns": 307607623
+    }
+  ],
+  "restored": 57,
+  "storage": {
+    "components": {
+      "compacted": {
+        "bytes": 284071,
+        "files": 84
+      },
+      "compactions": {
+        "bytes": 137254,
+        "files": 211
+      },
+      "fts": {
+        "bytes": 394737,
+        "files": 59
+      },
+      "manifest": {
+        "bytes": 542204,
+        "files": 274
+      },
+      "wal": {
+        "bytes": 212069,
+        "files": 393
+      }
+    },
+    "manifest_bytes": 127384,
+    "payload_bytes": 1570335,
+    "remaining_files": 48979,
+    "remaining_manifest_bytes": 16649832,
+    "total_bytes": 1697719
+  },
+  "beta2_writer_sha256": "165541c1cac5fd5bb50aa9bb626b9f1b906b2c2b33bda40d4c5dd473e933237e",
+  "beta2_restored": 57
+}

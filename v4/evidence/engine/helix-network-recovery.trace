@@ -1,28 +1,28 @@
-186043 +++ exited with 0 +++
-186042 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=186043, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
-186042 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-186088 +++ exited with 0 +++
-186093 +++ exited with 0 +++
-186084 +++ exited with 0 +++
-186074 +++ exited with 0 +++
-186073 +++ exited with 0 +++
-186096 +++ exited with 0 +++
-186095 +++ exited with 0 +++
-186090 +++ exited with 0 +++
-186072 +++ exited with 0 +++
-186097 +++ exited with 0 +++
-186085 +++ exited with 0 +++
-186094 +++ exited with 0 +++
-186079 +++ exited with 0 +++
-186081 +++ exited with 0 +++
-186089 +++ exited with 0 +++
-186080 +++ exited with 0 +++
-186082 +++ exited with 0 +++
-186092 +++ exited with 0 +++
-186091 +++ exited with 0 +++
-186087 +++ exited with 0 +++
-186071 +++ exited with 0 +++
-186070 +++ exited with 0 +++
-186083 +++ exited with 0 +++
-186086 +++ exited with 0 +++
-186042 +++ exited with 0 +++
+247321 +++ exited with 0 +++
+247294 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=247321, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+247294 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+247432 +++ exited with 0 +++
+247402 +++ exited with 0 +++
+247398 +++ exited with 0 +++
+247435 +++ exited with 0 +++
+247434 +++ exited with 0 +++
+247430 +++ exited with 0 +++
+247411 +++ exited with 0 +++
+247431 +++ exited with 0 +++
+247405 +++ exited with 0 +++
+247433 +++ exited with 0 +++
+247407 +++ exited with 0 +++
+247401 +++ exited with 0 +++
+247436 +++ exited with 0 +++
+247410 +++ exited with 0 +++
+247428 +++ exited with 0 +++
+247403 +++ exited with 0 +++
+247406 +++ exited with 0 +++
+247400 +++ exited with 0 +++
+247429 +++ exited with 0 +++
+247409 +++ exited with 0 +++
+247412 +++ exited with 0 +++
+247399 +++ exited with 0 +++
+247404 +++ exited with 0 +++
+247408 +++ exited with 0 +++
+247294 +++ exited with 0 +++
