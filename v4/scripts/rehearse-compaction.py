@@ -11,7 +11,7 @@ import tempfile
 import time
 
 from mcp_test_client import VERSION
-from upgrade_packages import digest, read, run
+from upgrade_packages import digest, file_hashes, read, run
 
 
 def write(binary, live, owner, key, body, watch=False):
@@ -53,7 +53,24 @@ def write(binary, live, owner, key, body, watch=False):
     return killed, receipt, elapsed
 
 
-def exercise(binary, root, stops):
+def inspect_interruption(binary, live, owner, key, expected):
+    """Check the crashed notebook before a retry can recover or change it."""
+    started = time.monotonic_ns()
+    before = file_hashes(live)
+    state = read(binary, '--data-dir', live, 'doctor')
+    assert state['engagement_id'] == owner
+    count = state['counts']['observations']
+    assert count in (len(expected) - 1, len(expected))
+    assert state['counts']['artifacts'] == count
+    visible = count == len(expected)
+    if visible:
+        assert run(binary, '--data-dir', live, 'observation', 'get', key) == expected[key]
+    assert before and file_hashes(live) == before
+    return dict(visible_before_retry=visible, files_checked=len(before),
+                inspection_ns=time.monotonic_ns() - started)
+
+
+def exercise(binary, root, stops, inspect_before_retry):
     live, backup, restored = (root / name for name in ('live', 'backup', 'restored'))
     owner = read(binary, '--data-dir', live, 'init')['engagement_id']
     trials = []
@@ -66,15 +83,22 @@ def exercise(binary, root, stops):
         if not killed:
             assert original['created']
             continue
+        inspection = {}
+        if inspect_before_retry:
+            inspection = inspect_interruption(binary, live, owner, key, expected)
+            if original:
+                assert inspection['visible_before_retry']
         _, retry, retry_ns = write(binary, live, owner, key, body)
         if original:
-            assert original['created'] and not retry['created']
+            assert original['created']
+        if original or inspection.get('visible_before_retry'):
+            assert not retry['created']
         key = f'after-{index}'
         expected[key] = f'Next original {index}'.encode()
         _, following, next_write_ns = write(binary, live, owner, key, expected[key])
         assert following['created']
         trials.append(dict(index=index, reply_seen=bool(original), retry_created=retry['created'],
-                           retry_ns=retry_ns, next_write_ns=next_write_ns))
+                           retry_ns=retry_ns, next_write_ns=next_write_ns, **inspection))
         if len(trials) == stops:
             break
 
@@ -99,6 +123,8 @@ def main():
     parser.add_argument('binary', type=Path)
     parser.add_argument('--sst-compression', choices=('none', 'zstd'), default='none')
     parser.add_argument('--stops', type=int, default=12)
+    parser.add_argument('--inspect-before-retry', action='store_true',
+                        help='verify read-only access after each stop, adding a delay before retry')
     args = parser.parse_args()
     if not sys.platform.startswith('linux') or not __debug__:
         parser.error('use Linux and Python with assertions enabled')
@@ -109,7 +135,7 @@ def main():
     assert run(binary, '--version').decode().strip() == f'tinybrain {VERSION}'
     before = digest(binary)
     with tempfile.TemporaryDirectory(prefix='tinybrain-compaction-') as work:
-        result = exercise(binary, Path(work), args.stops)
+        result = exercise(binary, Path(work), args.stops, args.inspect_before_retry)
     assert digest(binary) == before
     print(json.dumps(dict(format='tinybrain.compaction-rehearsal.v1', version=VERSION,
                           binary_sha256=before, script_sha256=digest(Path(__file__)),

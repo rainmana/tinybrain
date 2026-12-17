@@ -282,7 +282,7 @@ pub(crate) async fn import(source: &Path, into: &Path, resume: bool) -> Result<V
             "incomplete session import"
         );
     }
-    let reader = Client::open_reader(store::disk(&root)).await?;
+    let reader = store::open_reader(&root).await?;
     let result = async {
         ensure!(
             checkpoint(&reader, sha).await?.1 == total,

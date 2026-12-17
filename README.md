@@ -34,7 +34,7 @@
 | --- | --- | --- |
 | **[Beta 2](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2)** · v4 prerelease | The HelixDB evidence notebook, local CLI and stdio MCP server. | [Six native downloads](#try-the-v4-beta) · [Beta 2 guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md) |
 | **[v3.0.1](https://github.com/rainmana/tinybrain/releases/tag/v3.0.1)** · stable | The Go and SQLite application with its dashboard, HTTP API and MCP tools. | [Run v3](#run-stable-v3) · [v3 guide](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md) |
-| **`main`** · development | Trying batch retrieval, compressed writes and storage reports on a disposable notebook. | [What changed](#in-development) · [Build from source](v4/README.md#build) |
+| **`main`** · development | Trying reads that leave the notebook unchanged, batch retrieval, compressed writes and storage reports. | [What changed](#in-development) · [Build from source](v4/README.md#build) |
 
 > [!IMPORTANT]
 > **Upgrading from Beta 1?** Keep your original notebook and a verified backup. Restore a working copy in a new directory. The first successful `artifact put` upgrades that copy to schema 2, which Beta 1 cannot open. [Upgrade and rollback instructions](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/RELEASE.md#upgrade-from-beta1)
@@ -152,11 +152,19 @@ Use `--allow-write` only when you want the client to store observations or updat
 
 These features are in the [v4 source build](v4/README.md#build). The published Beta 2 ZIPs use the earlier reader and storage settings.
 
+- **[Review without growing the notebook](v4/README.md#compare-individual-and-batched-reads)**. Look up a note, search from an MCP client or make a backup. TinyBrain keeps the reader’s checkpoint in memory and leaves existing files alone.
 - **[Read a group of originals](v4/README.md#read-observations-in-batches)** with `observation get-batch` or the read-only MCP tool `read_artifacts`. Receive verified bytes in request order using one reader. A missing or invalid entry fails the entire request.
 - **[See where disk space goes](v4/README.md#measure-backup-storage-and-try-compression)** with `verify-backup PATH --storage`. Inspect the size of tables, logs, metadata and original files, plus remaining backup capacity.
 - **[Opt into Zstandard](v4/README.md#measure-backup-storage-and-try-compression)** for new tables and write-ahead logs. Existing notebooks can mix compressed and uncompressed tables. Original files keep their exact bytes.
 
-**Why batch reads?** On two restores of the same notebook, retrieving 320 originals one at a time created 640 engine manifest files. Ten requests of 32 originals created 20. Both runs verified every original. [Repeat the comparison](v4/README.md#compare-individual-and-batched-reads)
+**What changed for a review of 320 notes?** We restored the same notebook twice per build on Linux x64 and verified every original. Here’s how many engine metadata files the reads added after MCP startup.
+
+| How the client asked | Previous development build (`dev.2`) | Current development build (`dev.3`) |
+| --- | ---: | ---: |
+| 320 individual requests | 640 | 0 |
+| 10 requests of 32 notes | 20 | 0 |
+
+Batching still saves round trips. Each request sees a fresh snapshot, so another process can add a note between calls. [Repeat the comparison](v4/README.md#compare-individual-and-batched-reads)
 
 **How much space does compression save?** In a shared Linux test, each notebook held 4,096 synthetic observations of 256 bytes each. These are measured backup sizes from one run per setting.
 

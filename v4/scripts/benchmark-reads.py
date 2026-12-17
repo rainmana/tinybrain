@@ -10,7 +10,7 @@ import tempfile
 import time
 
 from mcp_test_client import VERSION, mcp_client
-from upgrade_packages import digest, read, run
+from upgrade_packages import digest, file_hashes, read, run
 
 
 def inventory(directory):
@@ -21,6 +21,9 @@ def inventory(directory):
 def measure(binary, directory, owner, expected, batch_size):
     keys = list(reversed(expected))
     samples = []
+    # Hash outside the timers. Include startup and shutdown in the full
+    # notebook check while keeping per-request manifest counts comparable.
+    original = file_hashes(directory)
     with mcp_client(binary, directory, os.environ.copy()) as request:
         # Exclude the server's initial identity check in both cases.
         before = inventory(directory)
@@ -45,6 +48,7 @@ def measure(binary, directory, owner, expected, batch_size):
     assert before and after
     added = after.keys() - before.keys()
     return dict(batch_size=batch_size, calls=len(samples), verified=len(keys),
+                files_unchanged=(file_hashes(directory) == original),
                 added_manifests=len(added), added_bytes=sum(after[k] for k in added),
                 removed_manifests=len(before.keys() - after.keys()),
                 request_total_ns=sum(samples), samples_ns=samples)

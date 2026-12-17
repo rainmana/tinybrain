@@ -2,14 +2,14 @@
   "format": "tinybrain.beta1-upgrade.v1",
   "target": "x86_64-unknown-linux-gnu",
   "baseline": "4.0.0-beta.1",
-  "version": "4.0.0-beta.3.dev.2",
+  "version": "4.0.0-beta.3.dev.3",
   "previous_zip_sha256": "002b9a95261bf50c46dd9f03e4aa37a6ea6a86000e9f7db9269bf7ff9d1e3c96",
-  "candidate_binary_sha256": "73a5cd6ffa4e913a2d793a187133798c5c2dd041fb37703e98d10bef8a7bad0c",
+  "candidate_binary_sha256": "cbc5881e7d009af4208dcc5930256cdf022393ce055815fb929dd9140c99d41a",
   "candidate_zip_sha256": null,
   "scenario_sha256": {
     "test-beta1-upgrade.py": "4cce69090cedc605129d2121b1e7ccb6068f78ee34e3a7a3a5a4517247a1ba69",
     "mcp_test_client.py": "48119753dfc9b2f7780dedb59ea3443ee236107d522a114cfa0dc629e3b493f8",
-    "upgrade_packages.py": "d86c74a5c7005df99f191d03c798f881fe3c961bb935e2f089b9b11c14a270c8",
+    "upgrade_packages.py": "9f83035ab19f5f66a7c0303e1c69989f9983ef56616db25ccb4bebd0fd3829b2",
     "upgrade_evidence.py": "6b7011a80257f94b906dbf685dbcf5da45e4d3f15f49f5a1c359ee2291495bbd",
     "ff724f1-pb022-entry-files.zip": "36a946f74d109e8f914d97cc318caff961aed77f27d03f0d383e42eb5a4522a5",
     "handoff.json": "8f6e4b5e0f550298c5fc95d65a308f6183f87d75e242aebbcb45c18753d93952"

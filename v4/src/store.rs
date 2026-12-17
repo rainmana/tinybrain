@@ -1,12 +1,14 @@
 pub(crate) mod annotations;
 pub(crate) mod catalog;
 pub(crate) mod ingest;
+mod reader;
 use crate::migration::session_records::{SessionPage, SessionRecords};
 use crate::migration::sessions::notebook;
 use crate::platform::{self, install_new, lock_engagement, locked_root};
 use anyhow::{Context, Result, bail, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use helix_db::{Client, HelixDbSource, dsl::prelude::*};
+pub(crate) use reader::open_reader;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{path::Path, time::Duration};
@@ -158,10 +160,12 @@ pub(crate) fn validate_source(source: &str) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn disk(root: &Path) -> HelixDbSource {
+const DATABASE: &str = "engagement";
+
+fn disk(root: &Path) -> HelixDbSource {
     HelixDbSource::Disk {
         root: root.into(),
-        database: "engagement".into(),
+        database: DATABASE.into(),
     }
 }
 
@@ -335,7 +339,7 @@ pub(crate) async fn execute_scoped(
         );
     let guard = lock_engagement(path, writer)?;
     let root = locked_root(&guard)?;
-    let database = root.join("engagement");
+    let database = root.join(DATABASE);
     let meta = database
         .symlink_metadata()
         .context("uninitialized engagement")?;
@@ -343,7 +347,7 @@ pub(crate) async fn execute_scoped(
         meta.is_dir() && !platform::is_link(&meta),
         "engagement database must be a directory"
     );
-    let reader = Client::open_reader(disk(&root)).await?;
+    let reader = open_reader(&root).await?;
     let header = read_engagement_id(&reader).await.and_then(|id| {
         ensure!(
             expected_id.is_none_or(|expected| expected == id),
@@ -382,12 +386,12 @@ pub(crate) async fn inspect<T>(
     root: &Path,
     read: impl AsyncFnOnce(&Client, &str) -> Result<T>,
 ) -> Result<(String, T)> {
-    let metadata = root.join("engagement").symlink_metadata()?;
+    let metadata = root.join(DATABASE).symlink_metadata()?;
     ensure!(
         metadata.is_dir() && !platform::is_link(&metadata),
         "invalid engagement database directory"
     );
-    let reader = Client::open_reader(disk(root)).await?;
+    let reader = open_reader(root).await?;
     let result = async {
         let id = read_engagement_id(&reader).await?;
         let data = read(&reader, &id).await?;

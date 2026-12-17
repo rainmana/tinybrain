@@ -380,7 +380,7 @@ pub(crate) async fn import(path: &Path, into: &Path) -> Result<Value> {
         let writer = store::open_writer(&root).await?;
         let result = append(&writer, &source, &after, existing).await;
         store::close_after(writer, result).await?;
-        let reader = Client::open_reader(store::disk(&root)).await?;
+        let reader = store::open_reader(&root).await?;
         let result = async {
             let (after, count) = checkpoint(&reader).await?;
             ensure!(count == total, "incomplete relationship import");

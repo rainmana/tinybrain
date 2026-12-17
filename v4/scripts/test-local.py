@@ -20,7 +20,7 @@ import time
 import zipfile
 
 from mcp_test_client import VERSION, mcp_client
-from upgrade_packages import kill_after_batch
+from upgrade_packages import file_hashes, kill_after_batch
 from writer_evidence import WRITES
 
 
@@ -1304,6 +1304,20 @@ def verify_native_artifacts(binary, root, env, parsed, call):
     assert receipt['artifact_id'] == 'capture-1' and receipt['source'] == 'offline sensor export'
     assert receipt['sha256'] == digest and receipt['bytes'] == len(original)
     assert parsed(directory, 'doctor')['schema'] == '2'
+    # Hold a reader inside the verified stream by leaving its output pipe full.
+    # A writer must be excluded until the OS releases the killed reader's lock.
+    before = file_hashes(directory)
+    with subprocess.Popen([binary, '--data-dir', directory, 'artifact', 'get', 'capture-1'],
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env) as child:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            try:
+                assert pool.submit(child.stdout.read, 1).result(timeout=60) == original[:1]
+                call(directory, *put, body=original, failure='busy')
+                assert child.poll() is None
+            finally:
+                child.kill()
+                child.wait(timeout=30)
+    assert file_hashes(directory) == before
     assert parsed(directory, *put, body=original) == dict(receipt, created=False)
     call(directory, 'artifact', 'put', 'capture-1', '--source', 'changed', body=original, failure='different evidence')
     file = root / 'original-source.bin'
@@ -1318,10 +1332,12 @@ def verify_native_artifacts(binary, root, env, parsed, call):
     assert verify_storage(parsed, backup)['components']['originals'] == dict(files=1, bytes=len(original))
     assert parsed(restored, 'restore', '--from', backup)['format'] == 'tinybrain.backup.v3'
     for notebook in (directory, restored):
+        before = file_hashes(notebook)
         assert parsed(notebook, 'artifact', 'verify', 'capture-1') == receipt
         assert call(notebook, 'artifact', 'get', 'separate-acquisition') == original
         report = parsed(notebook, 'artifact', 'reconcile')
         assert report['clean'] and report['verified_blobs'] == 1
+        assert file_hashes(notebook) == before
     other = root / 'unrelated-owner'
     parsed(other, 'init')
     call(other, 'artifact', 'verify', 'capture-1', failure='artifact not found')
@@ -2281,10 +2297,10 @@ def verify_batch_reads(binary, path, env, owner, items, expected, call, parsed):
     keys = [entry['id'] for entry in reversed(items)]
     get = ('observation', 'get-batch')
     before = manifests(path)
-    wal = wal_files(path)
+    original = file_hashes(path)
     bundle = parsed(path, *get, *keys)
     created = len(manifests(path) - before)
-    assert before and created == 2 and wal_files(path) == wal
+    assert before and created == 0 and file_hashes(path) == original
     assert set(bundle) == {'engagement_id', 'observations'} and bundle['engagement_id'] == owner
     for row, item, receipt in zip(bundle['observations'], reversed(items), reversed(expected), strict=True):
         fields = {k: v for k, v in receipt.items() if k != 'created'}
@@ -2305,18 +2321,20 @@ def verify_batch_reads(binary, path, env, owner, items, expected, call, parsed):
         def fetch(ids, **extra):
             return req('tools/call', dict(name='read_artifacts', arguments=dict(ids=ids, **extra)))
 
-        before = manifests(path)
         reply = fetch(keys)['result']
         assert reply['structuredContent'] == bundle
-        assert len(manifests(path) - before) == created and wal_files(path) == wal
+        assert file_hashes(path) == original
         for invalid in ([], keys + ['extra'], [keys[0], 'missing'], ['bad id'], [keys[0], keys[0]]):
             denied = fetch(invalid)
             assert 'error' in denied or denied['result']['isError']
             assert 'content_base64' not in json.dumps(denied)
         denied = fetch(keys, data_dir=str(path))
         assert 'error' in denied or denied['result']['isError']
+        assert file_hashes(path) == original
         # A different process can write between calls. The same MCP client must see the new ID.
         parsed(path, 'observation', 'put', 'extra', '--source', 'new', body=b'x')
+        updated = file_hashes(path)
+        assert updated != original
         assert fetch(['extra'])['result']['structuredContent']['observations'][0]['content_base64'] == 'eA=='
         overflow = [key for key in keys if key != 'batch-30'] + ['extra']
         call(path, *get, *overflow, failure='batch exceeds 1 MiB')
@@ -2324,6 +2342,7 @@ def verify_batch_reads(binary, path, env, owner, items, expected, call, parsed):
         assert denied['isError'] and 'batch exceeds 1 MiB' in denied['structuredContent']['error']
         assert 'content_base64' not in json.dumps(denied)
         assert fetch(keys)['result']['structuredContent'] == bundle
+    assert file_hashes(path) == updated
     return created
 
 
@@ -2391,9 +2410,10 @@ def verify_observation_batches(binary, root, env, call, parsed):
     assert parsed(live, *put, body=document(items)) == retry
     assert wal_files(live) == wal
     before = manifests(live)
+    original = file_hashes(live)
     saved = parsed(live, 'backup', '--into', backup)
     backup_growth = len(manifests(live) - before)
-    assert before and backup_growth == 2 and manifests(live) == manifests(backup / 'payload')
+    assert before and backup_growth == 0 and file_hashes(live) == original == file_hashes(backup / 'payload')
     assert saved['engagement_id'] == owner and parsed(None, 'verify-backup', backup) == saved
     # Prove compression was applied to the repeated binary fixture by comparing
     # all table and WAL bytes with the original length before base64 encoding.
@@ -2401,7 +2421,7 @@ def verify_observation_batches(binary, root, env, call, parsed):
     table_bytes = sum(groups.get(name, {}).get('bytes', 0) for name in ('compacted', 'wal'))
     assert 0 < table_bytes < len(bodies[-1])
     assert parsed(restored, 'restore', '--from', backup) == saved
-    assert len(manifests(restored) - manifests(backup / 'payload')) == 2
+    assert file_hashes(restored) == original == file_hashes(backup / 'payload')
     live.rename(root / 'batch-offline')
     assert parsed(restored, 'doctor')['counts'] == dict(observations=len(items), artifacts=len(items))
     assert parsed(restored, *put, body=document(items)) == retry
@@ -2411,9 +2431,10 @@ def verify_observation_batches(binary, root, env, call, parsed):
             result = request('tools/call', dict(name='search_observations', arguments={'query': body.decode().strip()}))
             hits = result['result']['structuredContent']['hits']
             assert [(h['key'], h['source']) for h in hits] == [(items[i]['id'], items[i]['source'])]
+    assert file_hashes(restored) == original
     read_growth = verify_batch_reads(binary, restored, env, owner, items, expected, call, parsed)
     return dict(restored_after_kill=len(items), decoded_bytes=sum(map(len, bodies)),
-                read_batch_manifests=read_growth, backup_manifests=backup_growth,
+                read_batch_manifests=read_growth, backup_manifests=backup_growth, read_files_unchanged=True,
                 late_conflicts_rejected=True, retry_wal_unchanged=True, compressed_table_bytes=table_bytes)
 
 
@@ -2448,8 +2469,9 @@ def verify_acknowledged_writes(binary, root, env, call, parsed):
                                    sha256=digest, bytes=len(body), created=True)
             expected[key] = (token, body, digest)
 
-    # A fresh reader may update checkpoint bookkeeping. Retrying an immutable
-    # original must not append a WAL record or start writer maintenance.
+    # An immutable retry or conflict must leave the whole notebook untouched,
+    # including WAL files and reader checkpoint metadata.
+    original = file_hashes(live)
     last = next(reversed(expected))
     put = ('observation', 'put', last, '--source', source)
     wal = wal_files(live)
@@ -2458,7 +2480,7 @@ def verify_acknowledged_writes(binary, root, env, call, parsed):
     assert retry == dict(receipt, created=False)
     call(live, *put, body=b'conflict', failure='different evidence or source')
     call(live, *put[:-1], 'other', body=expected[last][1], failure='different evidence or source')
-    assert wal_files(live) == wal
+    assert wal_files(live) == wal and file_hashes(live) == original
 
     saved = parsed(live, 'backup', '--into', backup)
     assert saved['engagement_id'] == owner and parsed(None, 'verify-backup', backup) == saved

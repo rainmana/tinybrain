@@ -1,8 +1,8 @@
 {
   "engine_tag": "v3.7.0",
   "engine_commit": "5be60bdaa13ea8890ae35b65a0780ec8cce80dc8",
-  "binary_sha256": "ba4783a916f43d9d82d5cfd658b22e420ae2e906f177b352787b8d761822d498",
-  "variant": "patched-a7c7e3b97d5797686fcddb48d52bf6cb03533839",
+  "binary_sha256": "8a55bbe7d9251ae948979fed01b636e6c4470f5a82b5a21377f43cf1dfc638ff",
+  "variant": "patched-00ea727cbcc2b5acab4938e3894a4ec45c2bbe1b",
   "probe_sha256": "58fd01bd41f2645430fdce6a79497fcbb9da8a8fc08aa0b5b17088649b7afb07",
   "environment": {
     "HELIX_TELEMETRY_LEVEL": "off",
@@ -12,19 +12,19 @@
     {
       "run": "create",
       "mode": "create",
-      "directory": "/tmp/tinybrain-helix-validation-ly5eimn9/normal",
+      "directory": "/tmp/tinybrain-helix-validation-rizywvud/normal",
       "command": [
         "strace",
         "-f",
         "-e",
         "trace=network",
         "-o",
-        "/workspace/tinybrain/v4/evidence/engine/helix-network-create.trace",
+        "/workspace/tinybrain-private/v4/evidence/engine/helix-network-create.trace",
         "python3",
-        "/workspace/tinybrain/docs/v4/tools/deny_network.py",
-        "/workspace/references/helix-db/target/debug/examples/engine_probe",
+        "/workspace/tinybrain-private/docs/v4/tools/deny_network.py",
+        "/workspace/.cache/tinybrain/v4-target/debug/examples/engine_probe",
         "create",
-        "/tmp/tinybrain-helix-validation-ly5eimn9/normal"
+        "/tmp/tinybrain-helix-validation-rizywvud/normal"
       ],
       "exit_code": 0,
       "expected_exit": 0,
@@ -33,19 +33,19 @@
     {
       "run": "restart",
       "mode": "verify",
-      "directory": "/tmp/tinybrain-helix-validation-ly5eimn9/normal",
+      "directory": "/tmp/tinybrain-helix-validation-rizywvud/normal",
       "command": [
         "strace",
         "-f",
         "-e",
         "trace=network",
         "-o",
-        "/workspace/tinybrain/v4/evidence/engine/helix-network-restart.trace",
+        "/workspace/tinybrain-private/v4/evidence/engine/helix-network-restart.trace",
         "python3",
-        "/workspace/tinybrain/docs/v4/tools/deny_network.py",
-        "/workspace/references/helix-db/target/debug/examples/engine_probe",
+        "/workspace/tinybrain-private/docs/v4/tools/deny_network.py",
+        "/workspace/.cache/tinybrain/v4-target/debug/examples/engine_probe",
         "verify",
-        "/tmp/tinybrain-helix-validation-ly5eimn9/normal"
+        "/tmp/tinybrain-helix-validation-rizywvud/normal"
       ],
       "exit_code": 0,
       "expected_exit": 0,
@@ -54,19 +54,19 @@
     {
       "run": "crash",
       "mode": "crash",
-      "directory": "/tmp/tinybrain-helix-validation-ly5eimn9/crash",
+      "directory": "/tmp/tinybrain-helix-validation-rizywvud/crash",
       "command": [
         "strace",
         "-f",
         "-e",
         "trace=network",
         "-o",
-        "/workspace/tinybrain/v4/evidence/engine/helix-network-crash.trace",
+        "/workspace/tinybrain-private/v4/evidence/engine/helix-network-crash.trace",
         "python3",
-        "/workspace/tinybrain/docs/v4/tools/deny_network.py",
-        "/workspace/references/helix-db/target/debug/examples/engine_probe",
+        "/workspace/tinybrain-private/docs/v4/tools/deny_network.py",
+        "/workspace/.cache/tinybrain/v4-target/debug/examples/engine_probe",
         "crash",
-        "/tmp/tinybrain-helix-validation-ly5eimn9/crash"
+        "/tmp/tinybrain-helix-validation-rizywvud/crash"
       ],
       "exit_code": 17,
       "expected_exit": 17,
@@ -75,19 +75,19 @@
     {
       "run": "recovery",
       "mode": "verify",
-      "directory": "/tmp/tinybrain-helix-validation-ly5eimn9/crash",
+      "directory": "/tmp/tinybrain-helix-validation-rizywvud/crash",
       "command": [
         "strace",
         "-f",
         "-e",
         "trace=network",
         "-o",
-        "/workspace/tinybrain/v4/evidence/engine/helix-network-recovery.trace",
+        "/workspace/tinybrain-private/v4/evidence/engine/helix-network-recovery.trace",
         "python3",
-        "/workspace/tinybrain/docs/v4/tools/deny_network.py",
-        "/workspace/references/helix-db/target/debug/examples/engine_probe",
+        "/workspace/tinybrain-private/docs/v4/tools/deny_network.py",
+        "/workspace/.cache/tinybrain/v4-target/debug/examples/engine_probe",
         "verify",
-        "/tmp/tinybrain-helix-validation-ly5eimn9/crash"
+        "/tmp/tinybrain-helix-validation-rizywvud/crash"
       ],
       "exit_code": 0,
       "expected_exit": 0,
@@ -96,19 +96,19 @@
     {
       "run": "restore",
       "mode": "verify",
-      "directory": "/tmp/tinybrain-helix-validation-ly5eimn9/restored",
+      "directory": "/tmp/tinybrain-helix-validation-rizywvud/restored",
       "command": [
         "strace",
         "-f",
         "-e",
         "trace=network",
         "-o",
-        "/workspace/tinybrain/v4/evidence/engine/helix-network-restore.trace",
+        "/workspace/tinybrain-private/v4/evidence/engine/helix-network-restore.trace",
         "python3",
-        "/workspace/tinybrain/docs/v4/tools/deny_network.py",
-        "/workspace/references/helix-db/target/debug/examples/engine_probe",
+        "/workspace/tinybrain-private/docs/v4/tools/deny_network.py",
+        "/workspace/.cache/tinybrain/v4-target/debug/examples/engine_probe",
         "verify",
-        "/tmp/tinybrain-helix-validation-ly5eimn9/restored"
+        "/tmp/tinybrain-helix-validation-rizywvud/restored"
       ],
       "exit_code": 0,
       "expected_exit": 0,

@@ -7,7 +7,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 COMMIT = '5be60bdaa13ea8890ae35b65a0780ec8cce80dc8'
-TREE = 'a7c7e3b97d5797686fcddb48d52bf6cb03533839'
+TREE = '00ea727cbcc2b5acab4938e3894a4ec45c2bbe1b'
 
 
 def git(directory, *args):
@@ -17,7 +17,8 @@ def git(directory, *args):
 def verify(directory):
     if (git(directory, 'rev-parse', 'HEAD') != COMMIT or git(directory, 'write-tree') != TREE
             or git(directory, 'diff', '--name-only') or git(directory, 'ls-files', '--others', '--exclude-standard')):
-        raise SystemExit('Existing Helix checkout differs from the pinned patched source')
+        raise SystemExit('Existing Helix checkout differs from the pinned patched source. '
+                         'Move v4/.deps/helix aside and rerun this script to refresh it.')
 
 
 @contextmanager

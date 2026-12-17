@@ -1,8 +1,10 @@
-# Tinybrain 4.0.0-beta.3.dev.2
+# Tinybrain 4.0.0-beta.3.dev.3
 
 This development build follows [Beta 2](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2). Use [`verify-backup --storage`](README.md#measure-backup-storage-and-try-compression) to inspect a backup. To compress newly written engine tables and write-ahead logs, set `TINYBRAIN_SST_COMPRESSION=zstd` for the writer. Compression is off by default. Decompression can require additional CPU time and memory. Keep a verified backup and compare on a working copy first. The engagement schema, backup formats, retention and compaction scheduling stay unchanged.
 
-This build also adds [batch retrieval](README.md#read-observations-in-batches) through `observation get-batch` and the read-only MCP tool `read_artifacts`. One request returns up to 32 hash-verified inline observations in order, with a combined 1 MiB limit. Backup, restore, file checks and import checks reuse a reader for related metadata queries. Existing single reads, on-disk formats, checkpoint retention and compaction settings are unchanged.
+This build also adds [batch retrieval](README.md#read-observations-in-batches) through `observation get-batch` and the read-only MCP tool `read_artifacts`. One request returns up to 32 hash-verified inline observations in order, with a combined 1 MiB limit. Backup, restore, file checks and import checks reuse a reader for related metadata queries. Single reads keep their existing CLI and MCP interfaces.
+
+Readers now keep managed checkpoints in memory. Looking up an original, searching or backing up a notebook leaves its engine files unchanged. The notebook lock protects snapshots until the reader closes. Use TinyBrain for all access and keep external engine maintenance tools away from live notebooks. Older binaries can still add checkpoint files. This change prevents new growth from reads and leaves existing files in place.
 
 Beta 2 preserves original files, records findings and competing assessments, and reproduces timeline reports from pinned evidence. It also adds batch ingestion and reduces the time spent waiting for storage maintenance, backup file syncs and retries.
 
@@ -24,7 +26,7 @@ Allow extra disk space for database maintenance and verified backup copies. Stor
 
 **Keep the original notebook and its Beta 1 backup.** The first successful `artifact put` advances that copy of the engagement to schema 2. Beta 1 cannot open it or restore its v3 backup. Inline `observation put` and `observation put-batch` preserve the existing schema.
 
-1. Check the downloaded ZIP against its `SHA256SUMS` entry. Extract this build separately. Leave Beta 1 installed. Run each executable with `--version` and check for `4.0.0-beta.1` and `4.0.0-beta.3.dev.2` respectively.
+1. Check the downloaded ZIP against its `SHA256SUMS` entry. Extract this build separately. Leave Beta 1 installed. Run each executable with `--version` and check for `4.0.0-beta.1` and `4.0.0-beta.3.dev.3` respectively.
 2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
 3. Use Beta 1 to make the backup, verify it, then use this build to restore it into a new directory. Stop on any failure.
 

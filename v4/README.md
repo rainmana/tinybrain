@@ -13,7 +13,9 @@ python3 scripts/prepare-helix.py
 cargo build --release --locked
 ```
 
-Source preparation fetches the exact Helix v3.7.0 commit, applies the included compile-time dependency patch and checks the resulting Git tree identity. `HELIX_GIT_SOURCE` can point to a local clone containing the commit. Cargo fetches pinned build dependencies on first use. After populating the caches, both preparation and `cargo build --release --locked --offline` work locally. Build sizes and dependencies differ from the Go v3 executable.
+Source preparation fetches the exact Helix v3.7.0 commit, disables query telemetry, adds an SDK constructor for an embedded handle and checks the resulting Git tree identity. `HELIX_GIT_SOURCE` can point to a local clone containing the commit. Cargo fetches pinned build dependencies on first use. After populating the caches, both preparation and `cargo build --release --locked --offline` work locally. Build sizes and dependencies differ from the Go v3 executable.
+
+If you built an earlier revision, the preparation script may report a different patched source tree. Move `.deps/helix` aside to preserve local changes and rerun the preparation command. The script leaves existing checkouts intact.
 
 On Windows use `python scripts/prepare-helix.py` and `target\release\tinybrain.exe`. Linux uses procfs and local advisory locks. macOS uses directory locks and exclusive rename. Windows uses an owner-and-SYSTEM ACL on NTFS, rejects reparse points and serializes opens by volume and file ID. Use a trusted local parent directory on each platform.
 
@@ -86,7 +88,9 @@ The first item contains `AP8=` and the second contains `UXVhcnR6Cg==`. The [read
 - A missing, duplicate or invalid ID, an integrity failure or excess data fails the whole request. No partial evidence is returned. The engagement lock lasts for one request, so a later request can see another process's newly committed observation.
 - For raw bytes use `observation get ID`. Use `artifact get ID` for a file stored with `artifact put`. On Beta 2, use individual reads or `read_artifact`.
 
-The engine records a checkpoint when a reader opens and releases it on close. These operations can add metadata files even on a read-only MCP server. A group uses one checkpoint regardless of the number of IDs. Backup and restore also share one reader for identity and file-reference checks within each operation. [Measure checkpoint growth](#compare-individual-and-batched-reads)
+Starting with `4.0.0-beta.3.dev.3`, single and grouped reads keep the engine’s checkpoint metadata in memory. Searches, file checks and backup inspection use the same approach. Each request opens a fresh snapshot and releases the notebook lock before the next request. [Measure file changes](#compare-individual-and-batched-reads)
+
+Use TinyBrain for all access to a live notebook. The directory lock keeps writers and their garbage collectors out while a reader needs its snapshot. An independent engine or cleanup tool can bypass the lock. Earlier TinyBrain versions, including Beta 2, can still add metadata files when reading. Existing engine files remain in place. Never delete them by hand.
 
 ## Store a native original file
 
@@ -742,7 +746,7 @@ python3 ../docs/v4/tools/deny_network.py python3 scripts/benchmark-reads.py "$TB
   --records 320 --batch-size 32 > read-results.json
 ```
 
-Compare `added_manifests`, `added_bytes` and `removed_manifests` for the two runs. The counts cover engine manifests created during requests after MCP startup. `request_total_ns` sums the client call times, excluding fixture setup and checking the replies. Individual reads run first, so cache warmth and host load can affect timings. No timing threshold determines success.
+Expect `files_unchanged` to be `true` for both runs. The script compares every file path and SHA-256 before MCP startup and after shutdown. It also counts `added_manifests`, `added_bytes` and `removed_manifests` during requests after startup. Each should be zero. `request_total_ns` sums the client call times, excluding fixture setup and checking the replies. Individual reads run first, so cache warmth and host load can affect timings. No timing threshold determines success.
 
 ### Rehearse an interrupted writer
 
@@ -754,6 +758,8 @@ python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-compaction.py 
 ```
 
 Repeat with `--sst-compression none` for a baseline. The script watches for two new table filenames during one write. That signal approximates compaction activity and cannot identify a precise commit boundary. If the process exits too quickly to catch enough stops, the exercise fails without issuing a report. Each trial records whether a reply arrived, whether an identical retry created the record, and the time in nanoseconds for that retry and a fresh write. It then restores a verified backup with the original notebook taken offline for the final byte comparisons.
+
+For a separate run, add `--inspect-before-retry`. The script runs `doctor` and retrieves the interrupted original if visible. It checks every file path and SHA-256 before and after inspection, then confirms that retrying a visible original creates no duplicate. Compare `visible_before_retry` with `retry_created`. Inspection takes time (`inspection_ns`), so use the default mode to measure immediate retries.
 
 After an interruption an identical retry can return quickly while the next write waits for the engine to reclaim a job. We observed waits of about 30 seconds. Keep the same ID, source and bytes when retrying. Avoid deleting files or starting another writer while the first is still running. This tests process interruption only. Power loss and filesystem faults require separate testing.
 

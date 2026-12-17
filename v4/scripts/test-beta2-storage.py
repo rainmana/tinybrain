@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 
 from mcp_test_client import VERSION, mcp_client
-from upgrade_packages import published_binary, read, run, unpack
+from upgrade_packages import file_hashes, published_binary, read, run, unpack
 
 BASELINE = '4.0.0-beta.2'
 
@@ -53,8 +53,10 @@ def check(old, new, root):
 
     compare(old, BASELINE, live)
     put(old, live, 'rollback', b'quartzrollback', 'none')
+    before = file_hashes(live)
     compare(new, VERSION, live)
     saved = read(new, '--data-dir', live, 'backup', '--into', backup)
+    assert file_hashes(live) == before == file_hashes(backup / 'payload')
     detailed = read(new, 'verify-backup', backup, '--storage')
     usage = detailed.pop('storage')
     assert detailed == saved and read(old, 'verify-backup', backup) == saved
@@ -64,6 +66,17 @@ def check(old, new, root):
     compare(old, BASELINE, restored)
     put(new, restored, 'after-restore', b'quartzafterrestore', 'zstd')
     compare(old, BASELINE, restored)
+
+    # A private checkpoint must never mask damage to the latest disk version.
+    # Corrupt only the disposable restore after both versions have checked it.
+    latest = max((restored / 'engagement' / 'manifest').glob('*.manifest'))
+    latest.write_bytes(b'invalid manifest')
+    damaged = file_hashes(restored)
+    rejected = root / 'rejected'
+    for args in [('doctor',), ('observation', 'get', 'first'), ('backup', '--into', rejected)]:
+        result = subprocess.run([new, '--data-dir', restored, *args], capture_output=True, timeout=60)
+        assert result.returncode != 0 and not result.stdout and b'manifest' in result.stderr.lower()
+        assert not rejected.exists() and file_hashes(restored) == damaged
     return len(expected)
 
 

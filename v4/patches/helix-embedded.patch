@@ -538,3 +538,19 @@ index 8ad40f0..46d2c19 100644
      #[test]
      fn query_observation_excludes_runtime_parameters_and_maps_failures() {
          let request = QueryRequest::read(read_batch().var_as(
+diff --git a/sdks/rust/src/lib.rs b/sdks/rust/src/lib.rs
+--- a/sdks/rust/src/lib.rs
++++ b/sdks/rust/src/lib.rs
+@@ -895,4 +895,12 @@
+     }
+
++    /// Wrap an embedded handle opened with a caller-provided object store.
++    #[cfg(feature = "embedded")]
++    pub fn from_embedded(db: db::HelixDB) -> Self {
++        Self {
++            backend: ClientBackend::Embedded(Arc::new(db)),
++        }
++    }
++
+     /// Create an embedded-mode read-only client backed by the DB crate.
+     #[cfg(feature = "embedded")]
