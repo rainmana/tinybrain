@@ -265,6 +265,11 @@ enum Observation {
     },
     /// Read a JSON object with 1 to 32 observations from stdin (1 MiB total decoded).
     PutBatch,
+    /// Read 1 to 32 distinct observations in order as verified base64 JSON (1 MiB total).
+    GetBatch {
+        #[arg(required = true, num_args = 1..=32)]
+        ids: Vec<String>,
+    },
     /// Read the acquisition metadata and verified evidence digest.
     Show { id: String },
     /// Write the original artifact bytes to stdout after verifying their hash.
@@ -461,6 +466,9 @@ async fn run(cli: Cli) -> Result<()> {
                 Command::Observation {
                     command: Observation::Get { id },
                 } => store::Action::Get { id },
+                Command::Observation {
+                    command: Observation::GetBatch { ids },
+                } => store::Action::ReadArtifacts { ids },
                 Command::Observation {
                     command: Observation::Put { id, source },
                 } => {

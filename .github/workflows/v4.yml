@@ -102,6 +102,14 @@ jobs:
           else
             "${command[@]}"
           fi
+      - name: Run the README quickstart on Beta 2 and the candidate ZIP
+        run: |
+          command=(python scripts/test-readme.py "$TARGET" "$RUNNER_TEMP/tinybrain-beta2.zip" "dist/tinybrain-$TARGET.zip")
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python ../docs/v4/tools/deny_network.py "${command[@]}"
+          else
+            "${command[@]}"
+          fi
       - name: Check live imports and restored backups from published alpha.2 through alpha.4
         run: |
           for alpha in 2 3 4; do

@@ -61,6 +61,9 @@ pub enum Action {
     MemoryEntry {
         id: String,
     },
+    ReadArtifacts {
+        ids: Vec<String>,
+    },
     ReadArtifact {
         id: String,
     },
@@ -110,6 +113,18 @@ impl Action {
             Self::AnnotationHistory(page) => page.validate(),
             Self::ListAnnotations(page) => page.validate(),
             Self::Get { id } | Self::Show { id } | Self::ReadArtifact { id } => validate_id(id),
+            Self::ReadArtifacts { ids } => {
+                ensure!(
+                    (1..=ingest::MAX_ITEMS).contains(&ids.len()),
+                    "expected 1 to 32 observation IDs"
+                );
+                let mut seen = std::collections::HashSet::new();
+                for id in ids {
+                    validate_id(id)?;
+                    ensure!(seen.insert(id), "duplicate observation ID");
+                }
+                Ok(())
+            }
             Self::Put(request) => request.validate(),
             Self::Search { query, limit } => {
                 ensure!(
@@ -360,16 +375,26 @@ pub(crate) async fn execute_scoped(
     }
 }
 
-/// Read and close an engine handle while the caller holds the directory lock.
-pub(crate) async fn inspect_closed(root: &Path) -> Result<String> {
+/// Validate the engagement and read its metadata through one managed
+/// checkpoint. The caller holds the directory lock (or owns a private stage).
+/// Always close the reader before copying the engine or opening a writer.
+pub(crate) async fn inspect<T>(
+    root: &Path,
+    read: impl AsyncFnOnce(&Client, &str) -> Result<T>,
+) -> Result<(String, T)> {
     let metadata = root.join("engagement").symlink_metadata()?;
     ensure!(
         metadata.is_dir() && !platform::is_link(&metadata),
         "invalid engagement database directory"
     );
     let reader = Client::open_reader(disk(root)).await?;
-    let id = read_engagement_id(&reader).await;
-    close_after(reader, id).await
+    let result = async {
+        let id = read_engagement_id(&reader).await?;
+        let data = read(&reader, &id).await?;
+        Ok((id, data))
+    }
+    .await;
+    close_after(reader, result).await
 }
 
 async fn read_engagement_id(client: &Client) -> Result<String> {
@@ -533,11 +558,25 @@ async fn run_action(
             let record = retrieve(client, &id)
                 .await?
                 .context("observation not found")?;
-            Ok(serde_json::to_vec(
-                &json!({"engagement_id":engagement_id,"observation_id":id,
-                "source":record.source,"sha256":record.sha256,"bytes":record.bytes.len(),
-                "content_base64": STANDARD.encode(&record.bytes), "ingested_unix_ms":record.ingested_unix_ms}),
-            )?)
+            Ok(serde_json::to_vec(&record.artifact(engagement_id, &id))?)
+        }
+        Action::ReadArtifacts { ids } => {
+            // Fetch one original at a time to bound decoded data. Publish
+            // nothing unless every lookup and integrity check succeeds.
+            let mut remaining = MAX_INLINE;
+            let mut observations = Vec::with_capacity(ids.len());
+            for id in ids {
+                let record = retrieve(client, &id)
+                    .await?
+                    .context("observation not found")?;
+                remaining = remaining
+                    .checked_sub(record.bytes.len())
+                    .context("batch exceeds 1 MiB of original bytes")?;
+                observations.push(record.artifact(engagement_id, &id));
+            }
+            Ok(serde_json::to_vec(&json!({
+                "engagement_id": engagement_id, "observations": observations
+            }))?)
         }
         Action::Show { id } => {
             let record = retrieve(client, &id)
@@ -564,6 +603,16 @@ struct Original {
     source: String,
     sha256: String,
     ingested_unix_ms: u64,
+}
+
+impl Original {
+    fn artifact(&self, engagement_id: &str, id: &str) -> Value {
+        json!({
+            "engagement_id": engagement_id, "observation_id": id,
+            "source": self.source, "sha256": self.sha256, "bytes": self.bytes.len(),
+            "content_base64": STANDARD.encode(&self.bytes), "ingested_unix_ms": self.ingested_unix_ms
+        })
+    }
 }
 
 async fn retrieve(client: &Client, id: &str) -> Result<Option<Original>> {

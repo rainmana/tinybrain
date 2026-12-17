@@ -359,25 +359,22 @@ pub(crate) async fn import(path: &Path, into: &Path) -> Result<Value> {
     let digest = &report.source_sha256;
     let guard = platform::lock_engagement(into, true)?;
     let root = platform::locked_root(&guard)?;
-    let id = store::inspect_closed(&root).await?;
-    let reader = Client::open_reader(store::disk(&root)).await?;
-    let checked = async {
-        let (_, sessions) = sessions::checkpoint(&reader, digest).await?;
+    let (id, (after, existing, mut counts)) = store::inspect(&root, async |reader, id| {
+        let (_, sessions) = sessions::checkpoint(reader, digest).await?;
         ensure!(
             sessions == report.layout.rows("sessions"),
             "complete the session import first"
         );
-        let (_, entries) = entries::checkpoint(&reader).await?;
+        let (_, entries) = entries::checkpoint(reader).await?;
         ensure!(
             entries == report.layout.rows("memory_entries"),
             "complete the memory entry import first"
         );
-        let (after, count) = checkpoint(&reader).await?;
-        let verified = verify_prefix(&reader, &source, &id, digest, &after, count).await?;
+        let (after, count) = checkpoint(reader).await?;
+        let verified = verify_prefix(reader, &source, id, digest, &after, count).await?;
         Ok((after, count, verified))
-    }
-    .await;
-    let (after, existing, mut counts) = store::close_after(reader, checked).await?;
+    })
+    .await?;
     snapshot.verify_source(path)?;
     if existing < total {
         let writer = store::open_writer(&root).await?;

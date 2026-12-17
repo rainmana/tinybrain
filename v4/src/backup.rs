@@ -3,7 +3,7 @@ use crate::{
     artifacts,
     migration::files::{ARTIFACTS, is_digest, recorded_binding, set_digest},
     platform::{self, install_new, lock_engagement, locked_root, regular},
-    store::{self, inspect_closed},
+    store,
 };
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
@@ -310,16 +310,26 @@ fn format(files: &Files) -> &'static str {
     }
 }
 
-async fn verify_graph_files(root: &Path, files: &Files) -> Result<()> {
-    let reader = helix_db::Client::open_reader(store::disk(root)).await?;
-    let result = async {
-        Ok((
-            recorded_binding(&reader).await?,
-            artifacts::references(&reader).await?,
-        ))
-    }
-    .await;
-    let (binding, mut native) = store::close_after(reader, result).await?;
+struct GraphFiles {
+    binding: Option<String>,
+    native: BTreeMap<String, u64>,
+}
+
+async fn inspect_graph(root: &Path) -> Result<(String, GraphFiles)> {
+    store::inspect(root, async |reader, _| {
+        Ok(GraphFiles {
+            binding: recorded_binding(reader).await?,
+            native: artifacts::references(reader).await?,
+        })
+    })
+    .await
+}
+
+fn verify_graph_files(root: &Path, files: &Files, graph: GraphFiles) -> Result<()> {
+    let GraphFiles {
+        binding,
+        mut native,
+    } = graph;
     for path in files.keys() {
         if let Some((dir, hash)) = path.split_once('/')
             && dir == artifacts::DIR
@@ -359,7 +369,7 @@ pub async fn create(source: &Path, destination: &Path) -> Result<Value> {
     let guard = lock_engagement(source, true)?;
     let root = locked_root(&guard)?;
     let stage = new_stage(&root, destination)?;
-    let id = inspect_closed(&root).await?;
+    let (id, graph) = inspect_graph(&root).await?;
     let dest = stage.path().join("payload");
     fs::create_dir(&dest)?;
     let files = copy_payload(&root, &dest)?;
@@ -367,7 +377,7 @@ pub async fn create(source: &Path, destination: &Path) -> Result<Value> {
         files == inventory(&dest, None)?,
         "copied backup failed verification"
     );
-    verify_graph_files(&root, &files).await?;
+    verify_graph_files(&root, &files, graph)?;
     let format = format(&files);
     let manifest = json!({"format":format,"engagement_id":id,"files":files});
     let data = serde_json::to_vec_pretty(&manifest)?;
@@ -412,8 +422,8 @@ pub async fn restore(source: &Path, destination: &Path) -> Result<Value> {
     let files = copy_payload(&payload(&root)?, stage.path())?;
     compare_manifest(&manifest, &files)?;
     compare_manifest(&manifest, &inventory(stage.path(), None)?)?;
-    let id = inspect_closed(stage.path()).await?;
-    verify_graph_files(stage.path(), &files).await?;
+    let (id, graph) = inspect_graph(stage.path()).await?;
+    verify_graph_files(stage.path(), &files, graph)?;
     ensure!(
         manifest["engagement_id"] == id,
         "restored identity mismatch"

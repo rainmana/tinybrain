@@ -151,7 +151,6 @@ impl Drop for Incoming {
 
 async fn put(
     root: &Path,
-    owner: &str,
     id: &str,
     source: &str,
     file: Option<&Path>,
@@ -161,9 +160,8 @@ async fn put(
     store::validate_source(source)?;
     ensure!(expected.is_none_or(is_digest), "invalid expected SHA-256");
     let input = file.map(platform::regular).transpose()?;
-    let reader = Client::open_reader(store::disk(root)).await?;
-    let prior = record(&reader, owner, id).await;
-    let previous = store::close_after(reader, prior).await?;
+    let (owner, previous) =
+        store::inspect(root, async |reader, owner| record(reader, owner, id).await).await?;
     let dir = directory(root, true)?.context("missing native artifact directory")?;
     let stage = dir.join(PART);
     if stage.symlink_metadata().is_ok() {
@@ -225,10 +223,13 @@ async fn put(
         )
         .var_as(
             "owned",
-            g().n_with_label_where("TinybrainEngagement", SourcePredicate::eq("id", owner))
-                .set_property("schema", SCHEMA)
-                .add_e(EDGE, NodeRef::var("original"), Vec::<(&str, &str)>::new())
-                .count(),
+            g().n_with_label_where(
+                "TinybrainEngagement",
+                SourcePredicate::eq("id", owner.as_str()),
+            )
+            .set_property("schema", SCHEMA)
+            .add_e(EDGE, NodeRef::var("original"), Vec::<(&str, &str)>::new())
+            .count(),
         )
         .returning(["owned"]);
     // Open the engine writer only after verified bytes have been published.
@@ -236,7 +237,7 @@ async fn put(
     let result = async {
         let saved: Value = client.query(QueryRequest::write(write)).send().await?;
         ensure!(saved["owned"] == 1, "unexpected artifact ownership count");
-        let mut receipt = record(&client, owner, id)
+        let mut receipt = record(&client, &owner, id)
             .await?
             .context("missing committed artifact")?;
         receipt["created"] = json!(true);
@@ -339,7 +340,6 @@ pub(crate) async fn execute(path: &Path, command: Command) -> Result<()> {
     let writing = matches!(command, Command::Put { .. });
     let guard = platform::lock_engagement(path, writing)?;
     let root = platform::locked_root(&guard)?;
-    let owner = store::inspect_closed(&root).await?;
     if let Command::Put {
         id,
         file,
@@ -347,37 +347,26 @@ pub(crate) async fn execute(path: &Path, command: Command) -> Result<()> {
         sha256,
     } = command
     {
-        let receipt = put(
-            &root,
-            &owner,
-            &id,
-            &source,
-            file.as_deref(),
-            sha256.as_deref(),
-        )
-        .await?;
+        let receipt = put(&root, &id, &source, file.as_deref(), sha256.as_deref()).await?;
         writeln!(io::stdout().lock(), "{receipt}")?;
         return Ok(());
     }
-    let client = Client::open_reader(store::disk(&root)).await?;
-    let result: Result<Option<Value>> = async {
-        match command {
-            Command::Put { .. } => unreachable!(),
-            Command::Reconcile => Ok(Some(reconcile(&root, &client, &owner).await?)),
-            Command::Verify { ref id } | Command::Get { ref id } => {
-                let (receipt, mut input) = open_verified(&root, &client, &owner, id).await?;
-                if matches!(command, Command::Get { .. }) {
-                    let mut out = io::stdout().lock();
-                    io::copy(&mut input, &mut out)?;
-                    out.flush()?;
-                    return Ok(None);
-                }
-                Ok(Some(receipt))
+    let (_, result) = store::inspect(&root, async |client, owner| match command {
+        Command::Put { .. } => unreachable!(),
+        Command::Reconcile => Ok(Some(reconcile(&root, client, owner).await?)),
+        Command::Verify { ref id } | Command::Get { ref id } => {
+            let (receipt, mut input) = open_verified(&root, client, owner, id).await?;
+            if matches!(command, Command::Get { .. }) {
+                let mut out = io::stdout().lock();
+                io::copy(&mut input, &mut out)?;
+                out.flush()?;
+                return Ok(None);
             }
+            Ok(Some(receipt))
         }
-    }
-    .await;
-    if let Some(receipt) = store::close_after(client, result).await? {
+    })
+    .await?;
+    if let Some(receipt) = result {
         writeln!(io::stdout().lock(), "{receipt}")?;
     }
     Ok(())

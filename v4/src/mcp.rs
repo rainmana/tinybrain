@@ -37,6 +37,14 @@ struct Lookup {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct BatchLookup {
+    /// Distinct observation IDs in the desired order, up to 1 MiB total decoded.
+    #[schemars(length(min = 1, max = 32))]
+    ids: Vec<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct SessionLookup {
     session_id: String,
 }
@@ -502,6 +510,12 @@ impl Server {
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]
     async fn read_artifact(&self, Parameters(input): Parameters<Lookup>) -> CallToolResult {
         result(self.query(Action::ReadArtifact { id: input.id }).await)
+    }
+
+    /// Read 1 to 32 verified inline originals in order. Returns no originals if any lookup fails.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn read_artifacts(&self, Parameters(input): Parameters<BatchLookup>) -> CallToolResult {
+        result(self.query(Action::ReadArtifacts { ids: input.ids }).await)
     }
 
     /// Search indexed UTF-8 observations in this engagement using Helix full-text search.

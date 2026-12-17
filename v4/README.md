@@ -2,7 +2,7 @@
 
 HelixDB replaces PocketBase as the v4 storage engine. Tinybrain stores a security observation, its source, its ingestion time, and its original bytes in an isolated local Helix database. The CLI and MCP server can retrieve those bytes and verify their SHA-256 digest. The native build matrix covers Linux, macOS and Windows on x64 and ARM64. Each passing CI job runs the evidence, MCP and backup checks on its own release executable.
 
-This notebook is the evidence foundation for security engineering, incident response, intelligence analysis and research. Humans, agents and deterministic programs can verify originals independently of a model. The security roadmap tracks typed findings, intelligence mappings and retests separately from notebook and migration readiness. [Product scope](https://github.com/rainmana/tinybrain/blob/main/docs/v4/SECURITY_ROADMAP.md)
+This notebook is the evidence foundation for security engineering, incident response, intelligence analysis and research. Humans, agents and deterministic programs can verify originals independently of a model. Beta 2 adds evidence-linked findings, retests, competing assessments and reproducible timeline reports. Intelligence mappings and wider interoperability remain on the roadmap. [Product scope](https://github.com/rainmana/tinybrain/blob/main/docs/v4/SECURITY_ROADMAP.md)
 
 ## Build
 
@@ -66,6 +66,27 @@ JSON
 - The response contains `engagement_id` and an `observations` array of single-write receipts in input order. Each receipt includes `observation_id`, `source`, `sha256`, `bytes` and `created`. A matching original returns `created: false` and keeps its original ingestion time.
 
 If a reply is lost, retry the whole request with identical IDs, sources and bytes. Check every receipt before submitting the next batch. Separate requests commit independently. Keep the source material until you have verified a restored backup.
+
+## Read observations in batches
+
+Starting with `4.0.0-beta.3.dev.2`, request several inline originals through one Helix reader. Run this after the [batch capture example](#store-observations-in-batches).
+
+```sh
+"$TB" --data-dir "$D" observation get-batch sample-2 page-8
+```
+
+The first item contains `AP8=` and the second contains `UXVhcnR6Cg==`. The [read-only MCP server](#mcp-stdio) accepts the same selection through `read_artifacts`.
+
+```json
+{"ids":["sample-2","page-8"]}
+```
+
+- Pass **1–32 distinct observation IDs**. The decoded originals must fit within **1 MiB combined**. Use `--` before the first ID on the CLI if an ID starts with a dash.
+- Both interfaces return an `engagement_id` and an `observations` array in request order. Each item has the same fields as `read_artifact`, including `source`, `ingested_unix_ms`, `sha256`, `bytes` and `content_base64`. The digest covers the decoded bytes.
+- A missing, duplicate or invalid ID, an integrity failure or excess data fails the whole request. No partial evidence is returned. The engagement lock lasts for one request, so a later request can see another process's newly committed observation.
+- For raw bytes use `observation get ID`. Use `artifact get ID` for a file stored with `artifact put`. On Beta 2, use individual reads or `read_artifact`.
+
+The engine records a checkpoint when a reader opens and releases it on close. These operations can add metadata files even on a read-only MCP server. A group uses one checkpoint regardless of the number of IDs. Backup and restore also share one reader for identity and file-reference checks within each operation. [Measure checkpoint growth](#compare-individual-and-batched-reads)
 
 ## Store a native original file
 
@@ -422,6 +443,7 @@ The read-only server can disclose any pinned source range in the selected engage
 | `append_finding_assessment` | `finding_id`, `revision`, `base`, `author`, `role`, `stance`, `confidence`, `evidence`, `note` | Acquisition-linked assessment and retry receipt. Requires `mcp --allow-write` |
 | `get_observation` | `id` | Source, ingestion time, original size and verified digest |
 | `read_artifact` | `id` | Metadata plus original `content_base64` |
+| `read_artifacts` | `ids` with 1–32 distinct observation IDs | Ordered, verified inline originals up to 1 MiB combined. Requires `4.0.0-beta.3.dev.2` or later. |
 | `search_observations` | `query`, optional `limit` | Matching IDs and attribution from the engagement's full-text index |
 | `list_observations` | Optional `source`, `sha256`, `after`, `limit` | Observation IDs, sources and ingestion times in ID order, with the engagement ID and next cursor |
 | `list_annotations` | `observation_id`, optional `after`, `limit` | Named annotations and their latest revision numbers |
@@ -710,6 +732,17 @@ One MCP client writes distinct 256-byte observations in order. Each receipt must
 Times include local transport and response decoding. The JSON retains raw nanoseconds and nearest-rank p50, p95 and p99 for operations with at least 100 samples. Each file size total counts logical bytes. Peak RSS is the largest child high-water mark on Linux. The test leaves OS caches intact and stops on any failed check. It sets no release thresholds. Larger corpora, multiple clients, graph and vector queries and power-loss behavior require separate tests.
 
 Check `backup_inventory` for the number of files copied and the size of each backup manifest. Compare these with the current limits of 50,000 files and 16 MiB per manifest. A burst of writes can leave more recent engine files on disk than the same writes spread over a longer time. This can increase read, backup and restore costs even when write latency improves. A closed notebook has no background process to reclaim space. Later writes can allow the engine to clean up older files, but there is no guaranteed cleanup schedule. Compare results on the same host with the same input and record how quickly writes arrived. Never remove individual engine files to shrink a notebook.
+
+### Compare individual and batched reads
+
+Use the same Linux prerequisites as the notebook exercise and a trusted executable matching this checkout. The comparison creates a disposable notebook, backs it up, takes the source offline and restores two copies. One MCP client reads each original individually. Another reads the same IDs from the other copy in groups. Both verify source, owner, ID, size, digest, bytes and ordering.
+
+```sh
+python3 ../docs/v4/tools/deny_network.py python3 scripts/benchmark-reads.py "$TB" \
+  --records 320 --batch-size 32 > read-results.json
+```
+
+Compare `added_manifests`, `added_bytes` and `removed_manifests` for the two runs. The counts cover engine manifests created during requests after MCP startup. `request_total_ns` sums the client call times, excluding fixture setup and checking the replies. Individual reads run first, so cache warmth and host load can affect timings. No timing threshold determines success.
 
 ### Rehearse an interrupted writer
 

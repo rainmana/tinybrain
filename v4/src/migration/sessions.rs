@@ -260,14 +260,14 @@ pub(crate) async fn import(source: &Path, into: &Path, resume: bool) -> Result<V
     };
     let guard = platform::lock_engagement(into, true)?;
     let root = platform::locked_root(&guard)?;
-    let id = store::inspect_closed(&root).await?;
-    ensure!(
-        initialized.is_none_or(|init| init["engagement_id"] == id),
-        "engagement identity changed"
-    );
-    let reader = Client::open_reader(store::disk(&root)).await?;
-    let saved = checkpoint(&reader, sha).await;
-    let (after, existing) = store::close_after(reader, saved).await?;
+    let (id, (after, existing)) = store::inspect(&root, async |reader, id| {
+        ensure!(
+            initialized.is_none_or(|init| init["engagement_id"] == id),
+            "engagement identity changed"
+        );
+        checkpoint(reader, sha).await
+    })
+    .await?;
     let prefix: i64 = db.query_row(
         "SELECT count(*) FROM main.sessions WHERE id COLLATE BINARY <= ?1",
         [&after],
