@@ -451,7 +451,7 @@ def verify_entry_files(binary, root, env, parsed, call):
 
     backup, restored = root/'pb-file-backup',root/'pb-file-restored'
     assert parsed(dest,'backup','--into',backup)['format'] == 'tinybrain.backup.v2'
-    parsed(None,'verify-backup',backup)
+    assert verify_storage(parsed, backup)['components']['imported_artifacts']['files'] > 0
     parsed(restored,'restore','--from',backup)
     assert parsed(restored,'memory-entry','show',entry) == show
     for field, path in paths:
@@ -1315,6 +1315,7 @@ def verify_native_artifacts(binary, root, env, parsed, call):
     backup, restored = root / 'native-backup', root / 'native-restore'
     assert parsed(directory, 'backup', '--into', backup)['format'] == 'tinybrain.backup.v3'
     assert parsed(None, 'verify-backup', backup)['engagement_id'] == owner
+    assert verify_storage(parsed, backup)['components']['originals'] == dict(files=1, bytes=len(original))
     assert parsed(restored, 'restore', '--from', backup)['format'] == 'tinybrain.backup.v3'
     for notebook in (directory, restored):
         assert parsed(notebook, 'artifact', 'verify', 'capture-1') == receipt
@@ -2243,6 +2244,34 @@ def verify_hypotheses(binary, root, env, call, parsed):
     assert parsed(restored, *history) == timeline
 
 
+def verify_storage(parsed, backup):
+    plain = parsed(None, 'verify-backup', backup)
+    measured = parsed(None, 'verify-backup', backup, '--storage')
+    storage = measured.pop('storage')
+    assert measured == plain
+    payload = backup / 'payload'
+    components = {}
+    for path in payload.rglob('*'):
+        if not path.is_file():
+            continue
+        first, second, *_ = path.relative_to(payload).parts
+        if first == 'engagement':
+            group = second if second in {'compacted', 'compactions', 'manifest', 'wal', 'fts'} else 'other_engine'
+        else:
+            group = {'originals-v1': 'originals', 'artifacts': 'imported_artifacts'}[first]
+        component = components.setdefault(group, dict(files=0, bytes=0))
+        component['files'] += 1
+        component['bytes'] += path.stat().st_size
+    count = sum(c['files'] for c in components.values())
+    size = sum(c['bytes'] for c in components.values())
+    manifest = (backup / 'manifest.json').stat().st_size
+    assert count == plain['files']
+    assert storage == dict(components=components, payload_bytes=size, manifest_bytes=manifest,
+                           total_bytes=size + manifest, remaining_files=50000 - count,
+                           remaining_manifest_bytes=16*1024*1024 - manifest)
+    return storage
+
+
 def verify_observation_batches(binary, root, env, call, parsed):
     live, backup, restored = (root / name for name in ('batch', 'batch-backup', 'batch-restored'))
     owner = parsed(live, 'init')['engagement_id']
@@ -2279,7 +2308,12 @@ def verify_observation_batches(binary, root, env, call, parsed):
     assert parsed(live, *put, body=document([second])) == dict(engagement_id=owner, observations=[expected[1]])
     expected[1]['created'] = False
     call(live, *put, body=document([first, item(1, b'changed')]), failure='different evidence or source')
-    with mcp_client(binary, live, env, allow_write=True, kill_after_calls=True) as request:
+    # A bad operator setting must not silently fall back to another encoding.
+    invalid = subprocess.run([binary, '--data-dir', live, *put], input=document([first]),
+                             env=dict(env, TINYBRAIN_SST_COMPRESSION='invalid'), capture_output=True, timeout=45)
+    assert invalid.returncode != 0 and not invalid.stdout and b'TINYBRAIN_SST_COMPRESSION' in invalid.stderr
+    compressed = dict(env, TINYBRAIN_SST_COMPRESSION='zstd')
+    with mcp_client(binary, live, compressed, allow_write=True, kill_after_calls=True) as request:
         tool = next(t for t in request('tools/list')['result']['tools'] if t['name'] == 'store_observations')
         assert tool['annotations']['idempotentHint'] and not tool['annotations']['readOnlyHint']
         schema = tool['inputSchema']['properties']['observations']
@@ -2303,6 +2337,11 @@ def verify_observation_batches(binary, root, env, call, parsed):
     assert wal_files(live) == wal
     saved = parsed(live, 'backup', '--into', backup)
     assert saved['engagement_id'] == owner and parsed(None, 'verify-backup', backup) == saved
+    # Prove compression was applied to the repeated binary fixture by comparing
+    # all table and WAL bytes with the original length before base64 encoding.
+    groups = verify_storage(parsed, backup)['components']
+    table_bytes = sum(groups.get(name, {}).get('bytes', 0) for name in ('compacted', 'wal'))
+    assert 0 < table_bytes < len(bodies[-1])
     assert parsed(restored, 'restore', '--from', backup) == saved
     live.rename(root / 'batch-offline')
     assert parsed(restored, 'doctor')['counts'] == dict(observations=len(items), artifacts=len(items))
@@ -2314,7 +2353,7 @@ def verify_observation_batches(binary, root, env, call, parsed):
             hits = result['result']['structuredContent']['hits']
             assert [(h['key'], h['source']) for h in hits] == [(items[i]['id'], items[i]['source'])]
     return dict(restored_after_kill=len(items), decoded_bytes=sum(map(len, bodies)),
-                late_conflicts_rejected=True, retry_wal_unchanged=True)
+                late_conflicts_rejected=True, retry_wal_unchanged=True, compressed_table_bytes=table_bytes)
 
 
 def wal_files(live):
@@ -2394,6 +2433,7 @@ def run_checks(binary, root, *, traced_imports=False):
     env = {**os.environ, 'HOME': str(home), 'XDG_CONFIG_HOME': str(home / 'config'),
            'HELIX_TELEMETRY_LEVEL': 'basic'}
     env.pop('DO_NOT_TRACK', None)
+    env.pop('TINYBRAIN_SST_COMPRESSION', None)
 
     def call(path, *command, body=b'', failure=None, timeout=45):
         # Tracing every process can dominate the 1,002-row migration tests.
@@ -2596,12 +2636,14 @@ def run_checks(binary, root, *, traced_imports=False):
     link = backup/'payload'/'engagement'/'outside'
     directory_link(link, a)
     call(None, 'verify-backup', str(backup), failure='link or special file')
+    call(None, 'verify-backup', str(backup), '--storage', failure='link or special file')
     link.rmdir() if os.name == 'nt' else link.unlink()
     manifest = json.loads((backup/'manifest.json').read_text())
     member = backup/'payload'/next(iter(manifest['files']))
     with member.open('ab') as out:
         out.write(b'corruption')
     call(None, 'verify-backup', str(backup), failure='SHA-256 mismatch')
+    call(None, 'verify-backup', str(backup), '--storage', failure='SHA-256 mismatch')
     failed = root/'rejected-restore'
     call(failed, 'restore', '--from', str(backup), failure='SHA-256 mismatch')
     assert not failed.exists()

@@ -631,6 +631,30 @@ Backup holds an exclusive Tinybrain lock and copies the closed engine tree into 
 
 Backup and restore each use four workers to sync copied files to storage. Each worker can hold one additional queued file. The main thread opens the files and computes their hashes. It waits for all workers before verifying the staged copy. A copy, sync or verification failure prevents publication. This does not change which files are copied or when the engine may reclaim old ones.
 
+## Measure backup storage and try compression
+
+These options are in development builds starting with `4.0.0-beta.3.dev.1`. You can inspect a closed backup made by [Beta 2](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2) using this build.
+
+```sh
+"$TB" verify-backup "$PWD/assessment-backup" --storage
+```
+
+The command returns a `storage` field only after verifying the backup. Each component reports `files` and logical `bytes` from the same pass that checks the hashes. `payload_bytes` covers the files in the manifest. `manifest_bytes` counts the backup manifest itself. `total_bytes` adds both, excluding filesystem allocation overhead. `remaining_files` and `remaining_manifest_bytes` show headroom against the 50,000-file and 16 MiB manifest limits. These values describe the verified snapshot. They cannot predict whether the next backup will fit.
+
+The engine groups are `compacted` (table files), `wal` (write-ahead log), `manifest` (engine metadata), `compactions` (compaction state), `fts` (search) and `other_engine`. Native files appear under `originals` and legacy attachments under `imported_artifacts`. Only groups present in the backup appear. **Never delete files based on these totals.** The engine can still need tables for current data, snapshots or recovery.
+
+To try compression, make a working copy using the restore example above. On Linux or macOS, apply the setting to a single command or to a writable MCP server.
+
+```sh
+printf 'Observed quartz again.\n' | TINYBRAIN_SST_COMPRESSION=zstd "$TB" \
+  --data-dir "$PWD/assessment-restored" observation put sample-3 --source 'Field notes'
+TINYBRAIN_SST_COMPRESSION=zstd "$TB" --data-dir "$PWD/assessment-restored" mcp --allow-write
+```
+
+For a client that launches MCP, set `TINYBRAIN_SST_COMPRESSION` to `zstd` in that server's environment. Restart the process with the variable unset or set to `none` to return to uncompressed writes. The setting applies to new engine tables and WAL files, including output from compaction. Existing files retain their encoding until the engine rewrites them. Native originals and imported attachments remain byte-for-byte copies. Compression does not encrypt data, change the cleanup schedule or increase the backup limits.
+
+Decompressing entire blocks can increase latency and peak memory, particularly during large index operations or simultaneous reads. The default stays uncompressed. Use [the notebook exercise](#measure-a-local-notebook) to compare space and timing on disposable data before enabling it on a large notebook. Keep a verified backup from before the change.
+
 ## Rehearse the Beta 1 upgrade
 
 For your own notebook, use the [upgrade and rollback instructions](RELEASE.md#upgrade-from-beta1). For a disposable test, use Python 3.11+ in the repository's `v4/` directory and download the [published Beta 1 ZIP](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.1) and the matching candidate ZIP for the current checkout. Keep the ZIPs in separate directories. This example uses Linux x64 with libseccomp installed.
@@ -671,9 +695,11 @@ python3 ../docs/v4/tools/deny_network.py python3 scripts/benchmark-notebook.py "
   --records 1000 --reads 100 > notebook-results.json
 ```
 
-By default the CLI and MCP versions must match this checkout. For the published Beta 1 executable, use `--expected-version 4.0.0-beta.1`. Keep the ZIP's `build.json` and `sbom.cdx.json` with the measurements. The results include the CPU, kernel, resource limits where available and executable hash. Treat them as local diagnostics.
+The exercise defaults to uncompressed writes, overriding the inherited compression setting. For a matched build, repeat with `--sst-compression zstd` and compare `backup_inventory[].storage`, request timings and `peak_child_rss_kib` with the default run. Use the same corpus and batch size. Separate builds can differ in more than their encoding.
 
-To measure batching in Beta 2, rerun with `--batch-size 32` and a different output file. The default (`1`) uses `store_observation`. Larger sizes use `store_observations`, including the final partial batch. Compare `corpus_sha256`, `store_elapsed_ns`, `backup_inventory` and the restored read and search timings. Each `operations.store` sample measures **one request**. For total ingestion throughput, divide `records` by `store_elapsed_ns` in seconds.
+By default the CLI and MCP versions must match this checkout. For Beta 2, pass `--expected-version 4.0.0-beta.2` and leave compression disabled. For the published Beta 1 executable, use `--expected-version 4.0.0-beta.1`. Keep the ZIP's `build.json` and `sbom.cdx.json` with the measurements. The results include the CPU, kernel, resource limits where available and executable hash. Treat them as local diagnostics.
+
+To measure batching, rerun with `--batch-size 32` and a different output file. The default (`1`) uses `store_observation`. Larger sizes use `store_observations`, including the final partial batch. Compare `corpus_sha256`, `store_elapsed_ns`, `backup_inventory` and the restored read and search timings. Each `operations.store` sample measures **one request**. For total ingestion throughput, divide `records` by `store_elapsed_ns` in seconds.
 
 To pace the input at two records per second, add `--records-per-second 2` to both runs. The client allows time to fill each batch, including the first one, and sends only one request at a time. A slow response can lower the achieved rate. The client never speeds up to catch up. `store_request_offsets_ns` records actual send offsets from the start of ingestion. Total elapsed time includes pacing and receipt checks. Per-request timings exclude pacing.
 
@@ -685,7 +711,22 @@ Times include local transport and response decoding. The JSON retains raw nanose
 
 Check `backup_inventory` for the number of files copied and the size of each backup manifest. Compare these with the current limits of 50,000 files and 16 MiB per manifest. A burst of writes can leave more recent engine files on disk than the same writes spread over a longer time. This can increase read, backup and restore costs even when write latency improves. A closed notebook has no background process to reclaim space. Later writes can allow the engine to clean up older files, but there is no guaranteed cleanup schedule. Compare results on the same host with the same input and record how quickly writes arrived. Never remove individual engine files to shrink a notebook.
 
+### Rehearse an interrupted writer
+
+Use a trusted Linux executable that matches this checkout. The rehearsal creates a temporary notebook and kills only its own child writers. Allow several minutes per run. It never accepts an engagement path.
+
+```sh
+python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-compaction.py "$TB" \
+  --sst-compression zstd --stops 12 > compaction-results.json
+```
+
+Repeat with `--sst-compression none` for a baseline. The script watches for two new table filenames during one write. That signal approximates compaction activity and cannot identify a precise commit boundary. If the process exits too quickly to catch enough stops, the exercise fails without issuing a report. Each trial records whether a reply arrived, whether an identical retry created the record, and the time in nanoseconds for that retry and a fresh write. It then restores a verified backup with the original notebook taken offline for the final byte comparisons.
+
+After an interruption an identical retry can return quickly while the next write waits for the engine to reclaim a job. We observed waits of about 30 seconds. Keep the same ID, source and bytes when retrying. Avoid deleting files or starting another writer while the first is still running. This tests process interruption only. Power loss and filesystem faults require separate testing.
+
 ## Verification and scope
+
+Each native job uses the pinned Beta 2 ZIP to open mixed compressed and uncompressed tables, append a record and restore a new backup. Both executables check original bytes, digests and text search. The backup size tests independently sum the files in all three supported formats and reject corruption and links.
 
 The native batch test checks malformed requests, both size limits, duplicate IDs, a late conflict on source or bytes and a batch mixing new and existing originals. It abruptly stops a write-enabled MCP server after a 32-item, 1 MiB success reply, retries through the CLI, checks the write-ahead log, verifies and restores a backup, then checks every original and the full-text results on the restored copy.
 

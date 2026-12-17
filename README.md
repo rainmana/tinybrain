@@ -32,6 +32,8 @@ TinyBrain helps a responder preserve the original evidence, an analyst record wh
 
 The v4 CLI and MCP server work locally with embedded HelixDB. The build excludes the upstream telemetry component, and the Linux process suite checks offline operation. You can use the CLI without a model or cloud account. Engagements and portable backups are plaintext. Use OS-level storage protection appropriate to the evidence. Multi-user grants are still planned. [Build evidence and limits](v4/RELEASE.md)
 
+The separate [development build](v4/README.md#measure-backup-storage-and-try-compression) adds opt-in Zstandard compression and a backup size breakdown. The Beta 2 ZIPs below retain their original writer settings.
+
 ## Run stable v3
 
 Extract the archive for your operating system and architecture from the stable release. Run `tinybrain serve` (on Windows, `.\tinybrain.exe serve`) to open the API and dashboard. Visit <http://127.0.0.1:8090/_/>. For an MCP client, configure the extracted executable as the command with no arguments. By default v3 stores the notebook in `~/.tinybrain/memory.db`. [Stable packages](https://github.com/rainmana/tinybrain/releases/tag/v3.0.1) · [v3 setup and configuration](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md)

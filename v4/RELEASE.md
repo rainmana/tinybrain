@@ -1,8 +1,10 @@
-# Tinybrain 4.0.0-beta.2
+# Tinybrain 4.0.0-beta.3.dev.1
+
+This development build follows [Beta 2](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2). Use [`verify-backup --storage`](README.md#measure-backup-storage-and-try-compression) to inspect a backup. To compress newly written engine tables and write-ahead logs, set `TINYBRAIN_SST_COMPRESSION=zstd` for the writer. Compression is off by default. Decompression can require additional CPU time and memory. Keep a verified backup and compare on a working copy first. The engagement schema, backup formats, retention and compaction scheduling stay unchanged.
 
 Beta 2 preserves original files, records findings and competing assessments, and reproduces timeline reports from pinned evidence. It also adds batch ingestion and reduces the time spent waiting for storage maintenance, backup file syncs and retries.
 
-**Before upgrading from Beta 1**, keep your original notebook and a verified backup. Use the [upgrade and rollback steps](#upgrade-from-beta1) on a separate copy. If you tried an earlier candidate, verify the ZIP against the [published checksums](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.2/SHA256SUMS). A candidate may report the same version.
+**Before upgrading from Beta 1**, keep your original notebook and a verified backup. Use the [upgrade and rollback steps](#upgrade-from-beta1) on a separate copy. For published Beta 2 downloads, use the [Beta 2 checksums](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.2/SHA256SUMS). Development builds have their own checksums.
 
 This build is for a single practitioner using the CLI or stdio MCP in a trusted local OS account. Use private, encrypted storage. Engagements, backups and report exports contain plaintext. Keep a separate copy of irreplaceable originals. The MCP server starts read-only, but an attached client can send what it reads to its model provider. Connect only clients approved for the data. Shared grants, remote storage and application-level encryption remain open.
 
@@ -20,7 +22,7 @@ Allow extra disk space for database maintenance and verified backup copies. Stor
 
 **Keep the original notebook and its Beta 1 backup.** The first successful `artifact put` advances that copy of the engagement to schema 2. Beta 1 cannot open it or restore its v3 backup. Inline `observation put` and `observation put-batch` preserve the existing schema.
 
-1. Check the downloaded ZIP against its `SHA256SUMS` entry. Extract this build separately. Leave Beta 1 installed. Run each executable with `--version` and check for `4.0.0-beta.1` and `4.0.0-beta.2` respectively.
+1. Check the downloaded ZIP against its `SHA256SUMS` entry. Extract this build separately. Leave Beta 1 installed. Run each executable with `--version` and check for `4.0.0-beta.1` and `4.0.0-beta.3.dev.1` respectively.
 2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
 3. Use Beta 1 to make the backup, verify it, then use this build to restore it into a new directory. Stop on any failure.
 
@@ -42,7 +44,7 @@ On Linux or macOS, extract the ZIP, open its directory and adapt these paths fir
 )
 ```
 
-On Windows, use PowerShell from the extracted Beta 2 directory.
+On Windows, use PowerShell from the extracted development build directory.
 
 ```powershell
 $old = "$HOME\beta1\tinybrain.exe"

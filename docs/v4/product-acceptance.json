@@ -35,6 +35,14 @@
       "evidence": ["v4/evidence/linux-debug.json", "v4/evidence/linux-release.json"]
     },
     {
+      "case": "account-for-backup-storage-and-recover-compressed-batch",
+      "requirements": ["TB4-MEM-64F845196A", "TB4-BACKUP-1A73249FB2"],
+      "contracts": ["AT-MEM", "AT-HELIX", "AT-BACKUP"],
+      "scope": "Measure a verified backup against an independent file inventory. Reject a bad codec and corrupt copies. Write a compressible 1 MiB batch, kill the writer after acknowledgement, check table size and restore the originals and search results with the live directory offline.",
+      "implementation": "v4/scripts/test-local.py",
+      "evidence": ["v4/evidence/linux-debug.json", "v4/evidence/linux-release.json"]
+    },
+    {
       "case": "commit-and-reconcile-native-original",
       "requirements": ["TB4-MEM-64F845196A", "TB4-BACKUP-1A73249FB2"],
       "contracts": ["AT-MEM", "AT-HELIX", "AT-BACKUP", "AT-AUTH"],

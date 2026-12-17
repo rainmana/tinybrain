@@ -21,3 +21,6 @@ def check_writer(report):
             batch.get('decoded_bytes') != 1024 * 1024 or batch.get('late_conflicts_rejected') is not True or
             batch.get('retry_wal_unchanged') is not True):
         raise ValueError('Missing batch conflict, retry or recovery evidence')
+    size = batch.get('compressed_table_bytes')
+    if type(size) is not int or not 0 < size < batch['decoded_bytes']:
+        raise ValueError('Missing compressed table and WAL size check')
