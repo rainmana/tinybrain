@@ -377,10 +377,11 @@ pub(crate) async fn read_attachment(
 ) -> Result<Value> {
     let guard = platform::lock_engagement(path, false)?;
     let root = platform::locked_root(&guard)?;
-    let engagement = store::inspect_closed(&root).await?;
-    let reader = Client::open_reader(store::disk(&root)).await?;
-    let result = super::entries::show(&reader, &engagement, id).await;
-    let entry: Value = serde_json::from_slice(&store::close_after(reader, result).await?)?;
+    let (engagement, bytes) = store::inspect(&root, async |reader, owner| {
+        super::entries::show(reader, owner, id).await
+    })
+    .await?;
+    let entry: Value = serde_json::from_slice(&bytes)?;
     let files: Vec<Attachment> =
         serde_json::from_value(entry["attachments"].clone()).context("entry has no attachments")?;
     let file = files

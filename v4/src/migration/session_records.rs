@@ -292,22 +292,19 @@ impl SessionRecords {
 
         let guard = platform::lock_engagement(into, true)?;
         let root = platform::locked_root(&guard)?;
-        let id = store::inspect_closed(&root).await?;
-        let reader = Client::open_reader(store::disk(&root)).await?;
-        let checked = async {
-            let (_, parents) = sessions::checkpoint(&reader, digest).await?;
+        let (id, (after, existing)) = store::inspect(&root, async |reader, id| {
+            let (_, parents) = sessions::checkpoint(reader, digest).await?;
             ensure!(
                 parents == report.layout.rows("sessions"),
                 "complete the session import first"
             );
-            sessions::verify(&reader, db, &id, parents).await?;
+            sessions::verify(reader, db, id, parents).await?;
             let (after, count) =
-                record::checkpoint(&reader, self.graph.label, self.after, self.count).await?;
-            self.verify(&reader, db, &id, digest, &after, count).await?;
+                record::checkpoint(reader, self.graph.label, self.after, self.count).await?;
+            self.verify(reader, db, id, digest, &after, count).await?;
             Ok((after, count))
-        }
-        .await;
-        let (after, existing) = store::close_after(reader, checked).await?;
+        })
+        .await?;
         snapshot.verify_source(path)?;
         if existing < total {
             let writer = store::open_writer(&root).await?;

@@ -30,7 +30,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
 
     with mcp_client(binary, a, env) as request:
         tools = {t['name']:t for t in request('tools/list')['result']['tools']}
-        assert set(tools) == {'get_observation','read_artifact','search_observations','list_observations',
+        assert set(tools) == {'get_observation','read_artifact','read_artifacts','search_observations','list_observations',
                               'list_annotations','get_annotation_history','get_context_snapshot','get_task_progress',
                               'list_context_snapshots','list_task_progress','get_task_progress_history',
                               'get_session','list_sessions','resume_session','get_finding_history','list_finding_assessments',
@@ -105,7 +105,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
         try:
             switched = call(request,'get_observation', id='obs.1')['result']
             assert switched['isError'] and 'identity changed' in switched['structuredContent']['error']
-            for tool, args in [('list_findings', {}), ('list_finding_subjects', {}),
+            for tool, args in [('read_artifacts', {'ids':['obs.1']}), ('list_findings', {}), ('list_finding_subjects', {}),
                                ('list_finding_repositories', {}), ('read_finding_source', {'subject_id':'app'}),
                                ('list_report_templates', {}), ('get_report_template', {'template_id':'brief','revision':1}),
                                ('get_report_template_history', {'template_id':'brief'}),
@@ -2272,6 +2272,61 @@ def verify_storage(parsed, backup):
     return storage
 
 
+def manifests(directory):
+    return {p.name for p in (directory / 'engagement' / 'manifest').glob('*.manifest')}
+
+
+def verify_batch_reads(binary, path, env, owner, items, expected, call, parsed):
+    # Read the exact 1 MiB fixture in reverse order, including empty and binary originals.
+    keys = [entry['id'] for entry in reversed(items)]
+    get = ('observation', 'get-batch')
+    before = manifests(path)
+    wal = wal_files(path)
+    bundle = parsed(path, *get, *keys)
+    created = len(manifests(path) - before)
+    assert before and created == 2 and wal_files(path) == wal
+    assert set(bundle) == {'engagement_id', 'observations'} and bundle['engagement_id'] == owner
+    for row, item, receipt in zip(bundle['observations'], reversed(items), reversed(expected), strict=True):
+        fields = {k: v for k, v in receipt.items() if k != 'created'}
+        assert type(row['ingested_unix_ms']) is int and row['ingested_unix_ms'] > 0
+        assert row == dict(fields, ingested_unix_ms=row['ingested_unix_ms'], content_base64=item['content_base64'])
+
+    for invalid, message in [([keys[0], 'missing'], 'observation not found'),
+                             ([keys[1], keys[1]], 'duplicate observation ID'),
+                             ([keys[0], 'bad id'], 'ID must be')]:
+        call(path, *get, *invalid, failure=message)
+    with mcp_client(binary, path, env) as req:
+        tool = next(t for t in req('tools/list')['result']['tools'] if t['name'] == 'read_artifacts')
+        assert tool['annotations']['readOnlyHint']
+        schema = tool['inputSchema']
+        assert schema['required'] == ['ids'] and schema['additionalProperties'] is False
+        assert schema['properties']['ids']['minItems'] == 1 and schema['properties']['ids']['maxItems'] == 32
+
+        def fetch(ids, **extra):
+            return req('tools/call', dict(name='read_artifacts', arguments=dict(ids=ids, **extra)))
+
+        before = manifests(path)
+        reply = fetch(keys)['result']
+        assert reply['structuredContent'] == bundle
+        assert len(manifests(path) - before) == created and wal_files(path) == wal
+        for invalid in ([], keys + ['extra'], [keys[0], 'missing'], ['bad id'], [keys[0], keys[0]]):
+            denied = fetch(invalid)
+            assert 'error' in denied or denied['result']['isError']
+            assert 'content_base64' not in json.dumps(denied)
+        denied = fetch(keys, data_dir=str(path))
+        assert 'error' in denied or denied['result']['isError']
+        # A different process can write between calls. The same MCP client must see the new ID.
+        parsed(path, 'observation', 'put', 'extra', '--source', 'new', body=b'x')
+        assert fetch(['extra'])['result']['structuredContent']['observations'][0]['content_base64'] == 'eA=='
+        overflow = [key for key in keys if key != 'batch-30'] + ['extra']
+        call(path, *get, *overflow, failure='batch exceeds 1 MiB')
+        denied = fetch(overflow)['result']
+        assert denied['isError'] and 'batch exceeds 1 MiB' in denied['structuredContent']['error']
+        assert 'content_base64' not in json.dumps(denied)
+        assert fetch(keys)['result']['structuredContent'] == bundle
+    return created
+
+
 def verify_observation_batches(binary, root, env, call, parsed):
     live, backup, restored = (root / name for name in ('batch', 'batch-backup', 'batch-restored'))
     owner = parsed(live, 'init')['engagement_id']
@@ -2335,7 +2390,10 @@ def verify_observation_batches(binary, root, env, call, parsed):
     retry = dict(engagement_id=owner, observations=[dict(row, created=False) for row in expected])
     assert parsed(live, *put, body=document(items)) == retry
     assert wal_files(live) == wal
+    before = manifests(live)
     saved = parsed(live, 'backup', '--into', backup)
+    backup_growth = len(manifests(live) - before)
+    assert before and backup_growth == 2 and manifests(live) == manifests(backup / 'payload')
     assert saved['engagement_id'] == owner and parsed(None, 'verify-backup', backup) == saved
     # Prove compression was applied to the repeated binary fixture by comparing
     # all table and WAL bytes with the original length before base64 encoding.
@@ -2343,6 +2401,7 @@ def verify_observation_batches(binary, root, env, call, parsed):
     table_bytes = sum(groups.get(name, {}).get('bytes', 0) for name in ('compacted', 'wal'))
     assert 0 < table_bytes < len(bodies[-1])
     assert parsed(restored, 'restore', '--from', backup) == saved
+    assert len(manifests(restored) - manifests(backup / 'payload')) == 2
     live.rename(root / 'batch-offline')
     assert parsed(restored, 'doctor')['counts'] == dict(observations=len(items), artifacts=len(items))
     assert parsed(restored, *put, body=document(items)) == retry
@@ -2352,7 +2411,9 @@ def verify_observation_batches(binary, root, env, call, parsed):
             result = request('tools/call', dict(name='search_observations', arguments={'query': body.decode().strip()}))
             hits = result['result']['structuredContent']['hits']
             assert [(h['key'], h['source']) for h in hits] == [(items[i]['id'], items[i]['source'])]
+    read_growth = verify_batch_reads(binary, restored, env, owner, items, expected, call, parsed)
     return dict(restored_after_kill=len(items), decoded_bytes=sum(map(len, bodies)),
+                read_batch_manifests=read_growth, backup_manifests=backup_growth,
                 late_conflicts_rejected=True, retry_wal_unchanged=True, compressed_table_bytes=table_bytes)
 
 

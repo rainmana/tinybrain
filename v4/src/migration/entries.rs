@@ -237,23 +237,20 @@ pub(crate) async fn import(source: &Path, into: &Path, storage: Option<&Path>) -
     let digest = &inventory.source_sha256;
     let guard = platform::lock_engagement(into, true)?;
     let root = platform::locked_root(&guard)?;
-    let id = store::inspect_closed(&root).await?;
-    let reader = Client::open_reader(store::disk(&root)).await?;
-    let checked = async {
-        let (_, count) = sessions::checkpoint(&reader, digest).await?;
+    let (id, ((after, existing), bound)) = store::inspect(&root, async |reader, id| {
+        let (_, count) = sessions::checkpoint(reader, digest).await?;
         ensure!(count == sessions_total, "complete the session import first");
-        sessions::verify(&reader, db, &id, count).await?;
-        let saved = files::recorded_binding(&reader).await?;
+        sessions::verify(reader, db, id, count).await?;
+        let saved = files::recorded_binding(reader).await?;
         if saved.is_some() {
             ensure!(
                 saved == binding,
                 "attachment source differs from original import"
             );
         }
-        Ok((checkpoint(&reader).await?, saved.is_some()))
-    }
-    .await;
-    let ((after, existing), bound) = store::close_after(reader, checked).await?;
+        Ok((checkpoint(reader).await?, saved.is_some()))
+    })
+    .await?;
     let prefix: i64 = db.query_row(
         "SELECT count(*) FROM main.memory_entries WHERE id COLLATE BINARY <= ?1",
         [&after],

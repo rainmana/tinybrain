@@ -1,6 +1,8 @@
-# Tinybrain 4.0.0-beta.3.dev.1
+# Tinybrain 4.0.0-beta.3.dev.2
 
 This development build follows [Beta 2](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2). Use [`verify-backup --storage`](README.md#measure-backup-storage-and-try-compression) to inspect a backup. To compress newly written engine tables and write-ahead logs, set `TINYBRAIN_SST_COMPRESSION=zstd` for the writer. Compression is off by default. Decompression can require additional CPU time and memory. Keep a verified backup and compare on a working copy first. The engagement schema, backup formats, retention and compaction scheduling stay unchanged.
+
+This build also adds [batch retrieval](README.md#read-observations-in-batches) through `observation get-batch` and the read-only MCP tool `read_artifacts`. One request returns up to 32 hash-verified inline observations in order, with a combined 1 MiB limit. Backup, restore, file checks and import checks reuse a reader for related metadata queries. Existing single reads, on-disk formats, checkpoint retention and compaction settings are unchanged.
 
 Beta 2 preserves original files, records findings and competing assessments, and reproduces timeline reports from pinned evidence. It also adds batch ingestion and reduces the time spent waiting for storage maintenance, backup file syncs and retries.
 
@@ -22,7 +24,7 @@ Allow extra disk space for database maintenance and verified backup copies. Stor
 
 **Keep the original notebook and its Beta 1 backup.** The first successful `artifact put` advances that copy of the engagement to schema 2. Beta 1 cannot open it or restore its v3 backup. Inline `observation put` and `observation put-batch` preserve the existing schema.
 
-1. Check the downloaded ZIP against its `SHA256SUMS` entry. Extract this build separately. Leave Beta 1 installed. Run each executable with `--version` and check for `4.0.0-beta.1` and `4.0.0-beta.3.dev.1` respectively.
+1. Check the downloaded ZIP against its `SHA256SUMS` entry. Extract this build separately. Leave Beta 1 installed. Run each executable with `--version` and check for `4.0.0-beta.1` and `4.0.0-beta.3.dev.2` respectively.
 2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
 3. Use Beta 1 to make the backup, verify it, then use this build to restore it into a new directory. Stop on any failure.
 
@@ -133,7 +135,7 @@ All six native runners exercise the CLI and MCP executable extracted from the ZI
 
 Each runner checks a 32-item batch with 1 MiB of decoded originals through an abrupt stop, retry and verified restore. It also stops the MCP process immediately after 32 individually acknowledged writes. It retries a stored observation, rejects changes to the source or bytes and checks that the write-ahead log stays unchanged. It independently hashes every backup file and verifies every original and full-text hit after restore. The [verification guide](README.md#verification-and-scope) explains what this covers.
 
-Each runner checks the published Beta 1 ZIP against its pinned checksum before launching it. The upgrade test uses a native notebook and a second notebook with imported PocketBase files. It compares the live notebook and a restored copy, advances a task beyond its frozen snapshot, adds a new original and reproduces a report after a v3 restore. It checks that Beta 1 refuses the upgraded schema and restores the unchanged Beta 1 backup. Release assembly requires a matching `beta1-upgrade.json` in each native Actions artifact. The test receipt stays outside the release ZIP and records its hash.
+Each native job exercises the root README quickstart against the published Beta 2 ZIP and the candidate ZIP. Linux and macOS also rehearse a session handoff, backup, restore and resume. Windows runs the PowerShell walkthrough.\n\nEach runner checks the published Beta 1 ZIP against its pinned checksum before launching it. The upgrade test uses a native notebook and a second notebook with imported PocketBase files. It compares the live notebook and a restored copy, advances a task beyond its frozen snapshot, adds a new original and reproduces a report after a v3 restore. It checks that Beta 1 refuses the upgraded schema and restores the unchanged Beta 1 backup. Release assembly requires a matching `beta1-upgrade.json` in each native Actions artifact. The test receipt stays outside the release ZIP and records its hash.
 
 The workflow exercises upgrades from alpha.2 through alpha.4 and recovery after an interrupted import. Release pull requests and tags also exercise alpha.1. Linux runs the acceptance suite with Internet socket denial and network tracing. The Windows and macOS results cover native execution without that Linux-specific control.
 

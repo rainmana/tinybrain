@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use std::{collections::HashSet, time::SystemTime};
 
 pub(crate) const MAX_REQUEST: usize = 2 * 1024 * 1024;
-const MAX_ITEMS: usize = 32;
+pub(super) const MAX_ITEMS: usize = 32;
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
