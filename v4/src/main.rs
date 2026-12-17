@@ -257,6 +257,8 @@ enum Observation {
         #[arg(long)]
         source: String,
     },
+    /// Read a JSON object with 1 to 32 observations from stdin (1 MiB total decoded).
+    PutBatch,
     /// Read the acquisition metadata and verified evidence digest.
     Show { id: String },
     /// Write the original artifact bytes to stdout after verifying their hash.
@@ -460,7 +462,21 @@ async fn run(cli: Cli) -> Result<()> {
                     std::io::stdin()
                         .take(store::MAX_INLINE as u64 + 1)
                         .read_to_end(&mut bytes)?;
-                    store::Action::Put { id, source, bytes }
+                    store::Action::Put(store::ingest::Request::single(id, source, bytes))
+                }
+                Command::Observation {
+                    command: Observation::PutBatch,
+                } => {
+                    let mut body = Vec::new();
+                    std::io::stdin()
+                        .take(store::ingest::MAX_REQUEST as u64 + 1)
+                        .read_to_end(&mut body)?;
+                    anyhow::ensure!(
+                        body.len() <= store::ingest::MAX_REQUEST,
+                        "batch JSON exceeds 2 MiB"
+                    );
+                    let input: store::ingest::Batch = serde_json::from_slice(&body)?;
+                    store::Action::Put(input.decode()?)
                 }
                 Command::Artifact { .. }
                 | Command::Mcp { .. }

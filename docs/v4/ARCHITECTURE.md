@@ -31,6 +31,8 @@ The current local CLI and stdio MCP server take the engagement lock for each ope
 
 An inline observation is immutable. A fresh reader under the exclusive lock can confirm an existing observation only after the engagement identity and schema match and the original graph link, size, digest, bytes and source pass validation. A match is an existing receipt, never an acknowledgment of a new write. A miss must be rechecked with the writer before insertion. This rule does not generalize to mutable records.
 
+[Inline observation batches](../../v4/src/store/ingest.rs) share that check and lock. The CLI bounds stdin and MCP bounds the full transport line at 2 MiB. Validation requires 1–32 distinct IDs and at most 1 MiB of decoded originals across the request, including retries. If the reader misses any item, the writer rechecks the whole request. Tinybrain uses internal positions for query variables and submits one Helix write batch for all missing observations, artifacts and `CAPTURED_AS` links. A conflict discards the unsent batch. A successful response follows link-count checks and engine close. After a lost response the caller can resubmit the same request. Each request commits independently, and each stored original retains the existing single-observation representation.
+
 The [backup and restore path](../../v4/src/backup.rs) keeps path validation, opening, copying and hashing on a single thread. Four scoped workers receive already-written file handles to sync. Each has one pending slot, so a slow device applies backpressure. Every worker must finish successfully before the second inventory and staged publication. No worker receives an untrusted path. Read-only backup verification requires no workers.
 
 ## Storage and isolation

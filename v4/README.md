@@ -44,6 +44,29 @@ Each new `observation put` stores one Observation, one Artifact and a native `CA
 
 If a write loses its reply, check `observation show` with the original ID. Retry with the same ID, source and exact bytes. If the record is visible, Tinybrain checks the original content and digest under the engagement lock and returns `created: false` without opening another writer. If the reader cannot find it, a writer checks again before inserting anything. After an abrupt stop the next new write can still pause while the engine recovers interrupted work. A timeout does not establish whether the write committed.
 
+## Store observations in batches
+
+Use `observation put-batch` to import small inline originals that belong together. The CLI reads one JSON object from stdin. A client launched with `mcp --allow-write` can pass the same object as the arguments to `store_observations`. This feature requires development build `4.0.0-beta.2.dev.3` or later.
+
+The example adds one line of text (`Quartz` followed by a newline) and two binary bytes (`00 ff`) to the engagement above.
+
+```sh
+"$TB" --data-dir "$D" observation put-batch <<'JSON'
+{"observations":[
+  {"id":"page-8","source":"Field book","content_base64":"UXVhcnR6Cg=="},
+  {"id":"sample-2","source":"Instrument log","content_base64":"AP8="}
+]}
+JSON
+"$TB" --data-dir "$D" observation get page-8
+```
+
+- Supply **1–32 distinct IDs**. Each ID can contain 1–128 ASCII letters, digits, dots, hyphens or underscores. Provide a nonblank source of at most 2,048 UTF-8 bytes and standard base64 for each original. An empty original uses `""`.
+- The **combined decoded limit is 1 MiB**, including retries. The CLI accepts at most 2 MiB of JSON. MCP applies its 2 MiB line limit to the entire JSON-RPC request. Use [native file storage](#store-a-native-original-file) for larger originals.
+- A validation failure or a conflict anywhere in the request rejects the whole batch. Tinybrain checks existing observations and commits all new observations, artifacts and links in one HelixDB transaction under the engagement lock. The schema and backup formats stay the same.
+- The response contains `engagement_id` and an `observations` array of single-write receipts in input order. Each receipt includes `observation_id`, `source`, `sha256`, `bytes` and `created`. A matching original returns `created: false` and keeps its original ingestion time.
+
+If a reply is lost, retry the whole request with identical IDs, sources and bytes. Check every receipt before submitting the next batch. Separate requests commit independently. Keep the source material until you have verified a restored backup.
+
 ## Store a native original file
 
 Choose an engagement-local acquisition ID and identify the source. For example, an incident responder can preserve a supplied log export and later verify it independently of their analysis. Back up the engagement before its **first** native artifact write. That write advances the engagement to schema 2. Use Beta 2 to reopen the resulting engagement or restore its v3 portable backup. [Upgrade and rollback](RELEASE.md#upgrade-from-beta1) The pre-write backup can still be restored with the beta.1 or alpha executable that produced it.
@@ -413,6 +436,7 @@ The read-only server can disclose any pinned source range in the selected engage
 | `get_task_progress_history` | `task_id`, optional `after`, `limit` | Original task and a page of subsequent revisions |
 | `append_annotation` | `observation_id`, `annotation_id`, `base`, `kind`, `author`, `text` | Revision and digest receipt. Requires `mcp --allow-write` |
 | `store_observation` | `id`, `source`, `content_base64` | Immutable write receipt. Requires launch flag `mcp --allow-write` |
+| `store_observations` | `observations` containing 1–32 entries with the same fields as `store_observation` | [Ordered batch receipts](#store-observations-in-batches), 1 MiB total decoded. Requires `mcp --allow-write` |
 
 To read snapshots and tasks already imported with alpha.3, launch this build against the existing engagement or a restored backup. Pass the original record ID from the legacy database in an MCP `tools/call` request.
 
@@ -649,7 +673,11 @@ python3 ../docs/v4/tools/deny_network.py python3 scripts/benchmark-notebook.py "
 
 By default the CLI and MCP versions must match this checkout. To compare with the Beta 2 candidate, add `--expected-version 4.0.0-beta.2` and choose a separate output file. For the published Beta 1 executable, use `--expected-version 4.0.0-beta.1`. Keep the ZIP's `build.json` and `sbom.cdx.json` with the measurements. The results include the CPU, kernel, resource limits where available and executable hash. Treat them as local diagnostics.
 
-Add `--retries` to measure identical submissions to the last restored notebook after the read tests. The benchmark retries one warmup and the same sampled IDs, checks for `created: false` and verifies that the counts and identity are unchanged. Compare `operations.retry` with another run on the same host. To test the previous development build, pass `--expected-version 4.0.0-beta.2.dev.1` as well. This measures already committed retries. It does not simulate an interrupted request.
+For this development build, rerun with `--batch-size 32` and a different output file. The default (`1`) uses `store_observation`. Larger sizes use `store_observations`, including the final partial batch. Compare `corpus_sha256`, `store_elapsed_ns`, `backup_inventory` and the restored read and search timings. Each `operations.store` sample measures **one request**. For total ingestion throughput, divide `records` by `store_elapsed_ns` in seconds.
+
+To pace the input at two records per second, add `--records-per-second 2` to both runs. The client allows time to fill each batch, including the first one, and sends only one request at a time. A slow response can lower the achieved rate. The client never speeds up to catch up. `store_request_offsets_ns` records actual send offsets from the start of ingestion. Total elapsed time includes pacing and receipt checks. Per-request timings exclude pacing.
+
+Add `--retries` to measure identical submissions to the last restored notebook after the read tests. The benchmark retries one warmup and the same sampled IDs, checks for `created: false` and verifies that the counts and identity are unchanged. Compare `operations.retry` with another run on the same host. To test the previous development build, use `--expected-version 4.0.0-beta.2.dev.2` with the default batch size. This measures already committed retries. It does not simulate an interrupted request.
 
 One MCP client writes distinct 256-byte observations in order. Each receipt must match the original digest. Three CLI backup and restore pairs use fresh paths. The client checks the last restored copy with the live notebook moved offline. Five `doctor` samples include fresh process startup and opening the database. A read-only MCP session warms up once per operation, then checks exact bytes and a unique full-text hit for each selected record across the insertion order.
 
@@ -658,6 +686,8 @@ Times include local transport and response decoding. The JSON retains raw nanose
 Check `backup_inventory` for the number of files copied and the size of each backup manifest. Compare these with the current limits of 50,000 files and 16 MiB per manifest. A burst of writes can leave more recent engine files on disk than the same writes spread over a longer time. This can increase read, backup and restore costs even when write latency improves. A closed notebook has no background process to reclaim space. Later writes can allow the engine to clean up older files, but there is no guaranteed cleanup schedule. Compare results on the same host with the same input and record how quickly writes arrived. Never remove individual engine files to shrink a notebook.
 
 ## Verification and scope
+
+The native batch test checks malformed requests, both size limits, duplicate IDs, a late conflict on source or bytes and a batch mixing new and existing originals. It abruptly stops a write-enabled MCP server after a 32-item, 1 MiB success reply, retries through the CLI, checks the write-ahead log, verifies and restores a backup, then checks every original and the full-text results on the restored copy.
 
 The native acceptance test sends 32 distinct `store_observation` requests to one local MCP process. After the final success reply it kills that process without closing stdin first. A new process retries the last record. The test checks that the write-ahead log stays unchanged across that retry and two conflicts. It backs up the notebook, independently hashes every payload file against the manifest, verifies and restores the backup, moves the live directory aside and checks counts and retry behavior again. It checks all original bytes, digests, identities and full-text hits through a read-only client. This covers process termination **after acknowledgment**. An interrupted in-flight request can have an unknown outcome. Check the original ID before retrying with identical content. Power loss requires separate testing.
 

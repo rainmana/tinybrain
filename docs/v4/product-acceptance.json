@@ -19,6 +19,14 @@
       "evidence": ["v4/evidence/linux-debug.json", "v4/evidence/linux-release.json", "v4/evidence/linux-recovery-rehearsal.json"]
     },
     {
+      "case": "store-and-retry-inline-observation-batch",
+      "requirements": ["TB4-MEM-64F845196A", "TB4-BACKUP-E38D0BE1F1"],
+      "contracts": ["AT-MEM", "AT-HELIX", "AT-BACKUP"],
+      "scope": "Reject oversized, malformed, duplicate and conflicting requests without partial ingestion. Check launch identity and write access. Stop MCP after a 32-item mixed retry and write, then retry the whole request through the CLI, verify the WAL, restore and compare originals and search results.",
+      "implementation": "v4/scripts/test-local.py",
+      "evidence": ["v4/evidence/linux-debug.json", "v4/evidence/linux-release.json"]
+    },
+    {
       "case": "local-streamed-original-and-portable-backup",
       "requirements": ["TB4-MEM-64F845196A", "TB4-BACKUP-1A73249FB2"],
       "contracts": ["AT-MEM", "AT-HELIX", "AT-BACKUP"],

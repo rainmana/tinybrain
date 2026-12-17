@@ -83,6 +83,8 @@ def verify_mcp(binary, a, b, root, env, evidence):
         assert 'error' in foreign or foreign['result']['isError']
         rejected = call(request, 'store_observation', id='mcp-write', source='test',content_base64='eA==')
         assert 'error' in rejected or rejected['result']['isError']
+        rejected = call(request, 'store_observations', observations=[dict(id='read-only', source='test', content_base64='')])
+        assert 'error' in rejected or rejected['result']['isError']
         history = call(request, 'get_annotation_history', observation_id='obs.1', annotation_id='analysis',
                        limit=1)['result']['structuredContent']
         assert history['latest_revision'] == 2 and history['revisions'][0]['author'] == 'Morgan'
@@ -134,6 +136,15 @@ def verify_mcp(binary, a, b, root, env, evidence):
 
     with mcp_client(binary,b,env,allow_write=True) as request:
         data = {'id':'mcp-write','source':'MCP fixture','content_base64':base64.b64encode(b'feldspar').decode()}
+        # Neither a new write nor the retry path may follow a replaced launch directory.
+        b.rename(old)
+        a.rename(b)
+        try:
+            switched = call(request, 'store_observations', observations=[data])['result']
+            assert switched['isError'] and 'identity changed' in switched['structuredContent']['error']
+        finally:
+            b.rename(a)
+            old.rename(b)
         write = call(request,'store_observation',**data)['result']['structuredContent']
         assert write['created'] is True
         assert call(request,'store_observation',**data)['result']['structuredContent']['created'] is False
@@ -2232,6 +2243,85 @@ def verify_hypotheses(binary, root, env, call, parsed):
     assert parsed(restored, *history) == timeline
 
 
+def verify_observation_batches(binary, root, env, call, parsed):
+    live, backup, restored = (root / name for name in ('batch', 'batch-backup', 'batch-restored'))
+    owner = parsed(live, 'init')['engagement_id']
+    put = ('observation', 'put-batch')
+
+    def document(items):
+        return json.dumps(dict(observations=items)).encode()
+
+    def item(index, body):
+        return dict(id=f'batch-{index}', source=f'Log {index}', content_base64=base64.b64encode(body).decode())
+
+    bodies = [f'batchquartz{i:03}\n'.encode() for i in range(30)] + [b'']
+    bodies.append(b'\xff' * (1024 * 1024 - sum(map(len, bodies))))
+    items = [item(i, body) for i, body in enumerate(bodies)]
+    expected = [dict(engagement_id=owner, observation_id=entry['id'], source=entry['source'],
+                     bytes=len(body), sha256=hashlib.sha256(body).hexdigest(), created=True)
+                for entry, body in zip(items, bodies, strict=True)]
+    first, second = items[:2]
+    for invalid, error in [
+        ([], '1 to 32'), ([first] * 33, '1 to 32'), ([first, first], 'duplicate observation ID'),
+        ([first, dict(second, source=' ')], 'source must contain'),
+        ([first, dict(second, id='not valid')], 'ID must be'),
+        ([first, dict(second, content_base64='?')], 'invalid base64'),
+        ([first, dict(second, data_dir='other')], 'unknown field'),
+        ([*items[:-2], item(30, b'x'), items[-1]], 'batch exceeds 1 MiB'),
+    ]:
+        call(live, *put, body=document(invalid), failure=error)
+    call(live, *put, body=document([first]) + b' ' * (2 * 1024 * 1024), failure='JSON exceeds 2 MiB')
+    call(live, *put, body=document([first]) + b'{}', failure='trailing characters')
+    assert parsed(live, 'doctor')['counts'] == dict(observations=0, artifacts=0)
+
+    # Seed an existing ID in the middle of the next request. A late conflict
+    # must not commit any preceding items, including when only the source differs.
+    assert parsed(live, *put, body=document([second])) == dict(engagement_id=owner, observations=[expected[1]])
+    expected[1]['created'] = False
+    call(live, *put, body=document([first, item(1, b'changed')]), failure='different evidence or source')
+    with mcp_client(binary, live, env, allow_write=True, kill_after_calls=True) as request:
+        tool = next(t for t in request('tools/list')['result']['tools'] if t['name'] == 'store_observations')
+        assert tool['annotations']['idempotentHint'] and not tool['annotations']['readOnlyHint']
+        schema = tool['inputSchema']['properties']['observations']
+        assert schema['minItems'] == 1 and schema['maxItems'] == 32
+
+        def store(entries, **extra):
+            return request('tools/call', dict(name='store_observations', arguments=dict(observations=entries, **extra)))
+
+        invalid = store([first], data_dir=str(restored))
+        assert 'error' in invalid or invalid['result']['isError']
+        conflict = store([first, dict(second, source='another')])['result']
+        assert conflict['isError'] and 'different evidence or source' in conflict['structuredContent']['error']
+        assert parsed(live, 'doctor')['counts'] == dict(observations=1, artifacts=1)
+        reply = store(items)['result']
+        assert reply['structuredContent'] == dict(engagement_id=owner, observations=expected)
+
+    wal = wal_files(live)
+    assert wal
+    retry = dict(engagement_id=owner, observations=[dict(row, created=False) for row in expected])
+    assert parsed(live, *put, body=document(items)) == retry
+    assert wal_files(live) == wal
+    saved = parsed(live, 'backup', '--into', backup)
+    assert saved['engagement_id'] == owner and parsed(None, 'verify-backup', backup) == saved
+    assert parsed(restored, 'restore', '--from', backup) == saved
+    live.rename(root / 'batch-offline')
+    assert parsed(restored, 'doctor')['counts'] == dict(observations=len(items), artifacts=len(items))
+    assert parsed(restored, *put, body=document(items)) == retry
+    assert call(restored, 'observation', 'get', items[-1]['id']) == bodies[-1]
+    with mcp_client(binary, restored, env) as request:
+        for i, body in enumerate(bodies[:30]):
+            result = request('tools/call', dict(name='search_observations', arguments={'query': body.decode().strip()}))
+            hits = result['result']['structuredContent']['hits']
+            assert [(h['key'], h['source']) for h in hits] == [(items[i]['id'], items[i]['source'])]
+    return dict(restored_after_kill=len(items), decoded_bytes=sum(map(len, bodies)),
+                late_conflicts_rejected=True, retry_wal_unchanged=True)
+
+
+def wal_files(live):
+    return {p.name: hashlib.sha256(p.read_bytes()).digest()
+            for p in (live / 'engagement' / 'wal').glob('*.sst')}
+
+
 def verify_acknowledged_writes(binary, root, env, call, parsed):
     live, backup, restored = (root / name for name in ('writer', 'writer-backup', 'writer-restored'))
     owner = parsed(live, 'init')['engagement_id']
@@ -2260,19 +2350,15 @@ def verify_acknowledged_writes(binary, root, env, call, parsed):
 
     # A fresh reader may update checkpoint bookkeeping. Retrying an immutable
     # original must not append a WAL record or start writer maintenance.
-    def wal_files():
-        return {p.name: hashlib.sha256(p.read_bytes()).digest()
-                for p in (live / 'engagement' / 'wal').glob('*.sst')}
-
     last = next(reversed(expected))
     put = ('observation', 'put', last, '--source', source)
-    wal = wal_files()
+    wal = wal_files(live)
     assert wal
     retry = parsed(live, *put, body=expected[last][1])
     assert retry == dict(receipt, created=False)
     call(live, *put, body=b'conflict', failure='different evidence or source')
     call(live, *put[:-1], 'other', body=expected[last][1], failure='different evidence or source')
-    assert wal_files() == wal
+    assert wal_files(live) == wal
 
     saved = parsed(live, 'backup', '--into', backup)
     assert saved['engagement_id'] == owner and parsed(None, 'verify-backup', backup) == saved
@@ -2328,6 +2414,7 @@ def run_checks(binary, root, *, traced_imports=False):
         return json.loads(call(path, *command, **options))
 
     assert call(None, '--version').decode().strip() == f'tinybrain {VERSION}'
+    observation_batch = verify_observation_batches(binary, root, env, call, parsed)
     writer_restart = verify_acknowledged_writes(binary, root, env, call, parsed)
     template_digests = verify_templates(binary, root, env, call, parsed)
     verify_reports(binary, root, env, call, parsed)
@@ -2581,6 +2668,7 @@ def run_checks(binary, root, *, traced_imports=False):
     assert call(b,'observation','get','mcp-write') == b'feldspar'
     call(a,'observation','get','mcp-write',failure='not found')
     return {'schema': 1, 'cli_version': VERSION, 'mcp_version': VERSION,
+            'observation_batch': observation_batch,
             'writer_restart': writer_restart,
             'v3_sqlite_inventory_and_orphans': True, 'v3_sqlite_source_preserved': True,
             'v2_pocketbase_inventory_and_orphans': True, 'v2_pocketbase_metadata_and_source_verified': True,

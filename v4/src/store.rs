@@ -1,5 +1,6 @@
 pub(crate) mod annotations;
 pub(crate) mod catalog;
+pub(crate) mod ingest;
 use crate::migration::session_records::{SessionPage, SessionRecords};
 use crate::migration::sessions::notebook;
 use crate::platform::{self, install_new, lock_engagement, locked_root};
@@ -8,10 +9,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use helix_db::{Client, HelixDbSource, dsl::prelude::*};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{
-    path::Path,
-    time::{Duration, SystemTime},
-};
+use std::{path::Path, time::Duration};
 
 pub const MAX_INLINE: usize = 1024 * 1024;
 const SCHEMA: &str = "1";
@@ -76,11 +74,7 @@ pub enum Action {
     Get {
         id: String,
     },
-    Put {
-        id: String,
-        source: String,
-        bytes: Vec<u8>,
-    },
+    Put(ingest::Request),
 }
 
 impl Action {
@@ -116,15 +110,7 @@ impl Action {
             Self::AnnotationHistory(page) => page.validate(),
             Self::ListAnnotations(page) => page.validate(),
             Self::Get { id } | Self::Show { id } | Self::ReadArtifact { id } => validate_id(id),
-            Self::Put { id, source, bytes } => {
-                validate_id(id)?;
-                validate_source(source)?;
-                ensure!(
-                    bytes.len() <= MAX_INLINE,
-                    "artifact exceeds 1 MiB inline limit"
-                );
-                Ok(())
-            }
+            Self::Put(request) => request.validate(),
             Self::Search { query, limit } => {
                 ensure!(
                     !query.trim().is_empty() && query.len() <= 2048,
@@ -312,7 +298,7 @@ pub(crate) async fn execute_scoped(
         || matches!(&action, Action::Hypothesis(cmd) if cmd.writes())
         || matches!(
             action,
-            Action::Put { .. }
+            Action::Put(_)
                 | Action::Annotate(_)
                 | Action::CreateSnapshot(_)
                 | Action::CreateTask(_)
@@ -341,8 +327,8 @@ pub(crate) async fn execute_scoped(
         // An already visible original is immutable. Resolve a retry while
         // holding the exclusive lock, after checking the bound identity. A
         // reader miss is inconclusive and must be rechecked by the writer.
-        if let (Ok(owner), Action::Put { id, source, bytes }) = (&header, &action) {
-            match existing_receipt(&reader, owner, id, source, bytes).await {
+        if let (Ok(owner), Action::Put(request)) = (&header, &action) {
+            match request.retry(&reader, owner).await {
                 Ok(Some(receipt)) => return close_after(reader, Ok(receipt)).await,
                 Err(error) => return close_after(reader, Err(error)).await,
                 Ok(None) => {}
@@ -549,92 +535,8 @@ async fn run_action(
                 "source":record.source,"sha256":record.sha256,"bytes":record.bytes.len(),"ingested_unix_ms":record.ingested_unix_ms}),
             )?)
         }
-        Action::Put { id, source, bytes } => {
-            if let Some(receipt) =
-                existing_receipt(client, engagement_id, &id, &source, &bytes).await?
-            {
-                return Ok(receipt);
-            }
-            let digest = sha256_hex(&bytes);
-            let encoded = STANDARD.encode(&bytes);
-            let time = SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)?
-                .as_millis()
-                .to_string();
-            let size = bytes.len().to_string();
-            let mut fields = vec![
-                ("key", id.as_str()),
-                ("source", source.as_str()),
-                ("ingested_unix_ms", time.as_str()),
-            ];
-            if let Ok(text) = std::str::from_utf8(&bytes) {
-                fields.push(("text", text));
-            }
-            let write = QueryRequest::write(
-                write_batch()
-                    .var_as("obs", g().add_n("Observation", fields))
-                    .var_as(
-                        "artifact",
-                        g().add_n(
-                            "Artifact",
-                            vec![
-                                ("sha256", digest.as_str()),
-                                ("size", size.as_str()),
-                                ("base64", encoded.as_str()),
-                            ],
-                        ),
-                    )
-                    .var_as(
-                        "links",
-                        g().n(NodeRef::var("obs"))
-                            .add_e(
-                                "CAPTURED_AS",
-                                NodeRef::var("artifact"),
-                                Vec::<(&str, &str)>::new(),
-                            )
-                            .count(),
-                    )
-                    .returning(["links"]),
-            );
-            let result: Value = client.query(write).send().await?;
-            ensure!(
-                result == json!({"links":1}),
-                "unexpected evidence write result; verify observation before retrying"
-            );
-            receipt(engagement_id, &id, &source, &digest, bytes.len(), true)
-        }
+        Action::Put(request) => request.write(client, engagement_id).await,
     }
-}
-
-fn receipt(
-    owner: &str,
-    id: &str,
-    source: &str,
-    digest: &str,
-    size: usize,
-    created: bool,
-) -> Result<Vec<u8>> {
-    Ok(serde_json::to_vec(&json!({
-        "engagement_id":owner, "observation_id":id, "source":source,
-        "sha256":digest, "bytes":size, "created":created
-    }))?)
-}
-
-async fn existing_receipt(
-    client: &Client,
-    owner: &str,
-    id: &str,
-    source: &str,
-    bytes: &[u8],
-) -> Result<Option<Vec<u8>>> {
-    let Some(original) = retrieve(client, id).await? else {
-        return Ok(None);
-    };
-    ensure!(
-        original.bytes == bytes && original.source == source,
-        "observation ID already refers to different evidence or source"
-    );
-    receipt(owner, id, source, &original.sha256, bytes.len(), false).map(Some)
 }
 
 pub(crate) async fn observation_digest(client: &Client, id: &str) -> Result<String> {
