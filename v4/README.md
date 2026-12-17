@@ -13,7 +13,7 @@ python3 scripts/prepare-helix.py
 cargo build --release --locked
 ```
 
-The preparation script fetches the [pinned Helix and SlateDB commits](scripts/engine_sources.py). It applies both patches and verifies the resulting Git trees. The Helix patch disables query telemetry and exposes an embedded client constructor. The SlateDB patch lets the local writer resume interrupted compactions.
+The preparation script fetches the [pinned Helix and SlateDB commits](scripts/engine_sources.py). It applies both patches and verifies the resulting Git trees. The Helix patch disables query telemetry, exposes an embedded client constructor and passes the configured retry limit to readers. The SlateDB patch lets the local writer resume interrupted compactions.
 
 For local clones, set `HELIX_GIT_SOURCE` and `SLATEDB_GIT_SOURCE` to their respective paths. Each clone must contain the pinned commit. Cargo fetches build dependencies on first use. After the initial build, you can run the preparation script again and use `cargo build --release --locked --offline`.
 
@@ -777,6 +777,25 @@ The script verifies the archive against the pinned checksums before running Beta
 Compaction combines smaller tables into larger ones. After a process stops during compaction, Beta 2 can wait about 30 seconds for the previous worker’s lease to expire. Starting with `4.0.0-beta.3.dev.4`, the next local writer can return that job to the queue when it gets the exclusive notebook lock. A live writer keeps its lock even when a slow disk delays its work. A read or an identical retry can leave the job pending until the next fresh write.
 
 If you lose a reply, retry with the same ID, source and exact bytes. If the notebook is busy, wait for the active operation to finish. Keep external database tools away from live notebooks. Never delete engine files to clear a delay. The rehearsal covers process interruption. It does not simulate power loss or filesystem damage.
+
+### Recover from a storage error
+
+Starting with `4.0.0-beta.3.dev.5`, TinyBrain stops retrying a failed local write inside the storage driver. A local read can retry twice after a temporary I/O error. These limits apply after the operating system returns an error. A slow disk can still take time to answer.
+
+**A failed write can already be visible.** For example, the filesystem can publish a new table and then fail to sync its directory. A failed request gives you no confirmation that the change will survive a restart.
+
+1. Stop writing. Check free space, permissions and storage health. Preserve independent copies of the original evidence and the last known good backup.
+2. After correcting the fault, run `doctor` on the affected notebook. Look up the record and compare it with the original. If you cannot verify the notebook, restore a known good backup into a fresh directory and keep the affected copy.
+3. For an immutable observation, resend the exact ID, source and bytes. A matching record returns `created: false`. For a revision or other mutable change, check its history and current revision before deciding whether to resubmit.
+4. Make a new backup on healthy storage, verify it and test a restore. Compare the original bytes. Never remove or edit engine files to force a retry.
+
+The [Linux fault test](scripts/test-storage-errors.py) runs only on temporary notebooks. It requires `strace` with fault injection and `--kill-on-exit`, plus the Linux offline test prerequisites. Run it from `v4` using a trusted binary built from this checkout.
+
+```sh
+python3 ../docs/v4/tools/deny_network.py python3 scripts/test-storage-errors.py "$TB"
+```
+
+The test forces a manifest read error, file and directory sync errors and a full-disk error during an MCP write. It checks that the failed operations produce no success receipt, that another request can use the notebook and that retry, backup and restore preserve every original. Actual power loss needs separate testing.
 
 ## Verification and scope
 

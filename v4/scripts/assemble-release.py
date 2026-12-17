@@ -8,7 +8,7 @@ import tempfile
 import tomllib
 import zipfile
 
-from engine_sources import SLATEDB
+from engine_sources import HELIX, SLATEDB
 from upgrade_evidence import check_upgrade
 from writer_evidence import check_writer
 
@@ -78,13 +78,15 @@ def verify(directory, target, commit, version):
                 'SBOM identity mismatch')
         components = [root, *bom['components']]
         require(set(index) == {c['bom-ref'] for c in components}, 'Notice index differs from SBOM')
-        for name in ('slatedb', 'slatedb-common', 'slatedb-txn-obj'):
+        engines = {'helix-db': HELIX, 'db': HELIX, 'slatedb': SLATEDB,
+                   'slatedb-common': SLATEDB, 'slatedb-txn-obj': SLATEDB}
+        for name, engine in engines.items():
             matches = [c for c in components if c['name'] == name]
             require(len(matches) == 1, f'Missing or duplicate {name} component')
             component = matches[0]
-            require(component['externalReferences'] == [{'type': 'vcs', 'url': SLATEDB.source_url}]
-                    and index[component['bom-ref']]['source'] == SLATEDB.source_url
-                    and component.get('properties') == [{'name': 'tinybrain:patched-git-tree', 'value': SLATEDB.tree}],
+            require(component['externalReferences'] == [{'type': 'vcs', 'url': engine.source_url}]
+                    and index[component['bom-ref']]['source'] == engine.source_url
+                    and component.get('properties') == [{'name': 'tinybrain:patched-git-tree', 'value': engine.tree}],
                     f'Unexpected {name} source or patch')
         referenced = set()
         for entry in index.values():

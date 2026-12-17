@@ -3,7 +3,9 @@ pub(crate) mod catalog;
 #[cfg(test)]
 mod compaction_tests;
 pub(crate) mod ingest;
+mod local_io;
 mod reader;
+mod writer;
 use crate::migration::session_records::{SessionPage, SessionRecords};
 use crate::migration::sessions::notebook;
 use crate::platform::{self, install_new, lock_engagement, locked_root};
@@ -178,8 +180,18 @@ fn local_writer_config(source: &HelixDbSource) -> helix_db::DbConfig {
     const POLL: Duration = Duration::from_millis(50);
     let config = source.embedded_default_config();
     let mut settings = config.slate().to_writer_settings(None);
+    // A local put may publish the name before its directory sync fails.
+    // Retrying it in the engine can turn the error into AlreadyExists.
+    settings.object_store_max_retries = Some(0);
+    if let Some(gc) = &mut settings.garbage_collector_options {
+        gc.object_store_max_retries = Some(0);
+        // Mirror HelixDbSource::Disk. The local filesystem cannot update
+        // a boundary file conditionally.
+        gc.boundary_files_enabled = false;
+    }
     settings.manifest_poll_interval = POLL;
     if let Some(compactor) = &mut settings.compactor_options {
+        compactor.object_store_max_retries = Some(0);
         compactor.poll_interval = POLL;
         if let Some(worker) = &mut compactor.worker {
             worker.compactions_poll_interval = POLL;
@@ -191,7 +203,12 @@ fn local_writer_config(source: &HelixDbSource) -> helix_db::DbConfig {
     config.with_slate_settings(settings)
 }
 
-pub(crate) async fn open_writer(root: &Path) -> Result<Client> {
+/// Run one write under the caller's exclusive lock or in a private stage.
+/// Report success only after the engine and its background work close.
+pub(crate) async fn with_writer<T>(
+    root: &Path,
+    write: impl AsyncFnOnce(&Client) -> Result<T>,
+) -> Result<T> {
     let source = disk(root);
     // Each table carries its own codec. Keep the engine default unless the
     // operator opts in for this process. Setting Slate options resets the
@@ -206,7 +223,7 @@ pub(crate) async fn open_writer(root: &Path) -> Result<Client> {
             .map_err(|_| anyhow::anyhow!(USAGE))?;
         config = config.with_sst_compression(codec);
     }
-    Ok(Client::open_with_config(source, config).await?)
+    writer::run(root, config, write).await
 }
 
 pub(crate) async fn close_after<T>(client: Client, result: Result<T>) -> Result<T> {
@@ -276,7 +293,6 @@ pub(crate) async fn init_with_source(path: &Path, session_source: Option<&str>) 
     );
     ensure!(!path.try_exists()?, "engagement destination already exists");
     let stage = platform::stage(platform::parent(path), ".tinybrain-init-")?;
-    let client = open_writer(stage.path()).await?;
     let id = uuid::Uuid::new_v4().to_string();
     let mut fields = vec![("schema", SCHEMA), ("id", id.as_str())];
     if let Some(source) = session_source {
@@ -291,22 +307,22 @@ pub(crate) async fn init_with_source(path: &Path, session_source: Option<&str>) 
             .var_as("created", g().add_n("TinybrainEngagement", fields).count())
             .returning(["created"]),
     );
-    let result = async {
+    with_writer(stage.path(), async |client| {
         let value: Value = client.query(write).send().await?;
         ensure!(
             value == json!({"created":1}),
             "unexpected schema initialization response"
         );
         create_index(
-            &client,
+            client,
             IndexSpec::node_unique_equality("Observation", "key"),
         )
         .await?;
         if session_source.is_some() {
-            create_index(&client, IndexSpec::node_unique_equality("Session", "key")).await?;
+            create_index(client, IndexSpec::node_unique_equality("Session", "key")).await?;
         }
         create_index(
-            &client,
+            client,
             IndexSpec::NodeText {
                 label: "Observation".into(),
                 property: "text".into(),
@@ -315,9 +331,8 @@ pub(crate) async fn init_with_source(path: &Path, session_source: Option<&str>) 
         )
         .await?;
         Ok(())
-    }
-    .await;
-    close_after(client, result).await?;
+    })
+    .await?;
     install_new(stage.path(), path)?;
     Ok(json!({"engagement_id":id,"schema":SCHEMA}))
 }
@@ -376,9 +391,10 @@ pub(crate) async fn execute_scoped(
             }
         }
         let engagement_id = close_after(reader, header).await?;
-        let client = open_writer(&root).await?;
-        let result = run_action(&root, &client, &engagement_id, action).await;
-        close_after(client, result).await
+        with_writer(&root, async |client| {
+            run_action(&root, client, &engagement_id, action).await
+        })
+        .await
     } else {
         let result = match header {
             Ok(engagement_id) => run_action(&root, &reader, &engagement_id, action).await,

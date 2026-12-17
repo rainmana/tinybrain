@@ -1,0 +1,290 @@
+//! Keep a local write failure visible across Helix background work and close.
+//! By then the engine may only report a closed handle, or the file's name
+//! may already exist even though its directory failed to sync.
+use super::local_io::{self, area};
+use async_trait::async_trait;
+use bytes::Bytes;
+use futures::{StreamExt, stream::BoxStream};
+use helix_db::{Client, DbConfig, HelixDB};
+use object_store::{
+    CopyOptions, Error, GetOptions, GetResult, ListResult, MultipartUpload, ObjectMeta,
+    ObjectStore, PutMultipartOptions, PutOptions, PutPayload, PutResult, RenameOptions, Result,
+    UploadPart, local::LocalFileSystem, path::Path,
+};
+use std::{
+    fmt,
+    ops::Range,
+    sync::{Arc, OnceLock},
+};
+
+pub(super) async fn run<T>(
+    root: &std::path::Path,
+    config: DbConfig,
+    write: impl AsyncFnOnce(&Client) -> anyhow::Result<T>,
+) -> anyhow::Result<T> {
+    let store = WriterStore::new(root)?;
+    let failure = store.failure.clone();
+    let db =
+        match HelixDB::open_with_object_store_and_config(super::DATABASE, Arc::new(store), config)
+            .await
+        {
+            Ok(db) => db,
+            Err(error) => return failure.finish(Err(error.into())),
+        };
+    let client = Client::from_embedded(db);
+    let result = match failure.check() {
+        Ok(()) => write(&client).await,
+        Err(error) => Err(error.into()),
+    };
+    // Always await close under the caller's lock, even after a failed put.
+    failure.finish(super::close_after(client, result).await)
+}
+
+#[derive(Clone, Debug, Default)]
+struct Failure(Arc<OnceLock<String>>);
+
+impl Failure {
+    fn finish<T>(&self, result: anyhow::Result<T>) -> anyhow::Result<T> {
+        match self.0.get() {
+            Some(message) => anyhow::bail!("{message}"),
+            None => result,
+        }
+    }
+
+    fn check(&self) -> Result<()> {
+        if let Some(message) = self.0.get() {
+            return Err(Error::Generic {
+                store: "TinyBrain local writer",
+                source: message.clone().into(),
+            });
+        }
+        Ok(())
+    }
+
+    fn record(&self, area: &'static str, error: &Error) {
+        // LocalFileSystem wraps disk errors as Generic. In particular, leave
+        // AlreadyExists and the engine's unsupported attribute probe alone.
+        let Error::Generic { source, .. } = error else {
+            return;
+        };
+        self.0.get_or_init(|| {
+            let detail = local_io::os_detail(source.as_ref());
+            format!("local storage error writing {area}{detail}. The change may already be visible. Check storage and verify the notebook before retrying.")
+        });
+    }
+}
+
+#[derive(Debug)]
+struct WriterStore {
+    disk: LocalFileSystem,
+    failure: Failure,
+}
+
+impl WriterStore {
+    fn new(root: &std::path::Path) -> Result<Self> {
+        Ok(Self {
+            // Match HelixDbSource::Disk, including file and directory sync.
+            disk: LocalFileSystem::new_with_prefix(root)?.with_fsync(true),
+            failure: Failure::default(),
+        })
+    }
+}
+
+impl fmt::Display for WriterStore {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("TinyBrain local writer")
+    }
+}
+
+#[async_trait]
+impl ObjectStore for WriterStore {
+    async fn put_opts(&self, path: &Path, data: PutPayload, opts: PutOptions) -> Result<PutResult> {
+        self.failure.check()?;
+        self.disk
+            .put_opts(path, data, opts)
+            .await
+            .inspect_err(|e| self.failure.record(area(path), e))
+    }
+
+    async fn put_multipart_opts(
+        &self,
+        path: &Path,
+        opts: PutMultipartOptions,
+    ) -> Result<Box<dyn MultipartUpload>> {
+        self.failure.check()?;
+        let area = area(path);
+        let inner = self
+            .disk
+            .put_multipart_opts(path, opts)
+            .await
+            .inspect_err(|e| self.failure.record(area, e))?;
+        Ok(Box::new(Upload {
+            inner,
+            area,
+            failure: self.failure.clone(),
+        }))
+    }
+
+    async fn get_opts(&self, path: &Path, opts: GetOptions) -> Result<GetResult> {
+        self.disk
+            .get_opts(path, opts)
+            .await
+            .map_err(|e| local_io::read_error(Some(path), e))
+    }
+
+    async fn get_ranges(&self, path: &Path, ranges: &[Range<u64>]) -> Result<Vec<Bytes>> {
+        self.disk
+            .get_ranges(path, ranges)
+            .await
+            .map_err(|e| local_io::read_error(Some(path), e))
+    }
+
+    fn list(&self, prefix: Option<&Path>) -> BoxStream<'static, Result<ObjectMeta>> {
+        self.disk.list(prefix)
+    }
+
+    fn list_with_offset(
+        &self,
+        prefix: Option<&Path>,
+        offset: &Path,
+    ) -> BoxStream<'static, Result<ObjectMeta>> {
+        self.disk.list_with_offset(prefix, offset)
+    }
+
+    async fn list_with_delimiter(&self, prefix: Option<&Path>) -> Result<ListResult> {
+        self.disk.list_with_delimiter(prefix).await
+    }
+
+    async fn copy_opts(&self, from: &Path, to: &Path, opts: CopyOptions) -> Result<()> {
+        self.failure.check()?;
+        self.disk
+            .copy_opts(from, to, opts)
+            .await
+            .inspect_err(|e| self.failure.record(area(to), e))
+    }
+
+    async fn rename_opts(&self, from: &Path, to: &Path, opts: RenameOptions) -> Result<()> {
+        self.failure.check()?;
+        self.disk
+            .rename_opts(from, to, opts)
+            .await
+            .inspect_err(|e| self.failure.record(area(to), e))
+    }
+
+    fn delete_stream(
+        &self,
+        paths: BoxStream<'static, Result<Path>>,
+    ) -> BoxStream<'static, Result<Path>> {
+        let gate = self.failure.clone();
+        let failure = self.failure.clone();
+        self.disk
+            .delete_stream(paths.map(move |p| gate.check().and(p)).boxed())
+            .map(move |result| result.inspect_err(|e| failure.record("notebook cleanup", e)))
+            .boxed()
+    }
+}
+
+#[derive(Debug)]
+struct Upload {
+    inner: Box<dyn MultipartUpload>,
+    area: &'static str,
+    failure: Failure,
+}
+
+#[async_trait]
+impl MultipartUpload for Upload {
+    fn put_part(&mut self, data: PutPayload) -> UploadPart {
+        if let Err(error) = self.failure.check() {
+            return Box::pin(async { Err(error) });
+        }
+        let part = self.inner.put_part(data);
+        let failure = self.failure.clone();
+        let area = self.area;
+        Box::pin(async move { part.await.inspect_err(|e| failure.record(area, e)) })
+    }
+
+    async fn complete(&mut self) -> Result<PutResult> {
+        self.failure.check()?;
+        self.inner
+            .complete()
+            .await
+            .inspect_err(|e| self.failure.record(self.area, e))
+    }
+
+    async fn abort(&mut self) -> Result<()> {
+        self.inner.abort().await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use object_store::{ObjectStoreExt, PutMode};
+
+    #[test]
+    fn local_components_have_no_automatic_write_retries() {
+        let source = super::super::disk(std::path::Path::new("."));
+        let settings = super::super::local_writer_config(&source)
+            .slate()
+            .to_writer_settings(None);
+        assert_eq!(settings.object_store_max_retries, Some(0));
+        assert_eq!(
+            settings.compactor_options.unwrap().object_store_max_retries,
+            Some(0)
+        );
+        let gc = settings.garbage_collector_options.unwrap();
+        assert_eq!(gc.object_store_max_retries, Some(0));
+        assert!(!gc.boundary_files_enabled);
+    }
+
+    #[tokio::test]
+    async fn failure_is_private_to_one_writer_and_survives_close_errors() -> anyhow::Result<()> {
+        let root = tempfile::tempdir()?;
+        let store = WriterStore::new(root.path())?;
+        let path = Path::from("engagement/wal/first");
+        let other = Path::from("engagement/wal/second");
+        store.put(&path, "saved".into()).await?;
+        let duplicate = store
+            .put_opts(&path, "changed".into(), PutMode::Create.into())
+            .await;
+        assert!(matches!(duplicate, Err(Error::AlreadyExists { .. })));
+        let mut upload = store.put_multipart(&other).await?;
+        upload.put_part("part".into()).await?;
+
+        // Model the directory-sync failure after the filename was published.
+        let fault = Error::Generic {
+            store: "LocalFileSystem",
+            source: std::io::Error::other("private filename").into(),
+        };
+        let worker = store.failure.clone();
+        worker.record(area(&path), &fault);
+        store.failure.record("a later operation", &fault);
+        let message = store.failure.finish(Ok(())).unwrap_err().to_string();
+        assert!(message.contains("write-ahead log"));
+        assert!(!message.contains("private filename"));
+        assert_eq!(
+            message,
+            store
+                .failure
+                .finish::<()>(Err(anyhow::anyhow!("closed")))
+                .unwrap_err()
+                .to_string()
+        );
+
+        assert!(upload.complete().await.is_err());
+        upload.abort().await?;
+        assert!(store.put(&other, "late".into()).await.is_err());
+        assert!(store.copy(&path, &other).await.is_err());
+        assert!(store.rename(&path, &other).await.is_err());
+        assert!(store.delete(&path).await.is_err());
+        assert_eq!(store.get(&path).await?.bytes().await?, "saved");
+        assert!(matches!(
+            store.head(&other).await,
+            Err(Error::NotFound { .. })
+        ));
+        let next = WriterStore::new(root.path())?;
+        next.put(&other, "retry".into()).await?;
+        assert_eq!(next.get(&other).await?.bytes().await?, "retry");
+        Ok(())
+    }
+}

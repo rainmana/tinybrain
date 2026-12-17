@@ -79,6 +79,11 @@ jobs:
         run: cargo test --locked --release --target "$TARGET" --bin tinybrain
       - name: Exercise the release binary and package the verified build
         run: python scripts/package-native.py "$TARGET" build.jsonl
+      - name: Verify recovery from local storage errors
+        if: runner.os == 'Linux'
+        run: |
+          python ../docs/v4/tools/deny_network.py python scripts/test-storage-errors.py \
+            "dist/tinybrain-$TARGET.zip" --target "$TARGET"
       - name: Replay three synthetic model reviews with the packaged executable
         run: python scripts/test-model-review.py "$TARGET" "dist/tinybrain-$TARGET.zip"
       - name: Upgrade the published beta.1 notebook and verify rollback

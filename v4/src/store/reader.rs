@@ -4,6 +4,7 @@
 //! private restore stage). The lock excludes writers, including their garbage
 //! collectors, for the lifetime of the reader. A standalone engine or GC
 //! bypassing that lock would not see these checkpoints.
+use super::local_io::read_error;
 use async_trait::async_trait;
 use bytes::Bytes;
 use futures::{
@@ -24,6 +25,11 @@ use std::{
 
 pub(crate) async fn open_reader(root: &std::path::Path) -> anyhow::Result<Client> {
     let config = super::disk(root).embedded_default_config();
+    // Reader checkpoints live in memory. Give temporary local read errors
+    // two retries, then let the caller recover instead of holding the lock.
+    let mut settings = config.slate().to_writer_settings(None);
+    settings.object_store_max_retries = Some(2);
+    let config = config.with_slate_settings(settings);
     let store = ReaderStore::new(root)?;
     let db =
         HelixDB::open_reader_with_object_store_and_config(super::DATABASE, Arc::new(store), config)
@@ -100,7 +106,7 @@ impl ObjectStore for ReaderStore {
         if self.first_private.get().is_none() {
             match self.disk.head(path).await {
                 Err(Error::NotFound { .. }) => {}
-                Err(err) => return Err(err),
+                Err(err) => return Err(read_error(Some(path), err)),
                 Ok(_) => {
                     return Err(Error::AlreadyExists {
                         path: path.to_string(),
@@ -116,17 +122,24 @@ impl ObjectStore for ReaderStore {
     }
 
     async fn get_opts(&self, path: &Path, opts: GetOptions) -> Result<GetResult> {
-        self.source(path).get_opts(path, opts).await
+        self.source(path)
+            .get_opts(path, opts)
+            .await
+            .map_err(|e| read_error(Some(path), e))
     }
 
     async fn get_ranges(&self, path: &Path, ranges: &[Range<u64>]) -> Result<Vec<Bytes>> {
-        self.source(path).get_ranges(path, ranges).await
+        self.source(path)
+            .get_ranges(path, ranges)
+            .await
+            .map_err(|e| read_error(Some(path), e))
     }
 
     fn list(&self, prefix: Option<&Path>) -> BoxStream<'static, Result<ObjectMeta>> {
         let first = self.first_private.get().copied();
         self.disk
             .list(prefix)
+            .map_err(|e| read_error(None, e))
             .try_filter(move |m| future::ready(!is_private(&m.location, first)))
             .chain(self.checkpoints.list(prefix))
             .boxed()

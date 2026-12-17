@@ -307,9 +307,10 @@ impl SessionRecords {
         .await?;
         snapshot.verify_source(path)?;
         if existing < total {
-            let writer = store::open_writer(&root).await?;
-            let result = self.append(&writer, db, &after, existing).await;
-            store::close_after(writer, result).await?;
+            store::with_writer(&root, async |writer| {
+                self.append(writer, db, &after, existing).await
+            })
+            .await?;
             let reader = store::open_reader(&root).await?;
             let checked = async {
                 let (after, count) =

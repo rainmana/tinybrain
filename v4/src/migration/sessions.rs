@@ -275,12 +275,11 @@ pub(crate) async fn import(source: &Path, into: &Path, resume: bool) -> Result<V
     )?;
     ensure!(prefix == existing, "source prefix differs from checkpoint");
     if existing < total {
-        let writer = store::open_writer(&root).await?;
-        let result = write_sessions(&writer, db, &after, existing).await;
-        ensure!(
-            store::close_after(writer, result).await? == total,
-            "incomplete session import"
-        );
+        let written = store::with_writer(&root, async |writer| {
+            write_sessions(writer, db, &after, existing).await
+        })
+        .await?;
+        ensure!(written == total, "incomplete session import");
     }
     let reader = store::open_reader(&root).await?;
     let result = async {
