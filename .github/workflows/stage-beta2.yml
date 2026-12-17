@@ -1,0 +1,32 @@
+name: Attach the verified beta.2 assets
+on:
+  push:
+    branches: [release-staging/beta2-assets]
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Attach the tagged binaries to the existing draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: ea58966c7b4f9b09c49248948b6064dc35c43b1c
+          TAG: v4.0.0-beta.2
+          MANIFEST_DIGEST: ef8ed3fb6fd2c6533c323a080a7792e9335e9a19194fcfd797f96fc4ba749c3c
+        shell: bash
+        run: |
+          repo="$GITHUB_REPOSITORY"
+          test "$(gh api "repos/$repo/git/ref/tags/$TAG" --jq '.object.sha')" = "$SOURCE_COMMIT"
+          test "$(gh api "repos/$repo/actions/runs/49945163745" --jq '[.head_sha,.head_branch,.conclusion]|join(" ")')" = "$SOURCE_COMMIT $TAG success"
+          test "$(gh api "repos/$repo/releases/485688593" --jq '[.tag_name,.draft,.prerelease]|@tsv')" = "$(printf '%s\ttrue\ttrue' "$TAG")"
+          gh run download 49945163745 --repo "$repo" --name v4-release-assets --dir packages
+          cd packages
+          echo "$MANIFEST_DIGEST  SHA256SUMS" | sha256sum --strict --check -
+          sha256sum --strict --check SHA256SUMS
+          mapfile -t archives < <(awk '{print $2}' SHA256SUMS)
+          test "${#archives[@]}" -eq 6
+          gh release upload "$TAG" --repo "$repo" SHA256SUMS "${archives[@]}"
