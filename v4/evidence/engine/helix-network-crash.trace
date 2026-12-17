@@ -1,21 +1,23 @@
-247063 +++ exited with 0 +++
-247055 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=247063, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
-247055 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-247242 +++ exited with 0 +++
-247240 +++ exited with 0 +++
-247256 +++ exited with 0 +++
-247235 +++ exited with 0 +++
-247237 +++ exited with 0 +++
-247238 +++ exited with 0 +++
-247239 +++ exited with 0 +++
-247236 +++ exited with 0 +++
-247154 +++ exited with 17 +++
-247142 +++ exited with 17 +++
-247153 +++ exited with 17 +++
-247166 +++ exited with 17 +++
-247144 +++ exited with 17 +++
-247147 +++ exited with 17 +++
-247143 +++ exited with 17 +++
-247145 +++ exited with 17 +++
-247141 +++ exited with 17 +++
-247055 +++ exited with 17 +++
+362089 +++ exited with 0 +++
+362046 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=362089, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+362046 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+362361 +++ exited with 0 +++
+362353 +++ exited with 0 +++
+362363 +++ exited with 0 +++
+362343 +++ exited with 0 +++
+362349 +++ exited with 0 +++
+362351 +++ exited with 0 +++
+362352 +++ exited with 0 +++
+362346 +++ exited with 0 +++
+362287 +++ exited with 17 +++
+362286 +++ exited with 17 +++
+362285 +++ exited with 17 +++
+362280 +++ exited with 17 +++
+362276 +++ exited with 17 +++
+362290 +++ exited with 17 +++
+362288 +++ exited with 17 +++
+362275 +++ exited with 17 +++
+362278 +++ exited with 17 +++
+362277 +++ exited with 17 +++
+362279 +++ exited with 17 +++
+362046 +++ exited with 17 +++
