@@ -13,9 +13,11 @@ python3 scripts/prepare-helix.py
 cargo build --release --locked
 ```
 
-Source preparation fetches the exact Helix v3.7.0 commit, disables query telemetry, adds an SDK constructor for an embedded handle and checks the resulting Git tree identity. `HELIX_GIT_SOURCE` can point to a local clone containing the commit. Cargo fetches pinned build dependencies on first use. After populating the caches, both preparation and `cargo build --release --locked --offline` work locally. Build sizes and dependencies differ from the Go v3 executable.
+The preparation script fetches the [pinned Helix and SlateDB commits](scripts/engine_sources.py). It applies both patches and verifies the resulting Git trees. The Helix patch disables query telemetry and exposes an embedded client constructor. The SlateDB patch lets the local writer resume interrupted compactions.
 
-If you built an earlier revision, the preparation script may report a different patched source tree. Move `.deps/helix` aside to preserve local changes and rerun the preparation command. The script leaves existing checkouts intact.
+For local clones, set `HELIX_GIT_SOURCE` and `SLATEDB_GIT_SOURCE` to their respective paths. Each clone must contain the pinned commit. Cargo fetches build dependencies on first use. After the initial build, you can run the preparation script again and use `cargo build --release --locked --offline`.
+
+If an existing checkout differs from the pin, the script stops and names the affected directory. Move that directory (`.deps/helix` or `.deps/slatedb`) aside to preserve local edits. Rerun the preparation command.
 
 On Windows use `python scripts/prepare-helix.py` and `target\release\tinybrain.exe`. Linux uses procfs and local advisory locks. macOS uses directory locks and exclusive rename. Windows uses an owner-and-SYSTEM ACL on NTFS, rejects reparse points and serializes opens by volume and file ID. Use a trusted local parent directory on each platform.
 
@@ -761,7 +763,20 @@ Repeat with `--sst-compression none` for a baseline. The script watches for two 
 
 For a separate run, add `--inspect-before-retry`. The script runs `doctor` and retrieves the interrupted original if visible. It checks every file path and SHA-256 before and after inspection, then confirms that retrying a visible original creates no duplicate. Compare `visible_before_retry` with `retry_created`. Inspection takes time (`inspection_ns`), so use the default mode to measure immediate retries.
 
-After an interruption an identical retry can return quickly while the next write waits for the engine to reclaim a job. We observed waits of about 30 seconds. Keep the same ID, source and bytes when retrying. Avoid deleting files or starting another writer while the first is still running. This tests process interruption only. Power loss and filesystem faults require separate testing.
+To compare recovery with Beta 2, download the [Linux x64 archive](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.2/tinybrain-x86_64-unknown-linux-gnu.zip) or the [Linux ARM64 archive](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.2/tinybrain-aarch64-unknown-linux-gnu.zip) for your machine. Save it in this directory.
+
+```sh
+python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-compaction.py "$TB" \
+  --beta2-zip "./tinybrain-$(uname -m)-unknown-linux-gnu.zip" --stops 3 > upgrade-recovery.json
+```
+
+The script verifies the archive against the pinned checksums before running Beta 2. It stops a Beta 2 writer, copies the closed notebook and compares every file hash. Both binaries retry the same operation on separate copies in parallel. Each then adds the same eight originals. A blocked compaction can delay a later write even if the first succeeds quickly. Compare `following_writes_ns` with `beta2.following_writes_ns` for all eight writes in each trial. Allow several minutes for this check. Both binaries must restore the candidate’s backup and reproduce every original. The compression flag only affects the candidate.
+
+### Resume an interrupted write
+
+Compaction combines smaller tables into larger ones. After a process stops during compaction, Beta 2 can wait about 30 seconds for the previous worker’s lease to expire. Starting with `4.0.0-beta.3.dev.4`, the next local writer can return that job to the queue when it gets the exclusive notebook lock. A live writer keeps its lock even when a slow disk delays its work. A read or an identical retry can leave the job pending until the next fresh write.
+
+If you lose a reply, retry with the same ID, source and exact bytes. If the notebook is busy, wait for the active operation to finish. Keep external database tools away from live notebooks. Never delete engine files to clear a delay. The rehearsal covers process interruption. It does not simulate power loss or filesystem damage.
 
 ## Verification and scope
 

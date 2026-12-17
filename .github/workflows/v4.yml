@@ -59,7 +59,7 @@ jobs:
       - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
         with:
           workspaces: v4
-          key: ${{ matrix.target }}-${{ hashFiles('v4/patches/helix-embedded.patch') }}
+          key: ${{ matrix.target }}-${{ hashFiles('v4/patches/*.patch', 'v4/scripts/engine_sources.py') }}
           cache-on-failure: true
       - name: Install Linux offline verification tools
         if: runner.os == 'Linux'
@@ -75,7 +75,7 @@ jobs:
           sudo apt-get "${ubuntu[@]}" install -y --no-install-recommends strace libseccomp2
       - name: Build the native release binary
         run: cargo build --locked --release --target "$TARGET" --bin tinybrain --message-format=json-render-diagnostics > build.jsonl
-      - name: Test reader checkpoint isolation and disk write protection
+      - name: Test checkpoint isolation and compaction recovery
         run: cargo test --locked --release --target "$TARGET" --bin tinybrain
       - name: Exercise the release binary and package the verified build
         run: python scripts/package-native.py "$TARGET" build.jsonl

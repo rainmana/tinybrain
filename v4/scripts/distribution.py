@@ -72,6 +72,9 @@ def write_inventory(bundle, packages, target, commit, binary_hash):
     lock = {(p['name'], p['version']): p for p in manifest(Path('Cargo.lock'))['package']}
     reviewed = {key: entry for entry in json.loads(Path('distribution/notice-sources.json').read_text())
                 for key in entry['packages']}
+    slate = Path('.deps/slatedb').resolve()
+    slate_rev = output('git', '-C', slate, 'rev-parse', 'HEAD')
+    slate_tree = output('git', '-C', slate, 'write-tree')
     helix = Path('.deps/helix').resolve()
     helix_rev = output('git', '-C', helix, 'rev-parse', 'HEAD')
     helix_tree = output('git', '-C', helix, 'write-tree')
@@ -103,6 +106,12 @@ def write_inventory(bundle, packages, target, commit, binary_hash):
             texts.update(notice_files(directory, recursive=False))
             if isinstance(license_expr, dict):
                 license_expr = manifest(repo / 'Cargo.toml')['workspace']['package']['license']
+        elif directory.is_relative_to(slate):
+            source_url = 'https://github.com/HelixDB/slatedb/tree/' + slate_rev
+            component['properties'] = [{'name': 'tinybrain:patched-git-tree', 'value': slate_tree}]
+            license_expr = manifest(slate / 'Cargo.toml')['workspace']['package']['license']
+            texts = notice_files(slate, recursive=False)
+            texts.update(notice_files(directory, recursive=False))
         elif directory.is_relative_to(helix):
             source_url = 'https://github.com/HelixDB/helix-db/tree/' + helix_rev
             component['properties'] = [{'name': 'tinybrain:patched-git-tree', 'value': helix_tree}]

@@ -44,6 +44,8 @@ report.update({
     'binary_sha256': binary_hash, 'cargo_lock_sha256': hashlib.sha256(Path('Cargo.lock').read_bytes()).hexdigest(),
     'helix_base': subprocess.check_output(['git','-C','.deps/helix','rev-parse','HEAD'],text=True).strip(),
     'helix_patched_tree': subprocess.check_output(['git','-C','.deps/helix','write-tree'],text=True).strip(),
+    'slatedb_base': subprocess.check_output(['git','-C','.deps/slatedb','rev-parse','HEAD'],text=True).strip(),
+    'slatedb_patched_tree': subprocess.check_output(['git','-C','.deps/slatedb','write-tree'],text=True).strip(),
     'normal_build_packages': len(rows), 'helix_metrics_in_build_graph': False,
     'telemetry_level_during_cli_tests': 'basic', 'denial_positive_control': 'EPERM',
     'internet_socket_or_connect_attempts': 0, 'network_trace_sha256': hashlib.sha256(trace).hexdigest(),

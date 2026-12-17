@@ -5,6 +5,7 @@ import re
 import tomllib
 from pathlib import Path
 
+from engine_sources import HELIX, SLATEDB
 from upgrade_evidence import check_upgrade
 from writer_evidence import check_writer
 
@@ -28,10 +29,6 @@ def read(name):
 version = tomllib.loads((ROOT / 'Cargo.toml').read_text())['package']['version']
 lock = digest(ROOT / 'Cargo.lock')
 probe = ROOT.parent / 'docs/v4/probes/helix_phase_zero.rs'
-prepare = (ROOT / 'scripts/prepare-helix.py').read_text()
-expected = {key.lower(): value for key, value in re.findall(
-    r"^(COMMIT|TREE) = '([a-f0-9]{40})'$", prepare, re.M)}
-require(set(expected) == {'commit', 'tree'}, 'missing Helix source pin')
 security = read('rustsec.json')
 require(security['cargo_lock_sha256'] == lock, 'RustSec receipt covers a different lockfile')
 require(security['vulnerabilities'] == [], 'Unresolved RustSec vulnerabilities')
@@ -44,8 +41,9 @@ for profile in ('debug', 'release'):
     check_writer(report)
     checks = {
         'cli_version': version, 'mcp_version': version,
-        'build_profile': profile, 'cargo_lock_sha256': lock, 'helix_base': expected['commit'],
-        'helix_patched_tree': expected['tree'], 'network_trace_sha256': digest(trace),
+        'build_profile': profile, 'cargo_lock_sha256': lock, 'helix_base': HELIX.commit,
+        'helix_patched_tree': HELIX.tree, 'slatedb_base': SLATEDB.commit,
+        'slatedb_patched_tree': SLATEDB.tree, 'network_trace_sha256': digest(trace),
         'normal_build_packages': len(deps), 'target': 'x86_64-Linux',
         'linux_cli': 'passed', 'mcp_stdio': 'passed', 'denial_positive_control': 'EPERM',
         'internet_socket_or_connect_attempts': 0, 'helix_metrics_in_build_graph': False,
@@ -114,7 +112,7 @@ for case in cases:
             'invalid recovery rehearsal evidence')
 
 engine = read('engine/helix-probe-runs.json')
-require(engine['variant'] == 'patched-' + expected['tree'] and engine['probe_sha256'] == digest(probe),
+require(engine['variant'] == f'patched-{HELIX.tree}-{SLATEDB.tree}' and engine['probe_sha256'] == digest(probe),
         'engine receipt uses a different source tree or probe')
 require([r['run'] for r in engine['runs']] == ['create', 'restart', 'crash', 'recovery', 'restore'],
         'engine receipt missing runs')

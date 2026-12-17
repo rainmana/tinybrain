@@ -3362,7 +3362,6 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 [[package]]
 name = "slatedb"
 version = "0.17.0"
-source = "git+https://github.com/HelixDB/slatedb.git?rev=747f75d851c0105a204ef1b113597e62b752f82b#747f75d851c0105a204ef1b113597e62b752f82b"
 dependencies = [
  "async-channel",
  "async-trait",
@@ -3408,7 +3407,6 @@ dependencies = [
 [[package]]
 name = "slatedb-common"
 version = "0.17.0"
-source = "git+https://github.com/HelixDB/slatedb.git?rev=747f75d851c0105a204ef1b113597e62b752f82b#747f75d851c0105a204ef1b113597e62b752f82b"
 dependencies = [
  "chrono",
  "log",
@@ -3423,7 +3421,6 @@ dependencies = [
 [[package]]
 name = "slatedb-txn-obj"
 version = "0.17.0"
-source = "git+https://github.com/HelixDB/slatedb.git?rev=747f75d851c0105a204ef1b113597e62b752f82b#747f75d851c0105a204ef1b113597e62b752f82b"
 dependencies = [
  "async-trait",
  "bytes",
@@ -3843,7 +3840,7 @@ dependencies = [
 
 [[package]]
 name = "tinybrain"
-version = "4.0.0-beta.3.dev.3"
+version = "4.0.0-beta.3.dev.4"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3860,6 +3857,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "slatedb",
  "tempfile",
  "time",
  "tokio",

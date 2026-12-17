@@ -1,24 +1,24 @@
-"""Materialize the reviewed embedded Helix source on Linux, macOS or Windows."""
+"""Materialize the reviewed embedded Helix and SlateDB sources on Linux, macOS or Windows."""
 from contextlib import contextmanager
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 
+from engine_sources import ENGINES
+
 ROOT = Path(__file__).resolve().parents[1]
-COMMIT = '5be60bdaa13ea8890ae35b65a0780ec8cce80dc8'
-TREE = '00ea727cbcc2b5acab4938e3894a4ec45c2bbe1b'
 
 
 def git(directory, *args):
     return subprocess.check_output(['git', '-C', directory, *args], text=True).strip()
 
 
-def verify(directory):
-    if (git(directory, 'rev-parse', 'HEAD') != COMMIT or git(directory, 'write-tree') != TREE
+def verify(directory, engine):
+    if (git(directory, 'rev-parse', 'HEAD') != engine.commit or git(directory, 'write-tree') != engine.tree
             or git(directory, 'diff', '--name-only') or git(directory, 'ls-files', '--others', '--exclude-standard')):
-        raise SystemExit('Existing Helix checkout differs from the pinned patched source. '
-                         'Move v4/.deps/helix aside and rerun this script to refresh it.')
+        raise SystemExit(f'Existing {engine.name} checkout differs from the pinned patched source. '
+                         f'Move v4/.deps/{engine.name} aside and rerun this script to refresh it.')
 
 
 @contextmanager
@@ -34,26 +34,31 @@ def preparation_lock(path):
         yield
 
 
+def prepare(deps, engine):
+    destination = deps / engine.name
+    if destination.exists():
+        verify(destination, engine)
+        return
+    with tempfile.TemporaryDirectory(dir=deps, prefix='prepare.') as tmp:
+        checkout = Path(tmp) / 'source'
+        checkout.mkdir()
+        git(checkout, 'init', '-q')
+        git(checkout, 'config', 'core.autocrlf', 'false')
+        git(checkout, 'config', 'core.longpaths', 'true')
+        source = os.getenv(engine.name.upper() + '_GIT_SOURCE', engine.repository + '.git')
+        git(checkout, 'fetch', '--quiet', '--depth=1', source, engine.commit)
+        git(checkout, 'checkout', '--quiet', '--detach', engine.commit)
+        git(checkout, 'apply', '--index', str(ROOT / 'patches' / engine.patch))
+        verify(checkout, engine)
+        checkout.rename(destination)
+
+
 def main():
     deps = ROOT / '.deps'
     deps.mkdir(exist_ok=True)
-    destination = deps / 'helix'
     with preparation_lock(deps / 'prepare.lock'):
-        if destination.exists():
-            verify(destination)
-            return
-        with tempfile.TemporaryDirectory(dir=deps, prefix='prepare.') as tmp:
-            checkout = Path(tmp) / 'source'
-            checkout.mkdir()
-            git(checkout, 'init', '-q')
-            git(checkout, 'config', 'core.autocrlf', 'false')
-            git(checkout, 'config', 'core.longpaths', 'true')
-            git(checkout, 'fetch', '--quiet', '--depth=1',
-                os.getenv('HELIX_GIT_SOURCE', 'https://github.com/HelixDB/helix-db.git'), COMMIT)
-            git(checkout, 'checkout', '--quiet', '--detach', COMMIT)
-            git(checkout, 'apply', '--index', str(ROOT / 'patches/helix-embedded.patch'))
-            verify(checkout)
-            checkout.rename(destination)
+        for engine in ENGINES:
+            prepare(deps, engine)
 
 
 if __name__ == '__main__':
