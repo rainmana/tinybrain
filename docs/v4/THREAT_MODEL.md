@@ -52,3 +52,7 @@ Report templates are bounded JSON data. The renderer accepts a fixed vocabulary 
 ## Compression and disk usage
 
 Zstandard compression is optional and provides no confidentiality. Compressed bytes on disk cannot bound memory use during reads. Large index blocks and concurrent decompression can exhaust memory. Restore only trusted notebooks to a fresh directory with enough disk and memory, retain an independent verified copy and avoid deleting engine files to recover space. A [storage report](../../v4/README.md#measure-backup-storage-and-try-compression) checks the recorded bytes and reports their lengths. It cannot establish that the contents are safe, predict peak usage during compaction or identify obsolete files.
+
+## Reader snapshots and maintenance
+
+Each [reader](../../v4/src/store/reader.rs) keeps its checkpoint in process memory. A writer or garbage collector using a separate engine handle cannot see that checkpoint and could delete a table still needed by the snapshot. All processes accessing a live notebook must honor the same TinyBrain lock. Use the private staged copy for restore checks. Never run an independent collector against the directory. Exercise a competing writer during a blocked file read, kill the reader, compare the full file inventory and confirm a writer can acquire the lock afterward. Repeat these checks before adding background compaction or changing lock ownership.

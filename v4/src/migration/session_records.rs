@@ -310,7 +310,7 @@ impl SessionRecords {
             let writer = store::open_writer(&root).await?;
             let result = self.append(&writer, db, &after, existing).await;
             store::close_after(writer, result).await?;
-            let reader = Client::open_reader(store::disk(&root)).await?;
+            let reader = store::open_reader(&root).await?;
             let checked = async {
                 let (after, count) =
                     record::checkpoint(&reader, self.graph.label, self.after, self.count).await?;

@@ -75,6 +75,8 @@ jobs:
           sudo apt-get "${ubuntu[@]}" install -y --no-install-recommends strace libseccomp2
       - name: Build the native release binary
         run: cargo build --locked --release --target "$TARGET" --bin tinybrain --message-format=json-render-diagnostics > build.jsonl
+      - name: Test reader checkpoint isolation and disk write protection
+        run: cargo test --locked --release --target "$TARGET" --bin tinybrain
       - name: Exercise the release binary and package the verified build
         run: python scripts/package-native.py "$TARGET" build.jsonl
       - name: Replay three synthetic model reviews with the packaged executable

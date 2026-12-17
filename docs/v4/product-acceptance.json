@@ -38,7 +38,7 @@
       "case": "read-verified-originals-under-one-checkpoint",
       "requirements": ["TB4-MEM-64F845196A", "TB4-BACKUP-1A73249FB2"],
       "contracts": ["AT-MEM", "AT-HELIX", "AT-BACKUP"],
-      "scope": "Read a restored 32-item batch in reverse order via CLI and MCP. Compare metadata and bytes, check manifest growth, reject an invalid or missing ID and late overflow without partial output, and observe a new CLI write from the same MCP session.",
+      "scope": "Read a restored 32-item batch in reverse order via CLI and MCP. Compare metadata and bytes, require unchanged file paths and hashes across reads, backup and restore, reject an invalid or missing ID and late overflow without partial output, and observe a new CLI write from the same MCP session.",
       "implementation": "v4/scripts/test-local.py",
       "evidence": ["v4/evidence/linux-debug.json", "v4/evidence/linux-release.json"]
     },

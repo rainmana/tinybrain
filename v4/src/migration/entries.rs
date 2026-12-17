@@ -283,7 +283,7 @@ pub(crate) async fn import(source: &Path, into: &Path, storage: Option<&Path>) -
         let result = append(&writer, db, &after, existing, files).await;
         store::close_after(writer, result).await?;
     }
-    let reader = Client::open_reader(store::disk(&root)).await?;
+    let reader = store::open_reader(&root).await?;
     let result = async {
         ensure!(
             checkpoint(&reader).await?.1 == total,

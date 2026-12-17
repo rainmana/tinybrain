@@ -24,6 +24,8 @@ def check_writer(report):
     size = batch.get('compressed_table_bytes')
     if type(size) is not int or not 0 < size < batch['decoded_bytes']:
         raise ValueError('Missing compressed table and WAL size check')
+    if batch.get('read_files_unchanged') is not True:
+        raise ValueError('Missing read-only notebook file verification')
     for name in ('read_batch_manifests', 'backup_manifests'):
-        if type(batch.get(name)) is not int or batch[name] != 2:
-            raise ValueError(f'Expected one managed checkpoint for {name}')
+        if type(batch.get(name)) is not int or batch[name] != 0:
+            raise ValueError(f'Expected no new on-disk manifests for {name}')

@@ -17,6 +17,10 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def file_hashes(root):
+    return {p.relative_to(root): digest(p) for p in root.rglob('*') if p.is_file()}
+
+
 def run(binary, *args):
     return subprocess.check_output([binary, *args], timeout=60)
 
