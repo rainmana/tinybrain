@@ -4,7 +4,7 @@
   "baseline": "4.0.0-beta.1",
   "version": "4.0.0-beta.3.dev.6",
   "previous_zip_sha256": "002b9a95261bf50c46dd9f03e4aa37a6ea6a86000e9f7db9269bf7ff9d1e3c96",
-  "candidate_binary_sha256": "6fc0546fb80174bea17fb47c0ebffa53c85b2d871c33b48e17b47af6383341c6",
+  "candidate_binary_sha256": "9b41dd4bcb85302a37d2d65c7e3cac24239beaea8e0de0887e5db4e9e6234333",
   "candidate_zip_sha256": null,
   "scenario_sha256": {
     "test-beta1-upgrade.py": "4cce69090cedc605129d2121b1e7ccb6068f78ee34e3a7a3a5a4517247a1ba69",
