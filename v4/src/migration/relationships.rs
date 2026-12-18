@@ -377,9 +377,10 @@ pub(crate) async fn import(path: &Path, into: &Path) -> Result<Value> {
     .await?;
     snapshot.verify_source(path)?;
     if existing < total {
-        let writer = store::open_writer(&root).await?;
-        let result = append(&writer, &source, &after, existing).await;
-        store::close_after(writer, result).await?;
+        store::with_writer(&root, async |writer| {
+            append(writer, &source, &after, existing).await
+        })
+        .await?;
         let reader = store::open_reader(&root).await?;
         let result = async {
             let (after, count) = checkpoint(&reader).await?;

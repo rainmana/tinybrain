@@ -233,18 +233,16 @@ async fn put(
         )
         .returning(["owned"]);
     // Open the engine writer only after verified bytes have been published.
-    let client = store::open_writer(root).await?;
-    let result = async {
+    store::with_writer(root, async |client| {
         let saved: Value = client.query(QueryRequest::write(write)).send().await?;
         ensure!(saved["owned"] == 1, "unexpected artifact ownership count");
-        let mut receipt = record(&client, &owner, id)
+        let mut receipt = record(client, &owner, id)
             .await?
             .context("missing committed artifact")?;
         receipt["created"] = json!(true);
         Ok(receipt)
-    }
-    .await;
-    store::close_after(client, result).await
+    })
+    .await
 }
 
 pub(crate) async fn references(client: &Client) -> Result<BTreeMap<String, u64>> {

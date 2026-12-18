@@ -268,20 +268,16 @@ pub(crate) async fn import(source: &Path, into: &Path, storage: Option<&Path>) -
                 Err(e) => return Err(e.into()),
                 Ok(_) => anyhow::bail!("artifact directory exists before file import"),
             }
-            let writer = store::open_writer(&root).await?;
-            let result = files::bind(
-                &writer,
-                binding.as_deref().context("missing attachment binding")?,
-            )
-            .await;
-            store::close_after(writer, result).await?;
+            let binding = binding.as_deref().context("missing attachment binding")?;
+            store::with_writer(&root, async |writer| files::bind(writer, binding).await).await?;
         }
         f.install(&root)?;
     }
     if existing < total {
-        let writer = store::open_writer(&root).await?;
-        let result = append(&writer, db, &after, existing, files).await;
-        store::close_after(writer, result).await?;
+        store::with_writer(&root, async |writer| {
+            append(writer, db, &after, existing, files).await
+        })
+        .await?;
     }
     let reader = store::open_reader(&root).await?;
     let result = async {

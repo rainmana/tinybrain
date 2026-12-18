@@ -554,3 +554,15 @@ diff --git a/sdks/rust/src/lib.rs b/sdks/rust/src/lib.rs
 +
      /// Create an embedded-mode read-only client backed by the DB crate.
      #[cfg(feature = "embedded")]
+diff --git a/crates/db/src/config/cache.rs b/crates/db/src/config/cache.rs
+index 047fd55..8aa3b61 100644
+--- a/crates/db/src/config/cache.rs
++++ b/crates/db/src/config/cache.rs
+@@ -542,6 +542,7 @@ impl SlateRuntimeConfig {
+         object_store_cache: Option<&SlateObjectStoreCacheSettings>,
+     ) -> slatedb::config::DbReaderOptions {
+         slatedb::config::DbReaderOptions {
++            object_store_max_retries: self.runtime_settings.object_store_max_retries,
+             object_store_cache_options: match object_store_cache {
+                 None => slatedb::config::ObjectStoreCacheOptions {
+                     root_folder: None,

@@ -14,8 +14,8 @@ VERSION = tomllib.loads(MANIFEST.read_text())["package"]["version"]
 
 @contextmanager
 def mcp_client(binary, directory, env, allow_write=False, *, expected_version=VERSION,
-               kill_after_calls=False):
-    command = [binary, '--data-dir', directory, 'mcp']
+               kill_after_calls=False, command_prefix=()):
+    command = [*command_prefix, binary, '--data-dir', directory, 'mcp']
     if allow_write:
         command.append('--allow-write')
     with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
