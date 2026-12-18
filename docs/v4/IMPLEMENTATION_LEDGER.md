@@ -376,3 +376,22 @@ Separate tests temporarily removed read permission on a manifest and restored it
 The optimized reader comparison verified 320 originals individually and in ten batches with every file hash unchanged. A suspended writer held its lock for 33 seconds. In a separate 12 forced stops near table creation, 11 originals were visible before retry. Retrying created only the missing one and the restore contained all 54 originals. These exercises use disposable local files. They do not simulate loss of power, controller caches or a device that stops responding.
 
 The [Linux debug](../../v4/evidence/linux-debug.json) and [optimized](../../v4/evidence/linux-release.json) suites passed under Internet socket denial with zero connection attempts. The [engine replay](../../v4/evidence/engine/helix-probe-runs.json), [interrupted alpha.4 import](../../v4/evidence/linux-recovery-rehearsal.json), [Beta 1 upgrade and rollback](../../v4/evidence/linux-beta1-upgrade.json) and mixed-table Beta 2 exercise passed. The [RustSec review](../../v4/evidence/rustsec.json) found no vulnerability matches. It retains five unmaintained package warnings and the existing `lru` warning.
+
+### Checking a write after a deadline
+
+Development build `4.0.0-beta.3.dev.6` explains [how to check an uncertain write](../../v4/README.md#check-a-write-after-a-query-deadline). Helix can apply a transaction before its 30-second durability wait expires. The caller can therefore see an error and no receipt even though the record is present after reopen. [The writer](../../v4/src/store/writer.rs) preserves the engine error for the CLI and gives MCP clients the recovery step in the outer message. The same [operation classification](../../v4/src/store.rs) selects the lock and the advice. The existing local storage failure takes precedence. Read-only operations, wait limits, schemas, backups and automatic retry settings are unchanged.
+
+On Linux x64 the [storage test](../../v4/scripts/test-storage-errors.py) with `--deadlines` delays successful write-ahead log directory syncs by 33 seconds each. It runs CLI observation and MCP task updates on separate disposable notebooks. The previous `dev.5` package returned only the engine deadline diagnostic in both cases. The candidate passed with compression off in debug and Zstandard in the optimized build.
+
+| Operation | Observed after the deadline | Recovery check |
+| --- | --- | --- |
+| Save an inline observation | Original bytes visible despite the missing receipt | Exact retry returned `created: false`. Both originals matched after restore. |
+| Update a task at revision 0 | Same MCP process could read revision 1 | A new client rejected the stale edit. The history matched after restore with the source offline. |
+
+A separate Linux exercise delayed log syncs on new sessions, imports, artifacts and annotations. The session index timed out before record creation. The session list was empty and retrying with the original request ID succeeded. The entry import kept two previously imported sessions and resumed with two new entries. The artifact and annotation were already recorded and their exact retries returned existing records. Beta 2 restored all four backups. An initialization with eight delayed syncs succeeded and the notebook reopened.
+
+Two larger checks used the optimized Linux binary. After a deadline on a full 32-record, 1 MiB batch, all 32 originals were visible and an identical retry created none. A timed-out task update referencing an observation appeared at revision 25 on the second page. Retrying from revision 24 was rejected. Beta 2 restored and verified every batch byte, both pages of history and the cited observation.
+
+These tests measure responses to delayed syncs on a running system. Storage may take longer to close than the query deadline. A successful read after reopening does not prove survival through power loss.
+
+All eight Rust tests passed in debug and optimized builds. The [debug](../../v4/evidence/linux-debug.json) and [optimized](../../v4/evidence/linux-release.json) Linux suites passed with Internet sockets denied and zero connection attempts. The [interrupted alpha.4 import](../../v4/evidence/linux-recovery-rehearsal.json), [Beta 1 upgrade and rollback](../../v4/evidence/linux-beta1-upgrade.json), mixed tables with Beta 2 and engine replay passed. The [RustSec check](../../v4/evidence/rustsec.json) found no vulnerability matches and retained the five unmaintained-package warnings and the `lru` warning.
