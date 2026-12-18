@@ -782,6 +782,8 @@ If you lose a reply, retry with the same ID, source and exact bytes. If the note
 
 A write can reach the notebook before HelixDB finishes waiting for confirmation that the data is on disk. If that wait expires, the command can return an error even when the change is visible. Starting with `4.0.0-beta.3.dev.6`, the CLI and MCP explain what to check for the operation that timed out. These checks also apply to earlier builds that only report `Query execution deadline exceeded`.
 
+An index can also time out during setup. For a new session, task or snapshot, `Index build timed out` means this request stopped before creating the record. A migration may already have completed earlier steps. Check its destination and resume with the original inputs. If initialization fails before publishing the notebook, TinyBrain discards the private stage.
+
 Wait for the operation to finish closing. Keep your originals. A busy response means another operation still owns the notebook lock. The current engine waits up to 30 seconds for durability after a commit, and closing the writer can take longer.
 
 | If you tried to… | Check before retrying |

@@ -30,27 +30,75 @@ pub(crate) enum WriteKind {
     Change,
 }
 
+fn query_deadline(error: &anyhow::Error) -> bool {
+    error
+        .downcast_ref::<HelixError>()
+        .and_then(HelixError::error_code)
+        == Some(QueryErrorCode::QueryDeadlineExceeded.as_str())
+}
+
+// An index can miss either the engine deadline or our own polling deadline.
+// Keep this distinction local to the index operation, including when its
+// error crosses a migration checkpoint or the writer close path.
+#[derive(Debug)]
+struct IndexDeadline;
+
+impl fmt::Display for IndexDeadline {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("timed out building Helix index")
+    }
+}
+
+pub(super) fn index_error(error: anyhow::Error) -> anyhow::Error {
+    if error.is::<tokio::time::error::Elapsed>() || query_deadline(&error) {
+        error.context(IndexDeadline)
+    } else {
+        error
+    }
+}
+
 impl WriteKind {
     pub(super) fn explain_deadline(self, error: anyhow::Error) -> anyhow::Error {
-        if error
-            .downcast_ref::<HelixError>()
-            .and_then(HelixError::error_code)
-            != Some(QueryErrorCode::QueryDeadlineExceeded.as_str())
-        {
-            return error;
-        }
-        // Keep the engine error as the cause for CLI diagnostics. MCP exposes
+        // Keep the original error as the cause for CLI diagnostics. MCP exposes
         // only the outer message, so include the reason and next step there.
-        let advice = match self {
-            Self::Init => return error.context("Query deadline exceeded during initialization. The new notebook was not published."),
-            Self::Import => "Check the destination before resuming with the same source and files.",
-            Self::Artifact => "Check the acquisition ID and digest before retrying with the same source and file.",
-            Self::Observations => "Check each observation before retrying with the same ID, source and bytes.",
-            Self::TaskUpdate => "Check get_task_progress_history before retrying. Use base_revision to guard any further update.",
-            Self::Create => "Check existing records before retrying. Reuse the original request ID if supplied.",
-            Self::Change => "Check the current record and its history before retrying.",
+        let reason = if error.is::<IndexDeadline>() {
+            "Index build timed out"
+        } else if query_deadline(&error) {
+            "Write outcome unknown after a query deadline"
+        } else {
+            return error;
         };
-        error.context(format!("Write outcome unknown after a query deadline. The change may already be visible. {advice}"))
+
+        let advice = match self {
+            Self::Init => {
+                return error
+                    .context("Initialization timed out. The new notebook was not published");
+            }
+            Self::Import => "Check the destination before resuming with the same source and files",
+            Self::Artifact => {
+                "Check the acquisition ID and digest before retrying with the same source and file"
+            }
+            Self::Observations => {
+                "Check each observation before retrying with the same ID, source and bytes"
+            }
+            Self::TaskUpdate => {
+                "Check get_task_progress_history before retrying. Use base_revision to guard any further update"
+            }
+            Self::Create => {
+                "Check existing records before retrying. Reuse the original request ID if supplied"
+            }
+            Self::Change => "Check the current record and its history before retrying",
+        };
+        let state = match self {
+            Self::Create if error.is::<IndexDeadline>() => {
+                "This request stopped before creating the record"
+            }
+            Self::Import if error.is::<IndexDeadline>() => {
+                "Earlier import steps may already be visible"
+            }
+            _ => "The change may already be visible",
+        };
+        error.context(format!("{reason}. {state}. {advice}"))
     }
 }
 
@@ -299,6 +347,23 @@ mod tests {
             WriteKind::Change.explain_deadline(text).to_string(),
             "query_deadline_exceeded"
         );
+    }
+
+    #[tokio::test]
+    async fn index_deadlines_identify_the_stage_that_stopped() {
+        let elapsed = tokio::time::timeout(std::time::Duration::ZERO, std::future::pending::<()>())
+            .await
+            .unwrap_err();
+        for error in [elapsed.into(), deadline()] {
+            let error = WriteKind::Create.explain_deadline(index_error(error));
+            assert!(error.to_string().contains("before creating the record"));
+            assert!(format!("{error:#}").contains("timed out building Helix index"));
+        }
+        let partial = WriteKind::Import.explain_deadline(index_error(deadline()));
+        assert!(partial.to_string().contains("Earlier import steps"));
+        let error =
+            WriteKind::Create.explain_deadline(index_error(anyhow::anyhow!("index blocked")));
+        assert_eq!(error.to_string(), "index blocked");
     }
 
     #[tokio::test]

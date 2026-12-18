@@ -2,7 +2,7 @@
 
 This development build follows [Beta 2](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2). Use [`verify-backup --storage`](README.md#measure-backup-storage-and-try-compression) to inspect a backup. To compress newly written engine tables and write-ahead logs, set `TINYBRAIN_SST_COMPRESSION=zstd` for the writer. Compression is off by default. Decompression can require additional CPU time and memory. Keep a verified backup and compare on a working copy first. The engagement schema, backup formats and retention stay unchanged.
 
-[Write deadlines](README.md#check-a-write-after-a-query-deadline) now include recovery advice specific to the operation. If a task edit times out, read its revision history before deciding whether to send it again. If an observation times out, verify each ID and preserve the original source and bytes for an exact retry. These diagnostics leave the engine’s wait limits unchanged.
+[Write deadlines](README.md#check-a-write-after-a-query-deadline) now include recovery advice specific to the operation. If a task edit times out, read its revision history before deciding whether to send it again. If an observation times out, verify each ID and preserve the original source and bytes for an exact retry. A separate index timeout during setup identifies when the request stopped before creating a session, task or snapshot. These diagnostics leave the engine’s wait limits unchanged.
 
 [Storage errors](README.md#recover-from-a-storage-error) now stop local write retries. A reader can retry a temporary I/O error twice. If a write fails, check storage health and verify the notebook before retrying. The record may already be visible. Check the history before repeating a mutable change.
 

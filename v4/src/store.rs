@@ -280,6 +280,10 @@ pub(crate) async fn close_after<T>(client: Client, result: Result<T>) -> Result<
 }
 
 pub(crate) async fn create_index(client: &Client, spec: IndexSpec) -> Result<()> {
+    build_index(client, spec).await.map_err(writer::index_error)
+}
+
+async fn build_index(client: &Client, spec: IndexSpec) -> Result<()> {
     let reply: Value = client
         .query(QueryRequest::write(
             write_batch()
@@ -317,8 +321,7 @@ pub(crate) async fn create_index(client: &Client, spec: IndexSpec) -> Result<()>
             }
         }
     })
-    .await
-    .context("timed out building Helix index")?
+    .await?
 }
 
 pub async fn init(path: &Path) -> Result<Value> {
