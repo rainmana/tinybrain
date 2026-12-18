@@ -307,7 +307,7 @@ impl SessionRecords {
         .await?;
         snapshot.verify_source(path)?;
         if existing < total {
-            store::with_writer(&root, async |writer| {
+            store::with_writer(&root, store::WriteKind::Import, async |writer| {
                 self.append(writer, db, &after, existing).await
             })
             .await?;

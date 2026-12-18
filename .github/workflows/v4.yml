@@ -83,7 +83,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           python ../docs/v4/tools/deny_network.py python scripts/test-storage-errors.py \
-            "dist/tinybrain-$TARGET.zip" --target "$TARGET"
+            "dist/tinybrain-$TARGET.zip" --target "$TARGET" --deadlines
       - name: Replay three synthetic model reviews with the packaged executable
         run: python scripts/test-model-review.py "$TARGET" "dist/tinybrain-$TARGET.zip"
       - name: Upgrade the published beta.1 notebook and verify rollback

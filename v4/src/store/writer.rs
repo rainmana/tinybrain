@@ -5,7 +5,7 @@ use super::local_io::{self, area};
 use async_trait::async_trait;
 use bytes::Bytes;
 use futures::{StreamExt, stream::BoxStream};
-use helix_db::{Client, DbConfig, HelixDB};
+use helix_db::{Client, DbConfig, HelixDB, HelixError, QueryErrorCode};
 use object_store::{
     CopyOptions, Error, GetOptions, GetResult, ListResult, MultipartUpload, ObjectMeta,
     ObjectStore, PutMultipartOptions, PutOptions, PutPayload, PutResult, RenameOptions, Result,
@@ -16,6 +16,43 @@ use std::{
     ops::Range,
     sync::{Arc, OnceLock},
 };
+
+/// The same engine deadline can have different recovery steps. A timeout
+/// waiting for durability can arrive after the transaction has committed.
+#[derive(Clone, Copy)]
+pub(crate) enum WriteKind {
+    Init,
+    Import,
+    Artifact,
+    Observations,
+    TaskUpdate,
+    Create,
+    Change,
+}
+
+impl WriteKind {
+    pub(super) fn explain_deadline(self, error: anyhow::Error) -> anyhow::Error {
+        if error
+            .downcast_ref::<HelixError>()
+            .and_then(HelixError::error_code)
+            != Some(QueryErrorCode::QueryDeadlineExceeded.as_str())
+        {
+            return error;
+        }
+        // Keep the engine error as the cause for CLI diagnostics. MCP exposes
+        // only the outer message, so include the reason and next step there.
+        let advice = match self {
+            Self::Init => return error.context("Query deadline exceeded during initialization. The new notebook was not published."),
+            Self::Import => "Check the destination before resuming with the same source and files.",
+            Self::Artifact => "Check the acquisition ID and digest before retrying with the same source and file.",
+            Self::Observations => "Check each observation before retrying with the same ID, source and bytes.",
+            Self::TaskUpdate => "Check get_task_progress_history before retrying. Use base_revision to guard any further update.",
+            Self::Create => "Check existing records before retrying. Reuse the original request ID if supplied.",
+            Self::Change => "Check the current record and its history before retrying.",
+        };
+        error.context(format!("Write outcome unknown after a query deadline. The change may already be visible. {advice}"))
+    }
+}
 
 pub(super) async fn run<T>(
     root: &std::path::Path,
@@ -220,6 +257,85 @@ impl MultipartUpload for Upload {
 mod tests {
     use super::*;
     use object_store::{ObjectStoreExt, PutMode};
+
+    fn deadline() -> anyhow::Error {
+        anyhow::Error::new(HelixError::EmbeddedError {
+            code: QueryErrorCode::QueryDeadlineExceeded.to_string(),
+            details: "engine deadline detail".into(),
+        })
+        .context("while saving")
+    }
+
+    #[test]
+    fn only_typed_deadlines_get_operation_specific_guidance() {
+        for (kind, expected) in [
+            (WriteKind::Init, "not published"),
+            (WriteKind::Import, "same source and files"),
+            (WriteKind::Artifact, "acquisition ID"),
+            (WriteKind::Observations, "same ID, source and bytes"),
+            (WriteKind::TaskUpdate, "get_task_progress_history"),
+            (WriteKind::Create, "request ID"),
+            (WriteKind::Change, "history"),
+        ] {
+            let error = kind.explain_deadline(deadline());
+            assert!(error.to_string().contains(expected));
+            assert!(format!("{error:#}").contains("engine deadline detail"));
+            assert!(error.is::<HelixError>());
+        }
+
+        let unrelated = HelixError::EmbeddedError {
+            code: QueryErrorCode::TransactionConflict.to_string(),
+            details: "Query execution deadline exceeded".into(),
+        };
+        let original = unrelated.to_string();
+        assert_eq!(
+            WriteKind::Change
+                .explain_deadline(unrelated.into())
+                .to_string(),
+            original
+        );
+        let text = anyhow::anyhow!("query_deadline_exceeded");
+        assert_eq!(
+            WriteKind::Change.explain_deadline(text).to_string(),
+            "query_deadline_exceeded"
+        );
+    }
+
+    #[tokio::test]
+    async fn lost_write_result_leaves_the_original_available_for_exact_retry() -> anyhow::Result<()>
+    {
+        use crate::store::{self, Action, ingest::Request};
+
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("live");
+        let header = store::init(&path).await?;
+        let owner = header["engagement_id"].as_str().unwrap();
+        let make = || Request::single("item".into(), "fixture".into(), b"original".to_vec());
+
+        // Model a deadline after the query applied. No test-only timing
+        // controls in the engine are needed on non-Linux platforms.
+        {
+            let guard = store::lock_engagement(&path, true)?;
+            let root = store::locked_root(&guard)?;
+            let error = store::with_writer(&root, WriteKind::Observations, async |client| {
+                make().write(client, owner).await?;
+                Err::<(), _>(deadline())
+            })
+            .await
+            .unwrap_err();
+            assert!(error.to_string().contains("may already be visible"));
+        }
+        let get = Action::Get { id: "item".into() };
+        assert!(get.write_kind().is_none());
+        assert_eq!(store::execute(&path, get).await?, b"original");
+        let retry = Action::Put(make());
+        assert!(matches!(retry.write_kind(), Some(WriteKind::Observations)));
+        let receipt: serde_json::Value =
+            serde_json::from_slice(&store::execute(&path, retry).await?)?;
+        assert_eq!(receipt["created"], false);
+        assert_eq!(receipt["engagement_id"], owner);
+        Ok(())
+    }
 
     #[test]
     fn local_components_have_no_automatic_write_retries() {

@@ -154,6 +154,7 @@ These features are in the [v4 source build](v4/README.md#build). The published B
 
 - **[Review without growing the notebook](v4/README.md#compare-individual-and-batched-reads)**. Look up a note, search from an MCP client or make a backup. TinyBrain keeps the reader’s checkpoint in memory and leaves existing files alone.
 - **[Read a group of originals](v4/README.md#read-observations-in-batches)** with `observation get-batch` or the read-only MCP tool `read_artifacts`. Receive verified bytes in request order using one reader. A missing or invalid entry fails the entire request.
+- **[Check a write after a timeout](v4/README.md#check-a-write-after-a-query-deadline)**. A write can finish before its confirmation arrives. The CLI and MCP now explain how to check the result, from verifying the original bytes to reviewing a task’s revision history.
 - **[Recover from disk errors](v4/README.md#recover-from-a-storage-error)**. A failed write identifies the affected storage component and warns when the record may already be visible. Check it before retrying.
 - **[Resume after an interrupted write](v4/README.md#resume-an-interrupted-write)**. If a writer stops while it combines storage tables, the next writer can pick up the unfinished work as soon as it owns the notebook lock. In a [Linux comparison](docs/v4/IMPLEMENTATION_LEDGER.md#recovery-after-an-interrupted-local-compaction), Beta 2 paused for about 28–29 seconds in seven of twelve trials. All 96 follow-up writes on the development build took under half a second each.
 - **[See where disk space goes](v4/README.md#measure-backup-storage-and-try-compression)** with `verify-backup PATH --storage`. Inspect the size of tables, logs, metadata and original files, plus remaining backup capacity.
@@ -161,7 +162,7 @@ These features are in the [v4 source build](v4/README.md#build). The published B
 
 **What changed for a review of 320 notes?** We restored the same notebook twice per build on Linux x64 and verified every original. Here’s how many engine metadata files the reads added after MCP startup.
 
-| How the client asked | Previous development build (`dev.2`) | Current development build (`dev.3`) |
+| How the client asked | Development build `dev.2` | Development build `dev.3` |
 | --- | ---: | ---: |
 | 320 individual requests | 640 | 0 |
 | 10 requests of 32 notes | 20 | 0 |

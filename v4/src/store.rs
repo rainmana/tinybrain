@@ -16,6 +16,7 @@ pub(crate) use reader::open_reader;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{path::Path, time::Duration};
+pub(crate) use writer::WriteKind;
 
 pub const MAX_INLINE: usize = 1024 * 1024;
 const SCHEMA: &str = "1";
@@ -87,6 +88,41 @@ pub enum Action {
 }
 
 impl Action {
+    // Keep lock selection and deadline guidance tied to the same decision.
+    fn write_kind(&self) -> Option<WriteKind> {
+        match self {
+            Self::Put(_) => Some(WriteKind::Observations),
+            Self::UpdateTask(_) => Some(WriteKind::TaskUpdate),
+            Self::CreateSnapshot(_) | Self::CreateTask(_) | Self::CreateSession(_) => {
+                Some(WriteKind::Create)
+            }
+            Self::Annotate(_) => Some(WriteKind::Change),
+            Self::Finding(cmd) => cmd.writes().then_some(WriteKind::Change),
+            Self::Template(cmd) => cmd.writes().then_some(WriteKind::Change),
+            Self::Report(cmd) => cmd.writes().then_some(WriteKind::Change),
+            Self::Timeline(cmd) => cmd.writes().then_some(WriteKind::Change),
+            Self::Hypothesis(cmd) => cmd.writes().then_some(WriteKind::Change),
+            Self::Doctor
+            | Self::TaskHistory(_)
+            | Self::ListObservations(_)
+            | Self::ListSessions(_)
+            | Self::ResumeSession { .. }
+            | Self::ListSessionRecords { .. }
+            | Self::AnnotationHistory(_)
+            | Self::ListAnnotations(_)
+            | Self::Session { .. }
+            | Self::TaskProgress { .. }
+            | Self::ContextSnapshot { .. }
+            | Self::Relationship { .. }
+            | Self::MemoryEntry { .. }
+            | Self::ReadArtifacts { .. }
+            | Self::ReadArtifact { .. }
+            | Self::Search { .. }
+            | Self::Show { .. }
+            | Self::Get { .. } => None,
+        }
+    }
+
     fn validate(&self) -> Result<()> {
         match self {
             Self::Finding(command) => command.validate(),
@@ -207,6 +243,7 @@ fn local_writer_config(source: &HelixDbSource) -> helix_db::DbConfig {
 /// Report success only after the engine and its background work close.
 pub(crate) async fn with_writer<T>(
     root: &Path,
+    kind: WriteKind,
     write: impl AsyncFnOnce(&Client) -> Result<T>,
 ) -> Result<T> {
     let source = disk(root);
@@ -223,7 +260,9 @@ pub(crate) async fn with_writer<T>(
             .map_err(|_| anyhow::anyhow!(USAGE))?;
         config = config.with_sst_compression(codec);
     }
-    writer::run(root, config, write).await
+    writer::run(root, config, write)
+        .await
+        .map_err(|error| kind.explain_deadline(error))
 }
 
 pub(crate) async fn close_after<T>(client: Client, result: Result<T>) -> Result<T> {
@@ -307,7 +346,7 @@ pub(crate) async fn init_with_source(path: &Path, session_source: Option<&str>) 
             .var_as("created", g().add_n("TinybrainEngagement", fields).count())
             .returning(["created"]),
     );
-    with_writer(stage.path(), async |client| {
+    with_writer(stage.path(), WriteKind::Init, async |client| {
         let value: Value = client.query(write).send().await?;
         ensure!(
             value == json!({"created":1}),
@@ -347,21 +386,8 @@ pub(crate) async fn execute_scoped(
     expected_id: Option<&str>,
 ) -> Result<Vec<u8>> {
     action.validate()?;
-    let writer = matches!(&action, Action::Finding(cmd) if cmd.writes())
-        || matches!(&action, Action::Template(cmd) if cmd.writes())
-        || matches!(&action, Action::Report(cmd) if cmd.writes())
-        || matches!(&action, Action::Timeline(cmd) if cmd.writes())
-        || matches!(&action, Action::Hypothesis(cmd) if cmd.writes())
-        || matches!(
-            action,
-            Action::Put(_)
-                | Action::Annotate(_)
-                | Action::CreateSnapshot(_)
-                | Action::CreateTask(_)
-                | Action::UpdateTask(_)
-                | Action::CreateSession(_)
-        );
-    let guard = lock_engagement(path, writer)?;
+    let writer = action.write_kind();
+    let guard = lock_engagement(path, writer.is_some())?;
     let root = locked_root(&guard)?;
     let database = root.join(DATABASE);
     let meta = database
@@ -379,7 +405,7 @@ pub(crate) async fn execute_scoped(
         );
         Ok(id)
     });
-    if writer {
+    if let Some(kind) = writer {
         // An already visible original is immutable. Resolve a retry while
         // holding the exclusive lock, after checking the bound identity. A
         // reader miss is inconclusive and must be rechecked by the writer.
@@ -391,7 +417,7 @@ pub(crate) async fn execute_scoped(
             }
         }
         let engagement_id = close_after(reader, header).await?;
-        with_writer(&root, async |client| {
+        with_writer(&root, kind, async |client| {
             run_action(&root, client, &engagement_id, action).await
         })
         .await

@@ -34,12 +34,12 @@ def mcp_client(binary, directory, env, allow_write=False, *, expected_version=VE
             child.stdin.write(json.dumps(dict(jsonrpc='2.0', **message))+'\n')
             child.stdin.flush()
 
-        def request(method, params=None):
+        def request(method, params=None, *, timeout=30):
             nonlocal sequence
             sequence += 1
             send(dict(id=sequence, method=method, params=params or {}))
             try:
-                line = replies.get(timeout=30)
+                line = replies.get(timeout=timeout)
             except queue.Empty:
                 raise AssertionError(f'MCP timeout during {method}') from None
             assert line, (method, child.poll())

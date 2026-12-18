@@ -1,6 +1,8 @@
-# Tinybrain 4.0.0-beta.3.dev.5
+# Tinybrain 4.0.0-beta.3.dev.6
 
 This development build follows [Beta 2](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2). Use [`verify-backup --storage`](README.md#measure-backup-storage-and-try-compression) to inspect a backup. To compress newly written engine tables and write-ahead logs, set `TINYBRAIN_SST_COMPRESSION=zstd` for the writer. Compression is off by default. Decompression can require additional CPU time and memory. Keep a verified backup and compare on a working copy first. The engagement schema, backup formats and retention stay unchanged.
+
+[Write deadlines](README.md#check-a-write-after-a-query-deadline) now include recovery advice specific to the operation. If a task edit times out, read its revision history before deciding whether to send it again. If an observation times out, verify each ID and preserve the original source and bytes for an exact retry. These diagnostics leave the engine’s wait limits unchanged.
 
 [Storage errors](README.md#recover-from-a-storage-error) now stop local write retries. A reader can retry a temporary I/O error twice. If a write fails, check storage health and verify the notebook before retrying. The record may already be visible. Check the history before repeating a mutable change.
 
@@ -30,7 +32,7 @@ Allow extra disk space for database maintenance and verified backup copies. Stor
 
 **Keep the original notebook and its Beta 1 backup.** The first successful `artifact put` advances that copy of the engagement to schema 2. Beta 1 cannot open it or restore its v3 backup. Inline `observation put` and `observation put-batch` preserve the existing schema.
 
-1. Check the downloaded ZIP against its `SHA256SUMS` entry. Extract this build separately. Leave Beta 1 installed. Run each executable with `--version` and check for `4.0.0-beta.1` and `4.0.0-beta.3.dev.5` respectively.
+1. Check the downloaded ZIP against its `SHA256SUMS` entry. Extract this build separately. Leave Beta 1 installed. Run each executable with `--version` and check for `4.0.0-beta.1` and `4.0.0-beta.3.dev.6` respectively.
 2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
 3. Use Beta 1 to make the backup, verify it, then use this build to restore it into a new directory. Stop on any failure.
 
