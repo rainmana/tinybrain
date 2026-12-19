@@ -1,0 +1,27 @@
+{
+  "format": "tinybrain.storage-contention.v1",
+  "version": "4.0.0-beta.3.dev.7",
+  "target": "x86_64-unknown-linux-gnu",
+  "previous_zip_sha256": "fff2645e27213336bd61c14102b90f56a24430bee8d8f93c05ea5fbf9da5f4a9",
+  "candidate_binary_sha256": "3afd95ce3b230c9223d9254a0dadc8942675badd1377f7c86621ea6b01f74fba",
+  "script_sha256": "df3d80c783f2461507848f54482a6936069f255a23fafafb386eb912e9042c9d",
+  "rounds": 1200,
+  "midpoint": {
+    "observations": 4808,
+    "revisions": 600,
+    "backup_bytes": 153567615,
+    "table_files": 2054,
+    "table_bytes": 66472817,
+    "duplicate_tables": 29,
+    "duplicate_bytes": 17858254
+  },
+  "final": {
+    "observations": 9600,
+    "revisions": 1200,
+    "backup_bytes": 198330758,
+    "table_files": 2157,
+    "table_bytes": 83947565,
+    "duplicate_tables": 8,
+    "duplicate_bytes": 9464142
+  }
+}

@@ -13,7 +13,7 @@ python3 scripts/prepare-helix.py
 cargo build --release --locked
 ```
 
-The preparation script fetches the [pinned Helix and SlateDB commits](scripts/engine_sources.py). It applies both patches and verifies the resulting Git trees. The Helix patch disables query telemetry, exposes an embedded client constructor and passes the configured retry limit to readers. The SlateDB patch lets the local writer resume interrupted compactions.
+The preparation script fetches the [pinned Helix and SlateDB commits](scripts/engine_sources.py). It applies both patches and verifies the resulting Git trees. The Helix patch disables query telemetry, exposes an embedded client constructor and passes the configured retry limit to readers. The SlateDB patch lets the local writer resume interrupted compactions and reuse tables saved by the previous writer.
 
 For local clones, set `HELIX_GIT_SOURCE` and `SLATEDB_GIT_SOURCE` to their respective paths. Each clone must contain the pinned commit. Cargo fetches build dependencies on first use. After the initial build, you can run the preparation script again and use `cargo build --release --locked --offline`.
 
@@ -776,6 +776,8 @@ The script verifies the archive against the pinned checksums before running Beta
 
 Compaction combines smaller tables into larger ones. After a process stops during compaction, Beta 2 can wait about 30 seconds for the previous worker’s lease to expire. Starting with `4.0.0-beta.3.dev.4`, the next local writer can return that job to the queue when it gets the exclusive notebook lock. A live writer keeps its lock even when a slow disk delays its work. A read or an identical retry can leave the job pending until the next fresh write.
 
+Starting with `4.0.0-beta.3.dev.7`, the worker also saves the tables it has finished and reported when the writer closes normally. Previously, a short write could end before the worker recorded any progress. The next writer would then create another copy of the same table. TinyBrain now checks that the job is still valid before reusing the saved tables. A sudden stop can still lose unreported progress. Existing backups and files stay intact.
+
 If you lose a reply, retry with the same ID, source and exact bytes. If the notebook is busy, wait for the active operation to finish. Keep external database tools away from live notebooks. Never delete engine files to clear a delay. The rehearsal covers process interruption. It does not simulate power loss or filesystem damage.
 
 ### Check a write after a query deadline
@@ -830,6 +832,8 @@ target=x86_64-unknown-linux-gnu
 python3 ../docs/v4/tools/deny_network.py python3 scripts/test-storage-contention.py "$target" \
   "/path/to/beta2/tinybrain-$target.zip" "/path/to/candidate/tinybrain-$target.zip" --rounds 23
 ```
+
+Add `--receipt run.json` to save the results to a new file after both restores pass. To test a local build, replace the second ZIP with the executable path and add `--built-binary`. The receipt includes the hashes of the Beta 2 archive, the candidate executable and the test script. It records each backup’s size and counts copies after the first of each byte-identical table. Two files with the same contents can have different references. Leave cleanup to the engine.
 
 Use at least two rounds. Increasing the count adds eight originals and one task revision per round. This exercise checks process interruption after acknowledged writes. Physical power loss requires a separate test.
 

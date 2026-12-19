@@ -329,7 +329,7 @@ The [debug](../../v4/evidence/linux-debug.json) and [optimized](../../v4/evidenc
 
 Development build `4.0.0-beta.3.dev.4` lets the next [local writer](../../v4/src/store.rs) reschedule a job left by a stopped process. A reader or an identical retry can finish without opening a writer. That can leave recovery until the next fresh write. Use the same ID, source and bytes to [retry a lost reply](../../v4/README.md#resume-an-interrupted-write).
 
-The [SlateDB patch](../../v4/patches/slatedb-local-worker.patch) applies to commit `747f75d851c0105a204ef1b113597e62b752f82b`. [Source preparation](../../v4/scripts/prepare-helix.py) checks the patched tree `aa0c1d4ebd19ccb0530c5b06c86aae00ce7990f8` alongside the existing Helix tree. [Package assembly](../../v4/scripts/assemble-release.py) checks the recorded revision and patch identity for all three SlateDB crates. The storage format, compaction thresholds, ten-second heartbeat and 30-second timeout are unchanged.
+The [SlateDB patch](../../v4/patches/slatedb-local-worker.patch) applies to commit `747f75d851c0105a204ef1b113597e62b752f82b`. [Source preparation](../../v4/scripts/prepare-helix.py) for `dev.4` checked the patched tree `aa0c1d4ebd19ccb0530c5b06c86aae00ce7990f8` alongside the existing Helix tree. [Package assembly](../../v4/scripts/assemble-release.py) checks the recorded revision and patch identity for all three SlateDB crates. The storage format, compaction thresholds, ten-second heartbeat and 30-second timeout are unchanged.
 
 The [restart test](../../v4/src/store/compaction_tests.rs) captures a worker claim during real compaction output. Only the exclusive embedded writer released that claim at startup. It kept the job ID, inputs and resume context. Both the default configuration and a coordinator without an embedded worker left the original claim intact. The test passed 20 consecutive times on Linux x64.
 
@@ -405,3 +405,32 @@ The [package tests](../../v4/scripts/upgrade_packages.py) allow five retries wit
 The [concurrent backup exercise](../../v4/README.md#race-writers-and-restore-a-live-backup) runs against the candidate package and the pinned Beta 2 release. In a Linux x64 run of `4.0.0-beta.3.dev.6` with Internet sockets denied, 23 pairs of identical batches each had one creator. Each pair of task edits produced one revision and one conflict. The midpoint backup restored 96 observations and 11 revisions. After the two MCP writers were stopped, the final backup restored all 184 observations and 23 revisions. Both versions reproduced the task histories and their citations with the live directory offline. Reading the restores left all file hashes unchanged with the candidate. Beta 2 added four and six manifests respectively.
 
 These changes affect the verification scripts and native workflow. The CLI, storage format and published Beta 2 packages are unchanged.
+
+### Reuse completed tables across short writes
+
+Development build `4.0.0-beta.3.dev.7` fixes two ways a short write could lose compaction progress. The worker could release a job before its ten-second heartbeat saved the tables it had finished. On the next open, the coordinator also cleared saved progress when it approved a resubmitted job.
+
+On clean shutdown, the exclusive local worker stops its executor and reads the progress reports still in its queue. It saves completed tables in the same conditional update that releases the job. A conflict triggers another ownership check. On restart, the coordinator validates the job against the current manifest before preserving the saved work. Shared workers and coordinators without an embedded worker keep their previous behavior. [Source preparation](../../v4/scripts/engine_sources.py) checks the patched SlateDB tree `b2225393d01aad9ddd6eb515f2d4c609fb128acb`.
+
+The [regression test](../../v4/src/store/compaction_tests.rs) pauses a real merge before the first heartbeat. The old worker saved no tables. Saving the reports alone still failed the test because the next writer replaced those tables. With both changes, the manifest referenced the same table IDs and handles after restart and all 256 values matched. The test also checks the default worker. It passed 12 consecutive debug runs on Linux x64 and passed in the optimized suite.
+
+#### Backup sizes in the same workload
+
+The [contention exercise](../../v4/README.md#race-writers-and-restore-a-live-backup) ran for 1,200 rounds on Linux x64 with Internet sockets denied. The [earlier run](https://github.com/rainmana/tinybrain/issues/15) used the `dev.6` package. The [new run](../../v4/evidence/compaction/4.0.0-beta.3.dev.7-contention.json) used the local [optimized executable](../../v4/evidence/linux-release.json) with `--built-binary --rounds 1200 --receipt run.json`. Each run used one uncompressed writer and one Zstandard writer. Which writer wins, the timing of compaction and the files still awaiting collection can vary. These are individual measurements.
+
+| Build | Backup | Total bytes | Table files | Table bytes | Extra copies | Bytes in extra copies |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `dev.6` | Midpoint | 597,571,699 | 2,291 | 550,283,571 | 258 | 493,427,481 |
+| `dev.7` | Midpoint | 153,567,615 | 2,054 | 66,472,817 | 29 | 17,858,254 |
+| `dev.6` | Final | 1,559,252,137 | 3,388 | 1,492,576,430 | 842 | 1,408,730,742 |
+| `dev.7` | Final | 198,330,758 | 2,157 | 83,947,565 | 8 | 9,464,142 |
+
+Each extra copy matched an earlier table by digest and byte comparison. The final backup was 87% smaller in this run. Beta 2 restored 4,808 originals and 600 revisions at the midpoint and 9,600 originals and 1,200 revisions at the end. Both readers reproduced the original bytes, revision history and citations with the source offline. The new reader left every restored file unchanged.
+
+A separate inspection used the pinned SlateDB decoder on the retained engine metadata. In the final backup, 75 tables across 39 jobs appeared under the same IDs in released jobs, later worker claims, finished output and retained manifests. One job still spanned 745 workers. It ended the exercise with three saved tables across four ranges and work pending. A worker can still stop before it reports a finished table. The engine protects ongoing jobs, active manifests and checkpoints during garbage collection. Table age and the newest level-zero table also limit collection. Identical bytes alone cannot establish which files are safe to remove. This change leaves retention, backup contents and existing files under the same rules.
+
+#### Recovery checks
+
+The [interruption exercise](../../v4/scripts/rehearse-compaction.py) stopped the candidate three times each with [uncompressed](../../v4/evidence/compaction/4.0.0-beta.3.dev.7-none.json) and [Zstandard](../../v4/evidence/compaction/4.0.0-beta.3.dev.7-zstd.json) writes. Six more trials stopped Beta 2 and compared both binaries on matching copies with [compression off](../../v4/evidence/compaction/4.0.0-beta.3.dev.7-beta2-none.json) and [on](../../v4/evidence/compaction/4.0.0-beta.3.dev.7-beta2-zstd.json) for the candidate. All retries, follow-up writes and restores passed. Injected storage errors and delayed syncs passed the CLI and MCP checks. Physical power loss and slow devices still need separate testing.
+
+Linux x64 [debug](../../v4/evidence/linux-debug.json) and optimized acceptance, [engine replay](../../v4/evidence/engine/helix-probe-runs.json), [alpha.4 recovery](../../v4/evidence/linux-recovery-rehearsal.json), [Beta 1 upgrade and rollback](../../v4/evidence/linux-beta1-upgrade.json) and mixed tables with Beta 2 passed. The [RustSec scan](../../v4/evidence/rustsec.json) reported no vulnerability matches, five unmaintained packages and the existing `lru` warning.
