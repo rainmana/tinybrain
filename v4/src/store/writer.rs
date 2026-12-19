@@ -5,7 +5,7 @@ use super::local_io::{self, area};
 use async_trait::async_trait;
 use bytes::Bytes;
 use futures::{StreamExt, stream::BoxStream};
-use helix_db::{Client, DbConfig, HelixDB};
+use helix_db::{Client, DbConfig, HelixDB, HelixError, QueryErrorCode};
 use object_store::{
     CopyOptions, Error, GetOptions, GetResult, ListResult, MultipartUpload, ObjectMeta,
     ObjectStore, PutMultipartOptions, PutOptions, PutPayload, PutResult, RenameOptions, Result,
@@ -16,6 +16,91 @@ use std::{
     ops::Range,
     sync::{Arc, OnceLock},
 };
+
+/// The same engine deadline can have different recovery steps. A timeout
+/// waiting for durability can arrive after the transaction has committed.
+#[derive(Clone, Copy)]
+pub(crate) enum WriteKind {
+    Init,
+    Import,
+    Artifact,
+    Observations,
+    TaskUpdate,
+    Create,
+    Change,
+}
+
+fn query_deadline(error: &anyhow::Error) -> bool {
+    error
+        .downcast_ref::<HelixError>()
+        .and_then(HelixError::error_code)
+        == Some(QueryErrorCode::QueryDeadlineExceeded.as_str())
+}
+
+// An index can miss either the engine deadline or our own polling deadline.
+// Keep this distinction local to the index operation, including when its
+// error crosses a migration checkpoint or the writer close path.
+#[derive(Debug)]
+struct IndexDeadline;
+
+impl fmt::Display for IndexDeadline {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("timed out building Helix index")
+    }
+}
+
+pub(super) fn index_error(error: anyhow::Error) -> anyhow::Error {
+    if error.is::<tokio::time::error::Elapsed>() || query_deadline(&error) {
+        error.context(IndexDeadline)
+    } else {
+        error
+    }
+}
+
+impl WriteKind {
+    pub(super) fn explain_deadline(self, error: anyhow::Error) -> anyhow::Error {
+        // Keep the original error as the cause for CLI diagnostics. MCP exposes
+        // only the outer message, so include the reason and next step there.
+        let reason = if error.is::<IndexDeadline>() {
+            "Index build timed out"
+        } else if query_deadline(&error) {
+            "Write outcome unknown after a query deadline"
+        } else {
+            return error;
+        };
+
+        let advice = match self {
+            Self::Init => {
+                return error
+                    .context("Initialization timed out. The new notebook was not published");
+            }
+            Self::Import => "Check the destination before resuming with the same source and files",
+            Self::Artifact => {
+                "Check the acquisition ID and digest before retrying with the same source and file"
+            }
+            Self::Observations => {
+                "Check each observation before retrying with the same ID, source and bytes"
+            }
+            Self::TaskUpdate => {
+                "Check get_task_progress_history before retrying. Use base_revision to guard any further update"
+            }
+            Self::Create => {
+                "Check existing records before retrying. Reuse the original request ID if supplied"
+            }
+            Self::Change => "Check the current record and its history before retrying",
+        };
+        let state = match self {
+            Self::Create if error.is::<IndexDeadline>() => {
+                "This request stopped before creating the record"
+            }
+            Self::Import if error.is::<IndexDeadline>() => {
+                "Earlier import steps may already be visible"
+            }
+            _ => "The change may already be visible",
+        };
+        error.context(format!("{reason}. {state}. {advice}"))
+    }
+}
 
 pub(super) async fn run<T>(
     root: &std::path::Path,
@@ -220,6 +305,102 @@ impl MultipartUpload for Upload {
 mod tests {
     use super::*;
     use object_store::{ObjectStoreExt, PutMode};
+
+    fn deadline() -> anyhow::Error {
+        anyhow::Error::new(HelixError::EmbeddedError {
+            code: QueryErrorCode::QueryDeadlineExceeded.to_string(),
+            details: "engine deadline detail".into(),
+        })
+        .context("while saving")
+    }
+
+    #[test]
+    fn only_typed_deadlines_get_operation_specific_guidance() {
+        for (kind, expected) in [
+            (WriteKind::Init, "not published"),
+            (WriteKind::Import, "same source and files"),
+            (WriteKind::Artifact, "acquisition ID"),
+            (WriteKind::Observations, "same ID, source and bytes"),
+            (WriteKind::TaskUpdate, "get_task_progress_history"),
+            (WriteKind::Create, "request ID"),
+            (WriteKind::Change, "history"),
+        ] {
+            let error = kind.explain_deadline(deadline());
+            assert!(error.to_string().contains(expected));
+            assert!(format!("{error:#}").contains("engine deadline detail"));
+            assert!(error.is::<HelixError>());
+        }
+
+        let unrelated = HelixError::EmbeddedError {
+            code: QueryErrorCode::TransactionConflict.to_string(),
+            details: "Query execution deadline exceeded".into(),
+        };
+        let original = unrelated.to_string();
+        assert_eq!(
+            WriteKind::Change
+                .explain_deadline(unrelated.into())
+                .to_string(),
+            original
+        );
+        let text = anyhow::anyhow!("query_deadline_exceeded");
+        assert_eq!(
+            WriteKind::Change.explain_deadline(text).to_string(),
+            "query_deadline_exceeded"
+        );
+    }
+
+    #[tokio::test]
+    async fn index_deadlines_identify_the_stage_that_stopped() {
+        let elapsed = tokio::time::timeout(std::time::Duration::ZERO, std::future::pending::<()>())
+            .await
+            .unwrap_err();
+        for error in [elapsed.into(), deadline()] {
+            let error = WriteKind::Create.explain_deadline(index_error(error));
+            assert!(error.to_string().contains("before creating the record"));
+            assert!(format!("{error:#}").contains("timed out building Helix index"));
+        }
+        let partial = WriteKind::Import.explain_deadline(index_error(deadline()));
+        assert!(partial.to_string().contains("Earlier import steps"));
+        let error =
+            WriteKind::Create.explain_deadline(index_error(anyhow::anyhow!("index blocked")));
+        assert_eq!(error.to_string(), "index blocked");
+    }
+
+    #[tokio::test]
+    async fn lost_write_result_leaves_the_original_available_for_exact_retry() -> anyhow::Result<()>
+    {
+        use crate::store::{self, Action, ingest::Request};
+
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("live");
+        let header = store::init(&path).await?;
+        let owner = header["engagement_id"].as_str().unwrap();
+        let make = || Request::single("item".into(), "fixture".into(), b"original".to_vec());
+
+        // Model a deadline after the query applied. No test-only timing
+        // controls in the engine are needed on non-Linux platforms.
+        {
+            let guard = store::lock_engagement(&path, true)?;
+            let root = store::locked_root(&guard)?;
+            let error = store::with_writer(&root, WriteKind::Observations, async |client| {
+                make().write(client, owner).await?;
+                Err::<(), _>(deadline())
+            })
+            .await
+            .unwrap_err();
+            assert!(error.to_string().contains("may already be visible"));
+        }
+        let get = Action::Get { id: "item".into() };
+        assert!(get.write_kind().is_none());
+        assert_eq!(store::execute(&path, get).await?, b"original");
+        let retry = Action::Put(make());
+        assert!(matches!(retry.write_kind(), Some(WriteKind::Observations)));
+        let receipt: serde_json::Value =
+            serde_json::from_slice(&store::execute(&path, retry).await?)?;
+        assert_eq!(receipt["created"], false);
+        assert_eq!(receipt["engagement_id"], owner);
+        Ok(())
+    }
 
     #[test]
     fn local_components_have_no_automatic_write_retries() {

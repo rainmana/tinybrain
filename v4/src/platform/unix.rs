@@ -5,7 +5,7 @@ use std::{
     os::fd::AsRawFd,
     os::unix::{
         ffi::OsStrExt,
-        fs::{MetadataExt, OpenOptionsExt},
+        fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
     },
     path::{Path, PathBuf},
 };
@@ -13,7 +13,13 @@ use std::{
 pub(crate) type Stage = tempfile::TempDir;
 
 pub(crate) fn stage(parent: &Path, prefix: &str) -> Result<Stage> {
-    Ok(tempfile::Builder::new().prefix(prefix).tempdir_in(parent)?)
+    // Create the directory privately, even when the caller did not run
+    // the CLI's startup code. Never rely on a later chmod or change umask
+    // while other threads may be creating files.
+    Ok(tempfile::Builder::new()
+        .prefix(prefix)
+        .permissions(std::fs::Permissions::from_mode(0o700))
+        .tempdir_in(parent)?)
 }
 
 pub(crate) fn install_new(from: &Path, destination: &Path) -> Result<()> {

@@ -275,7 +275,7 @@ pub(crate) async fn import(source: &Path, into: &Path, resume: bool) -> Result<V
     )?;
     ensure!(prefix == existing, "source prefix differs from checkpoint");
     if existing < total {
-        let written = store::with_writer(&root, async |writer| {
+        let written = store::with_writer(&root, store::WriteKind::Import, async |writer| {
             write_sessions(writer, db, &after, existing).await
         })
         .await?;

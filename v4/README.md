@@ -778,6 +778,24 @@ Compaction combines smaller tables into larger ones. After a process stops durin
 
 If you lose a reply, retry with the same ID, source and exact bytes. If the notebook is busy, wait for the active operation to finish. Keep external database tools away from live notebooks. Never delete engine files to clear a delay. The rehearsal covers process interruption. It does not simulate power loss or filesystem damage.
 
+### Check a write after a query deadline
+
+A write can reach the notebook before HelixDB finishes waiting for confirmation that the data is on disk. If that wait expires, the command can return an error even when the change is visible. Starting with `4.0.0-beta.3.dev.6`, the CLI and MCP explain what to check for the operation that timed out. These checks also apply to earlier builds that only report `Query execution deadline exceeded`.
+
+An index can also time out during setup. For a new session, task or snapshot, `Index build timed out` means this request stopped before creating the record. A migration may already have completed earlier steps. Check its destination and resume with the original inputs. If initialization fails before publishing the notebook, TinyBrain discards the private stage.
+
+Wait for the operation to finish closing. Keep your originals. A busy response means another operation still owns the notebook lock. The current engine waits up to 30 seconds for durability after a commit, and closing the writer can take longer.
+
+| If you tried to… | Check before retrying |
+| --- | --- |
+| Save one observation or a batch | Use `observation show ID` to check the source and digest and `observation get ID` to verify the bytes. Check every ID. An exact retry with the same IDs, sources and bytes returns `created: false` for existing records. |
+| Update a task over MCP | Call `get_task_progress_history` with the task ID. Follow `next_after` through the revisions and compare the proposed edit with what was recorded. If it already appears, stop. If another edit is needed, review the current state and supply the revision you reviewed as `base_revision`. |
+| Create a session, task or snapshot | Look up the record first. If the original request had a request ID, reuse it with exactly the same inputs. A new key can create a second record. |
+| Save an artifact or import records | Check the acquisition ID and digest or the destination’s import progress. Keep the original files and resume with the same inputs. |
+| Edit a finding or another versioned record | Compare the revision history with the intended change before submitting a further edit. |
+
+For example, an update based on revision 0 times out. If revision 1 contains that edit, resending it without `base_revision` can append a duplicate revision. Sending it with the original `base_revision` of 0 returns a conflict. Seeing the edit after reopening cannot guarantee survival through a power failure. Verify a new backup and restore it to a separate directory.
+
 ### Recover from a storage error
 
 Starting with `4.0.0-beta.3.dev.5`, TinyBrain stops retrying a failed local write inside the storage driver. A local read can retry twice after a temporary I/O error. These limits apply after the operating system returns an error. A slow disk can still take time to answer.
@@ -794,6 +812,8 @@ The [Linux fault test](scripts/test-storage-errors.py) runs only on temporary no
 ```sh
 python3 ../docs/v4/tools/deny_network.py python3 scripts/test-storage-errors.py "$TB"
 ```
+
+Add `--deadlines` to include the slower CLI and MCP checks run on both Linux builds. These delay successful write-ahead log directory syncs by 33 seconds each in two independent temporary notebooks. Allow several minutes. The checks cover an identical observation retry, a stale task update and restored revision history.
 
 The test forces a manifest read error, file and directory sync errors and a full-disk error during an MCP write. It checks that the failed operations produce no success receipt, that another request can use the notebook and that retry, backup and restore preserve every original. Actual power loss needs separate testing.
 

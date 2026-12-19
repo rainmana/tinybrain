@@ -377,7 +377,7 @@ pub(crate) async fn import(path: &Path, into: &Path) -> Result<Value> {
     .await?;
     snapshot.verify_source(path)?;
     if existing < total {
-        store::with_writer(&root, async |writer| {
+        store::with_writer(&root, store::WriteKind::Import, async |writer| {
             append(writer, &source, &after, existing).await
         })
         .await?;
