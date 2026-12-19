@@ -117,3 +117,123 @@ async fn only_an_exclusive_local_restart_releases_a_running_job() -> anyhow::Res
     }
     Ok(())
 }
+
+// Pause a merge after it writes several whole tables. Each input flush creates
+// one table. A single merge can have one more table in flight.
+struct PauseMerge {
+    store: Arc<InMemory>,
+    paused: tokio::sync::Notify,
+}
+
+#[async_trait]
+impl BlockTransformer for PauseMerge {
+    async fn encode(&self, data: Bytes) -> Result<Bytes, slatedb::Error> {
+        use futures::StreamExt;
+        use object_store::ObjectStore;
+
+        let prefix = object_store::path::Path::from("compaction-test/compacted");
+        if self.store.list(Some(&prefix)).take(7).count().await == 7 {
+            self.paused.notify_one();
+            std::future::pending::<()>().await;
+        }
+        Ok(data)
+    }
+
+    async fn decode(&self, data: Bytes) -> Result<Bytes, slatedb::Error> {
+        Ok(data)
+    }
+}
+
+#[tokio::test]
+async fn exclusive_close_preserves_finished_tables_before_the_first_heartbeat() -> anyhow::Result<()>
+{
+    let config = super::local_writer_config(&super::disk(Path::new(".")));
+    for exclusive in [false, true] {
+        let mut settings = config.slate().to_writer_settings(None);
+        let options = settings.compactor_options.as_mut().unwrap();
+        options.exclusive_local_worker = exclusive;
+        let worker = options.worker.as_mut().unwrap();
+        worker.max_sst_size = 16 * 1024;
+        worker.max_subcompactions = 1;
+        worker.heartbeat_interval = Duration::from_secs(120);
+        let store = Arc::new(InMemory::new());
+        let gate = Arc::new(PauseMerge {
+            store: store.clone(),
+            paused: tokio::sync::Notify::new(),
+        });
+        let admin = AdminBuilder::new(NAME, store.clone()).build();
+        let db = Db::builder(NAME, store.clone())
+            .with_settings(settings.clone())
+            .with_block_transformer(gate.clone())
+            .build()
+            .await?;
+        for group in 0..4u8 {
+            let mut batch = slatedb::WriteBatch::new();
+            for key in 0..64u8 {
+                batch.put([key, group], vec![key ^ group; 2048]);
+            }
+            db.write(batch).await?;
+            db.flush_with_options(FlushOptions {
+                flush_type: FlushType::MemTable,
+            })
+            .await?;
+        }
+        let timeout = Duration::from_secs(30);
+        tokio::time::timeout(timeout, gate.paused.notified()).await?;
+        let state = admin.read_compactions(None).await?.unwrap();
+        let active = state
+            .recent_compactions()
+            .find(|c| c.status() == CompactionStatus::Running)
+            .unwrap();
+        assert!(active.ctx().is_none());
+        tokio::time::timeout(timeout, db.close()).await??;
+
+        let closed = admin.read_compactions(None).await?.unwrap();
+        let job = closed
+            .recent_compactions()
+            .find(|c| c.id() == active.id())
+            .unwrap();
+        assert_eq!(job.status(), CompactionStatus::Scheduled);
+        assert!(job.worker().is_none());
+        if !exclusive {
+            assert!(job.ctx().is_none());
+            continue;
+        }
+        assert_eq!(job.subcompactions().len(), 1);
+        let finished = job.subcompactions()[0].output_ssts();
+        assert!(!finished.is_empty());
+
+        // The final manifest must use the same physical tables after restart.
+        let reopened = Db::builder(NAME, store)
+            .with_settings(settings)
+            .build()
+            .await?;
+        let manifest = tokio::time::timeout(timeout, async {
+            loop {
+                let latest = admin.read_manifest(None).await?.unwrap();
+                if !latest.compacted().is_empty() {
+                    break Ok::<_, slatedb::Error>(latest);
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await??;
+        for output in finished {
+            let reused = manifest
+                .all_sst_views()
+                .find(|view| view.sst.id == output.id)
+                .expect("restarted compaction replaced a finished table");
+            assert_eq!(&reused.sst, output);
+        }
+        for group in 0..4u8 {
+            for key in 0..64u8 {
+                assert_eq!(
+                    reopened.get([key, group]).await?.unwrap(),
+                    vec![key ^ group; 2048]
+                );
+            }
+        }
+        reopened.close().await?;
+    }
+    Ok(())
+}
