@@ -3,8 +3,8 @@ use async_trait::async_trait;
 use bytes::Bytes;
 use object_store::memory::InMemory;
 use slatedb::{
-    BlockTransformer, Db, Settings,
-    admin::AdminBuilder,
+    BlockTransformer, Db, Settings, VersionedManifest,
+    admin::{Admin, AdminBuilder},
     compactor::CompactionStatus,
     config::{CompactorOptions, FlushOptions, FlushType},
 };
@@ -118,21 +118,21 @@ async fn only_an_exclusive_local_restart_releases_a_running_job() -> anyhow::Res
     Ok(())
 }
 
-// Pause a merge after it writes several whole tables. Each input flush creates
-// one table. A single merge can have one more table in flight.
+// Bound work by encoded bytes instead of elapsed time. Closing the database
+// cancels the paused merge, as it would at the end of a short local write.
+#[derive(Default)]
 struct PauseMerge {
-    store: Arc<InMemory>,
+    encoded: std::sync::atomic::AtomicUsize,
     paused: tokio::sync::Notify,
 }
 
 #[async_trait]
 impl BlockTransformer for PauseMerge {
     async fn encode(&self, data: Bytes) -> Result<Bytes, slatedb::Error> {
-        use futures::StreamExt;
-        use object_store::ObjectStore;
-
-        let prefix = object_store::path::Path::from("compaction-test/compacted");
-        if self.store.list(Some(&prefix)).take(7).count().await == 7 {
+        let prior = self
+            .encoded
+            .fetch_add(data.len(), std::sync::atomic::Ordering::Relaxed);
+        if prior + data.len() > 1024 * 1024 {
             self.paused.notify_one();
             std::future::pending::<()>().await;
         }
@@ -144,50 +144,119 @@ impl BlockTransformer for PauseMerge {
     }
 }
 
+const KEYS_PER_INPUT: u16 = 256;
+
+// Create four interleaved inputs before attaching the gate. Only compaction
+// output should count toward each writer's budget.
+async fn merge_inputs(mut settings: Settings) -> anyhow::Result<InMemory> {
+    settings.compactor_options = None;
+    let store = Arc::new(InMemory::new());
+    let db = Db::builder(NAME, store.clone())
+        .with_settings(settings)
+        .build()
+        .await?;
+    for group in 0..4u8 {
+        let mut batch = slatedb::WriteBatch::new();
+        for key in 0..KEYS_PER_INPUT {
+            let [hi, lo] = key.to_be_bytes();
+            batch.put([hi, lo, group], vec![lo ^ group; 2048]);
+        }
+        db.write(batch).await?;
+        db.flush_with_options(FlushOptions {
+            flush_type: FlushType::MemTable,
+        })
+        .await?;
+    }
+    db.close().await?;
+    Ok(store.fork())
+}
+
+async fn wait_for_merge(
+    admin: &Admin,
+    gate: &PauseMerge,
+) -> Result<Option<VersionedManifest>, slatedb::Error> {
+    loop {
+        let latest = admin.read_manifest(None).await?.unwrap();
+        if !latest.compacted().is_empty() {
+            return Ok(Some(latest));
+        }
+        tokio::select! {
+            _ = gate.paused.notified() => return Ok(None),
+            _ = tokio::time::sleep(Duration::from_millis(20)) => {}
+        }
+    }
+}
+
+async fn verify_merged_values(db: &Db) -> anyhow::Result<()> {
+    for group in 0..4u8 {
+        for key in 0..KEYS_PER_INPUT {
+            let [hi, lo] = key.to_be_bytes();
+            assert_eq!(
+                db.get([hi, lo, group]).await?.unwrap(),
+                vec![lo ^ group; 2048]
+            );
+        }
+    }
+    Ok(())
+}
+
 #[tokio::test]
-async fn exclusive_close_preserves_finished_tables_before_the_first_heartbeat() -> anyhow::Result<()>
-{
+async fn exclusive_writers_resume_a_large_range_before_the_first_heartbeat() -> anyhow::Result<()> {
     let config = super::local_writer_config(&super::disk(Path::new(".")));
+    let settings = config.slate().to_writer_settings(None);
+    let inputs = merge_inputs(settings.clone()).await?;
     for exclusive in [false, true] {
-        let mut settings = config.slate().to_writer_settings(None);
-        let options = settings.compactor_options.as_mut().unwrap();
-        options.exclusive_local_worker = exclusive;
-        let worker = options.worker.as_mut().unwrap();
-        worker.max_sst_size = 16 * 1024;
-        worker.max_subcompactions = 1;
-        worker.heartbeat_interval = Duration::from_secs(120);
-        let store = Arc::new(InMemory::new());
-        let gate = Arc::new(PauseMerge {
-            store: store.clone(),
-            paused: tokio::sync::Notify::new(),
-        });
-        let admin = AdminBuilder::new(NAME, store.clone()).build();
+        run_short_writers(inputs.fork(), settings.clone(), exclusive).await?;
+    }
+    Ok(())
+}
+
+async fn run_short_writers(
+    inputs: InMemory,
+    mut settings: Settings,
+    exclusive: bool,
+) -> anyhow::Result<()> {
+    // Force one large range, keeping the production output size. A whole
+    // range cannot fit in any of the four sessions.
+    let options = settings.compactor_options.as_mut().unwrap();
+    options.exclusive_local_worker = exclusive;
+    let worker = options.worker.as_mut().unwrap();
+    worker.max_subcompactions = 1;
+    worker.heartbeat_interval = Duration::from_secs(120);
+    let timeout = Duration::from_secs(30);
+    let store = Arc::new(inputs);
+    let admin = AdminBuilder::new(NAME, store.clone()).build();
+    let mut finished = Vec::new();
+    for attempt in 1..=4 {
+        let gate = Arc::new(PauseMerge::default());
         let db = Db::builder(NAME, store.clone())
             .with_settings(settings.clone())
             .with_block_transformer(gate.clone())
             .build()
             .await?;
-        for group in 0..4u8 {
-            let mut batch = slatedb::WriteBatch::new();
-            for key in 0..64u8 {
-                batch.put([key, group], vec![key ^ group; 2048]);
+        let manifest = tokio::time::timeout(timeout, wait_for_merge(&admin, &gate)).await??;
+        if let Some(manifest) = manifest {
+            assert!(exclusive && !finished.is_empty());
+            for output in &finished {
+                assert!(
+                    manifest.all_sst_views().any(|view| &view.sst == output),
+                    "restarted compaction replaced a finished table"
+                );
             }
-            db.write(batch).await?;
-            db.flush_with_options(FlushOptions {
-                flush_type: FlushType::MemTable,
-            })
-            .await?;
+            verify_merged_values(&db).await?;
+            db.close().await?;
+            return Ok(());
         }
-        let timeout = Duration::from_secs(30);
-        tokio::time::timeout(timeout, gate.paused.notified()).await?;
+
         let state = admin.read_compactions(None).await?.unwrap();
         let active = state
             .recent_compactions()
             .find(|c| c.status() == CompactionStatus::Running)
             .unwrap();
-        assert!(active.ctx().is_none());
+        if attempt == 1 {
+            assert!(active.ctx().is_none());
+        }
         tokio::time::timeout(timeout, db.close()).await??;
-
         let closed = admin.read_compactions(None).await?.unwrap();
         let job = closed
             .recent_compactions()
@@ -197,43 +266,16 @@ async fn exclusive_close_preserves_finished_tables_before_the_first_heartbeat() 
         assert!(job.worker().is_none());
         if !exclusive {
             assert!(job.ctx().is_none());
-            continue;
+            return Ok(());
         }
-        assert_eq!(job.subcompactions().len(), 1);
-        let finished = job.subcompactions()[0].output_ssts();
-        assert!(!finished.is_empty());
-
-        // The final manifest must use the same physical tables after restart.
-        let reopened = Db::builder(NAME, store)
-            .with_settings(settings)
-            .build()
-            .await?;
-        let manifest = tokio::time::timeout(timeout, async {
-            loop {
-                let latest = admin.read_manifest(None).await?.unwrap();
-                if !latest.compacted().is_empty() {
-                    break Ok::<_, slatedb::Error>(latest);
-                }
-                tokio::time::sleep(Duration::from_millis(20)).await;
-            }
-        })
-        .await??;
-        for output in finished {
-            let reused = manifest
-                .all_sst_views()
-                .find(|view| view.sst.id == output.id)
-                .expect("restarted compaction replaced a finished table");
-            assert_eq!(&reused.sst, output);
-        }
-        for group in 0..4u8 {
-            for key in 0..64u8 {
-                assert_eq!(
-                    reopened.get([key, group]).await?.unwrap(),
-                    vec![key ^ group; 2048]
-                );
-            }
-        }
-        reopened.close().await?;
+        assert_eq!(
+            job.subcompactions().len(),
+            1,
+            "no saved range after closing writer {attempt}"
+        );
+        let outputs = job.subcompactions()[0].output_ssts();
+        assert!(outputs.starts_with(&finished) && outputs.len() > finished.len());
+        finished = outputs.to_vec();
     }
-    Ok(())
+    anyhow::bail!("merge did not finish within four writers")
 }
