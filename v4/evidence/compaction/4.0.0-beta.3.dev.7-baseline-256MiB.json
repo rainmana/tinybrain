@@ -1,0 +1,43 @@
+{
+  "format": "tinybrain.storage-contention.v1",
+  "version": "4.0.0-beta.3.dev.7",
+  "target": "x86_64-unknown-linux-gnu",
+  "previous_zip_sha256": "fff2645e27213336bd61c14102b90f56a24430bee8d8f93c05ea5fbf9da5f4a9",
+  "candidate_binary_sha256": "3afd95ce3b230c9223d9254a0dadc8942675badd1377f7c86621ea6b01f74fba",
+  "script_sha256": "02bae2f4f6b92d6a349cba23f958af51f9c4fa65b66a34eb44fc537f4e893add",
+  "rounds": 1200,
+  "created_batch_ns": {
+    "count": 1200,
+    "p50": 464184684,
+    "p95": 673087339,
+    "maximum": 1824232375
+  },
+  "committed_edit_ns": {
+    "count": 1200,
+    "p50": 382456480,
+    "p95": 593405294,
+    "maximum": 1911643004
+  },
+  "zstd_batches": 533,
+  "zstd_edits": 413,
+  "midpoint": {
+    "observations": 4808,
+    "revisions": 600,
+    "backup_bytes": 116143277,
+    "payload_files": 14225,
+    "table_files": 2092,
+    "table_bytes": 46572638,
+    "duplicate_tables": 45,
+    "duplicate_bytes": 4025293
+  },
+  "final": {
+    "observations": 9600,
+    "revisions": 1200,
+    "backup_bytes": 240598722,
+    "payload_files": 15339,
+    "table_files": 4160,
+    "table_bytes": 141814140,
+    "duplicate_tables": 81,
+    "duplicate_bytes": 37142130
+  }
+}

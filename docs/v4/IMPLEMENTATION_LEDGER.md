@@ -434,3 +434,35 @@ A separate inspection used the pinned SlateDB decoder on the retained engine met
 The [interruption exercise](../../v4/scripts/rehearse-compaction.py) stopped the candidate three times each with [uncompressed](../../v4/evidence/compaction/4.0.0-beta.3.dev.7-none.json) and [Zstandard](../../v4/evidence/compaction/4.0.0-beta.3.dev.7-zstd.json) writes. Six more trials stopped Beta 2 and compared both binaries on matching copies with [compression off](../../v4/evidence/compaction/4.0.0-beta.3.dev.7-beta2-none.json) and [on](../../v4/evidence/compaction/4.0.0-beta.3.dev.7-beta2-zstd.json) for the candidate. All retries, follow-up writes and restores passed. Injected storage errors and delayed syncs passed the CLI and MCP checks. Physical power loss and slow devices still need separate testing.
 
 Linux x64 [debug](../../v4/evidence/linux-debug.json) and optimized acceptance, [engine replay](../../v4/evidence/engine/helix-probe-runs.json), [alpha.4 recovery](../../v4/evidence/linux-recovery-rehearsal.json), [Beta 1 upgrade and rollback](../../v4/evidence/linux-beta1-upgrade.json) and mixed tables with Beta 2 passed. The [RustSec scan](../../v4/evidence/rustsec.json) reported no vulnerability matches, five unmaintained packages and the existing `lru` warning.
+
+### Finish large merges across short writes
+
+In `4.0.0-beta.3.dev.8` the [local writer](../../v4/src/store.rs) asks SlateDB to start a new output table after roughly 512 KiB of encoded blocks. A worker that closes after finishing a table can save its position inside a large key range. The previous 256 MiB target often required finishing the whole range first. This changes the output size for compaction only. It leaves input flush thresholds, retention, locking, the number of parallel ranges and the notebook and backup formats unchanged.
+
+#### Controlled restart test
+
+The [native test](../../v4/src/store/compaction_tests.rs) merges four interleaved inputs into one key range. It pauses each writer after 1 MiB of encoded output to make the stopping point independent of machine speed. After each pause, the test checks that the exclusive worker saved additional tables and retained the previous ones. The final manifest must reuse those same table handles and all 1,024 values must match within four sessions. The test also verifies that a worker without exclusive access leaves the progress unsaved before its first heartbeat.
+
+In a separate Linux x64 comparison with the same input and cutoff, targets of 256 MiB, 2 MiB and 1 MiB saved no tables on the first stop. The 512 KiB target completed in four sessions using five tables. Targets of 256 KiB and 128 KiB took three sessions but produced eight and sixteen tables respectively. The 512 KiB target gave the fewest files among the settings that finished.
+
+#### Mixed writes and backup costs
+
+Each [contention run](../../v4/README.md#race-writers-and-restore-a-live-backup) used the same test script, Beta 2 archive and 1,200 rounds on Linux x64 with Internet sockets denied. The local optimized binaries ran separately. The 2 MiB experiment used the same development version as the 512 KiB build. The receipts distinguish them by executable digest. Only the 512 KiB build matches the [current release profile](../../v4/evidence/linux-release.json).
+
+| Output target and receipt | Final backup bytes | Payload files | Table files | Table bytes | Extra byte-identical copies |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [256 MiB, dev.7](../../v4/evidence/compaction/4.0.0-beta.3.dev.7-baseline-256MiB.json) | 240,598,722 | 15,339 | 4,160 | 141,814,140 | 81 |
+| [2 MiB experiment](../../v4/evidence/compaction/4.0.0-beta.3.dev.8-trial-2MiB.json) | 258,199,473 | 27,425 | 4,173 | 140,668,807 | 82 |
+| [512 KiB, dev.8](../../v4/evidence/compaction/4.0.0-beta.3.dev.8-512KiB.json) | 232,831,457 | 16,210 | 4,180 | 109,765,978 | 78 |
+
+| Target | Batch p50 / p95 (ms) | Edit p50 / p95 (ms) | Most workers on one job at midpoint / final | Pending jobs at midpoint / final |
+| --- | ---: | ---: | ---: | ---: |
+| 256 MiB | 464 / 673 | 382 / 593 | 36 / 520 | 0 / 2 |
+| 2 MiB | 451 / 579 | 366 / 481 | 138 / 983 | 1 / 1 |
+| 512 KiB | 433 / 583 | 339 / 476 | 101 / 21 | 0 / 0 |
+
+For the last two columns, a separate inspection decoded the retained compaction records in each backup with the pinned SlateDB schema. It counted distinct worker IDs per running job and jobs still submitted, scheduled or running in the latest record. The two pending baseline jobs spanned 520 and 146 workers. The 2 MiB experiment's longest job eventually finished after 983 workers. In the 512 KiB final backup, the longest visible job finished with five tables. Four of them had been saved before completion.
+
+The 512 KiB final backup used 871 more files and 7,767,265 fewer bytes than the baseline. Its midpoint backup was larger. Each sample covers only the engine history still present at that instant. Collection timing, the mix of compressed writes and other work on the host varied. These single runs cannot establish a latency guarantee or a bound on how many writers a job needs.
+
+Beta 2 restored 4,808 originals and 600 revisions at the midpoint and 9,600 originals and 1,200 revisions at the end of each run. The candidate verified each original byte and both readers matched the live task history and citations. The final build passed twelve forced process stops, injected storage errors, delayed syncs, upgrade and rollback checks, and offline [debug](../../v4/evidence/linux-debug.json) and [optimized](../../v4/evidence/linux-release.json) acceptance. Physical slow devices and power loss still require separate testing.
