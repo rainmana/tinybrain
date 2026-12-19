@@ -1,15 +1,42 @@
 """Validate the downloaded package and extract native binaries for the upgrade tests."""
+from contextlib import contextmanager
 import hashlib
 import json
 import queue
 from pathlib import Path
 import subprocess
+import sys
+import tempfile
 import threading
+from time import sleep
 import tomllib
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / 'tests' / 'fixtures'
+
+
+@contextmanager
+def package_workspace(prefix):
+    """Remove the extracted programs only after the test has closed its children."""
+    directory = tempfile.TemporaryDirectory(prefix=prefix)
+    try:
+        yield Path(directory.name).resolve()
+    finally:
+        # Windows can briefly hold an executable open even after process exit.
+        # Retry only cleanup, never a test, extraction or notebook operation.
+        for delay in (0.05, 0.1, 0.2, 0.4, 0.8):
+            try:
+                directory.cleanup()
+                break
+            except PermissionError as error:
+                if (getattr(error, 'winerror', None) != 32 or not error.filename
+                        or Path(error.filename).name != 'tinybrain.exe'):
+                    raise
+                print(f'Windows still has tinybrain.exe open. Retrying cleanup in {delay}s.', file=sys.stderr)
+                sleep(delay)
+        else:
+            directory.cleanup()  # A persistent sharing violation must fail the job.
 
 
 def digest(path):

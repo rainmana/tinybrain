@@ -3,10 +3,9 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 import tomllib
 
-from upgrade_packages import ROOT, extract_binary
+from upgrade_packages import ROOT, extract_binary, package_workspace
 
 
 def exercise(binary, work):
@@ -42,6 +41,5 @@ def exercise(binary, work):
 if __name__ == '__main__':
     target, archive = sys.argv[1:]
     version = tomllib.loads((ROOT/'Cargo.toml').read_text())['package']['version']
-    with tempfile.TemporaryDirectory() as directory:
-        work = Path(directory)
+    with package_workspace('tinybrain-model-review-') as work:
         exercise(extract_binary(Path(archive), work/'bin', target, version), work)

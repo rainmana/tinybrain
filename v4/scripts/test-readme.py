@@ -5,10 +5,9 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import tempfile
 
 from mcp_test_client import VERSION
-from upgrade_packages import ROOT, run, unpack
+from upgrade_packages import ROOT, package_workspace, run, unpack
 
 BASELINE = '4.0.0-beta.2'
 README = (ROOT.parent / 'README.md').read_text(encoding='utf-8')
@@ -64,8 +63,8 @@ if __name__ == '__main__':
     parser.add_argument('previous', type=Path)
     parser.add_argument('candidate', type=Path)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix='tinybrain-readme-') as work:
-        old, new = unpack(args.target, args.previous, args.candidate, Path(work), BASELINE)
+    with package_workspace('tinybrain-readme-') as work:
+        old, new = unpack(args.target, args.previous, args.candidate, work, BASELINE)
         check(old, BASELINE)
         check(new, VERSION)
     print(f'{args.target} verified README examples on {BASELINE} and {VERSION}.')

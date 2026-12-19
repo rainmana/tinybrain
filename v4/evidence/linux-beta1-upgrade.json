@@ -7,9 +7,9 @@
   "candidate_binary_sha256": "9b41dd4bcb85302a37d2d65c7e3cac24239beaea8e0de0887e5db4e9e6234333",
   "candidate_zip_sha256": null,
   "scenario_sha256": {
-    "test-beta1-upgrade.py": "4cce69090cedc605129d2121b1e7ccb6068f78ee34e3a7a3a5a4517247a1ba69",
+    "test-beta1-upgrade.py": "5b940bc3255942d00d3b3dfb6a0633b68fe7db15897a040ee17f810f0264f7c3",
     "mcp_test_client.py": "b7b53e4e065941845b701d4233368ad5918a296f78868f6beb248d0ca325ab15",
-    "upgrade_packages.py": "9f83035ab19f5f66a7c0303e1c69989f9983ef56616db25ccb4bebd0fd3829b2",
+    "upgrade_packages.py": "1bdcffc67cceaab0a4d76ffc6879fe3937508a7137d06079694cbe021b94ccab",
     "upgrade_evidence.py": "6b7011a80257f94b906dbf685dbcf5da45e4d3f15f49f5a1c359ee2291495bbd",
     "ff724f1-pb022-entry-files.zip": "36a946f74d109e8f914d97cc318caff961aed77f27d03f0d383e42eb5a4522a5",
     "handoff.json": "8f6e4b5e0f550298c5fc95d65a308f6183f87d75e242aebbcb45c18753d93952"

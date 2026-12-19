@@ -4,10 +4,9 @@ from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
-import tempfile
 import zipfile
 
-from upgrade_packages import FIXTURES, digest, read, run, unpack
+from upgrade_packages import FIXTURES, digest, package_workspace, read, run, unpack
 
 BASELINE = '4.0.0-alpha.1'
 
@@ -66,5 +65,5 @@ if __name__ == '__main__':
     parser.add_argument('previous', type=Path)
     parser.add_argument('candidate', type=Path)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix='tinybrain-alpha-upgrade-') as tmp:
-        check(args.target, args.previous, args.candidate, Path(tmp).resolve())
+    with package_workspace('tinybrain-alpha-upgrade-') as work:
+        check(args.target, args.previous, args.candidate, work)
