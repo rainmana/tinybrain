@@ -4,10 +4,9 @@ from contextlib import closing
 import gzip
 from pathlib import Path
 import sqlite3
-import tempfile
 import zipfile
 
-from upgrade_packages import FIXTURES, digest, read, run, unpack
+from upgrade_packages import FIXTURES, digest, package_workspace, read, run, unpack
 
 
 def drive_upgrade(old, new, directory, pocketbase):
@@ -78,9 +77,8 @@ if __name__ == '__main__':
     parser.add_argument('previous', type=Path)
     parser.add_argument('candidate', type=Path)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix='tinybrain-alpha2-upgrade-') as temporary:
-        work = Path(temporary).resolve()
+    with package_workspace('tinybrain-alpha2-upgrade-') as work:
         old, new = unpack(args.target, args.previous, args.candidate, work, '4.0.0-alpha.2')
         drive_upgrade(old, new, work / 'sqlite', pocketbase=False)
         drive_upgrade(old, new, work / 'pocketbase', pocketbase=True)
-        print(f'{args.target} passed both alpha.2 upgrade paths for SQLite and PocketBase, including backed-up files.')
+    print(f'{args.target} passed both alpha.2 upgrade paths for SQLite and PocketBase, including backed-up files.')

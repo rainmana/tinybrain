@@ -5,11 +5,10 @@ import gzip
 import os
 from pathlib import Path
 import sqlite3
-import tempfile
 import zipfile
 
 from mcp_test_client import mcp_client
-from upgrade_packages import FIXTURES, digest, read, run, unpack
+from upgrade_packages import FIXTURES, digest, package_workspace, read, run, unpack
 
 
 def prepare_source(directory, pocketbase):
@@ -111,9 +110,8 @@ if __name__ == '__main__':
     parser.add_argument('previous', type=Path)
     parser.add_argument('candidate', type=Path)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix='tinybrain-alpha3-upgrade-') as tmp:
-        work = Path(tmp).resolve()
+    with package_workspace('tinybrain-alpha3-upgrade-') as work:
         old, new = unpack(args.target, args.previous, args.candidate, work, '4.0.0-alpha.3')
         verify_import(old, new, work / 'sqlite', pocketbase=False)
         verify_import(old, new, work / 'pocketbase', pocketbase=True)
-        print(f'{args.target} passed alpha.3 MCP listing and retrieval with live imports and restored v1/v2 backups.')
+    print(f'{args.target} passed alpha.3 MCP listing and retrieval with live imports and restored v1/v2 backups.')

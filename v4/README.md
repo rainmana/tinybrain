@@ -817,6 +817,22 @@ Add `--deadlines` to include the slower CLI and MCP checks run on both Linux bui
 
 The test forces a manifest read error, file and directory sync errors and a full-disk error during an MCP write. It checks that the failed operations produce no success receipt, that another request can use the notebook and that retry, backup and restore preserve every original. Actual power loss needs separate testing.
 
+### Race writers and restore a live backup
+
+Each native job runs [four rounds](scripts/test-storage-contention.py) in a disposable notebook. Two MCP writers submit identical eight-record batches and competing task edits with the same base revision. One uses uncompressed tables and the other uses Zstandard. Each batch must have one creator. Each edit pair must produce one new revision and one conflict. A third client reads earlier records during the run. Only a busy response is retried.
+
+A backup taken while a batch is submitted may contain all eight new records or none of them. After the last replies, the test kills both writers, takes another backup and moves the original notebook offline. Beta 2 restores both backups. The test checks every original byte, the task revisions and their evidence against the live history. It checks file hashes separately because Beta 2 can add manifests during reads.
+
+To exercise multiple pages of history, run this from `v4/` with Python 3.11+ and two trusted ZIPs for your machine. This Linux x64 example uses the offline launcher and libseccomp. The script checks the Beta 2 ZIP against the pinned SHA-256 sums and accepts no live notebook path.
+
+```sh
+target=x86_64-unknown-linux-gnu
+python3 ../docs/v4/tools/deny_network.py python3 scripts/test-storage-contention.py "$target" \
+  "/path/to/beta2/tinybrain-$target.zip" "/path/to/candidate/tinybrain-$target.zip" --rounds 23
+```
+
+Use at least two rounds. Increasing the count adds eight originals and one task revision per round. This exercise checks process interruption after acknowledged writes. Physical power loss requires a separate test.
+
 ## Verification and scope
 
 Each native job uses the pinned Beta 2 ZIP to open mixed compressed and uncompressed tables, append a record and restore a new backup. Both executables check original bytes, digests and text search. The backup size tests independently sum the files in all three supported formats and reject corruption and links.

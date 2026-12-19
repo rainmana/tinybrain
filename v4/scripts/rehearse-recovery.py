@@ -9,11 +9,10 @@ import os
 from pathlib import Path
 import sqlite3
 import struct
-import tempfile
 import zipfile
 
 from mcp_test_client import VERSION, mcp_client
-from upgrade_packages import FIXTURES, digest, kill_after_batch, published_binary, read, run, unpack
+from upgrade_packages import FIXTURES, digest, kill_after_batch, package_workspace, published_binary, read, run, unpack
 
 
 TABLES = ('sessions', 'memory_entries', 'relationships', 'context_snapshots', 'task_progress')
@@ -190,8 +189,7 @@ if __name__ == '__main__':
                         help='use a locally built candidate executable in place of its ZIP')
     parser.add_argument('--receipt', required=True, type=Path)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix='tinybrain-recovery-') as tmp:
-        root = Path(tmp).resolve()
+    with package_workspace('tinybrain-recovery-') as root:
         if args.built_binary:
             old = published_binary(args.target, args.previous, root, '4.0.0-alpha.4')
             new = args.candidate.resolve(strict=True)

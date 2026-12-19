@@ -8,11 +8,10 @@ import os
 from pathlib import Path
 import sqlite3
 import subprocess
-import tempfile
 import zipfile
 
 from mcp_test_client import VERSION, mcp_client
-from upgrade_packages import FIXTURES, ROOT, digest, published_binary, read, run, unpack
+from upgrade_packages import FIXTURES, ROOT, digest, package_workspace, published_binary, read, run, unpack
 from upgrade_evidence import BASELINE, scenario_hashes
 
 
@@ -196,8 +195,7 @@ if __name__ == '__main__':
     parser.add_argument('--built-binary', action='store_true', help='use a local candidate executable')
     parser.add_argument('--receipt', required=True, type=Path)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix='tinybrain-beta1-') as tmp:
-        root = Path(tmp).resolve()
+    with package_workspace('tinybrain-beta1-') as root:
         if args.built_binary:
             old = published_binary(args.target, args.previous, root, BASELINE)
             new = args.candidate.resolve(strict=True)

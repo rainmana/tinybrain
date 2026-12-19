@@ -8,11 +8,10 @@ from pathlib import Path
 import sqlite3
 import subprocess
 import sys
-import tempfile
 import zipfile
 
 from mcp_test_client import mcp_client
-from upgrade_packages import FIXTURES, read, unpack
+from upgrade_packages import FIXTURES, package_workspace, read, unpack
 
 
 def verify_failed_write(old, new, work):
@@ -124,11 +123,10 @@ if __name__ == '__main__':
     parser.add_argument('previous', type=Path)
     parser.add_argument('candidate', type=Path)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix='tinybrain-alpha4-upgrade-') as tmp:
-        directory = Path(tmp).resolve()
+    with package_workspace('tinybrain-alpha4-upgrade-') as directory:
         old, new = unpack(args.target, args.previous, args.candidate, directory, '4.0.0-alpha.4')
         if sys.platform == 'linux':
             verify_failed_write(old, new, directory)
         for layout in ('sqlite', 'pocketbase'):
             verify(old, new, directory / layout, pocketbase=layout == 'pocketbase')
-        print(f'{args.target} preserved original alpha.4 task records through updates in live and restored engagements.')
+    print(f'{args.target} preserved original alpha.4 task records through updates in live and restored engagements.')

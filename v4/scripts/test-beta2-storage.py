@@ -6,10 +6,9 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import tempfile
 
 from mcp_test_client import VERSION, mcp_client
-from upgrade_packages import file_hashes, published_binary, read, run, unpack
+from upgrade_packages import file_hashes, package_workspace, published_binary, read, run, unpack
 
 BASELINE = '4.0.0-beta.2'
 
@@ -89,8 +88,7 @@ def main():
     parser.add_argument('candidate', type=Path)
     parser.add_argument('--built-binary', action='store_true', help='test a local candidate executable')
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix='tinybrain-beta2-storage-') as work:
-        root = Path(work)
+    with package_workspace('tinybrain-beta2-storage-') as root:
         if args.built_binary:
             old = published_binary(args.target, args.previous, root, BASELINE)
             new = args.candidate.resolve(strict=True)

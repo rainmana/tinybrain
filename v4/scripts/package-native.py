@@ -11,6 +11,7 @@ import tomllib
 import zipfile
 
 from distribution import build_inputs, write_inventory
+from upgrade_packages import package_workspace
 
 def check_machine(image, target):
     """Check the machine field in the executable that will enter the archive."""
@@ -93,7 +94,7 @@ with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as bundle:
     for path in sorted(Path('templates').glob('*.json')):
         bundle.write(path, path.as_posix())
     write_inventory(bundle, packages, target, commit, binary_hash)
-with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(archive) as bundle:
+with package_workspace('tinybrain-native-') as tmp, zipfile.ZipFile(archive) as bundle:
     extracted = Path(bundle.extract(binary.name, tmp))
     extracted.chmod(0o755)
     checks, network = acceptance(extracted)
