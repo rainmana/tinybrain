@@ -53,3 +53,200 @@ diff --git a/slatedb/src/compactor_state_protocols.rs b/slatedb/src/compactor_st
                      c.set_worker(None);
                  }
              });
+diff --git a/slatedb/src/compaction_worker.rs b/slatedb/src/compaction_worker.rs
+--- a/slatedb/src/compaction_worker.rs
++++ b/slatedb/src/compaction_worker.rs
+@@ -28,9 +28,8 @@
+ //! `heartbeat_interval`, the worker refreshes liveness for every active
+ //! job it still owns and publishes the latest compaction context reported by
+ //! the executor (the plan and each range's output SSTs), so a reclaiming
+-//! worker can resume completed ranges. The heartbeat ticker is the only path
+-//! that writes worker progress; executor progress reports are buffered in
+-//! memory until the next tick.
++//! worker can resume completed ranges. An exclusive local worker also saves
++//! completed tables when it releases a claim on clean shutdown.
+ //!
+ //! The coordinator reclaims stale Running compactions whose
+ //! `last_heartbeat_ms` is older than
+@@ -177,6 +176,7 @@ fn total_output_ssts(subcompactions: &[Subcompaction]) -> usize {
+ /// report `CompactionJobFinished` on the same channel the dispatcher polls.
+ pub(crate) struct CompactionWorkerHandler {
+     worker_id: String,
++    pub(crate) save_progress_on_close: bool,
+     options: Arc<CompactionWorkerOptions>,
+     compactions_store: Arc<CompactionsStore>,
+     manifest_store: Arc<ManifestStore>,
+@@ -209,6 +209,7 @@ impl CompactionWorkerHandler {
+     ) -> Self {
+         Self {
+             worker_id,
++            save_progress_on_close: false,
+             options,
+             compactions_store,
+             manifest_store,
+@@ -409,7 +410,7 @@ impl CompactionWorkerHandler {
+                         compaction.id(),
+                         e
+                     );
+-                    self.release_claim(compaction.id()).await?;
++                    self.release_claim(compaction.id(), None).await?;
+                 }
+             }
+         }
+@@ -419,7 +420,7 @@ impl CompactionWorkerHandler {
+     /// Buffers the latest compaction context reported by the executor. The
+     /// context is published to `.compactions` by the next heartbeat tick (see
+     /// [`Self::heartbeat_owned_jobs`]); progress reports themselves never
+-    /// write, so the heartbeat ticker is the sole writer of worker progress.
++    /// write.
+     ///
+     /// `bytes_processed` is *cumulative* per job (the running byte total), not
+     /// a delta.
+@@ -513,8 +514,7 @@ impl CompactionWorkerHandler {
+     /// Refreshes liveness for every active job this worker still owns,
+     /// publishing the latest compaction context buffered from executor
+     /// progress reports along with the heartbeat, so a reclaiming worker can
+-    /// resume completed ranges. This is the only path that writes worker
+-    /// progress to `.compactions`.
++    /// resume completed ranges.
+     async fn heartbeat_owned_jobs(&mut self) -> Result<(), SlateDBError> {
+         loop {
+             let ids: Vec<Ulid> = self.job_progress.keys().copied().collect();
+@@ -653,7 +653,11 @@ impl CompactionWorkerHandler {
+
+     /// Returns a claim to `Scheduled` so it can be re-attempted by any worker
+     /// (used when execution fails or when the worker shuts down gracefully).
+-    async fn release_claim(&mut self, compaction_id: Ulid) -> Result<(), SlateDBError> {
++    async fn release_claim(
++        &mut self,
++        compaction_id: Ulid,
++        progress: Option<&CompactionContext>,
++    ) -> Result<(), SlateDBError> {
+         let worker_id = self.worker_id.as_str();
+         loop {
+             let stored = self.stored.as_mut().expect(Self::EXPECT_LOADED);
+@@ -677,9 +681,14 @@ impl CompactionWorkerHandler {
+                 );
+                 return Ok(());
+             }
+-            let updated = existing
++            let mut updated = existing
+                 .with_status(CompactionStatus::Scheduled)
+                 .with_worker(None);
++            // Save completed tables in the same conditional write as the release.
++            // A conflict sends us back through the ownership test.
++            if let Some(ctx) = progress {
++                updated.set_ctx(Some(ctx.clone()));
++            }
+             dirty.value.insert(updated);
+             match stored.update(dirty).await {
+                 Ok(()) => return Ok(()),
+@@ -699,7 +708,7 @@ impl CompactionWorkerHandler {
+             Ok(sorted_run) => self.write_compacted(id, sorted_run).await?,
+             Err(e) => {
+                 error!("compaction job failed [id={}, error={:?}]", id, e);
+-                self.release_claim(id).await?;
++                self.release_claim(id, None).await?;
+             }
+         }
+         Ok(())
+@@ -757,17 +766,37 @@ impl MessageHandler<WorkerMessage> for CompactionWorkerHandler {
+
+     async fn cleanup(
+         &mut self,
+-        _messages: BoxStream<'async_trait, WorkerMessage>,
+-        _result: Result<(), SlateDBError>,
++        mut messages: BoxStream<'async_trait, WorkerMessage>,
++        result: Result<(), SlateDBError>,
+     ) -> Result<(), SlateDBError> {
+         // Stop accepting new work, then release any active claims so other
+         // workers can pick them up immediately rather than waiting for the
+         // heartbeat-timeout reclamation path. Stopping the executor also
+         // decrements `running_compactions` for cancelled tasks.
+         self.executor.stop();
++        let save = self.save_progress_on_close && result.is_ok();
++        if save {
++            use futures::StreamExt;
++
++            // The dispatcher closed the channel. Drain only progress reports
++            // for active claims. Do not start more work during shutdown.
++            while let Some(message) = messages.next().await {
++                if let WorkerMessage::CompactionJobProgress {
++                    id,
++                    bytes_processed,
++                    ctx,
++                } = message
++                {
++                    self.record_progress(id, bytes_processed, ctx);
++                }
++            }
++        }
+         let claimed = std::mem::take(&mut self.job_progress);
+-        for id in claimed.into_keys() {
+-            if let Err(e) = self.release_claim(id).await {
++        for (id, ctx) in claimed {
++            let progress = ctx
++                .as_ref()
++                .filter(|ctx| save && total_output_ssts(ctx.subcompactions()) > 0);
++            if let Err(e) = self.release_claim(id, progress).await {
+                 error!(
+                     "failed to release claim on shutdown [worker_id={}, id={}, error={:?}]",
+                     self.worker_id, id, e
+diff --git a/slatedb/src/compactor.rs b/slatedb/src/compactor.rs
+--- a/slatedb/src/compactor.rs
++++ b/slatedb/src/compactor.rs
+@@ -407,7 +407,7 @@ impl Compactor {
+         // own cancellation token; Compactor::stop and run() are responsible for
+         // shutting it down alongside the coordinator.
+         if let Some(worker_options) = self.options.worker.clone() {
+-            let (worker_handler, worker_rx) = CompactionWorkerHandler::build_worker_handler(
++            let (mut worker_handler, worker_rx) = CompactionWorkerHandler::build_worker_handler(
+                 self.manifest_store.clone(),
+                 self.compactions_store.clone(),
+                 self.table_store.clone(),
+@@ -422,6 +422,7 @@ impl Compactor {
+                 #[cfg(feature = "compaction_filters")]
+                 self.compaction_filter_supplier.clone(),
+             );
++            worker_handler.save_progress_on_close = self.options.exclusive_local_worker;
+             self.task_executor
+                 .add_handler(
+                     crate::compaction_worker::COMPACTION_WORKER_TASK_NAME.to_string(),
+@@ -1234,8 +1235,13 @@ impl CompactorEventHandler {
+                     .finish_compaction(compaction.id(), output_sr);
+                 manifest_changed = true;
+             } else {
++                // A local restart submits released jobs for validation again.
++                // Keep their completed tables after validation succeeds.
++                let resume = self.options.exclusive_local_worker && self.options.worker.is_some();
+                 self.state_mut().update_compaction(&compaction.id(), |c| {
+-                    c.clear_ctx();
++                    if !resume {
++                        c.clear_ctx();
++                    }
+                     c.set_status(CompactionStatus::Scheduled)
+                 });
+             }
+diff --git a/slatedb/src/db/builder.rs b/slatedb/src/db/builder.rs
+--- a/slatedb/src/db/builder.rs
++++ b/slatedb/src/db/builder.rs
+@@ -1553,7 +1553,7 @@ impl<P: Into<Path>> CompactorBuilder<P> {
+         )
+         .await?;
+         let worker = options.worker.clone().map(|worker_options| {
+-            CompactionWorkerHandler::build_worker_handler(
++            let (mut handler, rx) = CompactionWorkerHandler::build_worker_handler(
+                 manifest_store,
+                 compactions_store,
+                 table_store,
+@@ -1567,7 +1567,9 @@ impl<P: Into<Path>> CompactorBuilder<P> {
+                 self.merge_operator,
+                 #[cfg(feature = "compaction_filters")]
+                 self.compaction_filter_supplier,
+-            )
++            );
++            handler.save_progress_on_close = options.exclusive_local_worker;
++            (handler, rx)
+         });
+         Ok(CompactorHandlers {
+             handler,

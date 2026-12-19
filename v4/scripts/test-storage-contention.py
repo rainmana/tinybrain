@@ -3,6 +3,7 @@ import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
+import filecmp
 import hashlib
 import json
 import os
@@ -10,8 +11,8 @@ from pathlib import Path
 import subprocess
 import time
 
-from mcp_test_client import mcp_client
-from upgrade_packages import file_hashes, package_workspace, read, unpack
+from mcp_test_client import VERSION, mcp_client
+from upgrade_packages import digest, file_hashes, package_workspace, published_binary, read, run, unpack
 
 BASELINE = '4.0.0-beta.2'
 BATCH = 8
@@ -87,11 +88,37 @@ def history(client, task, winners):
     return rows
 
 
+def measure_tables(restored, hashes, storage):
+    # Equal contents do not imply that either file can be removed. Each name
+    # can have its own references in the engine.
+    first = {}
+    files = size = duplicate_bytes = 0
+    tables = Path('engagement/compacted')
+    for path, checksum in hashes.items():
+        if path.parent != tables:
+            continue
+        table = restored / path
+        length = table.stat().st_size
+        size += length
+        files += 1
+        if checksum in first:
+            assert filecmp.cmp(first[checksum], table, shallow=False)
+            duplicate_bytes += length
+        else:
+            first[checksum] = table
+    assert storage['components'].get('compacted', dict(files=0, bytes=0)) == dict(files=files, bytes=size)
+    return dict(backup_bytes=storage['total_bytes'], table_files=files, table_bytes=size,
+                duplicate_tables=files - len(first), duplicate_bytes=duplicate_bytes)
+
+
 def verify_restore(old, new, saved, receipt, task, winners, live_history, expected_batches):
     restored = saved.with_suffix('.restored')
-    assert read(old, 'verify-backup', saved) == receipt
+    details = read(new, 'verify-backup', saved, '--storage')
+    storage = details.pop('storage')
+    assert details == read(old, 'verify-backup', saved) == receipt
     assert read(old, '--data-dir', restored, 'restore', '--from', saved) == receipt
     before = file_hashes(restored)
+    sizes = measure_tables(restored, before, storage)
     state = read(new, '--data-dir', restored, 'doctor')
     owner = receipt['engagement_id']
     assert state['engagement_id'] == owner
@@ -112,6 +139,8 @@ def verify_restore(old, new, saved, receipt, task, winners, live_history, expect
                for p in after.keys() - before.keys())
     print(f'{saved.name} restored {count} originals and {len(winners)} revisions. '
           f'Beta 2 added {len(after) - len(before)} reader manifests.', flush=True)
+    print(f'{saved.name} storage in bytes and files: {sizes}', flush=True)
+    return dict(observations=count, revisions=len(winners), **sizes)
 
 
 def race_edit(pool, writers, task, number):
@@ -172,9 +201,10 @@ def exercise(old, new, root, rounds):
     final_receipt = backup(new, live, final)
     assert final_receipt['engagement_id'] == owner
     live.rename(root / 'offline')
-    verify_restore(old, new, midpoint, mid_receipt, task, winners[:middle],
-                   live_history[:middle], (middle, middle + 1))
-    verify_restore(old, new, final, final_receipt, task, winners, live_history, (rounds,))
+    return dict(
+        midpoint=verify_restore(old, new, midpoint, mid_receipt, task, winners[:middle],
+                                live_history[:middle], (middle, middle + 1)),
+        final=verify_restore(old, new, final, final_receipt, task, winners, live_history, (rounds,)))
 
 
 if __name__ == '__main__':
@@ -183,10 +213,26 @@ if __name__ == '__main__':
     parser.add_argument('previous', type=Path)
     parser.add_argument('candidate', type=Path)
     parser.add_argument('--rounds', type=int, default=4, help='pairs of batch submissions and competing edits')
+    parser.add_argument('--built-binary', action='store_true', help='use a local executable for the candidate')
+    parser.add_argument('--receipt', type=Path, help='write the completed measurements to a new JSON file')
     args = parser.parse_args()
     if not __debug__ or args.rounds < 2:
         parser.error('requires Python assertions and at least two rounds')
+    if args.receipt and args.receipt.exists():
+        parser.error('receipt already exists')
     with package_workspace('tinybrain-contention-') as work:
-        old, new = unpack(args.target, args.previous, args.candidate, work, BASELINE)
-        exercise(old, new, work, args.rounds)
+        if args.built_binary:
+            old = published_binary(args.target, args.previous, work, BASELINE)
+            new = args.candidate.resolve(strict=True)
+            assert run(new, '--version').decode().strip() == f'tinybrain {VERSION}'
+        else:
+            old, new = unpack(args.target, args.previous, args.candidate, work, BASELINE)
+        measurements = exercise(old, new, work, args.rounds)
+        report = dict(format='tinybrain.storage-contention.v1', version=VERSION, target=args.target,
+                      previous_zip_sha256=digest(args.previous), candidate_binary_sha256=digest(new),
+                      script_sha256=digest(Path(__file__)), rounds=args.rounds, **measurements)
+    if args.receipt:
+        with args.receipt.open('x', encoding='utf-8') as output:
+            json.dump(report, output, indent=2)
+            output.write('\n')
     print(f'{args.target} verified {args.rounds} batch races and stale revision conflicts.')

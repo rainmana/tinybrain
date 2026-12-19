@@ -1,18 +1,16 @@
-361865 +++ exited with 0 +++
-361860 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=361865, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
-361860 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-362002 +++ exited with 0 +++
-361988 +++ exited with 0 +++
-362012 +++ exited with 0 +++
-362013 +++ exited with 0 +++
-362023 +++ exited with 0 +++
-362015 +++ exited with 0 +++
-362024 +++ exited with 0 +++
-362022 +++ exited with 0 +++
-361989 +++ exited with 0 +++
-362014 +++ exited with 0 +++
-362003 +++ exited with 0 +++
-361987 +++ exited with 0 +++
-362018 +++ exited with 0 +++
-361992 +++ exited with 0 +++
-361860 +++ exited with 0 +++
+21002 +++ exited with 0 +++
+20981 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=21002, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+20981 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+21058 +++ exited with 0 +++
+21057 +++ exited with 0 +++
+21050 +++ exited with 0 +++
+21055 +++ exited with 0 +++
+21046 +++ exited with 0 +++
+21051 +++ exited with 0 +++
+21048 +++ exited with 0 +++
+21052 +++ exited with 0 +++
+21047 +++ exited with 0 +++
+21049 +++ exited with 0 +++
+21053 +++ exited with 0 +++
+21056 +++ exited with 0 +++
+20981 +++ exited with 0 +++
