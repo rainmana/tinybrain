@@ -1,0 +1,23 @@
+{
+  "format": "tinybrain.beta2-upgrade.v1",
+  "target": "x86_64-unknown-linux-gnu",
+  "baseline": "4.0.0-beta.2",
+  "version": "4.0.0-beta.3",
+  "previous_zip_sha256": "fff2645e27213336bd61c14102b90f56a24430bee8d8f93c05ea5fbf9da5f4a9",
+  "candidate_binary_sha256": "b7963b2246adabd8cd1f054c3062fcf810057c7754a20dae23657010fda8972f",
+  "candidate_zip_sha256": null,
+  "scenario_sha256": {
+    "test-beta2-storage.py": "2dcaa398fc97a2044d2a6eca9a12d2e1e2a43584d5df641b338fd8dddbdafcf5",
+    "mcp_test_client.py": "b7b53e4e065941845b701d4233368ad5918a296f78868f6beb248d0ca325ab15",
+    "upgrade_packages.py": "1bdcffc67cceaab0a4d76ffc6879fe3937508a7137d06079694cbe021b94ccab",
+    "upgrade_evidence.py": "cc9bb62d0782729edd778549afad59c592eb229559f4d4d48667716b1db120ac",
+    "upgrade_notebook.py": "216bfb236c706d254768244ac4b1204aed02345f7b53b9f4c9c1d6a4055e9d7d",
+    "handoff.json": "8f6e4b5e0f550298c5fc95d65a308f6183f87d75e242aebbcb45c18753d93952"
+  },
+  "mixed_originals": 17,
+  "backup_format": "tinybrain.backup.v3",
+  "report_and_text_reproduced": true,
+  "read_files_unchanged": true,
+  "backup_unchanged": true,
+  "rollback_verified": true
+}

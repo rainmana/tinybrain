@@ -447,7 +447,7 @@ In a separate Linux x64 comparison with the same input and cutoff, targets of 25
 
 #### Mixed writes and backup costs
 
-Each [contention run](../../v4/README.md#race-writers-and-restore-a-live-backup) used the same test script, Beta 2 archive and 1,200 rounds on Linux x64 with Internet sockets denied. The local optimized binaries ran separately. The 2 MiB experiment used the same development version as the 512 KiB build. The receipts distinguish them by executable digest. Only the 512 KiB build matches the [current release profile](../../v4/evidence/linux-release.json).
+Each [contention run](../../v4/README.md#race-writers-and-restore-a-live-backup) used the same test script, Beta 2 archive and 1,200 rounds on Linux x64 with Internet sockets denied. The local optimized binaries ran separately. The 2 MiB experiment used the same development version as the 512 KiB build. The receipts distinguish them by executable digest. Only the 512 KiB build matches the [dev.8 release profile](https://github.com/rainmana/tinybrain/blob/86abaf65240bbcd6186e099649844710296ce313/v4/evidence/linux-release.json).
 
 | Output target and receipt | Final backup bytes | Payload files | Table files | Table bytes | Extra byte-identical copies |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -508,3 +508,15 @@ The writer paused for each backup. With the source offline, dev.8 restored every
 | 16 | 19,200 | 6.23 | 5.76 | 569 | 179 |
 
 In 96,000 record comparisons across the eight restores, dev.8 matched the expected owner, ID, source, byte count, SHA-256 and original bytes. Every restored file kept its digest. Beta 2 verified all eight backups and restored the final copy from each run. Beta 2 added four reader manifests per restore. All original files matched, and the first and last records passed byte comparison. These runs measure one workload on one host. Physical slow devices and power loss still need testing.
+
+### Beta 3 candidate
+
+Version `4.0.0-beta.3` packages the storage and recovery changes above for a single trusted local OS account. The notebook schema, backup formats, default compression setting and dependency version numbers match Beta 2. The [pinned source patches](../../v4/scripts/engine_sources.py) update Helix and SlateDB behavior. Keep original notebooks and test [upgrades](../../v4/RELEASE.md#restore-a-working-copy) on separate copies.
+
+The [Beta 2 rehearsal](../../v4/scripts/test-beta2-storage.py) now checks the upgrade in both directions. The published binary writes a native original, two annotation revisions, a task with a frozen earlier revision and a report with a pinned template. With the source offline, Beta 3 restores the v3 backup and reproduces the original file, history, report JSON and rendered text. It compares file hashes before and after reading. A compressed write changes only the working copy. Beta 2 restores the unchanged pre-upgrade backup after that copy goes offline. A separate notebook tests 17 originals with mixed compression and reads after a candidate backup is restored by Beta 2.
+
+The [Beta 1](../../v4/evidence/linux-beta1-upgrade.json) and [Beta 2](../../v4/evidence/linux-beta2-upgrade.json) receipts cover the local Linux x64 release executable. The [native workflow](../../.github/workflows/v4.yml) repeats both tests against the packaged binary on each platform and runs the documented upgrade commands. [Release assembly](../../v4/scripts/assemble-release.py) checks each result against the published archive, candidate executable, ZIP, target and test inputs. A local executable receipt cannot satisfy a package check.
+
+The [debug](../../v4/evidence/linux-debug.json) and [optimized](../../v4/evidence/linux-release.json) checks use a denied Internet socket as a positive control, then trace the CLI and stdio MCP processes. The [verifier](../../v4/scripts/network_evidence.py) rejects Internet socket or connection attempts and empty traces. These application receipts retain counts and the verifier digest. Raw traces stay in temporary storage. The [advisory review](../../v4/evidence/rustsec.json) retains five unmaintained packages and one `lru` warning. Physical power loss and slow devices remain untested.
+
+The [local priorities](SECURITY_ROADMAP.md#local-priorities) put offline intelligence, search and documented workflows next, followed by physical recovery tests. Shared access, retention policy and auditing remain separate later work.

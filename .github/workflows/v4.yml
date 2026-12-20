@@ -100,12 +100,13 @@ jobs:
           else
             "${command[@]}"
           fi
-      - name: Check compressed and uncompressed tables with the published Beta 2 reader
+      - name: Verify Beta 2 backup upgrade, rollback and mixed compression
         run: |
           previous="$RUNNER_TEMP/tinybrain-beta2.zip"
           curl --fail --location --silent --show-error --retry 3 --output "$previous" \
             "https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.2/tinybrain-$TARGET.zip"
-          command=(python scripts/test-beta2-storage.py "$TARGET" "$previous" "dist/tinybrain-$TARGET.zip")
+          command=(python scripts/test-beta2-storage.py "$TARGET" "$previous"
+                   "dist/tinybrain-$TARGET.zip" --receipt dist/beta2-upgrade.json)
           if [[ "$RUNNER_OS" == Linux ]]; then
             python ../docs/v4/tools/deny_network.py "${command[@]}"
           else
@@ -140,7 +141,7 @@ jobs:
           name: paced-ingestion-${{ matrix.target }}
           path: ${{ runner.temp }}/ingestion.json
           if-no-files-found: error
-      - name: Run the README quickstart on Beta 2 and the candidate ZIP
+      - name: Run the README quickstart and the Beta 2 upgrade instructions
         run: |
           command=(python scripts/test-readme.py "$TARGET" "$RUNNER_TEMP/tinybrain-beta2.zip" "dist/tinybrain-$TARGET.zip")
           if [[ "$RUNNER_OS" == Linux ]]; then
@@ -204,7 +205,10 @@ jobs:
         with:
           python-version: '3.13'
       - name: Check recorded Linux acceptance, upgrade and dependency evidence
-        run: python v4/scripts/check-receipts.py
+        run: |
+          python v4/scripts/check-receipts.py
+          python v4/scripts/test-upgrade-evidence.py -v
+          python v4/scripts/test-network-evidence.py -v
       - uses: actions/download-artifact@v4
         with:
           pattern: tinybrain-*

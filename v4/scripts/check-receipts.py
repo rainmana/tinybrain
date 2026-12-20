@@ -1,12 +1,11 @@
 """Check the committed Linux evidence against the current lockfile, patch and acceptance fixture."""
 import hashlib
 import json
-import re
 import tomllib
 from pathlib import Path
 
 from engine_sources import HELIX, SLATEDB
-from upgrade_evidence import check_upgrade
+from upgrade_evidence import check_beta1_upgrade, check_beta2_upgrade
 from writer_evidence import check_writer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,13 +36,12 @@ require(all(line.split('\t')[0] != 'helix-metrics' for line in deps), 'metrics i
 
 for profile in ('debug', 'release'):
     report = read(f'linux-{profile}.json')
-    trace = EVIDENCE / f'{profile}-network.trace'
     check_writer(report)
     checks = {
         'cli_version': version, 'mcp_version': version,
         'build_profile': profile, 'cargo_lock_sha256': lock, 'helix_base': HELIX.commit,
         'helix_patched_tree': HELIX.tree, 'slatedb_base': SLATEDB.commit,
-        'slatedb_patched_tree': SLATEDB.tree, 'network_trace_sha256': digest(trace),
+        'slatedb_patched_tree': SLATEDB.tree, 'network_verifier_sha256': digest(ROOT / 'scripts/network_evidence.py'),
         'normal_build_packages': len(deps), 'target': 'x86_64-Linux',
         'linux_cli': 'passed', 'mcp_stdio': 'passed', 'denial_positive_control': 'EPERM',
         'internet_socket_or_connect_attempts': 0, 'helix_metrics_in_build_graph': False,
@@ -84,11 +82,14 @@ for profile in ('debug', 'release'):
     }
     for key, value in checks.items():
         require(report.get(key) == value, f'{profile} receipt mismatch at {key}')
-    require(re.search(rb'AF_INET|AF_PACKET|connect\(', trace.read_bytes()) is None,
-            f'unexpected network activity in {profile} trace')
+    calls, pairs = report.get('traced_network_calls'), report.get('local_socket_pairs')
+    require(type(calls) is int and type(pairs) is int and calls > 0 and 0 <= pairs <= calls,
+            f'invalid network totals in {profile} receipt')
 
-check_upgrade(EVIDENCE / 'linux-beta1-upgrade.json', 'x86_64-unknown-linux-gnu', version,
-              read('linux-release.json')['binary_sha256'], None)
+check_beta1_upgrade(EVIDENCE / 'linux-beta1-upgrade.json', 'x86_64-unknown-linux-gnu', version,
+                    read('linux-release.json')['binary_sha256'], None)
+check_beta2_upgrade(EVIDENCE / 'linux-beta2-upgrade.json', 'x86_64-unknown-linux-gnu', version,
+                    read('linux-release.json')['binary_sha256'], None)
 
 recovery = read('linux-recovery-rehearsal.json')
 require(recovery['format'] == 'tinybrain.recovery-rehearsal.v1'
@@ -124,4 +125,4 @@ for run in engine['runs']:
         results = read(f'engine/helix-{label}.log')
         require(all(results.get(key) is True for key in ('disk_graph', 'filter', 'text', 'vector',
                                                          'rollback', 'read_only')), f'failed engine assertions in {label}')
-print('Linux debug, optimized, beta.1 upgrade, engine replay and RustSec receipts match their recorded inputs.')
+print('Linux debug, optimized, Beta 1 and 2 upgrades, engine replay and RustSec receipts match their recorded inputs.')

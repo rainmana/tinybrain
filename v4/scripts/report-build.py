@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from network_evidence import verify_trace
+
 binary = Path(sys.argv[1])
 scratch = Path(sys.argv[2])
 with binary.open('rb') as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as image:
@@ -30,7 +32,7 @@ output = Path('evidence')
 output.mkdir(exist_ok=True)
 (output/'dependencies.tsv').write_text('package\tversion\tdeclared license or source\n' +
     ''.join('\t'.join(row) + '\n' for row in sorted(rows)))
-trace = (scratch/'network.trace').read_bytes()
+network = verify_trace(scratch / 'network.trace')
 report = json.loads((scratch/'result').read_text())
 report.update({
     'build_profile': profile, 'target': platform.machine() + '-' + platform.system(),
@@ -48,9 +50,9 @@ report.update({
     'slatedb_patched_tree': subprocess.check_output(['git','-C','.deps/slatedb','write-tree'],text=True).strip(),
     'normal_build_packages': len(rows), 'helix_metrics_in_build_graph': False,
     'telemetry_level_during_cli_tests': 'basic', 'denial_positive_control': 'EPERM',
-    'internet_socket_or_connect_attempts': 0, 'network_trace_sha256': hashlib.sha256(trace).hexdigest(),
+    'network_verifier_sha256': hashlib.sha256(Path('scripts/network_evidence.py').read_bytes()).hexdigest(),
+    **network,
     'binary_marker_check': 'endpoint, level variable and upstream transport starter absent',
 })
-(output/f'{profile}-network.trace').write_bytes(trace)
 (output/f'linux-{profile}.json').write_text(json.dumps(report,indent=2)+'\n')
 print(json.dumps(report, indent=2))

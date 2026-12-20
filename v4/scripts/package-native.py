@@ -11,6 +11,7 @@ import tomllib
 import zipfile
 
 from distribution import build_inputs, write_inventory
+from network_evidence import verify_trace
 from upgrade_packages import package_workspace
 
 def check_machine(image, target):
@@ -60,10 +61,9 @@ else:
             trace = Path(tmp) / 'network.trace'
             result = subprocess.check_output(['strace', '-f', '-qq', '-e', 'trace=network',
                                               '-o', trace, *launcher, *command], text=True)
-            lines = trace.read_text()
-            if any(marker in lines for marker in ('AF_INET', 'AF_PACKET', 'connect(')):
-                raise SystemExit('Unexpected network attempt during acceptance tests')
-            network = {'socket_denial_control': 'EPERM', 'internet_socket_or_connect_attempts': 0}
+            stats = verify_trace(trace)
+            network = {'socket_denial_control': 'EPERM',
+                       'internet_socket_or_connect_attempts': stats['internet_socket_or_connect_attempts']}
     else:
         result = subprocess.check_output(command, text=True)
     return json.loads(result), network

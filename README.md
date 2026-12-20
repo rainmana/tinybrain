@@ -17,7 +17,7 @@
   <a href="#try-the-v4-beta"><img alt="Try v4 beta.2" src="https://img.shields.io/badge/v4_preview-beta.2-394979?style=for-the-badge"></a>
 </p>
 
-<p align="center"><a href="#try-the-v4-beta">Download Beta 2</a> · <a href="#project-checklist">Features</a> · <a href="#connect-an-ai-client">Codex &amp; Claude Code</a> · <a href="#in-development">New on main</a> · <a href="#star-history">Star history</a></p>
+<p align="center"><a href="#try-the-v4-beta">Download Beta 2</a> · <a href="#project-checklist">Features</a> · <a href="#connect-an-ai-client">Codex &amp; Claude Code</a> · <a href="#in-development">Beta 3 candidate</a> · <a href="#star-history">Star history</a></p>
 
 **What did we see, who checked it, and did the fix hold?** TinyBrain keeps the original bytes alongside the notes, decisions and retests that refer to them. Work from a terminal or connect an AI client over [MCP](#connect-an-ai-client). The v4 notebook runs locally with embedded HelixDB. No account, model or separate database server is required.
 
@@ -34,7 +34,7 @@
 | --- | --- | --- |
 | **[Beta 2](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2)** · v4 prerelease | The HelixDB evidence notebook, local CLI and stdio MCP server. | [Six native downloads](#try-the-v4-beta) · [Beta 2 guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md) |
 | **[v3.0.1](https://github.com/rainmana/tinybrain/releases/tag/v3.0.1)** · stable | The Go and SQLite application with its dashboard, HTTP API and MCP tools. | [Run v3](#run-stable-v3) · [v3 guide](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md) |
-| **`main`** · development | Trying reads that leave the notebook unchanged, batch retrieval, compressed writes and storage reports. | [What changed](#in-development) · [Build from source](v4/README.md#build) |
+| **Beta 3 candidate** · source build | Batch retrieval, reads that leave the notebook unchanged, optional compression and storage reports. | [What changed](#in-development) · [Upgrade from Beta 2](v4/RELEASE.md#upgrade-from-beta2) |
 
 > [!IMPORTANT]
 > **Upgrading from Beta 1?** Keep your original notebook and a verified backup. Restore a working copy in a new directory. The first successful `artifact put` upgrades that copy to schema 2, which Beta 1 cannot open. [Upgrade and rollback instructions](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/RELEASE.md#upgrade-from-beta1)
@@ -150,14 +150,14 @@ Use `--allow-write` only when you want the client to store observations or updat
 
 ## In development
 
-These features are in the [v4 source build](v4/README.md#build). The published Beta 2 ZIPs use the earlier reader and storage settings.
+**Beta 3 is ready for testing from [source](v4/README.md#build).** The downloads above still point to Beta 2. To try the candidate, keep the original and [restore a verified backup into a new directory](v4/RELEASE.md#upgrade-from-beta2). Both versions use the same notebook schema and backup formats.
 
 - **[Review without growing the notebook](v4/README.md#compare-individual-and-batched-reads)**. Look up a note, search from an MCP client or make a backup. TinyBrain keeps the reader’s checkpoint in memory and leaves existing files alone.
 - **[Read a group of originals](v4/README.md#read-observations-in-batches)** with `observation get-batch` or the read-only MCP tool `read_artifacts`. Receive verified bytes in request order using one reader. A missing or invalid entry fails the entire request.
 - **[Check a write after a timeout](v4/README.md#check-a-write-after-a-query-deadline)**. A write can finish before its confirmation arrives. The CLI and MCP now explain how to check the result, from verifying the original bytes to reviewing a task’s revision history.
 - **[Recover from disk errors](v4/README.md#recover-from-a-storage-error)**. A failed write identifies the affected storage component and warns when the record may already be visible. Check it before retrying.
 - **[Resume after an interrupted write](v4/README.md#resume-an-interrupted-write)**. If a writer stops while it combines storage tables, the next writer can pick up the unfinished work as soon as it owns the notebook lock. In a [Linux comparison](docs/v4/IMPLEMENTATION_LEDGER.md#recovery-after-an-interrupted-local-compaction), Beta 2 paused for about 28–29 seconds in seven of twelve trials. All 96 follow-up writes on the development build took under half a second each.
-- **[Reuse finished storage tables](v4/README.md#resume-an-interrupted-write)**. If a short write ends while TinyBrain is merging tables, it saves the progress the worker reported. The next writer can reuse those tables. The latest source build [splits large merges into smaller tables](docs/v4/IMPLEMENTATION_LEDGER.md#finish-large-merges-across-short-writes) so work can carry over even when one key range takes several writes. In an [earlier 1,200-round Linux test](docs/v4/IMPLEMENTATION_LEDGER.md#reuse-completed-tables-across-short-writes), the final backup held the same number of originals and revisions in 198 MB, down from 1.56 GB in the earlier run.
+- **[Reuse finished storage tables](v4/README.md#resume-an-interrupted-write)**. If a short write ends while TinyBrain is merging tables, it saves the progress the worker reported. The next writer can reuse those tables. Beta 3 [splits large merges into smaller tables](docs/v4/IMPLEMENTATION_LEDGER.md#finish-large-merges-across-short-writes) so work can carry over even when one key range takes several writes. In an [earlier 1,200-round Linux test](docs/v4/IMPLEMENTATION_LEDGER.md#reuse-completed-tables-across-short-writes), the final backup held the same number of originals and revisions in 198 MB, down from 1.56 GB in the earlier run.
 - **[See where disk space goes](v4/README.md#measure-backup-storage-and-try-compression)** with `verify-backup PATH --storage`. Inspect the size of tables, logs, metadata and original files, plus remaining backup capacity.
 - **[Opt into Zstandard](v4/README.md#measure-backup-storage-and-try-compression)** for new tables and write-ahead logs. Existing notebooks can mix compressed and uncompressed tables. Original files keep their exact bytes.
 
@@ -184,9 +184,11 @@ In the mixed test, median read time rose from 49.7 ms to 77.6 ms. Compression st
 
 ### Still planned
 
-- [ ] Extend intelligence relationships, control mappings and interoperable report imports.
-- [ ] Add multi-user permissions, retention controls, a v4 dashboard and an HTTP API.
-- [ ] Reduce storage overhead further and test power-loss recovery and larger workloads.
+The focus after Beta 3 stays on a single practitioner's local notebook.
+
+- [ ] Add [offline reference datasets](https://github.com/rainmana/tinybrain/issues/9), [richer search](https://github.com/rainmana/tinybrain/issues/8) and more of the documented reporting and import workflows.
+- [ ] Exercise recovery on physical slow storage, after power loss and with larger workloads.
+- [ ] Add access grants, retention controls and audit history before supporting shared notebooks.
 
 [Security roadmap](docs/v4/SECURITY_ROADMAP.md) · [Tracking issue](https://github.com/rainmana/tinybrain/issues/15) · [Feature parity matrix](docs/v4/FEATURE_PARITY_MATRIX.md) · [Implementation evidence](docs/v4/IMPLEMENTATION_LEDGER.md)
 
