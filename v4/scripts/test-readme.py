@@ -64,6 +64,26 @@ def check(binary, version):
     return path, init['engagement_id'], original
 
 
+def check_catalogs(binary, home):
+    home.mkdir()
+    guide = (ROOT / 'README.md').read_text(encoding='utf-8')
+    code = ('TB="$PWD/tinybrain"\ncd "$HOME"\nD="$HOME/notebook"\n'
+            '"$TB" --data-dir "$D" init > /dev/null\n'
+            + example('catalog-list', document=guide) + example('catalog-json', document=guide))
+    lines = run_example(binary, home, code)
+    jan, first, feb, second, inventory, verified, diff, hits, policy, saved, exact, by_link = map(json.loads, lines)
+    for preview, receipt in [(jan, first), (feb, second), (policy, saved)]:
+        assert preview['dry_run'] and receipt['created']
+        assert preview['sha256'] == receipt['snapshot']['sha256']
+    assert [row['snapshot_id'] for row in inventory['snapshots']] == ['feb', 'jan']
+    assert verified['snapshot'] == second['snapshot']
+    assert diff['counts'] == dict(added=1, changed=0, removed=0, unchanged=2)
+    record, = hits['records']
+    assert record['text'] == 'Record the reviewer'
+    assert diff['changes'] == [dict(id=record['id'], change='added')]
+    assert exact['records'] == by_link['records'] and [r['id'] for r in by_link['records']] == ['B.1']
+
+
 def check_upgrade(old, new, home, notebook):
     path, owner, original = notebook
     (home / 'beta2').mkdir(parents=True)
@@ -92,5 +112,7 @@ if __name__ == '__main__':
         old, new = unpack(args.target, args.previous, args.candidate, work, BASELINE)
         notebook = check(old, BASELINE)
         check(new, VERSION)
+        if os.name != 'nt':
+            check_catalogs(new, work / 'catalog home')
         check_upgrade(old, new, work / 'upgrade home', notebook)
     print(f'{args.target} verified upgrade and README examples on {BASELINE} and {VERSION}.')

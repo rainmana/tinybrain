@@ -7,6 +7,7 @@ use store::annotations;
 
 mod artifacts;
 mod backup;
+mod datasets;
 mod findings;
 mod kev;
 mod mcp;
@@ -30,6 +31,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Import, list, verify, search and compare local reference datasets.
+    Datasets {
+        #[command(subcommand)]
+        command: datasets::Command,
+    },
     /// Import, verify or search a local CISA KEV catalog snapshot.
     Kev {
         #[command(subcommand)]
@@ -371,6 +377,7 @@ async fn run(cli: Cli) -> Result<()> {
         }
     );
     let output = match cli.command {
+        Command::Datasets { command } => command.execute(&path).await?,
         Command::Kev { command } => command.execute(&path).await?,
         Command::Artifact { command } => return artifacts::execute(&path, command).await,
         Command::MemoryEntry {
@@ -499,7 +506,8 @@ async fn run(cli: Cli) -> Result<()> {
                     let input: store::ingest::Batch = serde_json::from_slice(&body)?;
                     store::Action::Put(input.decode()?)
                 }
-                Command::Kev { .. }
+                Command::Datasets { .. }
+                | Command::Kev { .. }
                 | Command::Artifact { .. }
                 | Command::Mcp { .. }
                 | Command::MemoryEntry {

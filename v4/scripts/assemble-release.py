@@ -47,6 +47,7 @@ def verify(directory, target, commit, version):
         require(check['cli_version'] == check['mcp_version'] == version and check['mcp_stdio'] == 'passed',
                 'CLI or MCP version mismatch')
         check_writer(check)
+        require(check.get('local_dataset_editions') is True, 'Missing local dataset checks')
         require(check.get('kev_snapshot_sha256') == hashlib.sha256(
             (ROOT / 'tests/kev/sample.json').read_bytes()).hexdigest(),
             'Missing KEV checks or unexpected catalog sample')

@@ -13,7 +13,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const PARSER: &str = "tinybrain.kev.v1";
+pub(crate) const PARSER: &str = "tinybrain.kev.v1";
 
 #[derive(clap::Subcommand)]
 pub(crate) enum Command {
@@ -87,6 +87,7 @@ impl Command {
                 let root = platform::locked_root(&lock)?;
                 let input = artifacts::Input::Dataset {
                     parser: PARSER,
+                    metadata: None,
                     bytes: &bytes,
                 };
                 let receipt =
@@ -97,6 +98,21 @@ impl Command {
             }
         }
     }
+}
+
+/// Use the same parser and manifest as KEV search for cross-edition comparisons.
+pub(crate) fn edition(
+    bytes: &[u8],
+    receipt: &Value,
+) -> Result<(Value, std::collections::BTreeMap<String, Value>)> {
+    let catalog = Catalog::parse(bytes)?;
+    let snapshot = manifest(&catalog, receipt);
+    let rows = catalog
+        .rows
+        .into_iter()
+        .map(|row| (row.id().to_owned(), row.0))
+        .collect();
+    Ok((snapshot, rows))
 }
 
 fn manifest(catalog: &Catalog, receipt: &Value) -> Value {
@@ -149,7 +165,7 @@ impl Read {
             Self::Search(query) => &query.snapshot_id,
         };
         let (receipt, bytes) =
-            artifacts::read_dataset(root, client, owner, id, PARSER, MAX_BYTES).await?;
+            artifacts::read_dataset(root, client, owner, id, &[PARSER], MAX_BYTES).await?;
         let edition = Catalog::parse(&bytes)?;
         let snapshot = manifest(&edition, &receipt);
         let mut result = json!({"snapshot":snapshot});

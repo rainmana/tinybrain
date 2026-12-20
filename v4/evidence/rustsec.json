@@ -1,7 +1,7 @@
 {
   "tool": "cargo-audit 0.23.0",
-  "rustsec_database_commit": "5dd5c7c68eb3d2c77c253ea1ca2abad9d00f4fe6",
-  "cargo_lock_sha256": "be687879f0ffafc099de5ec9b4842d3e67255b7d1aefbba35b5b3784460dc29d",
+  "rustsec_database_commit": "6fe4086e32f60eab01f048dee05c271c9b681994",
+  "cargo_lock_sha256": "f79855de903208f10637ad28e14c37582e2a4b01e46376bbee6f343fc1753a7d",
   "scope": "All locked crates against the local database. Paths describe normal and build dependencies for this host. Yank status was not queried.",
   "vulnerabilities": [],
   "warnings": {
@@ -12,7 +12,7 @@
         "title": "Bincode is unmaintained",
         "patched": [],
         "host_dependency_path": [
-          "tinybrain@4.0.0-beta.4.dev.1",
+          "tinybrain@4.0.0-beta.4.dev.2",
           "helix-db@3.0.0",
           "db@0.1.0",
           "bincode@1.3.3"
@@ -24,7 +24,7 @@
         "title": "chrono is unmaintained",
         "patched": [],
         "host_dependency_path": [
-          "tinybrain@4.0.0-beta.4.dev.1",
+          "tinybrain@4.0.0-beta.4.dev.2",
           "helix-db@3.0.0",
           "chrono@0.4.45"
         ]
@@ -35,7 +35,7 @@
         "title": "humantime is unmaintained",
         "patched": [],
         "host_dependency_path": [
-          "tinybrain@4.0.0-beta.4.dev.1",
+          "tinybrain@4.0.0-beta.4.dev.2",
           "object_store@0.14.2",
           "humantime@2.4.0"
         ]
@@ -46,7 +46,7 @@
         "title": "paste - no longer maintained",
         "patched": [],
         "host_dependency_path": [
-          "tinybrain@4.0.0-beta.4.dev.1",
+          "tinybrain@4.0.0-beta.4.dev.2",
           "helix-db@3.0.0",
           "db@0.1.0",
           "foyer@0.22.6",
@@ -60,7 +60,7 @@
         "title": "unsafe-libyaml is unmaintained",
         "patched": [],
         "host_dependency_path": [
-          "tinybrain@4.0.0-beta.4.dev.1",
+          "tinybrain@4.0.0-beta.4.dev.2",
           "helix-db@3.0.0",
           "db@0.1.0",
           "slatedb@0.17.0",
@@ -79,7 +79,7 @@
           ">=0.18.2"
         ],
         "host_dependency_path": [
-          "tinybrain@4.0.0-beta.4.dev.1",
+          "tinybrain@4.0.0-beta.4.dev.2",
           "helix-db@3.0.0",
           "db@0.1.0",
           "tantivy@0.26.1",

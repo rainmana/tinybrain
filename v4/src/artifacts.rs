@@ -20,6 +20,15 @@ pub(crate) const SCHEMA: &str = "2";
 const PART: &str = ".incoming";
 const LABEL: &str = "NativeArtifactV1";
 const EDGE: &str = "HAS_ORIGINAL";
+const RECEIPT_FIELDS: [&str; 7] = [
+    "key",
+    "source",
+    "sha256",
+    "size",
+    "acquired_ms",
+    "dataset_parser",
+    "dataset_meta",
+];
 
 #[derive(Subcommand)]
 pub(crate) enum Command {
@@ -76,14 +85,7 @@ async fn record(client: &Client, owner: &str, id: &str) -> Result<Option<Value>>
                 .has_label(LABEL)
                 .has("key", id)
                 .limit(2)
-                .values(vec![
-                    "key",
-                    "source",
-                    "sha256",
-                    "size",
-                    "acquired_ms",
-                    "dataset_parser",
-                ]),
+                .values(RECEIPT_FIELDS.to_vec()),
         )
         .returning(["rows"]);
     let result: Value = client.query(QueryRequest::read(read)).send().await?;
@@ -94,6 +96,55 @@ async fn record(client: &Client, owner: &str, id: &str) -> Result<Option<Value>>
         ensure!(rows.is_empty(), "duplicate artifact identity");
         return Ok(None);
     };
+    ensure!(row["key"] == id, "artifact identity mismatch");
+    Ok(Some(receipt(owner, row)?))
+}
+
+/// Only inspect acquisition records. Verification of original bytes is explicit.
+pub(crate) async fn datasets(
+    client: &Client,
+    owner: &str,
+    after: Option<&str>,
+    limit: usize,
+) -> Result<Vec<Value>> {
+    let mut page = g()
+        .n_with_label_where("TinybrainEngagement", SourcePredicate::eq("id", owner))
+        .out(Some(EDGE))
+        .has_label(LABEL)
+        .has_key("dataset_parser");
+    if let Some(key) = after {
+        page = page.where_(Predicate::gt("key", key));
+    }
+    let read = read_batch()
+        .var_as(
+            "rows",
+            page.order_by("key", Order::Asc)
+                .limit(limit)
+                .values(RECEIPT_FIELDS.to_vec()),
+        )
+        .returning(["rows"]);
+    let result: Value = client.query(QueryRequest::read(read)).send().await?;
+    let rows = result["rows"].as_array().context("invalid dataset page")?;
+    let mut previous = after.unwrap_or_default();
+    let mut receipts = Vec::with_capacity(rows.len());
+    for row in rows {
+        let key = row["key"].as_str().context("missing dataset identity")?;
+        ensure!(key > previous, "duplicate or unordered dataset identity");
+        previous = key;
+        receipts.push(receipt(owner, row)?);
+    }
+    Ok(receipts)
+}
+
+fn validate_metadata(metadata: &str) -> Result<()> {
+    let parsed: Value = serde_json::from_str(metadata).context("invalid dataset metadata")?;
+    ensure!(parsed.is_object(), "expected a dataset metadata object");
+    Ok(())
+}
+
+fn receipt(owner: &str, row: &Value) -> Result<Value> {
+    let id = row["key"].as_str().context("missing artifact identity")?;
+    store::validate_id(id)?;
     let hash = row["sha256"]
         .as_str()
         .filter(|s| is_digest(s))
@@ -111,10 +162,22 @@ async fn record(client: &Client, owner: &str, id: &str) -> Result<Option<Value>>
         .context("missing acquisition source")?;
     let mut receipt = json!({"format":"tinybrain.artifact.v1","engagement_id":owner,"artifact_id":id,
         "source":source,"bytes":bytes,"sha256":hash,"acquired_unix_ms":acquired});
-    if let Some(parser) = row["dataset_parser"].as_str() {
-        receipt["dataset_parser"] = json!(parser);
+    if let Some(parser) = row.get("dataset_parser") {
+        ensure!(
+            parser.as_str().is_some_and(|s| !s.is_empty()),
+            "invalid dataset parser"
+        );
+        receipt["dataset_parser"] = parser.clone();
     }
-    Ok(Some(receipt))
+    if let Some(metadata) = row.get("dataset_meta") {
+        ensure!(
+            row.get("dataset_parser").is_some(),
+            "untyped dataset metadata"
+        );
+        validate_metadata(metadata.as_str().context("invalid dataset metadata")?)?;
+        receipt["dataset_meta"] = metadata.clone();
+    }
+    Ok(receipt)
 }
 
 fn verified(dir: &Path, hash: &str, bytes: u64) -> Result<File> {
@@ -162,6 +225,7 @@ pub(crate) enum Input<'a> {
     Original(Option<File>),
     Dataset {
         parser: &'static str,
+        metadata: Option<&'a str>,
         bytes: &'a [u8],
     },
 }
@@ -173,7 +237,7 @@ pub(crate) async fn read_dataset(
     client: &Client,
     owner: &str,
     id: &str,
-    parser: &str,
+    parsers: &[&str],
     max_bytes: u64,
 ) -> Result<(Value, Vec<u8>)> {
     use std::io::Read;
@@ -181,8 +245,11 @@ pub(crate) async fn read_dataset(
         .await?
         .context("snapshot not found")?;
     ensure!(
-        receipt["dataset_parser"] == parser,
-        "not a {parser} snapshot"
+        receipt["dataset_parser"]
+            .as_str()
+            .is_some_and(|parser| parsers.contains(&parser)),
+        "not a {} snapshot",
+        parsers.join(" or ")
     );
     let hash = receipt["sha256"].as_str().context("missing digest")?;
     let size = receipt["bytes"].as_u64().context("missing byte count")?;
@@ -208,6 +275,18 @@ pub(crate) async fn put(
     store::validate_id(id)?;
     store::validate_source(source)?;
     ensure!(expected.is_none_or(is_digest), "invalid expected SHA-256");
+    let (parser, metadata) = match &input {
+        Input::Original(_) => (None, None),
+        Input::Dataset {
+            parser, metadata, ..
+        } => {
+            ensure!(!parser.is_empty(), "invalid dataset parser");
+            if let Some(data) = metadata {
+                validate_metadata(data)?;
+            }
+            (Some(*parser), *metadata)
+        }
+    };
 
     let (owner, previous) =
         store::inspect(root, async |reader, owner| record(reader, owner, id).await).await?;
@@ -220,10 +299,10 @@ pub(crate) async fn put(
     let incoming;
     let mut output = File::create_new(&stage)?;
     incoming = Incoming(stage);
-    let (parser, (bytes, hash)) = match input {
-        Input::Original(Some(file)) => (None, copy_and_hash(file, &mut output)?),
-        Input::Original(None) => (None, stream_and_hash(io::stdin().lock(), &mut output)?),
-        Input::Dataset { parser, bytes } => (Some(parser), stream_and_hash(bytes, &mut output)?),
+    let (bytes, hash) = match input {
+        Input::Original(Some(file)) => copy_and_hash(file, &mut output)?,
+        Input::Original(None) => stream_and_hash(io::stdin().lock(), &mut output)?,
+        Input::Dataset { bytes, .. } => stream_and_hash(bytes, &mut output)?,
     };
     ensure!(
         expected.is_none_or(|h| h == hash),
@@ -236,6 +315,10 @@ pub(crate) async fn put(
                 && receipt["bytes"] == bytes
                 && receipt["dataset_parser"].as_str() == parser,
             "artifact ID already refers to different evidence or source or parser"
+        );
+        ensure!(
+            receipt["dataset_meta"].as_str() == metadata,
+            "artifact ID already refers to different dataset metadata"
         );
         verified(&dir, &hash, bytes)?;
         receipt["created"] = json!(false);
@@ -269,6 +352,9 @@ pub(crate) async fn put(
     ];
     if let Some(parser) = parser {
         properties.push(("dataset_parser", parser));
+    }
+    if let Some(data) = metadata {
+        properties.push(("dataset_meta", data));
     }
     let write = write_batch()
         .var_as("original", g().add_n(LABEL, properties))
