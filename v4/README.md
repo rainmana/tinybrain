@@ -1,8 +1,8 @@
-# Tinybrain v4 local beta
+# Tinybrain v4 local Beta 3
 
 HelixDB replaces PocketBase as the v4 storage engine. Tinybrain stores a security observation, its source, its ingestion time, and its original bytes in an isolated local Helix database. The CLI and MCP server can retrieve those bytes and verify their SHA-256 digest. The native build matrix covers Linux, macOS and Windows on x64 and ARM64. Each passing CI job runs the evidence, MCP and backup checks on its own release executable.
 
-This notebook is the evidence foundation for security engineering, incident response, intelligence analysis and research. Humans, agents and deterministic programs can verify originals independently of a model. Beta 2 adds evidence-linked findings, retests, competing assessments and reproducible timeline reports. Intelligence mappings and wider interoperability remain on the roadmap. [Product scope](https://github.com/rainmana/tinybrain/blob/main/docs/v4/SECURITY_ROADMAP.md)
+This notebook is the evidence foundation for security engineering, incident response, intelligence analysis and research. Humans, agents and deterministic programs can verify originals independently of a model. Beta 3 adds batch retrieval, backup storage reports and optional compression to the evidence, review and reporting workflows in Beta 2. [Upgrade and rollback guide](RELEASE.md#upgrade-from-beta2) Intelligence mappings and wider interoperability remain on the roadmap. [Product scope](https://github.com/rainmana/tinybrain/blob/main/docs/v4/SECURITY_ROADMAP.md)
 
 ## Build
 
@@ -27,7 +27,7 @@ Open **v4 native builds** for the commit you want. Each runner checks the archit
 
 Each native runner updates a task in a live import and a restored backup produced by the published alpha.4 binary, then reopens its original row and revision history. Each runner also checks the four snapshot and task MCP tools against live imports and restored backups made with the published alpha.3 binary. Both v3 SQLite and v2 PocketBase inputs are covered. Each runner also upgrades a live engagement and a backup made by the published alpha.2. It checks original tasks, context snapshots, memory entries and PocketBase files for the two supported source layouts. Pull requests from `release/v4.*` branches and builds of v4 tags also check upgrades from the published alpha.1 on each platform. Both an existing engagement and a restored alpha.1 backup must import the original entries, attachment bytes and directed relationships.
 
-Each native job [rehearses the Beta 1 upgrade](#rehearse-the-beta-1-upgrade) using the published Beta 1 package. The release collector checks the resulting receipt against the candidate ZIP, its executable, the baseline ZIP hash and the test inputs.
+Each native job rehearses upgrades from [Beta 2](#rehearse-the-beta-2-upgrade) and [Beta 1](#rehearse-the-beta-1-upgrade) using the published packages. Release assembly checks both receipts against the candidate ZIP, its executable, the baseline ZIP hashes and the test inputs.
 
 ## Local CLI
 
@@ -50,7 +50,7 @@ If a write loses its reply, check `observation show` with the original ID. Retry
 
 ## Store observations in batches
 
-Use `observation put-batch` to import small inline originals that belong together. The CLI reads one JSON object from stdin. A client launched with `mcp --allow-write` can pass the same object as the arguments to `store_observations`. This feature ships in Beta 2.
+Use `observation put-batch` to import small inline originals that belong together. The CLI reads one JSON object from stdin. A client launched with `mcp --allow-write` can pass the same object as the arguments to `store_observations`. Available since Beta 2.
 
 The example adds one line of text (`Quartz` followed by a newline) and two binary bytes (`00 ff`) to the engagement above.
 
@@ -73,7 +73,7 @@ If a reply is lost, retry the whole request with identical IDs, sources and byte
 
 ## Read observations in batches
 
-Starting with `4.0.0-beta.3.dev.2`, request several inline originals through one Helix reader. Run this after the [batch capture example](#store-observations-in-batches).
+Request several inline originals through one Helix reader. Run this after the [batch capture example](#store-observations-in-batches).
 
 ```sh
 "$TB" --data-dir "$D" observation get-batch sample-2 page-8
@@ -90,7 +90,7 @@ The first item contains `AP8=` and the second contains `UXVhcnR6Cg==`. The [read
 - A missing, duplicate or invalid ID, an integrity failure or excess data fails the whole request. No partial evidence is returned. The engagement lock lasts for one request, so a later request can see another process's newly committed observation.
 - For raw bytes use `observation get ID`. Use `artifact get ID` for a file stored with `artifact put`. On Beta 2, use individual reads or `read_artifact`.
 
-Starting with `4.0.0-beta.3.dev.3`, single and grouped reads keep the engine’s checkpoint metadata in memory. Searches, file checks and backup inspection use the same approach. Each request opens a fresh snapshot and releases the notebook lock before the next request. [Measure file changes](#compare-individual-and-batched-reads)
+In Beta 3, single and grouped reads keep the engine’s checkpoint metadata in memory. Searches, file checks and backup inspection use the same approach. Each request opens a fresh snapshot and releases the notebook lock before the next request. [Measure file changes](#compare-individual-and-batched-reads)
 
 Use TinyBrain for all access to a live notebook. The directory lock keeps writers and their garbage collectors out while a reader needs its snapshot. An independent engine or cleanup tool can bypass the lock. Earlier TinyBrain versions, including Beta 2, can still add metadata files when reading. Existing engine files remain in place. Never delete them by hand.
 
@@ -449,7 +449,7 @@ The read-only server can disclose any pinned source range in the selected engage
 | `append_finding_assessment` | `finding_id`, `revision`, `base`, `author`, `role`, `stance`, `confidence`, `evidence`, `note` | Acquisition-linked assessment and retry receipt. Requires `mcp --allow-write` |
 | `get_observation` | `id` | Source, ingestion time, original size and verified digest |
 | `read_artifact` | `id` | Metadata plus original `content_base64` |
-| `read_artifacts` | `ids` with 1–32 distinct observation IDs | Ordered, verified inline originals up to 1 MiB combined. Requires `4.0.0-beta.3.dev.2` or later. |
+| `read_artifacts` | `ids` with 1–32 distinct observation IDs | Ordered, verified inline originals up to 1 MiB combined. New in Beta 3. |
 | `search_observations` | `query`, optional `limit` | Matching IDs and attribution from the engagement's full-text index |
 | `list_observations` | Optional `source`, `sha256`, `after`, `limit` | Observation IDs, sources and ingestion times in ID order, with the engagement ID and next cursor |
 | `list_annotations` | `observation_id`, optional `after`, `limit` | Named annotations and their latest revision numbers |
@@ -661,7 +661,7 @@ Backup and restore each use four workers to sync copied files to storage. Each w
 
 ## Measure backup storage and try compression
 
-These options are in development builds starting with `4.0.0-beta.3.dev.1`. You can inspect a closed backup made by [Beta 2](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2) using this build.
+Beta 3 can report storage use for a verified backup, including one made by [Beta 2](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2).
 
 ```sh
 "$TB" verify-backup "$PWD/assessment-backup" --storage
@@ -683,6 +683,21 @@ For a client that launches MCP, set `TINYBRAIN_SST_COMPRESSION` to `zstd` in tha
 
 Decompressing entire blocks can increase latency and peak memory, particularly during large index operations or simultaneous reads. The default stays uncompressed. Use [the notebook exercise](#measure-a-local-notebook) to compare space and timing on disposable data before enabling it on a large notebook. Keep a verified backup from before the change.
 
+## Rehearse the Beta 2 upgrade
+
+For your own notebook, follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta2). For a disposable test, download the [published Beta 2 ZIP](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2) and the candidate ZIP for the same platform. Keep them in separate directories. Run this Linux x64 example from `v4/` with Python 3.11+ and libseccomp.
+
+```sh
+TARGET=x86_64-unknown-linux-gnu
+python3 ../docs/v4/tools/deny_network.py python3 scripts/test-beta2-storage.py \
+  "$TARGET" "$HOME/beta2/tinybrain-$TARGET.zip" "$HOME/candidate/tinybrain-$TARGET.zip" \
+  --receipt beta2-upgrade.json
+```
+
+On macOS or Windows, run `scripts/test-beta2-storage.py` directly with Python and use the native target. For a local build, replace the second ZIP with the executable and add `--built-binary`. Release assembly requires a run against the packaged binary.
+
+The test checks the Beta 2 ZIP against its pinned checksum. Beta 2 creates a notebook with a frozen task revision, annotations, original files and a report pinned to a template. With the source offline, Beta 3 verifies and restores the backup and reproduces the report JSON and text. The test checks every restored file hash before and after reading, writes a new observation with compression enabled and reads it alongside the original. Beta 2 then restores the unchanged backup to a separate directory. A second exercise checks both versions against a mix of compressed and uncompressed tables.
+
 ## Rehearse the Beta 1 upgrade
 
 For your own notebook, use the [upgrade and rollback instructions](RELEASE.md#upgrade-from-beta1). For a disposable test, use Python 3.11+ in the repository's `v4/` directory and download the [published Beta 1 ZIP](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.1) and the matching candidate ZIP for the current checkout. Keep the ZIPs in separate directories. This example uses Linux x64 with libseccomp installed.
@@ -696,7 +711,7 @@ python3 ../docs/v4/tools/deny_network.py python3 scripts/test-beta1-upgrade.py \
 
 On macOS or Windows use your native target and invoke `scripts/test-beta1-upgrade.py` directly with Python. The Linux launcher denies Internet sockets. For a local source build, replace the second ZIP with your executable and add `--built-binary`. Only a ZIP run can supply the receipt for release assembly.
 
-The test accepts no engagement path. It uses temporary directories and checks the Beta 1 ZIP against the pinned manifest before execution. It creates two notebooks, one with three imported PocketBase attachments. It checks both the live data and the restored backups after the original source has been moved offline. Beta 2 advances a task while an older snapshot stays frozen. The test compares original bytes, annotations and task history, writes a native original and compares report JSON and text across a v3 restore. Finally it uses Beta 1 to reopen the pre-upgrade state and checks every file of the rollback backup for changes.
+The test accepts no engagement path. It uses temporary directories and checks the Beta 1 ZIP against the pinned manifest before execution. It creates two notebooks, one with three imported PocketBase attachments. It checks both the live data and the restored backups after the original source has been moved offline. The candidate advances a task while an older snapshot stays frozen. The test compares original bytes, annotations and task history, writes a native original and compares report JSON and text across a v3 restore. Finally it uses Beta 1 to reopen the pre-upgrade state and checks every file of the rollback backup for changes.
 
 ## Rehearse an interrupted migration
 
@@ -803,17 +818,17 @@ The script verifies the archive against the pinned checksums before running Beta
 
 ### Resume an interrupted write
 
-Compaction combines smaller tables into larger ones. After a process stops during compaction, Beta 2 can wait about 30 seconds for the previous worker’s lease to expire. Starting with `4.0.0-beta.3.dev.4`, the next local writer can return that job to the queue when it gets the exclusive notebook lock. A live writer keeps its lock even when a slow disk delays its work. A read or an identical retry can leave the job pending until the next fresh write.
+Compaction combines smaller tables into larger ones. After a process stops during compaction, Beta 2 can wait about 30 seconds for the previous worker’s lease to expire. In Beta 3, the next local writer can return that job to the queue when it gets the exclusive notebook lock. A live writer keeps its lock even when a slow disk delays its work. A read or an identical retry can leave the job pending until the next fresh write.
 
-Starting with `4.0.0-beta.3.dev.7`, the worker also saves the tables it has finished and reported when the writer closes normally. Previously, a short write could end before the worker recorded any progress. The next writer would then create another copy of the same table. TinyBrain now checks that the job is still valid before reusing the saved tables. A sudden stop can still lose unreported progress. Existing backups and files stay intact.
+The worker also saves the tables it has finished and reported when the writer closes normally. Previously, a short write could end before the worker recorded any progress. The next writer would then create another copy of the same table. TinyBrain now checks that the job is still valid before reusing the saved tables. A sudden stop can still lose unreported progress. Existing backups and files stay intact.
 
-Starting with `4.0.0-beta.3.dev.8`, the local worker aims to finish an output table after about 512 KiB of encoded data blocks. That gives short writes a chance to save part of a large merge. The worker checks the size after adding a block, so individual files can be larger. A writer that stops before finishing a table can still repeat work. Smaller tables can increase the number of files in a backup. Check `remaining_files` with [`verify-backup --storage`](#measure-backup-storage-and-try-compression) before large imports.
+The local worker aims to finish an output table after about 512 KiB of encoded data blocks. That gives short writes a chance to save part of a large merge. The worker checks the size after adding a block, so individual files can be larger. A writer that stops before finishing a table can still repeat work. Smaller tables can increase the number of files in a backup. Check `remaining_files` with [`verify-backup --storage`](#measure-backup-storage-and-try-compression) before large imports.
 
 If you lose a reply, retry with the same ID, source and exact bytes. If the notebook is busy, wait for the active operation to finish. Keep external database tools away from live notebooks. Never delete engine files to clear a delay. The rehearsal covers process interruption. It does not simulate power loss or filesystem damage.
 
 ### Check a write after a query deadline
 
-A write can reach the notebook before HelixDB finishes waiting for confirmation that the data is on disk. If that wait expires, the command can return an error even when the change is visible. Starting with `4.0.0-beta.3.dev.6`, the CLI and MCP explain what to check for the operation that timed out. These checks also apply to earlier builds that only report `Query execution deadline exceeded`.
+A write can reach the notebook before HelixDB finishes waiting for confirmation that the data is on disk. If that wait expires, the command can return an error even when the change is visible. In Beta 3, the CLI and MCP explain what to check for the operation that timed out. These checks also apply to earlier builds that only report `Query execution deadline exceeded`.
 
 An index can also time out during setup. For a new session, task or snapshot, `Index build timed out` means this request stopped before creating the record. A migration may already have completed earlier steps. Check its destination and resume with the original inputs. If initialization fails before publishing the notebook, TinyBrain discards the private stage.
 
@@ -831,7 +846,7 @@ For example, an update based on revision 0 times out. If revision 1 contains tha
 
 ### Recover from a storage error
 
-Starting with `4.0.0-beta.3.dev.5`, TinyBrain stops retrying a failed local write inside the storage driver. A local read can retry twice after a temporary I/O error. These limits apply after the operating system returns an error. A slow disk can still take time to answer.
+In Beta 3, TinyBrain stops retrying a failed local write inside the storage driver. A local read can retry twice after a temporary I/O error. These limits apply after the operating system returns an error. A slow disk can still take time to answer.
 
 **A failed write can already be visible.** For example, the filesystem can publish a new table and then fail to sync its directory. A failed request gives you no confirmation that the change will survive a restart.
 
@@ -885,7 +900,7 @@ cargo fetch --locked
 ./scripts/verify-local --release
 ```
 
-Run `python3 scripts/check-receipts.py` to check the committed test records against the lockfile, pinned source and acceptance fixture. The runtime verifier needs Python 3, libseccomp and strace. Only the local strace harness allows up to 15 minutes per migration import to accommodate unoptimized graph comparisons. It checks the resolved dependency graph, inspects the actual executable and runs separate CLI/MCP processes with Internet socket creation denied. Tests exercise persistence, provenance, full-text results, retries, conflicts, lock contention, private permissions, engagement identity, backup integrity and restoration. The repository includes the [host receipts and dependency inventory](https://github.com/rainmana/tinybrain/tree/main/v4/evidence).
+Run `python3 scripts/check-receipts.py` to check the committed test records against the lockfile, pinned source and acceptance fixture. The runtime verifier needs Python 3, libseccomp and strace. Only the local strace harness allows up to 15 minutes per migration import to accommodate unoptimized graph comparisons. It checks the resolved dependency graph, inspects the actual executable and runs separate CLI/MCP processes with Internet socket creation denied. The raw trace stays in the temporary test directory and is removed on exit. The Linux receipts record aggregate syscall counts and the verifier digest. Tests exercise persistence, provenance, full-text results, retries, conflicts, lock contention, private permissions, engagement identity, backup integrity and restoration. The repository includes the [host receipts and dependency inventory](https://github.com/rainmana/tinybrain/tree/main/v4/evidence).
 
 The Helix database dependency excludes its upstream query telemetry crate and an unused second S3 client from this build. The patch retains the upstream server's default feature for other consumers. Tinybrain has no setting to enable it. Helix's root Apache-2.0 text is included alongside the patch. Several active Helix crates omit a Cargo license field. Their entries in the inventory point to the repository license. The native ZIPs include the source notices that correspond to the compiler's package inventory. The scope and upstream macOS SDK note are documented in the [release notes](RELEASE.md).
 

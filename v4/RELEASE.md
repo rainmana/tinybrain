@@ -1,6 +1,14 @@
-# Tinybrain 4.0.0-beta.3.dev.8
+# Tinybrain 4.0.0-beta.3
 
-This development build follows [Beta 2](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2). Use [`verify-backup --storage`](README.md#measure-backup-storage-and-try-compression) to inspect a backup. To compress newly written engine tables and write-ahead logs, set `TINYBRAIN_SST_COMPRESSION=zstd` for the writer. Compression is off by default. Decompression can require additional CPU time and memory. Keep a verified backup and compare on a working copy first. The engagement schema, backup formats and retention stay unchanged.
+**Beta 3 is a local CLI and stdio MCP prerelease for one trusted OS account.** It keeps the [Beta 2](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2) engagement schema, backup formats and retention rules. The embedded HelixDB notebook runs without a database server.
+
+Use private, encrypted storage. Engagements, backups and report exports contain plaintext. Keep a separate copy of irreplaceable originals. The MCP server starts read-only, but an attached client can send what it reads to its model provider. Connect only clients approved for the data.
+
+[Upgrade from Beta 2](#upgrade-from-beta2) · [Upgrade from Beta 1](#upgrade-from-beta1) · [Installation requirements](#installation-requirements) · [Known warnings](#package-inventory-and-remaining-warnings)
+
+## New in Beta 3
+
+Use [`verify-backup PATH --storage`](README.md#measure-backup-storage-and-try-compression) to inspect backup size and check the remaining file and manifest limits. To compress newly written tables and write-ahead logs, set `TINYBRAIN_SST_COMPRESSION=zstd` for the writer. Compression is off by default. Decompression can require additional CPU time and memory. Compare on a working copy first.
 
 When a local writer closes normally, it now saves completed tables reported during [compaction](README.md#resume-an-interrupted-write). The next writer can reuse them after checking that the job is still valid. The worker now splits large outputs at roughly 512 KiB of encoded blocks. This lets a short write save part of a merge even when it cannot finish a whole key range. Backups may contain more files. Existing files remain subject to normal garbage collection.
 
@@ -14,13 +22,7 @@ This build also adds [batch retrieval](README.md#read-observations-in-batches) t
 
 Readers now keep managed checkpoints in memory. Looking up an original, searching or backing up a notebook leaves its engine files unchanged. The notebook lock protects snapshots until the reader closes. Use TinyBrain for all access and keep external engine maintenance tools away from live notebooks. Older binaries can still add checkpoint files. This change prevents new growth from reads and leaves existing files in place.
 
-Beta 2 preserves original files, records findings and competing assessments, and reproduces timeline reports from pinned evidence. It also adds batch ingestion and reduces the time spent waiting for storage maintenance, backup file syncs and retries.
-
-**Before upgrading from Beta 1**, keep your original notebook and a verified backup. Use the [upgrade and rollback steps](#upgrade-from-beta1) on a separate copy. For published Beta 2 downloads, use the [Beta 2 checksums](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.2/SHA256SUMS). Development builds have their own checksums.
-
-This build is for a single practitioner using the CLI or stdio MCP in a trusted local OS account. Use private, encrypted storage. Engagements, backups and report exports contain plaintext. Keep a separate copy of irreplaceable originals. The MCP server starts read-only, but an attached client can send what it reads to its model provider. Connect only clients approved for the data. Shared grants, remote storage and application-level encryption remain open.
-
-## New since beta.1
+## Also available from Beta 2
 
 - [Store 1–32 observations together](README.md#store-observations-in-batches) with `observation put-batch` or the write-enabled MCP tool `store_observations`. The entire request can contain 1 MiB of decoded originals. A conflict rejects the whole batch. If the reply is lost, retry with the same IDs, sources and bytes.
 - [Stream a local original](README.md#store-a-native-original-file), verify its digest, reconcile files with their acquisition records and restore them from a portable v3 backup. Existing inline observations still work.
@@ -30,44 +32,52 @@ This build is for a single practitioner using the CLI or stdio MCP in a trusted 
 
 Allow extra disk space for database maintenance and verified backup copies. Storage use can fluctuate as the engine compacts data, and a new write after an interruption can pause during recovery. [Measure a disposable notebook](README.md#measure-a-local-notebook) before large imports.
 
+## Upgrade from beta.2
+
+Keep Beta 2 installed and follow the [working copy procedure](#restore-a-working-copy) below. No schema conversion is required. Keep compression off for the first comparison. Older readers can add checkpoint files, so keep each version on its own copy.
+
 ## Upgrade from beta.1
 
-**Keep the original notebook and its Beta 1 backup.** The first successful `artifact put` advances that copy of the engagement to schema 2. Beta 1 cannot open it or restore its v3 backup. Inline `observation put` and `observation put-batch` preserve the existing schema.
+**Preserve the original Beta 1 notebook and its verified backup.** The first successful `artifact put` advances that copy to schema 2. Beta 1 cannot open it or restore its v3 backup. Inline `observation put` and `observation put-batch` preserve the existing schema. In the procedure below, set the old executable path to Beta 1 and confirm `4.0.0-beta.1` for that binary.
 
-1. Check the downloaded ZIP against its `SHA256SUMS` entry. Extract this build separately. Leave Beta 1 installed. Run each executable with `--version` and check for `4.0.0-beta.1` and `4.0.0-beta.3.dev.8` respectively.
+## Restore a working copy
+
+1. Check each ZIP against the `SHA256SUMS` for that build. Extract Beta 3 separately. Run each executable with `--version` and check for `4.0.0-beta.2` (or `4.0.0-beta.1`) and `4.0.0-beta.3` respectively.
 2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
-3. Use Beta 1 to make the backup, verify it, then use this build to restore it into a new directory. Stop on any failure.
+3. Use the original executable to create and verify the backup. Verify it with Beta 3, then restore it into the new directory. Stop on any failure.
 
 On Linux or macOS, extract the ZIP, open its directory and adapt these paths first.
 
+<!-- quickstart-upgrade-unix -->
 ```sh
 (
   set -eu
-  OLD="$HOME/beta1/tinybrain"
+  OLD="$HOME/beta2/tinybrain"
   SOURCE="$HOME/field-notes"
-  BACKUP="$HOME/field-notes-before-beta2"
-  COPY="$HOME/field-notes-beta2"
+  BACKUP="$HOME/field-notes-before-beta3"
+  COPY="$HOME/field-notes-beta3"
   "$OLD" --data-dir "$SOURCE" backup --into "$BACKUP"
   "$OLD" verify-backup "$BACKUP"
-  ./tinybrain verify-backup "$BACKUP"
+  ./tinybrain verify-backup "$BACKUP" --storage
   ./tinybrain --data-dir "$COPY" restore --from "$BACKUP"
   ./tinybrain --data-dir "$COPY" doctor
   ./tinybrain --data-dir "$COPY" session list
 )
 ```
 
-On Windows, use PowerShell from the extracted development build directory.
+On Windows, use PowerShell from the extracted Beta 3 directory.
 
+<!-- quickstart-upgrade-windows -->
 ```powershell
-$old = "$HOME\beta1\tinybrain.exe"
-$source = "$HOME\field-notes"
-$backup = "$HOME\field-notes-before-beta2"
-$copy = "$HOME\field-notes-beta2"
+$old = "$env:USERPROFILE\beta2\tinybrain.exe"
+$source = "$env:USERPROFILE\field-notes"
+$backup = "$env:USERPROFILE\field-notes-before-beta3"
+$copy = "$env:USERPROFILE\field-notes-beta3"
 & $old --data-dir $source backup --into $backup
 if ($LASTEXITCODE) { throw "Backup failed" }
 & $old verify-backup $backup
-if ($LASTEXITCODE) { throw "Beta 1 verification failed" }
-.\tinybrain.exe verify-backup $backup
+if ($LASTEXITCODE) { throw "Original backup verification failed" }
+.\tinybrain.exe verify-backup $backup --storage
 if ($LASTEXITCODE) { throw "Restore verification failed" }
 .\tinybrain.exe --data-dir $copy restore --from $backup
 if ($LASTEXITCODE) { throw "Restore failed" }
@@ -77,11 +87,11 @@ if ($LASTEXITCODE) { throw "Notebook check failed" }
 if ($LASTEXITCODE) { throw "Session check failed" }
 ```
 
-Compare the engagement ID from `doctor` with the backup receipt. Use `session resume SESSION_ID` and check a known task, snapshot and original observation. If you imported PocketBase files, run `memory-entry verify-file ID FIELD NAME`. Only then point your MCP client at the new executable and the restored copy. Avoid alternating between writers.
+Compare the engagement ID from `doctor` with the backup receipt. Use `session resume SESSION_ID` and check a known task, snapshot and original observation. If your notebook contains native files, run `artifact reconcile` and check that `clean` is true. For a saved report, compare `report export REPORT_ID` and `report render REPORT_ID` with your original JSON and text. If you imported PocketBase files, run `memory-entry verify-file ID FIELD NAME`. Only then point your MCP client at the new executable and the restored copy. Avoid alternating between writers.
 
-**To roll back**, stop this build. Preserve new work separately with this build and keep its matching executable. Reopen the untouched original with Beta 1 or restore the pre-upgrade backup into another unused directory with Beta 1. Changes made after the backup stay in the new copy. There is no automatic merge or downgrade.
+**To roll back**, stop this build. Preserve new work separately with this build and keep its matching executable. Use the previous executable to reopen the untouched original or restore the pre-upgrade backup into another unused directory. Changes made after the backup stay in the new copy. There is no automatic merge or downgrade.
 
-For a new notebook, follow the [local CLI example](README.md#local-cli). To rehearse the transition without your own data, see the [upgrade test](README.md#rehearse-the-beta-1-upgrade).
+For a new notebook, follow the [local CLI example](README.md#local-cli). To practice on disposable data, see the [Beta 2](README.md#rehearse-the-beta-2-upgrade) or [Beta 1](README.md#rehearse-the-beta-1-upgrade) rehearsal.
 
 ## Upgrade from alpha.4
 
@@ -145,7 +155,11 @@ All six native runners exercise the CLI and MCP executable extracted from the ZI
 
 Each runner checks a 32-item batch with 1 MiB of decoded originals through an abrupt stop, retry and verified restore. It also stops the MCP process immediately after 32 individually acknowledged writes. It retries a stored observation, rejects changes to the source or bytes and checks that the write-ahead log stays unchanged. It independently hashes every backup file and verifies every original and full-text hit after restore. The [verification guide](README.md#verification-and-scope) explains what this covers.
 
-Each native job exercises the root README quickstart against the published Beta 2 ZIP and the candidate ZIP. Linux and macOS also rehearse a session handoff, backup, restore and resume. Windows runs the PowerShell walkthrough.\n\nEach runner checks the published Beta 1 ZIP against its pinned checksum before launching it. The upgrade test uses a native notebook and a second notebook with imported PocketBase files. It compares the live notebook and a restored copy, advances a task beyond its frozen snapshot, adds a new original and reproduces a report after a v3 restore. It checks that Beta 1 refuses the upgraded schema and restores the unchanged Beta 1 backup. Release assembly requires a matching `beta1-upgrade.json` in each native Actions artifact. The test receipt stays outside the release ZIP and records its hash.
+Each native job exercises the root README quickstart against the published Beta 2 ZIP and the candidate ZIP. Linux and macOS also rehearse a session handoff, backup, restore and resume. Windows runs the PowerShell walkthrough.
+
+The [Beta 2 upgrade](README.md#rehearse-the-beta-2-upgrade) starts with a backup created by the published executable. Each runner takes the source offline, verifies a native file, frozen task, annotations and a pinned report in the restored copy, checks that reads leave files unchanged and writes new data with compression enabled. It then restores the original backup with Beta 2. Separate checks cover mixed compression, simultaneous writers and paced ingestion.
+
+Each runner checks the published Beta 1 ZIP against its pinned checksum before launching it. The upgrade test uses a native notebook and a second notebook with imported PocketBase files. It compares the live notebook and a restored copy, advances a task beyond its frozen snapshot, adds a new original and reproduces a report after a v3 restore. It checks that Beta 1 refuses the upgraded schema and restores the unchanged Beta 1 backup. Release assembly requires matching `beta1-upgrade.json` and `beta2-upgrade.json` receipts in each native Actions artifact. The receipts stay outside the release ZIP and record its hash.
 
 The workflow exercises upgrades from alpha.2 through alpha.4 and recovery after an interrupted import. Release pull requests and tags also exercise alpha.1. Linux runs the acceptance suite with Internet socket denial and network tracing. The Windows and macOS results cover native execution without that Linux-specific control.
 

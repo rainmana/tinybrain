@@ -4,3 +4,4 @@ __pycache__/
 !evidence/engine/*.log
 
 /dist/
+/evidence/*-network.trace

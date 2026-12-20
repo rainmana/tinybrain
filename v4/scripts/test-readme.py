@@ -1,9 +1,10 @@
-"""Run the marked README examples in disposable homes using both native ZIPs."""
+"""Run the marked README and upgrade examples in disposable homes using both native ZIPs."""
 import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 
 from mcp_test_client import VERSION
@@ -13,28 +14,33 @@ BASELINE = '4.0.0-beta.2'
 README = (ROOT.parent / 'README.md').read_text(encoding='utf-8')
 
 
-def example(name, language='sh'):
+def example(name, language='sh', document=README):
     marker = f'<!-- quickstart-{name} -->\n```{language}\n'
-    assert README.count(marker) == 1, f'Expected one {name} example'
-    code, fence, _ = README.split(marker)[1].partition('\n```')
+    assert document.count(marker) == 1, f'Expected one {name} example'
+    code, fence, _ = document.split(marker)[1].partition('\n```')
     assert fence, f'Unterminated {name} example'
     return code + '\n'
+
+
+def run_example(binary, home, code):
+    env = dict(os.environ, HOME=str(home), USERPROFILE=str(home))
+    if os.name == 'nt':
+        script = home / 'demo.ps1'
+        script.write_text("$ErrorActionPreference = 'Stop'\n$PSNativeCommandUseErrorActionPreference = $true\n"
+                          + code, encoding='utf-8')
+        command = ['pwsh', '-NoProfile', '-NonInteractive', '-File', script]
+    else:
+        command = ['bash', '-euo', 'pipefail', '-c', code]
+    output = subprocess.check_output(command, env=env, cwd=binary.parent, timeout=120)
+    return output.decode('utf-8').splitlines()
 
 
 def check(binary, version):
     windows = os.name == 'nt'
     home = binary.parent / 'demo home'
     home.mkdir()
-    env = dict(os.environ, HOME=str(home), USERPROFILE=str(home))
-    if windows:
-        script = home / 'demo.ps1'
-        script.write_text("$ErrorActionPreference = 'Stop'\n$PSNativeCommandUseErrorActionPreference = $true\n"
-                          + example('windows', 'powershell'), encoding='utf-8')
-        command = ['pwsh', '-NoProfile', '-NonInteractive', '-File', script]
-    else:
-        command = ['bash', '-euo', 'pipefail', '-c', example('unix') + example('handoff')]
-    output = subprocess.check_output(command, env=env, cwd=binary.parent, timeout=120)
-    lines = output.decode('utf-8').splitlines()
+    code = example('windows', 'powershell') if windows else example('unix') + example('handoff')
+    lines = run_example(binary, home, code)
     assert lines[0] == f'tinybrain {version}'
     init, put, search = map(json.loads, lines[1:4])
     assert init['engagement_id'] == put['engagement_id'] and put['created']
@@ -55,9 +61,28 @@ def check(binary, version):
         assert snapshot['snapshot']['name'] == 'Shift change'
         assert snapshot['snapshot']['evidence'] == [dict(observation_id='export-1', sha256=put['sha256'])]
         assert snapshot['snapshot']['omissions'] == ['Clock offset still unknown']
+    return path, init['engagement_id'], original
+
+
+def check_upgrade(old, new, home, notebook):
+    path, owner, original = notebook
+    (home / 'beta2').mkdir(parents=True)
+    shutil.copy2(old, home / 'beta2' / old.name)
+    path.rename(home / 'field-notes')
+    guide = (ROOT / 'RELEASE.md').read_text(encoding='utf-8')
+    code = (example('upgrade-windows', 'powershell', guide) if os.name == 'nt'
+            else example('upgrade-unix', 'sh', guide))
+    saved, verified, inspected, restored, health, sessions = map(json.loads, run_example(new, home, code))
+    assert inspected.pop('storage')['total_bytes'] > 0
+    assert saved == verified == inspected == restored
+    assert health['engagement_id'] == saved['engagement_id'] == owner
+    assert len(sessions['sessions']) == (0 if os.name == 'nt' else 1)
+    assert run(new, '--data-dir', home / 'field-notes-beta3', 'observation', 'get', 'export-1') == original
 
 
 if __name__ == '__main__':
+    if not __debug__:
+        raise SystemExit('Enable Python assertions for the documentation checks')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('target')
     parser.add_argument('previous', type=Path)
@@ -65,6 +90,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     with package_workspace('tinybrain-readme-') as work:
         old, new = unpack(args.target, args.previous, args.candidate, work, BASELINE)
-        check(old, BASELINE)
+        notebook = check(old, BASELINE)
         check(new, VERSION)
-    print(f'{args.target} verified README examples on {BASELINE} and {VERSION}.')
+        check_upgrade(old, new, work / 'upgrade home', notebook)
+    print(f'{args.target} verified upgrade and README examples on {BASELINE} and {VERSION}.')
