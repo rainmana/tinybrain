@@ -8,6 +8,7 @@ use store::annotations;
 mod artifacts;
 mod backup;
 mod findings;
+mod kev;
 mod mcp;
 mod migration;
 mod platform;
@@ -29,6 +30,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Import, verify or search a local CISA KEV catalog snapshot.
+    Kev {
+        #[command(subcommand)]
+        command: kev::Command,
+    },
     /// Edit, inspect or export a versioned timeline report template.
     Template {
         #[command(subcommand)]
@@ -365,6 +371,7 @@ async fn run(cli: Cli) -> Result<()> {
         }
     );
     let output = match cli.command {
+        Command::Kev { command } => command.execute(&path).await?,
         Command::Artifact { command } => return artifacts::execute(&path, command).await,
         Command::MemoryEntry {
             command: EntryCommand::GetFile { id, field, name },
@@ -492,7 +499,8 @@ async fn run(cli: Cli) -> Result<()> {
                     let input: store::ingest::Batch = serde_json::from_slice(&body)?;
                     store::Action::Put(input.decode()?)
                 }
-                Command::Artifact { .. }
+                Command::Kev { .. }
+                | Command::Artifact { .. }
                 | Command::Mcp { .. }
                 | Command::MemoryEntry {
                     command: EntryCommand::GetFile { .. } | EntryCommand::VerifyFile { .. },

@@ -1,4 +1,4 @@
-# Tinybrain v4 local Beta 3
+# Tinybrain v4 local development build
 
 HelixDB replaces PocketBase as the v4 storage engine. Tinybrain stores a security observation, its source, its ingestion time, and its original bytes in an isolated local Helix database. The CLI and MCP server can retrieve those bytes and verify their SHA-256 digest. The native build matrix covers Linux, macOS and Windows on x64 and ARM64. Each passing CI job runs the evidence, MCP and backup checks on its own release executable.
 
@@ -108,6 +108,33 @@ Choose an engagement-local acquisition ID and identify the source. For example, 
 Omit `--file` to stream stdin. Supply `--sha256 HEX` if you know the expected lowercase SHA-256 before ingestion. Each original is read in 64 KiB chunks. The write holds the engagement lock until completion. Verified retrieval checks the entire file before emitting its first byte. Helix owns the acquisition ID, source, time, digest, length and engagement edge. Two IDs can point to one stored blob while retaining their separate provenance. An identical retry returns `created: false`. A changed source or different content for the same ID fails.
 
 Reconciliation is read-only. A `clean: false` report identifies an interrupted staging file, orphan digest names, missing objects or corrupt content. Retry an interrupted put using the same original, ID and source. A verified orphan can be adopted on retry. An unrelated orphan stays on disk. A portable backup refuses an incomplete or inconsistent file set. Restore a trusted prior backup to a **new** directory for missing or corrupt committed evidence. Keep the affected engagement for examination. Staging and blobs live inside the private engagement in `originals-v1/`. PocketBase imports retain their existing `artifacts/` namespace. Shared users, encryption, remote providers and automatic retention are outside this local writer.
+
+## Search a local CISA KEV snapshot
+
+Available in source builds after the Beta 3 candidate. Use this to answer **what did this particular catalog say when I reviewed it?** Supply a local copy of CISA’s Known Exploited Vulnerabilities (KEV) JSON, a source label and a trusted lowercase SHA-256. TinyBrain makes no network requests. A matching hash confirms the bytes you chose. You remain responsible for authenticating their origin.
+
+Back up your notebook before its first [native original](#store-a-native-original-file). From the source checkout’s `v4` directory, use the [three-record test sample](tests/kev/README.md) and the `TB` and `D` variables from [Local CLI](#local-cli).
+
+```sh
+"$TB" --data-dir "$D" kev import sample-kev --file tests/kev/sample.json \
+  --source 'CISA KEV 2026.12.18, three-record test subset' \
+  --sha256 1f498becbab4b429715b60eaa9e5ef5b2ed17f6fe474c35932956e23e463dd25
+"$TB" --data-dir "$D" kev verify sample-kev
+"$TB" --data-dir "$D" kev search sample-kev --cve CVE-2026-152070
+"$TB" --data-dir "$D" kev search sample-kev --text Acronis --limit 1
+"$TB" --data-dir "$D" artifact get sample-kev > recovered-kev.json
+cmp tests/kev/sample.json recovered-kev.json
+```
+
+The exact lookup returns one record. The text search has two hits. Repeat the same query with `--after` and the returned `next_after` value to see the second hit. The final page has a null cursor. Omit both filters to page through the edition in ascending ASCII order by CVE ID. Page size defaults to 20 and accepts 1–100. Cursors survive a restart and restore. Changing the engagement, snapshot or filter invalidates them.
+
+- **Exact IDs** use uppercase `CVE-YYYY-NNNN` with 4–19 digits after the year. A valid unknown ID returns an empty `records` array. A missing record in a later edition establishes only its absence in that file. KEV has no withdrawal field.
+- **Text** matches a literal substring of vendor, product, name, description or required action, ignoring ASCII case. Use 1–256 UTF-8 bytes. Wildcards have no special meaning. A query accepts one filter at a time.
+- **Verification** checks the whole original on each read and returns the same snapshot metadata as search. This includes the source, acquisition time, publisher edition, release time, SHA-256, count, parser version and rights notice. The [CC0 dedication](https://github.com/cisagov/kev-data/blob/b1ef00331a9d0310564b42d15796615e02b73a28/LICENSE) covers CISA catalog data. External links remain inert and retain their own terms. A source label or matching format does not establish publisher authenticity.
+- **Updates** use a new snapshot ID. Repeating the identical import returns `created: false`. Changing the bytes, source or acquisition type under an existing ID fails. Snapshot and native artifact IDs share a namespace. An ordinary artifact stays separate even if its bytes match the catalog. After interruption, check `artifact reconcile` and repeat the import with the same file, source, ID and digest.
+- **Limits** are 4 MiB per UTF-8 JSON file, 10,000 records and 8,192 bytes per compact JSON record. Validation rejects count mismatches, malformed records and duplicate IDs before writing. It preserves additional fields and explicit CWE references. TinyBrain reparses the verified file for each request. The original bytes travel in the notebook backup. The adapter does not fetch updates, infer relationships or remove old editions.
+
+The read-only MCP tool `search_kev` accepts `{"snapshot_id":"sample-kev","text":"Acronis","limit":1}` and returns the same page as the CLI. Only the CLI imports files. A connected client can send the returned text and source label to its model provider. Treat record contents as untrusted data.
 
 ## Track an evidence-linked finding
 
@@ -420,6 +447,7 @@ The read-only server can disclose any pinned source range in the selected engage
 
 | Tool | Input | Result |
 |---|---|---|
+| `search_kev` | `snapshot_id`, optional `cve` or `text`, `after`, `limit` | Verified [KEV edition](#search-a-local-cisa-kev-snapshot), full matching records and a continuation token. Source builds after the Beta 3 candidate. |
 | `create_session` | `name`, `task_type` and optional metadata and retry key | Session and stable ID. Requires `mcp --allow-write` |
 | `get_session` | `session_id` | Native or imported session with its engagement ID |
 | `list_sessions` | Optional `task_type`, `status`, `limit`, `offset` | Filtered page of sessions and next offset |

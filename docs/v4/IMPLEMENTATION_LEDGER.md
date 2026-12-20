@@ -1,6 +1,6 @@
 # Persistent implementation ledger
 
-The [v4 release milestone](https://github.com/rainmana/tinybrain/milestone/1) tracks the remaining work against the original scope. The next priorities are [read-only legacy migration](https://github.com/rainmana/tinybrain/issues/3) and [schema upgrades and recovery](https://github.com/rainmana/tinybrain/issues/4). Record each implementation result here and link its build and acceptance evidence from the corresponding issue.
+The [v4 release milestone](https://github.com/rainmana/tinybrain/milestone/1) tracks the remaining work against the original scope. The [local roadmap](SECURITY_ROADMAP.md#local-priorities) lists the current priorities. Record each implementation result here and link its build and acceptance evidence from the corresponding issue.
 
 ## Development on `v4/development`
 
@@ -520,3 +520,13 @@ The [Beta 1](../../v4/evidence/linux-beta1-upgrade.json) and [Beta 2](../../v4/e
 The [debug](../../v4/evidence/linux-debug.json) and [optimized](../../v4/evidence/linux-release.json) checks use a denied Internet socket as a positive control, then trace the CLI and stdio MCP processes. The [verifier](../../v4/scripts/network_evidence.py) rejects Internet socket or connection attempts and empty traces. These application receipts retain counts and the verifier digest. Raw traces stay in temporary storage. The [advisory review](../../v4/evidence/rustsec.json) retains five unmaintained packages and one `lru` warning. Physical power loss and slow devices remain untested.
 
 The [local priorities](SECURITY_ROADMAP.md#local-priorities) put offline intelligence, search and documented workflows next, followed by physical recovery tests. Shared access, retention policy and auditing remain separate later work.
+
+### Local CISA KEV editions
+
+The first development build after [the Beta 3 candidate](https://github.com/rainmana/tinybrain/pull/61) adds [local JSON import, verification and search](../../v4/README.md#search-a-local-cisa-kev-snapshot). It stores the parser identity on the native acquisition in Helix. The file stays in the notebook’s existing original storage. Verification derives the manifest and search results from the same digest-checked buffer. The [source catalog](DATASET_CATALOG.md#local-kev-support) describes the supported format and rights.
+
+The [packaged executable test](../../v4/scripts/test-local.py) uses a [pinned three-record sample](../../v4/tests/kev/README.md) and a synthetic second edition. It verifies input and ID conflicts, invalid dates and counts, changed and absent records, exact and literal searches, isolation, cursor reuse after restart and restore, corruption rejection and byte-for-byte export. Release assembly checks the sample digest reported by every native package. No relationship or withdrawal is inferred from an absent ID.
+
+On Linux x64 the [debug](../../v4/evidence/kev/4.0.0-beta.4.dev.1-debug.json) and [optimized](../../v4/evidence/kev/4.0.0-beta.4.dev.1-release.json) builds each completed the [full edition rehearsal](../../v4/tests/kev/README.md#rehearse-the-full-edition) with Internet sockets denied. Both stopped after the original file appeared and before its acquisition committed. Reconciliation found one orphan and the reader found no snapshot. Retrying the same import adopted the file. The next identical import created nothing. The live CLI and restored MCP server returned the same 1,861 records across 19 pages, including 1,827 explicit CWE references. Each field matched the independent parse of CISA’s `2026.12.18` edition. Export reproduced the original 2,001,245 bytes and the reads left both notebooks unchanged.
+
+A separate Linux x64 check opened a development backup using the published Beta 2 binary and the Beta 3 candidate from [#61](https://github.com/rainmana/tinybrain/pull/61). Each binary retrieved the sample through `artifact get`, added another original and made a second backup. The development binary restored each backup, reproduced the first KEV page and cursor and recognized the original import as a retry. Older builds have no KEV search command.
