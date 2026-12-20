@@ -466,3 +466,45 @@ For the last two columns, a separate inspection decoded the retained compaction 
 The 512 KiB final backup used 871 more files and 7,767,265 fewer bytes than the baseline. Its midpoint backup was larger. Each sample covers only the engine history still present at that instant. Collection timing, the mix of compressed writes and other work on the host varied. These single runs cannot establish a latency guarantee or a bound on how many writers a job needs.
 
 Beta 2 restored 4,808 originals and 600 revisions at the midpoint and 9,600 originals and 1,200 revisions at the end of each run. The candidate verified each original byte and both readers matched the live task history and citations. The final build passed twelve forced process stops, injected storage errors, delayed syncs, upgrade and rollback checks, and offline [debug](../../v4/evidence/linux-debug.json) and [optimized](../../v4/evidence/linux-release.json) acceptance. Physical slow devices and power loss still require separate testing.
+
+### Paced ingestion and backup headroom
+
+Two Linux x64 notebooks received the same 19,200 originals in batches of 16. The [8 records/s](../../v4/evidence/ingestion/4.0.0-beta.3.dev.8-8rps.json) and [16 records/s](../../v4/evidence/ingestion/4.0.0-beta.3.dev.8-16rps.json) runs averaged 8.00 and 15.97 records/s during writes, including pacing and response time. Each original contained 128 deterministic pseudorandom bytes followed by 128 zero bytes. Both runs used the same [dev.8 package from PR #59](https://github.com/rainmana/tinybrain/actions/runs/50543184241) with table compression off and Internet sockets denied. They ran concurrently on a shared host. [Reproduction steps](../../v4/README.md#measure-backup-headroom-during-ingestion)
+
+#### What the backups held
+
+The file limit is 50,000 payload files per backup. The separate 16 MiB limit applies to the backup manifest. Backup bytes include both the payload and that manifest. Each row counts physical tables once. Active tables appear in the latest engine manifest. The checkpoint column counts **additional** tables referenced by checkpoints in that manifest. Other tables can still be subject to age limits or needed for ongoing work.
+
+| Limit (records/s) | Records | Backup bytes | File slots left | Active | Checkpoint only | Other | Tables gone since previous backup |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | 4,800 | 47,328,185 | 46,997 | 41 | 649 | 34 | — |
+| 8 | 9,600 | 93,723,845 | 45,352 | 37 | 1,050 | 356 | 35 |
+| 8 | 14,400 | 135,370,449 | 44,902 | 51 | 1,080 | 479 | 626 |
+| 8 | 19,200 | 138,201,176 | 43,120 | 71 | 1,052 | 587 | 655 |
+| 16 | 4,800 | 55,894,767 | 45,350 | 33 | 669 | 31 | — |
+| 16 | 9,600 | 110,105,827 | 42,913 | 37 | 1,373 | 75 | 0 |
+| 16 | 14,400 | 182,766,998 | 40,292 | 51 | 2,093 | 108 | 0 |
+| 16 | 19,200 | 226,350,395 | 37,970 | 71 | 2,088 | 745 | 87 |
+
+Both final snapshots used 71 active tables. The faster run's backup included 5,150 more files. Of those, 2,670 were compaction records, 1,194 were tables, 836 were engine manifests and 450 were write-ahead logs. Active table sizes differed by only 1,188 bytes, while tables referenced only by checkpoints occupied an extra 53,492,864 bytes.
+
+The final backup manifests had 15,914,173 and 15,256,515 bytes of headroom at 8 and 16 records/s respectively. An independent check decoded the referenced manifests with the pinned [SlateDB schema](https://github.com/HelixDB/slatedb/blob/747f75d851c0105a204ef1b113597e62b752f82b/schemas/manifest.fbs). It matched the table counts and sizes in all eight backups. The checkpoints listed creation and expiry times 15 minutes apart.
+
+Each run spanned multiple 10-minute collection intervals. Tables must be at least five minutes old and pass further checks before collection. The last column compares table names in consecutive backups. These snapshots cannot tell us how often collection ran or how much space can safely be reclaimed. Leave all engine files in place.
+
+#### How long recovery took
+
+The writer paused for each backup. With the source offline, dev.8 restored every snapshot and read all originals in batches of 32. Each write p95 covers the 300 calls since the previous backup or start. Each read p95 covers the entire restored notebook. Both exclude pacing. Backup and restore times include CLI startup and exclude the separate read check.
+
+| Limit (records/s) | Records | Backup (s) | Restore (s) | Write p95 (ms) | Read p95 (ms) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | 4,800 | 1.71 | 0.99 | 206 | 144 |
+| 8 | 9,600 | 4.40 | 2.16 | 372 | 153 |
+| 8 | 14,400 | 2.69 | 2.64 | 314 | 154 |
+| 8 | 19,200 | 3.95 | 2.63 | 236 | 141 |
+| 16 | 4,800 | 1.85 | 2.44 | 224 | 197 |
+| 16 | 9,600 | 3.26 | 3.95 | 277 | 174 |
+| 16 | 14,400 | 6.60 | 5.67 | 654 | 207 |
+| 16 | 19,200 | 6.23 | 5.76 | 569 | 179 |
+
+In 96,000 record comparisons across the eight restores, dev.8 matched the expected owner, ID, source, byte count, SHA-256 and original bytes. Every restored file kept its digest. Beta 2 verified all eight backups and restored the final copy from each run. Beta 2 added four reader manifests per restore. All original files matched, and the first and last records passed byte comparison. These runs measure one workload on one host. Physical slow devices and power loss still need testing.
