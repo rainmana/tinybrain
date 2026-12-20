@@ -84,20 +84,35 @@ def capture(binary, live, work, owner, args):
 
 def inventory(probe, restored, storage, previous):
     engine = restored / 'engagement'
-    # SlateDB numbers its manifests. Only the latest one determines active
-    # views. Other tables may still be needed by checkpoints or pending work.
-    latest = max((engine / 'manifest').glob('*.manifest'), key=lambda path: int(path.stem))
-    with latest.open('rb') as stream:
-        active = set(json.loads(subprocess.check_output([probe], stdin=stream, timeout=60)))
+    manifests = {int(p.stem): p for p in (engine / 'manifest').glob('*.manifest')}
+
+    def decode(number):
+        with manifests[number].open('rb') as stream:
+            return json.loads(subprocess.check_output([probe], stdin=stream, timeout=60))
+
+    # Follow the same direct references as SlateDB's read_referenced_manifests.
+    # Historical manifests can list checkpoints the latest no longer holds.
+    latest = max(manifests)
+    current = decode(latest)
+    active = set(current['tables'])
+    references = set(current['checkpoints'])
+    assert references <= manifests.keys(), 'missing checkpoint manifest in restore'
+    protected = set()
+    for number in sorted(references - {latest}):
+        protected.update(decode(number)['tables'])
+    protected -= active
     tables = {path.name: path.stat().st_size for path in (engine / 'compacted').glob('*.sst')}
     assert active <= tables.keys(), 'missing active table in restore'
+    assert protected <= tables.keys(), 'missing checkpoint table in restore'
     assert storage['components'].get('compacted', dict(files=0, bytes=0)) == dict(
         files=len(tables), bytes=sum(tables.values()))
 
     def sizes(names, source):
         return dict(files=len(names), bytes=sum(source[name] for name in names))
 
-    result = dict(active=sizes(active, tables), outside_latest=sizes(tables.keys() - active, tables))
+    result = dict(active=sizes(active, tables), checkpoint_only=sizes(protected, tables),
+                  other=sizes(tables.keys() - active - protected, tables),
+                  checkpoints=len(current['checkpoints']), checkpoint_manifests=len(references))
     if previous is not None:
         result['added'] = sizes(tables.keys() - previous.keys(), tables)
         result['disappeared'] = sizes(previous.keys() - tables.keys(), previous)

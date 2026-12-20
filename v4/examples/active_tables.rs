@@ -1,4 +1,4 @@
-//! Read one verified backup's latest SlateDB manifest from stdin. Decode in
+//! Read one verified backup's SlateDB manifest from stdin. Decode in
 //! memory so the measurement cannot open or modify a notebook on disk.
 use anyhow::Context;
 use object_store::{ObjectStoreExt, memory::InMemory, path::Path};
@@ -22,6 +22,14 @@ async fn main() -> anyhow::Result<()> {
         .all_sst_views()
         .map(|view| format!("{}.sst", view.sst.id.value()))
         .collect();
-    println!("{}", serde_json::to_string(&tables)?);
+    let checkpoints: Vec<_> = manifest
+        .checkpoints()
+        .iter()
+        .map(|checkpoint| checkpoint.manifest_id)
+        .collect();
+    println!(
+        "{}",
+        serde_json::json!({"tables": tables, "checkpoints": checkpoints})
+    );
     Ok(())
 }

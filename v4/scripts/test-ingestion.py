@@ -1,6 +1,7 @@
 """Deterministic checks for the ingestion rehearsal's timing and table counts."""
 import base64
 import hashlib
+import json
 from pathlib import Path
 import runpy
 import tempfile
@@ -44,22 +45,40 @@ class IngestionTests(unittest.TestCase):
             engine = root / 'engagement'
             (engine / 'manifest').mkdir(parents=True)
             (engine / 'compacted').mkdir()
-            for i in (9, 10):
+            for i in (8, 9, 10):
                 (engine / 'manifest' / f'{i}.manifest').write_bytes(bytes([i]))
-            for name, length in [('a.sst', 3), ('b.sst', 5)]:
+            for name, length in [('a.sst', 3), ('b.sst', 5), ('c.sst', 7)]:
                 (engine / 'compacted' / name).write_bytes(bytes(length))
-            usage = dict(components=dict(compacted=dict(files=2, bytes=8)))
+            usage = dict(components=dict(compacted=dict(files=3, bytes=15)))
             previous = {'b.sst': 5, 'old.sst': 11}
 
+            # The newest manifest and two checkpoints share b. Both
+            # checkpoints also use a. The old reference to 7 has expired.
+            manifests = {
+                10: dict(tables=['b.sst', 'b.sst'], checkpoints=[8, 9, 9, 10]),
+                9: dict(tables=['b.sst', 'a.sst'], checkpoints=[7]),
+                8: dict(tables=['a.sst', 'b.sst'], checkpoints=[]),
+            }
+            decoded = []
+
             def decode(command, stdin, timeout):
-                self.assertEqual(stdin.read(), bytes([10]))
-                return b'["b.sst", "b.sst"]'
+                number, = stdin.read()
+                decoded.append(number)
+                return json.dumps(manifests[number]).encode()
 
             with patch('subprocess.check_output', decode):
                 result, _ = rehearsal['inventory']('probe', root, usage, previous)
-            self.assertEqual(result, dict(active=dict(files=1, bytes=5), outside_latest=dict(files=1, bytes=3),
-                                          added=dict(files=1, bytes=3), disappeared=dict(files=1, bytes=11)))
-            with patch('subprocess.check_output', return_value=b'["missing.sst"]'):
+                self.assertEqual(decoded, [10, 8, 9])
+                self.assertEqual(result, dict(active=dict(files=1, bytes=5), checkpoint_only=dict(files=1, bytes=3),
+                                              other=dict(files=1, bytes=7), checkpoints=4, checkpoint_manifests=3,
+                                              added=dict(files=2, bytes=10), disappeared=dict(files=1, bytes=11)))
+                manifests[8]['tables'].append('missing.sst')
+                with self.assertRaisesRegex(AssertionError, 'missing checkpoint table'):
+                    rehearsal['inventory']('probe', root, usage, previous)
+                manifests[10]['checkpoints'] = [7]
+                with self.assertRaisesRegex(AssertionError, 'missing checkpoint manifest'):
+                    rehearsal['inventory']('probe', root, usage, previous)
+                manifests[10] = dict(tables=['missing.sst'], checkpoints=[])
                 with self.assertRaisesRegex(AssertionError, 'missing active table'):
                     rehearsal['inventory']('probe', root, usage, previous)
 
