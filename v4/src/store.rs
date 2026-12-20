@@ -231,6 +231,9 @@ fn local_writer_config(source: &HelixDbSource) -> helix_db::DbConfig {
         compactor.poll_interval = POLL;
         if let Some(worker) = &mut compactor.worker {
             worker.compactions_poll_interval = POLL;
+            // Only finished tables survive a short writer session. Roll large
+            // ranges at 512 KiB of encoded blocks so the next writer can resume.
+            worker.max_sst_size = 512 * 1024;
             // Every writer owns the exclusive engagement lock or a private
             // creation stage. Only a previous worker can own a job at startup.
             compactor.exclusive_local_worker = true;

@@ -778,6 +778,8 @@ Compaction combines smaller tables into larger ones. After a process stops durin
 
 Starting with `4.0.0-beta.3.dev.7`, the worker also saves the tables it has finished and reported when the writer closes normally. Previously, a short write could end before the worker recorded any progress. The next writer would then create another copy of the same table. TinyBrain now checks that the job is still valid before reusing the saved tables. A sudden stop can still lose unreported progress. Existing backups and files stay intact.
 
+Starting with `4.0.0-beta.3.dev.8`, the local worker aims to finish an output table after about 512 KiB of encoded data blocks. That gives short writes a chance to save part of a large merge. The worker checks the size after adding a block, so individual files can be larger. A writer that stops before finishing a table can still repeat work. Smaller tables can increase the number of files in a backup. Check `remaining_files` with [`verify-backup --storage`](#measure-backup-storage-and-try-compression) before large imports.
+
 If you lose a reply, retry with the same ID, source and exact bytes. If the notebook is busy, wait for the active operation to finish. Keep external database tools away from live notebooks. Never delete engine files to clear a delay. The rehearsal covers process interruption. It does not simulate power loss or filesystem damage.
 
 ### Check a write after a query deadline
@@ -833,7 +835,9 @@ python3 ../docs/v4/tools/deny_network.py python3 scripts/test-storage-contention
   "/path/to/beta2/tinybrain-$target.zip" "/path/to/candidate/tinybrain-$target.zip" --rounds 23
 ```
 
-Add `--receipt run.json` to save the results to a new file after both restores pass. To test a local build, replace the second ZIP with the executable path and add `--built-binary`. The receipt includes the hashes of the Beta 2 archive, the candidate executable and the test script. It records each backup’s size and counts copies after the first of each byte-identical table. Two files with the same contents can have different references. Leave cleanup to the engine.
+Add `--receipt run.json` to save the results to a new file after both restores pass. To test a local build, replace the second ZIP with the executable path and add `--built-binary`. The receipt includes the hashes of the Beta 2 archive, the candidate executable and the test script. It records each backup’s size, payload file count and copies after the first of each byte-identical table. Two files with the same contents can have different references. Leave cleanup to the engine.
+
+`created_batch_ns` and `committed_edit_ns` report the 50th percentile, 95th percentile and longest successful write in nanoseconds. Each sample starts just before the first MCP call and includes any retries for a busy lock. The timing excludes the other writer’s duplicate submission or revision conflict. Compare `zstd_batches` and `zstd_edits` as well. The compression mix depends on which writer wins each race.
 
 Use at least two rounds. Increasing the count adds eight originals and one task revision per round. This exercise checks process interruption after acknowledged writes. Physical power loss requires a separate test.
 

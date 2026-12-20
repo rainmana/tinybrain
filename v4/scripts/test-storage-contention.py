@@ -6,6 +6,7 @@ from contextlib import ExitStack
 import filecmp
 import hashlib
 import json
+from math import ceil
 import os
 from pathlib import Path
 import subprocess
@@ -43,6 +44,19 @@ def call(client, name, **arguments):
                 return None
         assert message == BUSY and time.monotonic() < deadline, message
         time.sleep(0.05)
+
+
+def timed_write(client, name, **arguments):
+    # Include time spent waiting on the notebook lock, but exclude pool scheduling.
+    start = time.monotonic_ns()
+    result = call(client, name, **arguments)
+    return result, time.monotonic_ns() - start
+
+
+def latency(samples):
+    ordered = sorted(samples)
+    return dict(count=len(ordered), p50=ordered[ceil(len(ordered) * .50) - 1],
+                p95=ordered[ceil(len(ordered) * .95) - 1], maximum=ordered[-1])
 
 
 def check_rows(result, owner, indices, *, writing=False):
@@ -107,7 +121,8 @@ def measure_tables(restored, hashes, storage):
         else:
             first[checksum] = table
     assert storage['components'].get('compacted', dict(files=0, bytes=0)) == dict(files=files, bytes=size)
-    return dict(backup_bytes=storage['total_bytes'], table_files=files, table_bytes=size,
+    return dict(backup_bytes=storage['total_bytes'], payload_files=len(hashes),
+                table_files=files, table_bytes=size,
                 duplicate_tables=files - len(first), duplicate_bytes=duplicate_bytes)
 
 
@@ -147,15 +162,15 @@ def race_edit(pool, writers, task, number):
     jobs = {}
     for i, writer in enumerate(writers):
         note = f'writer-{i}-{number}'
-        jobs[note] = pool.submit(call, writer, 'update_task_progress', task_id=task, stage='review',
+        jobs[note] = pool.submit(timed_write, writer, 'update_task_progress', task_id=task, stage='review',
                                  status='in_progress', base_revision=number, notes=note,
                                  observation_id=f'item-{(number + 1) * BATCH - 1}')
     winners = []
     for note, job in jobs.items():
-        result = job.result()
+        result, elapsed = job.result()
         if result is not None:
             assert result['revision'] == number + 1
-            winners.append(note)
+            winners.append((note, elapsed))
     assert len(winners) == 1, winners
     return winners[0]
 
@@ -166,6 +181,8 @@ def exercise(old, new, root, rounds):
     session = read(new, '--data-dir', live, 'session', 'create', '--name', 'Storage', '--task-type', 'general')
     middle = rounds // 2
     winners = []
+    batch_times, edit_times = [], []
+    compressed_batches = 0
     with ExitStack() as stack:
         writers = [stack.enter_context(mcp_client(new, live, dict(os.environ, TINYBRAIN_SST_COMPRESSION=codec),
                                                   allow_write=True, kill_after_calls=True))
@@ -177,22 +194,27 @@ def exercise(old, new, root, rounds):
         for n in range(rounds):
             # The snapshot can include this whole batch or none of it. Neither
             # writer gets the next task edit until the snapshot has finished.
-            saves = [pool.submit(call, writer, 'store_observations', observations=batch(n)) for writer in writers]
+            saves = [pool.submit(timed_write, writer, 'store_observations', observations=batch(n)) for writer in writers]
             if n == middle:
                 snapshot = pool.submit(backup, new, live, midpoint)
             if n:
                 fetch(reader, owner, range((n - 1) * BATCH, n * BATCH))
             flags = []
-            for job in saves:
-                result = job.result()
+            for index, job in enumerate(saves):
+                result, elapsed = job.result()
                 check_rows(result, owner, range(n * BATCH, (n + 1) * BATCH), writing=True)
                 flags.append([row['created'] for row in result['observations']])
+                if all(flags[-1]):
+                    batch_times.append(elapsed)
+                    compressed_batches += int(index == 1)
             assert sorted(flags) == [[False] * BATCH, [True] * BATCH], flags
             if n == middle:
                 mid_receipt = snapshot.result()
                 assert mid_receipt['engagement_id'] == owner
 
-            winners.append(race_edit(pool, writers, task, n))
+            note, elapsed = race_edit(pool, writers, task, n)
+            winners.append(note)
+            edit_times.append(elapsed)
             if (n + 1) % 100 == 0:
                 print(f'Completed {n + 1} rounds.', flush=True)
         live_history = history(reader, task, winners)
@@ -202,6 +224,8 @@ def exercise(old, new, root, rounds):
     assert final_receipt['engagement_id'] == owner
     live.rename(root / 'offline')
     return dict(
+        created_batch_ns=latency(batch_times), committed_edit_ns=latency(edit_times),
+        zstd_batches=compressed_batches, zstd_edits=sum(note.startswith('writer-1-') for note in winners),
         midpoint=verify_restore(old, new, midpoint, mid_receipt, task, winners[:middle],
                                 live_history[:middle], (middle, middle + 1)),
         final=verify_restore(old, new, final, final_receipt, task, winners, live_history, (rounds,)))

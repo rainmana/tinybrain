@@ -2,9 +2,9 @@
   "format": "tinybrain.beta1-upgrade.v1",
   "target": "x86_64-unknown-linux-gnu",
   "baseline": "4.0.0-beta.1",
-  "version": "4.0.0-beta.3.dev.7",
+  "version": "4.0.0-beta.3.dev.8",
   "previous_zip_sha256": "002b9a95261bf50c46dd9f03e4aa37a6ea6a86000e9f7db9269bf7ff9d1e3c96",
-  "candidate_binary_sha256": "3afd95ce3b230c9223d9254a0dadc8942675badd1377f7c86621ea6b01f74fba",
+  "candidate_binary_sha256": "1a6c6e8860c894daec074343449bcca528def17c19724e9d154a4d94182cf6d8",
   "candidate_zip_sha256": null,
   "scenario_sha256": {
     "test-beta1-upgrade.py": "5b940bc3255942d00d3b3dfb6a0633b68fe7db15897a040ee17f810f0264f7c3",
