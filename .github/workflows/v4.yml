@@ -120,6 +120,26 @@ jobs:
           else
             "${command[@]}"
           fi
+      - name: Measure paced writes and verify restored originals
+        run: |
+          python scripts/test-ingestion.py -v
+          cargo build --locked --release --target "$TARGET" --example active_tables
+          probe="target/$TARGET/release/examples/active_tables"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            probe="$probe.exe"
+          fi
+          command=(python scripts/rehearse-ingestion.py "$TARGET" "$RUNNER_TEMP/tinybrain-beta2.zip"
+                   "dist/tinybrain-$TARGET.zip" "$probe")
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python ../docs/v4/tools/deny_network.py "${command[@]}" > "$RUNNER_TEMP/ingestion.json"
+          else
+            "${command[@]}" > "$RUNNER_TEMP/ingestion.json"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paced-ingestion-${{ matrix.target }}
+          path: ${{ runner.temp }}/ingestion.json
+          if-no-files-found: error
       - name: Run the README quickstart on Beta 2 and the candidate ZIP
         run: |
           command=(python scripts/test-readme.py "$TARGET" "$RUNNER_TEMP/tinybrain-beta2.zip" "dist/tinybrain-$TARGET.zip")
