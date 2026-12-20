@@ -47,6 +47,9 @@ def verify(directory, target, commit, version):
         require(check['cli_version'] == check['mcp_version'] == version and check['mcp_stdio'] == 'passed',
                 'CLI or MCP version mismatch')
         check_writer(check)
+        require(check.get('kev_snapshot_sha256') == hashlib.sha256(
+            (ROOT / 'tests/kev/sample.json').read_bytes()).hexdigest(),
+            'Missing KEV checks or unexpected catalog sample')
         templates = {'templates/handoff.json', 'templates/evidence-register.json'}
         require(check.get('versioned_report_templates_and_rendering') is True and
                 {name for name in names if name.startswith('templates/')} == templates,

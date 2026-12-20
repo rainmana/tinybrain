@@ -182,11 +182,17 @@ In the mixed test, median read time rose from 49.7 ms to 77.6 ms. Compression st
 
 **How much room does a backup need?** Two [paced runs](docs/v4/IMPLEMENTATION_LEDGER.md#paced-ingestion-and-backup-headroom) stored the same 19,200 originals on Linux x64. Both ended with 71 active tables. The final backups held 6,880 payload files at 8 records/s and 12,030 at 16 records/s. Checkpoints still referenced many older tables. Use [`verify-backup --storage`](v4/README.md#measure-backup-storage-and-try-compression) to check the remaining file and manifest limits on your own backup.
 
+### Offline reference data in source builds
+
+**Which edition did I check?** [Import a CISA KEV catalog](v4/README.md#search-a-local-cisa-kev-snapshot) from a local file, then ask the CLI or a read-only MCP client about a CVE. Each result carries the edition, origin and digest. Keep the next edition under a new ID and you can reproduce an earlier lookup after an update or a backup restore. A missing ID means only that the selected file has no matching row.
+
+This work follows the Beta 3 candidate. The [three-record sample](v4/tests/kev/README.md) lets you try it offline with a source build.
+
 ### Still planned
 
 The focus after Beta 3 stays on a single practitioner's local notebook.
 
-- [ ] Add [offline reference datasets](https://github.com/rainmana/tinybrain/issues/9), [richer search](https://github.com/rainmana/tinybrain/issues/8) and more of the documented reporting and import workflows.
+- [ ] Add more [offline reference datasets](https://github.com/rainmana/tinybrain/issues/9), [richer search](https://github.com/rainmana/tinybrain/issues/8) and more of the documented reporting and import workflows.
 - [ ] Exercise recovery on physical slow storage, after power loss and with larger workloads.
 - [ ] Add access grants, retention controls and audit history before supporting shared notebooks.
 

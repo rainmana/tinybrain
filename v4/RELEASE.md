@@ -1,4 +1,8 @@
-# Tinybrain 4.0.0-beta.3
+# Tinybrain 4.0.0-beta.4.dev.1
+
+This development build follows the [Beta 3 candidate](https://github.com/rainmana/tinybrain/pull/61). It adds [local CISA KEV snapshot imports and searches](README.md#search-a-local-cisa-kev-snapshot) to the CLI and a read-only `search_kev` tool to stdio MCP. The first import uses the same native original storage as `artifact put`. Back up before writing. Older builds can preserve those bytes but cannot run KEV queries.
+
+## Beta 3 baseline
 
 **Beta 3 is a local CLI and stdio MCP prerelease for one trusted OS account.** It keeps the [Beta 2](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2) engagement schema, backup formats and retention rules. The embedded HelixDB notebook runs without a database server.
 

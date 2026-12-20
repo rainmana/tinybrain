@@ -106,7 +106,11 @@ Fuzzy/wildcard/Boolean behavior is specified and tested separately from basic fu
 
 ## Dataset lifecycle and CLI proposal
 
-Initial importer interfaces accept explicit local files/directories and JSON/JSONL, CSV/TSV, XML, STIX 2.x; TAXII is an opt-in network adapter. Add source-specific parsers only with real pinned fixtures and licensing review. [DATASET_CATALOG.md](DATASET_CATALOG.md) records candidates and unresolved rights.
+The [KEV adapter](../../v4/README.md#search-a-local-cisa-kev-snapshot) accepts a local JSON edition through the CLI. It validates the complete file and its expected digest before taking the exclusive lock. The same buffer passes through the native original protocol. The Helix acquisition stores a `dataset_parser` property in the transaction that attaches the original to the engagement. A plain artifact with matching bytes keeps its own identity. A later edition needs a new ID.
+
+CLI and MCP readers use the engagement’s existing shared lock. Each request checks the parser marker and size, hashes the bounded original, checks the recorded digest and parses those bytes. Sorting by unique CVE ID gives a stable order. The continuation checksum covers the edition manifest, filters and last returned ID. This approach bounds storage overhead to the original and its acquisition metadata. The CPU cost includes verifying and parsing the whole edition for every page.
+
+Proposed additional importer interfaces accept explicit local files/directories and JSON/JSONL, CSV/TSV, XML, STIX 2.x; TAXII is an opt-in network adapter. Add source-specific parsers only with real pinned fixtures and licensing review. [DATASET_CATALOG.md](DATASET_CATALOG.md) records candidates and unresolved rights.
 
 Proposed command forms (not yet executable): `tinybrain init`, `doctor`, `engagement create/open/archive`, `record put/get/history`, `search`, `graph traverse`, `datasets list/inspect/import/fetch/update/verify/export/remove`, `backup create/verify`, `restore --into`, `migrate inspect/plan/apply/verify`, and `integrations list/preview/sync/history/disable`. Every mutating command supports machine-readable receipts; destructive operations expose exact scope and require a destructive capability. Final syntax is frozen by CLI contract tests.
 

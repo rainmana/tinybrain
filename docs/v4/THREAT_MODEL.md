@@ -62,3 +62,9 @@ A local writer also relies on the exclusive lock to reclaim work from a previous
 ## Local storage failures
 
 A local I/O error can leave a visible record without a durability guarantee. After a failed write, check the original evidence and current state before resubmitting. Never infer rollback from a missing receipt. Never let a retry policy release the lock while a writer is active. A process can still block in the operating system. Test file publication, directory sync, write-ahead log errors, contention and recovery independently of power loss. The [fault test](../../v4/scripts/test-storage-errors.py) checks directory sync errors on disposable Linux notebooks and rejects private paths in the tested diagnostics. Keep logs private because other errors may include paths.
+
+## Local reference catalogs
+
+The [CISA KEV reader](../../v4/README.md#search-a-local-cisa-kev-snapshot) treats the catalog and its origin label as untrusted data. A caller supplies the expected digest and must establish provenance independently. A structurally valid file can contain misleading claims, unsupported links, prompt injections or a subset of a real catalog. The reader never follows those links or infers a withdrawal from an absent ID. It exposes matching records and the source label to the bound MCP client. A client may forward either to a remote provider.
+
+The CLI requires a regular local file. The reader caps input, record count and result size, validates the whole edition before publication and rechecks bytes under the engagement lock on each read. MCP has no path or import parameter. Cursor checksums detect accidental reuse across different editions, filters and notebooks. The engagement identity check enforces isolation. The single trusted OS account remains responsible for protecting the notebook, backups and the original expected digest.

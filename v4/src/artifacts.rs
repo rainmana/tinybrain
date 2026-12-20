@@ -76,7 +76,14 @@ async fn record(client: &Client, owner: &str, id: &str) -> Result<Option<Value>>
                 .has_label(LABEL)
                 .has("key", id)
                 .limit(2)
-                .values(vec!["key", "source", "sha256", "size", "acquired_ms"]),
+                .values(vec![
+                    "key",
+                    "source",
+                    "sha256",
+                    "size",
+                    "acquired_ms",
+                    "dataset_parser",
+                ]),
         )
         .returning(["rows"]);
     let result: Value = client.query(QueryRequest::read(read)).send().await?;
@@ -102,10 +109,12 @@ async fn record(client: &Client, owner: &str, id: &str) -> Result<Option<Value>>
     let source = row["source"]
         .as_str()
         .context("missing acquisition source")?;
-    Ok(Some(
-        json!({"format":"tinybrain.artifact.v1","engagement_id":owner,"artifact_id":id,
-        "source":source,"bytes":bytes,"sha256":hash,"acquired_unix_ms":acquired}),
-    ))
+    let mut receipt = json!({"format":"tinybrain.artifact.v1","engagement_id":owner,"artifact_id":id,
+        "source":source,"bytes":bytes,"sha256":hash,"acquired_unix_ms":acquired});
+    if let Some(parser) = row["dataset_parser"].as_str() {
+        receipt["dataset_parser"] = json!(parser);
+    }
+    Ok(Some(receipt))
 }
 
 fn verified(dir: &Path, hash: &str, bytes: u64) -> Result<File> {
@@ -149,17 +158,57 @@ impl Drop for Incoming {
     }
 }
 
-async fn put(
+pub(crate) enum Input<'a> {
+    Original(Option<File>),
+    Dataset {
+        parser: &'static str,
+        bytes: &'a [u8],
+    },
+}
+
+/// Read only an explicitly imported dataset. Bound and verify the same
+/// bytes the parser will see, even if the underlying file was replaced.
+pub(crate) async fn read_dataset(
+    root: &Path,
+    client: &Client,
+    owner: &str,
+    id: &str,
+    parser: &str,
+    max_bytes: u64,
+) -> Result<(Value, Vec<u8>)> {
+    use std::io::Read;
+    let receipt = record(client, owner, id)
+        .await?
+        .context("snapshot not found")?;
+    ensure!(
+        receipt["dataset_parser"] == parser,
+        "not a {parser} snapshot"
+    );
+    let hash = receipt["sha256"].as_str().context("missing digest")?;
+    let size = receipt["bytes"].as_u64().context("missing byte count")?;
+    ensure!(size <= max_bytes, "snapshot too large");
+    let input = platform::child_file(&root.join(DIR), &[], hash)?;
+    let mut bytes = Vec::new();
+    input.take(size + 1).read_to_end(&mut bytes)?;
+    ensure!(
+        bytes.len() as u64 == size && store::sha256_hex(&bytes) == hash,
+        "snapshot integrity mismatch"
+    );
+    Ok((receipt, bytes))
+}
+
+/// Caller holds the exclusive engagement lock.
+pub(crate) async fn put(
     root: &Path,
     id: &str,
     source: &str,
-    file: Option<&Path>,
+    input: Input<'_>,
     expected: Option<&str>,
 ) -> Result<Value> {
     store::validate_id(id)?;
     store::validate_source(source)?;
     ensure!(expected.is_none_or(is_digest), "invalid expected SHA-256");
-    let input = file.map(platform::regular).transpose()?;
+
     let (owner, previous) =
         store::inspect(root, async |reader, owner| record(reader, owner, id).await).await?;
     let dir = directory(root, true)?.context("missing native artifact directory")?;
@@ -171,9 +220,10 @@ async fn put(
     let incoming;
     let mut output = File::create_new(&stage)?;
     incoming = Incoming(stage);
-    let (bytes, hash) = match input {
-        Some(file) => copy_and_hash(file, &mut output)?,
-        None => stream_and_hash(io::stdin().lock(), &mut output)?,
+    let (parser, (bytes, hash)) = match input {
+        Input::Original(Some(file)) => (None, copy_and_hash(file, &mut output)?),
+        Input::Original(None) => (None, stream_and_hash(io::stdin().lock(), &mut output)?),
+        Input::Dataset { parser, bytes } => (Some(parser), stream_and_hash(bytes, &mut output)?),
     };
     ensure!(
         expected.is_none_or(|h| h == hash),
@@ -181,8 +231,11 @@ async fn put(
     );
     if let Some(mut receipt) = previous {
         ensure!(
-            receipt["source"] == source && receipt["sha256"] == hash && receipt["bytes"] == bytes,
-            "artifact ID already refers to different evidence or source"
+            receipt["source"] == source
+                && receipt["sha256"] == hash
+                && receipt["bytes"] == bytes
+                && receipt["dataset_parser"].as_str() == parser,
+            "artifact ID already refers to different evidence or source or parser"
         );
         verified(&dir, &hash, bytes)?;
         receipt["created"] = json!(false);
@@ -207,20 +260,18 @@ async fn put(
         .as_millis()
         .to_string();
     let size = bytes.to_string();
+    let mut properties = vec![
+        ("key", id),
+        ("source", source),
+        ("sha256", &hash),
+        ("size", &size),
+        ("acquired_ms", &acquired),
+    ];
+    if let Some(parser) = parser {
+        properties.push(("dataset_parser", parser));
+    }
     let write = write_batch()
-        .var_as(
-            "original",
-            g().add_n(
-                LABEL,
-                vec![
-                    ("key", id),
-                    ("source", source),
-                    ("sha256", &hash),
-                    ("size", &size),
-                    ("acquired_ms", &acquired),
-                ],
-            ),
-        )
+        .var_as("original", g().add_n(LABEL, properties))
         .var_as(
             "owned",
             g().n_with_label_where(
@@ -345,7 +396,8 @@ pub(crate) async fn execute(path: &Path, command: Command) -> Result<()> {
         sha256,
     } = command
     {
-        let receipt = put(&root, &id, &source, file.as_deref(), sha256.as_deref()).await?;
+        let input = Input::Original(file.as_deref().map(platform::regular).transpose()?);
+        let receipt = put(&root, &id, &source, input, sha256.as_deref()).await?;
         writeln!(io::stdout().lock(), "{receipt}")?;
         return Ok(());
     }

@@ -57,6 +57,7 @@ for profile in ('debug', 'release'):
         'v3_memory_entry_content_and_owner_verified': True, 'entry_crash_resume_verified': 1002,
         'pocketbase_entry_files_and_restore': True, 'pocketbase_file_import_resume_verified': 1002,
         'live_and_restored_attachment_receipts': True,
+        'kev_snapshot_sha256': digest(ROOT / 'tests/kev/sample.json'),
         'native_artifact_stream_recovery_and_backup': True, 'evidence_linked_finding_lifecycle': True,
         'attributed_finding_assessments_and_mcp': True,
         'finding_subject_links_and_history': True,

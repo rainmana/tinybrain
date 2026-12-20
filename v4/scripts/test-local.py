@@ -31,6 +31,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
     with mcp_client(binary, a, env) as request:
         tools = {t['name']:t for t in request('tools/list')['result']['tools']}
         assert set(tools) == {'get_observation','read_artifact','read_artifacts','search_observations','list_observations',
+                              'search_kev',
                               'list_annotations','get_annotation_history','get_context_snapshot','get_task_progress',
                               'list_context_snapshots','list_task_progress','get_task_progress_history',
                               'get_session','list_sessions','resume_session','get_finding_history','list_finding_assessments',
@@ -106,6 +107,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
             switched = call(request,'get_observation', id='obs.1')['result']
             assert switched['isError'] and 'identity changed' in switched['structuredContent']['error']
             for tool, args in [('read_artifacts', {'ids':['obs.1']}), ('list_findings', {}), ('list_finding_subjects', {}),
+                               ('search_kev', {'snapshot_id':'sample'}),
                                ('list_finding_repositories', {}), ('read_finding_source', {'subject_id':'app'}),
                                ('list_report_templates', {}), ('get_report_template', {'template_id':'brief','revision':1}),
                                ('get_report_template_history', {'template_id':'brief'}),
@@ -1276,6 +1278,101 @@ def verify_session_import(binary, root, env, parsed, call):
         db.commit()
     empty = parsed(None, 'migration', 'import-sessions', source, '--into', rejected)
     assert empty['verified_sessions'] == empty['new_sessions'] == 0
+
+
+def verify_kev(binary, root, env, call, parsed):
+    db, other, source = root/'kev', root/'other-kev', root/'catalog.json'
+    owner = parsed(db, 'init')['engagement_id']
+    parsed(other, 'init')
+    fixture = Path(__file__).resolve().parents[1]/'tests/kev/sample.json'
+    raw = fixture.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    assert digest == '1f498becbab4b429715b60eaa9e5ef5b2ed17f6fe474c35932956e23e463dd25'
+    catalog = json.loads(raw)
+    rows = sorted(catalog['vulnerabilities'], key=lambda row: row['cveID'])
+    first, second, third = rows
+    origin = 'CISA KEV three-record test subset'
+
+    def load(target, key, body, *, sha=None, label=origin, failure=None):
+        source.write_bytes(body)
+        args = ('kev', 'import', key, '--file', source, '--source', label,
+                '--sha256', sha or hashlib.sha256(body).hexdigest())
+        if failure is not None:
+            return call(target, *args, failure=failure)
+        return parsed(target, *args)
+
+    # A bad final row must leave neither a partial snapshot nor an orphan blob.
+    load(db, 'sample', raw, sha='0'*64, failure='KEV SHA-256 mismatch')
+    load(db, 'sample', raw.ljust(4 * 1024 * 1024 + 1), failure='KEV catalog exceeds')
+    for bad in (dict(catalog, count=4),
+                dict(catalog, vulnerabilities=[first, second, first]),
+                dict(catalog, vulnerabilities=[first, second, dict(third, dueDate='2026-02-29')])):
+        load(db, 'sample', json.dumps(bad).encode(), failure='')
+    call(db, 'artifact', 'verify', 'sample', failure='artifact not found')
+    assert parsed(db, 'artifact', 'reconcile')['clean']
+    receipt = load(db, 'sample', raw)
+    snap = receipt['snapshot']
+    expected = dict(engagement_id=owner, snapshot_id='sample', source=origin, sha256=digest,
+                    bytes=len(raw), catalog_version=catalog['catalogVersion'], count=len(rows),
+                    date_released=catalog['dateReleased'], license='CC0-1.0', parser='tinybrain.kev.v1')
+    assert receipt['created'] is True and snap['acquired_unix_ms'] > 0
+    assert all(snap[key] == value for key, value in expected.items()), snap
+    assert load(db, 'sample', raw) == dict(receipt, created=False)
+    load(db, 'sample', raw, label='conflicting origin', failure='')
+    parsed(db, 'artifact', 'put', 'untyped', '--source', origin, body=raw)
+    load(db, 'untyped', raw, failure='')
+    call(db, 'kev', 'search', 'untyped', failure='')
+
+    # A synthetic second edition changes one row and omits another. Keep both originals.
+    edited = dict(second, product='Revised test product', extraField='preserved')
+    update = json.dumps(dict(catalog, catalogVersion='2026.12.19', dateReleased='2026-12-19T00:00:00Z',
+                             count=2, vulnerabilities=[third, edited])).encode()
+    load(db, 'sample', update, failure='')
+    load(db, 'updated', update, label='synthetic revision')
+    load(other, 'sample', raw)
+    source.unlink()
+    query = ('kev', 'search', 'sample')
+    assert parsed(db, 'kev', 'search', 'updated', '--cve', second['cveID'])['records'] == [edited]
+    assert parsed(db, 'kev', 'search', 'updated', '--cve', first['cveID'])['records'] == []
+    assert parsed(db, *query, '--cve', second['cveID'])['records'] == [second]
+    assert parsed(db, *query, '--cve', 'CVE-2000-0000')['records'] == []
+    assert parsed(db, *query, '--text', 'aCrOnIs')['records'] == [second, third]
+    assert parsed(db, *query, '--text', 'Acronis*')['records'] == []
+    page = parsed(db, *query, '--limit', '1')
+    cursor = page['next_after']
+    assert page['snapshot'] == snap and page['records'] == [first] and cursor
+    call(db, *query, '--after', cursor, '--text', 'Acronis', failure='')
+    call(db, 'kev', 'search', 'updated', '--after', cursor, failure='')
+    call(other, *query, '--after', cursor, failure='')
+    backup, restored = root/'kev-backup', root/'kev-restore'
+    saved = parsed(db, 'backup', '--into', backup)
+    assert parsed(restored, 'restore', '--from', backup) == saved
+    for target in (db, restored):
+        before = file_hashes(target)
+        assert call(target, 'artifact', 'get', 'sample') == raw
+        assert parsed(target, 'kev', 'verify', 'sample')['snapshot'] == snap
+        assert parsed(target, *query, '--limit', '1') == page
+        tail = parsed(target, *query, '--after', cursor, '--limit', '2')
+        assert tail['records'] == [second, third] and tail['next_after'] is None
+        assert tail['snapshot'] == snap and file_hashes(target) == before
+
+    with mcp_client(binary, restored, env) as request:
+        def search(**params):
+            return request('tools/call', dict(name='search_kev', arguments=dict(snapshot_id='sample', **params)))
+
+        assert search(limit=1)['result']['structuredContent'] == page
+        assert search(after=cursor, limit=2)['result']['structuredContent'] == tail
+        for params in (dict(data_dir=str(other)), dict(limit=0), dict(limit=101),
+                       dict(cve=first['cveID'], text='Acronis'), dict(after='invalid')):
+            reply = search(**params)
+            assert 'error' in reply or reply['result']['isError']
+    with mcp_client(binary, other, env) as request:
+        reply = request('tools/call', dict(name='search_kev', arguments=dict(snapshot_id='updated')))
+        assert reply['result']['isError']
+    (restored/'originals-v1'/digest).write_bytes(raw.replace(b'Acronis', b'Altered'))
+    call(restored, 'kev', 'verify', 'sample', failure='')
+    call(restored, *query, failure='')
+    return digest
 
 
 def verify_native_artifacts(binary, root, env, parsed, call):
@@ -2545,6 +2642,7 @@ def run_checks(binary, root, *, traced_imports=False):
     verify_hypotheses(binary, root, env, call, parsed)
     verify_code_locations(binary, root, env, call, parsed)
     verify_subject_links(binary, root, env, call, parsed)
+    kev_digest = verify_kev(binary, root, env, call, parsed)
     verify_native_artifacts(binary, root, env, parsed, call)
     verify_finding_history(root, call, parsed)
     verify_finding_assessments(binary, root, env, call, parsed)
@@ -2802,6 +2900,7 @@ def run_checks(binary, root, *, traced_imports=False):
             'pocketbase_entry_files_and_restore': True, 'pocketbase_file_import_resume_verified': 1002,
             'live_and_restored_attachment_receipts': True,
             'native_artifact_stream_recovery_and_backup': True, 'evidence_linked_finding_lifecycle': True,
+            'kev_snapshot_sha256': kev_digest,
             'attributed_finding_assessments_and_mcp': True,
             'finding_subject_links_and_history': True,
             'verified_source_locations_and_history': True,
