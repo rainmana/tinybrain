@@ -739,6 +739,35 @@ Times include local transport and response decoding. The JSON retains raw nanose
 
 Check `backup_inventory` for the number of files copied and the size of each backup manifest. Compare these with the current limits of 50,000 files and 16 MiB per manifest. A burst of writes can leave more recent engine files on disk than the same writes spread over a longer time. This can increase read, backup and restore costs even when write latency improves. A closed notebook has no background process to reclaim space. Later writes can allow the engine to clean up older files, but there is no guaranteed cleanup schedule. Compare results on the same host with the same input and record how quickly writes arrived. Never remove individual engine files to shrink a notebook.
 
+### Measure backup headroom during ingestion
+
+Use [the ingestion rehearsal](scripts/rehearse-ingestion.py) to see how much room remains under the backup limits while a notebook grows. It runs one MCP writer against a disposable notebook, pauses between batches for each backup and moves the source offline before restoring. Each native build runs a short check at 65 and 131 records, including partial batches. The workflow saves a `paced-ingestion-<target>` JSON artifact separately from the product ZIP.
+
+For a longer run, use Python 3.11+, a trusted candidate ZIP built from this checkout and the published Beta 2 ZIP for the same target. Build the [manifest reader](examples/active_tables.rs) from `v4/` after [preparing the engine sources](#build). This Linux x64 example needs libseccomp. Allow space for all snapshots, the original notebook and one restored copy.
+
+```sh
+target=x86_64-unknown-linux-gnu
+cargo build --locked --release --target "$target" --example active_tables
+python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-ingestion.py \
+  "$target" "/path/to/beta2/tinybrain-$target.zip" "/path/to/candidate/tinybrain-$target.zip" \
+  "target/$target/release/examples/active_tables" --batch-size 16 --records-per-second 16 \
+  --milestones 4800 9600 14400 19200 > ingestion-16.json
+```
+
+Repeat with `--records-per-second 8` and another output path. The rate limits the number of records, including the first batch. A slow reply delays the next request without triggering catch-up batches. The writer uses uncompressed tables and the same 256-byte originals for both runs. For the achieved rate, use `writes.records * 1_000_000_000 / writes.elapsed_ns` for each interval. This includes pacing and response time. The write and read request percentiles exclude pacing. Backup and restore times include starting the CLI.
+
+Each snapshot records `remaining_files` and `remaining_manifest_bytes` from `verify-backup --storage`. The [manifest reader](examples/active_tables.rs) decodes the latest engine manifest and the distinct manifests its checkpoints reference. It counts each physical table once across level zero, compacted runs and all segments.
+
+| Field | What the backup contains |
+| --- | --- |
+| `active` | Tables the newest manifest uses directly. |
+| `checkpoint_only` | Additional tables referenced by checkpoints in that manifest. |
+| `other` | Remaining table files. Age limits and unfinished work can still protect these. |
+
+Never remove individual engine files. `added` and `disappeared` compare names between snapshots and cannot capture every change in between.
+
+The test reads back every restored original in groups of up to 32 and checks the source, length, digest and exact bytes. The candidate must leave all restored files unchanged. Beta 2 verifies every backup and restores the final one. It may add reader manifests but must preserve all original files. [Linux x64 results at both rates](../docs/v4/IMPLEMENTATION_LEDGER.md#paced-ingestion-and-backup-headroom)
+
 ### Compare individual and batched reads
 
 Use the same Linux prerequisites as the notebook exercise and a trusted executable matching this checkout. The comparison creates a disposable notebook, backs it up, takes the source offline and restores two copies. One MCP client reads each original individually. Another reads the same IDs from the other copy in groups. Both verify source, owner, ID, size, digest, bytes and ordering.

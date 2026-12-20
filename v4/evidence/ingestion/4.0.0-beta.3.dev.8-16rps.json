@@ -1,0 +1,298 @@
+{
+  "format": "tinybrain.paced-ingestion.v1",
+  "target": "x86_64-unknown-linux-gnu",
+  "version": "4.0.0-beta.3.dev.8",
+  "previous_zip_sha256": "fff2645e27213336bd61c14102b90f56a24430bee8d8f93c05ea5fbf9da5f4a9",
+  "candidate_zip_sha256": "efdae64b680fd4cef85f66b7b03b7aa57cf6c37140dd7c458a4ec8566851ea4c",
+  "candidate_binary_sha256": "6473d39c40daddfe56d9cf564a6730ad1d27690e479bc10555eec5f8d4f0e1d8",
+  "probe_sha256": "4e4e4fc38ca49d51a0c173456600545568f5d7770d09e6bf59fa3390419520a7",
+  "script_sha256": "eebef0e17035f576f22e6cba1b381d232cfcd989e590be3716ea87a59aa80ad1",
+  "batch_size": 16,
+  "records_per_second_limit": 16,
+  "sst_compression": "none",
+  "probe_source_sha256": "7120f4f1456243ce38ba6302f8852913a33f9912b55717a8aa0c3426482912a6",
+  "snapshots": [
+    {
+      "records": 4800,
+      "corpus_sha256": "82bdcf4bfbf9cf74bd072b32fdd5e2d8e52da2e53fee6e902584620b54793bb0",
+      "writes": {
+        "records": 4800,
+        "elapsed_ns": 300324868264,
+        "requests": 300,
+        "total_ns": 41550232777,
+        "p50_ns": 134920490,
+        "p95_ns": 223904674,
+        "max_ns": 358074136
+      },
+      "backup_ns": 1848083464,
+      "restore_ns": 2438052516,
+      "files": 4650,
+      "storage": {
+        "components": {
+          "compacted": {
+            "bytes": 35800991,
+            "files": 733
+          },
+          "compactions": {
+            "bytes": 1871814,
+            "files": 1331
+          },
+          "manifest": {
+            "bytes": 10628930,
+            "files": 1385
+          },
+          "wal": {
+            "bytes": 7014227,
+            "files": 1201
+          }
+        },
+        "manifest_bytes": 578805,
+        "payload_bytes": 55315962,
+        "remaining_files": 45350,
+        "remaining_manifest_bytes": 16198411,
+        "total_bytes": 55894767
+      },
+      "tables": {
+        "active": {
+          "files": 33,
+          "bytes": 6374675
+        },
+        "checkpoint_only": {
+          "files": 669,
+          "bytes": 25287661
+        },
+        "other": {
+          "files": 31,
+          "bytes": 4138655
+        },
+        "checkpoints": 93,
+        "checkpoint_manifests": 93
+      },
+      "reads": {
+        "requests": 150,
+        "total_ns": 18171207728,
+        "p50_ns": 110817190,
+        "p95_ns": 196812542,
+        "max_ns": 265916887
+      }
+    },
+    {
+      "records": 9600,
+      "corpus_sha256": "2acba74171c44633cad9d5be31b40c4dbf44044229be9a8f626b24c78d9f183c",
+      "writes": {
+        "records": 4800,
+        "elapsed_ns": 300309136555,
+        "requests": 300,
+        "total_ns": 58909597888,
+        "p50_ns": 189283669,
+        "p95_ns": 276645838,
+        "max_ns": 527968040
+      },
+      "backup_ns": 3256239221,
+      "restore_ns": 3945565340,
+      "files": 7087,
+      "storage": {
+        "components": {
+          "compacted": {
+            "bytes": 76447463,
+            "files": 1485
+          },
+          "compactions": {
+            "bytes": 3644732,
+            "files": 2614
+          },
+          "manifest": {
+            "bytes": 22107070,
+            "files": 1487
+          },
+          "wal": {
+            "bytes": 7016930,
+            "files": 1501
+          }
+        },
+        "manifest_bytes": 889632,
+        "payload_bytes": 109216195,
+        "remaining_files": 42913,
+        "remaining_manifest_bytes": 15887584,
+        "total_bytes": 110105827
+      },
+      "tables": {
+        "active": {
+          "files": 37,
+          "bytes": 13289939
+        },
+        "checkpoint_only": {
+          "files": 1373,
+          "bytes": 53985151
+        },
+        "other": {
+          "files": 75,
+          "bytes": 9172373
+        },
+        "checkpoints": 190,
+        "checkpoint_manifests": 190,
+        "added": {
+          "files": 752,
+          "bytes": 40646472
+        },
+        "disappeared": {
+          "files": 0,
+          "bytes": 0
+        }
+      },
+      "reads": {
+        "requests": 300,
+        "total_ns": 35879153842,
+        "p50_ns": 110820758,
+        "p95_ns": 173560847,
+        "max_ns": 383684354
+      }
+    },
+    {
+      "records": 14400,
+      "corpus_sha256": "6025ecd8e063f744fe682d9669d69afc3b31d87a27ef02dee8e7bca8d644bcbb",
+      "writes": {
+        "records": 4800,
+        "elapsed_ns": 300870145194,
+        "requests": 300,
+        "total_ns": 100917264560,
+        "p50_ns": 298383974,
+        "p95_ns": 654236929,
+        "max_ns": 1243191959
+      },
+      "backup_ns": 6597481042,
+      "restore_ns": 5666079774,
+      "files": 9708,
+      "storage": {
+        "components": {
+          "compacted": {
+            "bytes": 131949033,
+            "files": 2252
+          },
+          "compactions": {
+            "bytes": 7597960,
+            "files": 4060
+          },
+          "manifest": {
+            "bytes": 34974198,
+            "files": 1595
+          },
+          "wal": {
+            "bytes": 7021340,
+            "files": 1801
+          }
+        },
+        "manifest_bytes": 1224467,
+        "payload_bytes": 181542531,
+        "remaining_files": 40292,
+        "remaining_manifest_bytes": 15552749,
+        "total_bytes": 182766998
+      },
+      "tables": {
+        "active": {
+          "files": 51,
+          "bytes": 18815466
+        },
+        "checkpoint_only": {
+          "files": 2093,
+          "bytes": 94947472
+        },
+        "other": {
+          "files": 108,
+          "bytes": 18186095
+        },
+        "checkpoints": 296,
+        "checkpoint_manifests": 296,
+        "added": {
+          "files": 767,
+          "bytes": 55501570
+        },
+        "disappeared": {
+          "files": 0,
+          "bytes": 0
+        }
+      },
+      "reads": {
+        "requests": 450,
+        "total_ns": 62802532149,
+        "p50_ns": 129914891,
+        "p95_ns": 207356947,
+        "max_ns": 318821587
+      }
+    },
+    {
+      "records": 19200,
+      "corpus_sha256": "4d47c929731a2dd9d8bcc90a701d64593f3211c8692c71eee68f37ff44d57257",
+      "writes": {
+        "records": 4800,
+        "elapsed_ns": 300387871283,
+        "requests": 300,
+        "total_ns": 97269191199,
+        "p50_ns": 289149773,
+        "p95_ns": 569348209,
+        "max_ns": 926129838
+      },
+      "backup_ns": 6229047461,
+      "restore_ns": 5756439466,
+      "files": 12030,
+      "storage": {
+        "components": {
+          "compacted": {
+            "bytes": 162005419,
+            "files": 2904
+          },
+          "compactions": {
+            "bytes": 9477512,
+            "files": 5340
+          },
+          "manifest": {
+            "bytes": 46325026,
+            "files": 1685
+          },
+          "wal": {
+            "bytes": 7021737,
+            "files": 2101
+          }
+        },
+        "manifest_bytes": 1520701,
+        "payload_bytes": 224829694,
+        "remaining_files": 37970,
+        "remaining_manifest_bytes": 15256515,
+        "total_bytes": 226350395
+      },
+      "tables": {
+        "active": {
+          "files": 71,
+          "bytes": 25737018
+        },
+        "checkpoint_only": {
+          "files": 2088,
+          "bytes": 95324715
+        },
+        "other": {
+          "files": 745,
+          "bytes": 40943686
+        },
+        "checkpoints": 299,
+        "checkpoint_manifests": 299,
+        "added": {
+          "files": 739,
+          "bytes": 39785464
+        },
+        "disappeared": {
+          "files": 87,
+          "bytes": 9729078
+        }
+      },
+      "reads": {
+        "requests": 600,
+        "total_ns": 85826656696,
+        "p50_ns": 138195854,
+        "p95_ns": 179451485,
+        "max_ns": 300901522
+      }
+    }
+  ],
+  "beta2_restored_records": 19200,
+  "beta2_added_manifests": 4
+}

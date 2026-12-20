@@ -180,6 +180,8 @@ Batching still saves round trips. Each request sees a fresh snapshot, so another
 
 In the mixed test, median read time rose from 49.7 ms to 77.6 ms. Compression stays optional. A separate [100,000-record exercise](https://github.com/rainmana/tinybrain/pull/51) verified backups and restored samples at five milestones. Backup size varied as the engine reclaimed files. [Method and limits](docs/v4/IMPLEMENTATION_LEDGER.md#storage-accounting-and-table-compression-after-beta-2)
 
+**How much room does a backup need?** Two [paced runs](docs/v4/IMPLEMENTATION_LEDGER.md#paced-ingestion-and-backup-headroom) stored the same 19,200 originals on Linux x64. Both ended with 71 active tables. The final backups held 6,880 payload files at 8 records/s and 12,030 at 16 records/s. Checkpoints still referenced many older tables. Use [`verify-backup --storage`](v4/README.md#measure-backup-storage-and-try-compression) to check the remaining file and manifest limits on your own backup.
+
 ### Still planned
 
 - [ ] Extend intelligence relationships, control mappings and interoperable report imports.
