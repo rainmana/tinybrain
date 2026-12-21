@@ -2,7 +2,8 @@
 //! publisher fields travel with the row. Only the original file is persisted.
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, de};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
+use std::collections::BTreeSet;
 use time::{
     Date, OffsetDateTime,
     format_description::well_known::{Iso8601, Rfc3339},
@@ -125,8 +126,7 @@ impl Catalog {
             bytes.iter().find(|b| !b.is_ascii_whitespace()) == Some(&b'{'),
             "expected a KEV catalog object"
         );
-        let mut edition: Self =
-            serde_json::from_slice(bytes).context("invalid KEV catalog JSON")?;
+        let edition: Self = serde_json::from_slice(bytes).context("invalid KEV catalog JSON")?;
         ensure!(
             !edition.catalog_version.trim().is_empty() && edition.catalog_version.len() <= 128,
             "invalid KEV catalogVersion"
@@ -142,28 +142,104 @@ impl Catalog {
             edition.count == edition.rows.len() && edition.count <= MAX_ROWS,
             "invalid KEV record count"
         );
+        // Keep publisher order for byte citations. Only search needs sorted rows.
+        let mut ids = BTreeSet::new();
         for (i, row) in edition.rows.iter().enumerate() {
             row.validate()
                 .with_context(|| format!("invalid KEV record {}", i + 1))?;
-        }
-        edition.rows.sort_unstable_by(|a, b| a.id().cmp(b.id()));
-        for pair in edition.rows.windows(2) {
-            ensure!(
-                pair[0].id() != pair[1].id(),
-                "duplicate KEV ID {}",
-                pair[0].id()
-            );
+            ensure!(ids.insert(row.id()), "duplicate KEV ID {}", row.id());
         }
         Ok(edition)
     }
+
+    pub fn lookup(&self, bytes: &[u8], cve: &str) -> Result<Option<(&Value, Value)>> {
+        let Some(index) = self.rows.iter().position(|row| row.id() == cve) else {
+            return Ok(None);
+        };
+        let row = &self.rows[index].0;
+        let (offset, raw) = original_row(bytes, index)?;
+        ensure!(
+            serde_json::from_slice::<Row>(raw)?.0 == *row,
+            "KEV citation mismatch"
+        );
+        let citation = json!({
+            "id":cve, "offset":offset, "bytes":raw.len(), "sha256":crate::store::sha256_hex(raw)
+        });
+        Ok(Some((row, citation)))
+    }
+}
+
+// Walk the validated envelope using Serde's byte offsets. A nested extension
+// may itself contain a vulnerabilities array, and keys can use JSON escapes.
+fn original_row(bytes: &[u8], index: usize) -> Result<(usize, &[u8])> {
+    fn after(input: &[u8], token: u8) -> Result<&[u8]> {
+        Ok(input
+            .trim_ascii_start()
+            .strip_prefix(&[token])
+            .context("unexpected KEV delimiter")?
+            .trim_ascii_start())
+    }
+
+    fn take<T: de::DeserializeOwned>(input: &mut &[u8]) -> Result<T> {
+        let mut stream = serde_json::Deserializer::from_slice(input).into_iter::<T>();
+        let value = stream.next().context("missing KEV value")??;
+        *input = &input[stream.byte_offset()..];
+        Ok(value)
+    }
+
+    let mut input = after(bytes, b'{')?;
+    loop {
+        let field = take::<String>(&mut input)?;
+        input = after(input, b':')?;
+        if field == "vulnerabilities" {
+            break;
+        }
+        take::<de::IgnoredAny>(&mut input)?;
+        input = after(input, b',')?;
+    }
+    input = after(input, b'[')?;
+    for _ in 0..index {
+        take::<de::IgnoredAny>(&mut input)?;
+        input = after(input, b',')?;
+    }
+    let start = bytes.len() - input.len();
+    take::<de::IgnoredAny>(&mut input)?;
+    Ok((start, &bytes[start..bytes.len() - input.len()]))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     const SAMPLE: &str = include_str!("../../tests/kev/sample.json");
+
+    #[test]
+    fn citations_use_original_bytes_in_publisher_order() -> Result<()> {
+        let source = SAMPLE.replace(
+            r#""vulnerabilities": ["#,
+            r#""extra":{"vulnerabilities":[{"note":"雪 ] }"}]}, "vulnerabilit\u0069es": ["#,
+        );
+        let bytes = source.as_bytes();
+        let catalog = Catalog::parse(bytes)?;
+        let original: Value = serde_json::from_slice(bytes)?;
+        let rows = original["vulnerabilities"].as_array().unwrap();
+        assert_eq!(rows.len(), 3);
+        assert!(rows[0]["cveID"].as_str() > rows[2]["cveID"].as_str());
+        for expected in rows {
+            let id = expected["cveID"].as_str().unwrap();
+            let (record, citation) = catalog.lookup(bytes, id)?.unwrap();
+            assert_eq!(record, expected);
+            assert_eq!(citation["id"], id);
+            let start = citation["offset"].as_u64().unwrap() as usize;
+            let len = citation["bytes"].as_u64().unwrap() as usize;
+            let raw = &bytes[start..start + len];
+            assert_eq!((raw[0], raw[len - 1]), (b'{', b'}'));
+            assert_eq!(serde_json::from_slice::<Value>(raw)?, *expected);
+            assert_eq!(citation["sha256"], crate::store::sha256_hex(raw));
+        }
+        assert!(catalog.lookup(bytes, "CVE-2000-0000")?.is_none());
+        Ok(())
+    }
 
     #[test]
     fn identifier_and_date_boundaries() {
@@ -205,6 +281,7 @@ mod tests {
             SAMPLE.replacen("18T19:", "18X19:", 1),
             SAMPLE.replacen("{", r#"{"count":3,"#, 1),
             SAMPLE.replacen(r#""cveID":"#, r#""cveID":"CVE-2000-1111","cveID":"#, 1),
+            SAMPLE.replace("CVE-2026-146888", "CVE-2026-152070"),
             r#"["1","2026-12-18T00:00:00Z",0,[]]"#.to_string(),
         ] {
             assert!(Catalog::parse(invalid.as_bytes()).is_err());

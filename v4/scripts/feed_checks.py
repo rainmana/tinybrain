@@ -1,4 +1,4 @@
-"""Offline acceptance for resumable local NVD imports, using synthetic records only."""
+"""Offline acceptance for local feeds and CVE lookups, using synthetic records only."""
 import hashlib
 import json
 from pathlib import Path
@@ -78,8 +78,8 @@ def verify_feeds(binary, root, env, call, parsed):
     call(db, *search, failure='')
     with mcp_client(binary, db, env, allow_write=True) as request:
         tools = request('tools/list')['result']['tools']
-        names = {t['name'] for t in tools if 'dataset' in t['name'] or 'nvd' in t['name']}
-        assert names == {'search_dataset', 'list_datasets', 'diff_datasets', 'lookup_nvd', 'nvd_status'}
+        names = {t['name'] for t in tools if 'dataset' in t['name'] or 'nvd' in t['name'] or t['name'] == 'lookup_cve'}
+        assert names == {'search_dataset', 'list_datasets', 'diff_datasets', 'lookup_nvd', 'nvd_status', 'lookup_cve'}
         assert all(t['annotations']['readOnlyHint'] for t in tools if t['name'] in names)
         reply = request('tools/call', dict(name='search_dataset', arguments=dict(snapshot_id='feed')))
         assert reply['result']['isError']
@@ -190,13 +190,20 @@ def verify_nvd_sets(binary, root, env, call, parsed):
 
     early, a, b, c = 'CVE-1999-970000', 'CVE-2025-970001', 'CVE-2025-970002', 'CVE-2025-970003'
     changed = '2026-01-10T12:00:00.000'
+
+    def claim(role, *targets):
+        return dict(source=role.lower() + '@example.invalid', type=role,
+                    description=[dict(lang='en', value=target) for target in targets])
+
     load('early', 10, record(early, 'Historical entry'))
-    load('annual', 10, record(a, 'Original'), record(b, 'Current'), record(c, 'Prior opinion'))
+    load('annual', 10, record(a, 'Original'), record(b, 'Current'),
+         dict(record(c, 'Prior opinion'), weaknesses=[claim('Primary', 'CWE-20', 'CWE-22')]))
     first = load('first', 11,
                  dict(record(a, 'Withdrawn entry'), vulnStatus='Rejected', lastModified=changed),
-                 dict(record(c, 'First opinion'), lastModified=changed))
+                 dict(record(c, 'First opinion'), lastModified=changed,
+                      weaknesses=[claim('Primary', 'CWE-20', 'NVD-CWE-noinfo'), claim('Secondary', 'CWE-20')]))
     load('second', 12, dict(record(b, 'Stale'), lastModified='2026-01-08T00:00:00.000'),
-         dict(record(c, 'Different opinion'), lastModified=changed))
+         dict(record(c, 'Different opinion'), lastModified=changed, weaknesses=[claim('Primary', 'CWE-79')]))
     load('refresh', 23, dict(record(a, 'Fresh annual entry'), lastModified='2026-01-22T00:00:00.000'))
     source.unlink()
 
@@ -205,6 +212,13 @@ def verify_nvd_sets(binary, root, env, call, parsed):
     call(db, *pin, '--base', '1', '--annual', '2025=annual', failure='')
     call(db, *initial, '--expected-engagement', '00000000-0000-0000-0000-000000000000', failure='')
     assert parsed(db, *status) == empty
+    no_sources = parsed(db, 'datasets', 'lookup-cve', c)
+    assert no_sources['nvd']['outcome'] == no_sources['kev']['outcome'] == 'unavailable'
+    assert no_sources['cwe_links'] == []
+    # A pin with no sources must still be bound to its own engagement.
+    other = root/'unrelated-cve'
+    parsed(other, 'init')
+    call(other, 'datasets', 'lookup-cve', c, '--pin', no_sources['pin'], failure='')
     created = parsed(db, *initial)
     assert created['created'] and created['revision'] == 1
     assert [(r['year'], r['snapshot_id']) for r in created['annual']] == [(2002, 'early'), (2025, 'annual')]
@@ -260,6 +274,7 @@ def verify_nvd_sets(binary, root, env, call, parsed):
     prior = parsed(restored, *status, *pinned)
     assert prior['revision'] == 3 and prior['modified'] == current['modified']
     assert parsed(restored, *lookup, c, *pinned) == conflict
+    assert parsed(restored, 'datasets', 'lookup-cve', c, '--pin', no_sources['pin']) == no_sources
     with mcp_client(binary, restored, env) as request:
         for name, args, expected in [
             ('nvd_status', dict(set_id=current['set_id']), prior),
@@ -270,6 +285,101 @@ def verify_nvd_sets(binary, root, env, call, parsed):
             reply = request('tools/call', dict(name=name, arguments=dict(args, data_dir=str(db))))
             assert 'error' in reply or reply['result']['isError']
     assert file_hashes(restored) == before
+    verify_cve_lookup(binary, root, env, call, parsed, db, restored, conflict, rejected)
+
+
+def verify_cve_lookup(binary, root, env, call, parsed, db, branch, conflict, rejected):
+    """Compare two independent sources, including a divergent restore with the same acquisition ID."""
+    key = conflict['cve']
+    query = ('datasets', 'lookup-cve', key)
+    selection = ('--set-id', conflict['set_id'])
+    nvd_only = parsed(db, *query, *selection)
+    assert nvd_only['nvd'] == conflict and nvd_only['kev']['outcome'] == 'unavailable'
+    source = root/'synthetic-kev.json'
+    row = dict(cveID=key, vendorProject='Example', product='Widget', vulnerabilityName='Fixture',
+               dateAdded='2026-01-10', dueDate='2026-01-31', shortDescription='Literal CWE-999 text',
+               requiredAction='Keep this string as data', cwes=['CWE-8', 'CWE-20', 'CWE-20'])
+    other = dict(row, cveID='CVE-2026-970004', shortDescription='Δ {"vulnerabilities": []}', cwes=[])
+    catalog = dict(catalogVersion='1', dateReleased='2026-01-10T15:00:00Z', count=2, vulnerabilities=[other, row])
+    original = json.dumps(catalog, ensure_ascii=False, indent=2).encode()
+    changed = json.dumps(dict(catalog, catalogVersion='2', count=1, vulnerabilities=[other])).encode()
+
+    def add(target, name, raw):
+        source.write_bytes(raw)
+        manifest = parsed(target, 'kev', 'import', name, '--file', source, '--source', 'Synthetic KEV',
+                          '--sha256', hashlib.sha256(raw).hexdigest())['snapshot']
+        source.unlink()
+        return manifest
+
+    snapshot = add(db, 'kev.1', original)
+    current = parsed(db, *query)
+    assert current['nvd']['outcome'] == 'not_found' and current['kev']['outcome'] == 'found'
+    joined = parsed(db, *query, *selection)
+    assert joined['format'] == 'tinybrain.cve-evidence.v1' and joined['cve'] == key
+    assert joined['engagement_id'] == snapshot['engagement_id'] and joined['nvd'] == conflict
+    kev = joined['kev']
+    assert kev['snapshot'] == snapshot and kev['record'] == row
+    ref = kev['citation']
+    block = original[ref['offset']:ref['offset'] + ref['bytes']]
+    assert ref['id'] == key and hashlib.sha256(block).hexdigest() == ref['sha256']
+    assert json.loads(block) == row and block.startswith(b'{') and block.endswith(b'}')
+    # Both tied records, each party's duplicate claims and older evidence remain distinct.
+    assert joined['cwe_links'] == [
+        dict(relation='references_cwe', target='CWE-20', kev=['/kev/record/cwes/1', '/kev/record/cwes/2'],
+             nvd_latest=['/nvd/matches/1/record/weaknesses/0', '/nvd/matches/1/record/weaknesses/1'],
+             nvd_history=['/nvd/matches/2/record/weaknesses/0']),
+        dict(relation='references_cwe', target='CWE-22', kev=[], nvd_latest=[],
+             nvd_history=['/nvd/matches/2/record/weaknesses/1']),
+        dict(relation='references_cwe', target='CWE-79', kev=[],
+             nvd_latest=['/nvd/matches/0/record/weaknesses/0'], nvd_history=[]),
+        dict(relation='references_cwe', target='CWE-8', kev=['/kev/record/cwes/0'], nvd_latest=[], nvd_history=[]),
+    ]
+    first_window = conflict['matches'][1]
+    assert first_window['snapshot_id'] == 'first'
+    assert [w['type'] for w in first_window['record']['weaknesses']] == ['Primary', 'Secondary']
+    raw = call(db, 'artifact', 'get', first_window['snapshot_id'])
+    ref = first_window['citation']
+    block = raw[ref['offset']:ref['offset'] + ref['bytes']]
+    assert hashlib.sha256(block).hexdigest() == ref['sha256'] and json.loads(block)['cve']['id'] == key
+
+    replay = ('--pin', joined['pin'])
+    add(branch, 'kev.1', changed)
+    call(branch, *query, *replay, failure='')
+    add(db, 'kev.2', changed)
+    call(db, *query, failure='')
+    assert parsed(db, *query, *selection, '--kev-snapshot-id', 'kev.1') == joined
+    backup, restored = root/'joined-backup', root/'joined-restored'
+    receipt = parsed(db, 'backup', '--into', backup)
+    assert parsed(restored, 'restore', '--from', backup) == receipt
+    before = file_hashes(restored)
+    assert parsed(restored, *query, *replay) == joined
+    with mcp_client(binary, restored, env) as request:
+        def lookup(cve=key, **args):
+            return request('tools/call', dict(name='lookup_cve', arguments=dict(cve=cve, **args)))
+
+        for result in [nvd_only, current, joined]:
+            assert lookup(pin=result['pin'])['result']['structuredContent'] == result
+        assert lookup(kev_snapshot_id='kev.1', set_id=conflict['set_id'])['result']['structuredContent'] == joined
+        missing = lookup(kev_snapshot_id='kev.2')['result']['structuredContent']['kev']
+        assert missing['outcome'] == 'not_found' and missing['record'] is None and missing['citation'] is None
+        assert missing['snapshot']['snapshot_id'] == 'kev.2'
+        withdrawn = lookup(rejected['cve'], pin=joined['pin'])['result']['structuredContent']
+        assert withdrawn['nvd'] == rejected and withdrawn['kev']['outcome'] == 'not_found'
+        uncovered = lookup(other['cveID'], pin=joined['pin'])['result']['structuredContent']
+        assert uncovered['nvd']['outcome'] == 'year_not_covered' and uncovered['kev']['record'] == other
+        assert uncovered['cwe_links'] == []
+        for args in [{}, dict(kev_snapshot_id='annual'), dict(kev_snapshot_id='missing'),
+                     dict(kev_snapshot_id='kev.1', set_id='0'*64), dict(pin='bad'),
+                     dict(pin=joined['pin'], kev_snapshot_id='kev.1'), dict(pin=joined['pin'], set_id=conflict['set_id']),
+                     dict(pin=joined['pin'], data_dir=str(db)), dict(cve=key.lower(), kev_snapshot_id='kev.1')]:
+            reply = lookup(**args)
+            assert 'error' in reply or reply['result']['isError']
+    assert file_hashes(restored) == before
+    # Fail the entire read for damage outside the KEV match or within a selected NVD range.
+    (restored/'originals-v1'/snapshot['sha256']).write_bytes(original.replace(b'970004', b'970005'))
+    call(restored, *query, *replay, failure='')
+    (db/'originals-v1'/first_window['sha256']).write_bytes(raw.replace(b'First opinion', b'Other opinion'))
+    call(db, *query, *replay, failure='')
 
 
 def verify_nvd_helper(binary, root, env, parsed):

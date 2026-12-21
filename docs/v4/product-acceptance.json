@@ -113,6 +113,22 @@
       "evidence": ["v4/evidence/nvd/4.0.0-beta.4.dev.4-release.json"]
     },
     {
+      "case": "pinned-cve-evidence",
+      "requirements": ["TB4-DATASET-3040872DA4", "TB4-DATASET-D33EF87B96", "TB4-DATASET-AA2E48087B"],
+      "contracts": ["AT-DATASET", "AT-SEARCH", "AT-BACKUP"],
+      "scope": "Join an NVD set and a KEV edition by exact CVE ID. Preserve current, tied and historical claims and distinguish missing sources from absent records. Replay through MCP after restore and reject divergent or damaged originals.",
+      "implementation": "v4/scripts/feed_checks.py",
+      "evidence": ["v4/evidence/linux-debug.json", "v4/evidence/linux-release.json"]
+    },
+    {
+      "case": "kev-nvd-citation-rehearsal",
+      "requirements": ["TB4-DATASET-3040872DA4", "TB4-DATASET-AA2E48087B"],
+      "contracts": ["AT-DATASET", "AT-SEARCH"],
+      "scope": "Reuse one pin across every ID in a local KEV edition. Verify the returned KEV rows, NVD byte citations and attributed CWE assertions against the originals and compare sampled CLI and MCP answers.",
+      "implementation": "v4/scripts/rehearse-cve.py",
+      "evidence": ["v4/evidence/nvd/4.0.0-beta.4.dev.5-release.json"]
+    },
+    {
       "case": "source-backed-security-knowledge",
       "requirements": ["TB4-ANALYSIS-00B05C6E03", "TB4-DATASET-F32780A49F"],
       "contracts": ["AT-DATASET", "AT-INTEL"],

@@ -1,8 +1,10 @@
-# Tinybrain 4.0.0-beta.4.dev.4
+# Tinybrain 4.0.0-beta.4.dev.5
 
-This development build follows [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3). It adds [resumable NVD CVE and JSON Lines](README.md#import-resumable-feeds), [CISA KEV](README.md#search-a-local-cisa-kev-snapshot) and [custom catalog and list](README.md#import-custom-reference-data) imports, edition comparisons and read-only MCP queries. The source checkout includes an [offline converter for the OWASP ASVS 5.0.0 English CSV](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md). No datasets are bundled. The CLI and MCP server work offline. Only the separate [NVD helper](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#import-annual-nvd-feeds) with `--fetch` requests annual or modified files from NIST. Use `--sync` to pin matching annual snapshots already imported by an earlier build. The new `datasets lookup-nvd` command and read-only `lookup_nvd` MCP tool accept a set ID to replay a result after updates.
+This development build follows [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3). It adds [resumable NVD CVE and JSON Lines](README.md#import-resumable-feeds), [CISA KEV](README.md#search-a-local-cisa-kev-snapshot) and [custom catalog and list](README.md#import-custom-reference-data) imports, edition comparisons and read-only MCP queries. The source checkout includes an [offline converter for the OWASP ASVS 5.0.0 English CSV](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md). No datasets are bundled. The CLI and MCP server work offline. Only the separate [NVD helper](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#import-annual-nvd-feeds) with `--fetch` requests annual or modified files from NIST. Use `--sync` to pin matching annual snapshots already imported by an earlier build. The `datasets lookup-nvd` command and read-only `lookup_nvd` MCP tool accept a set ID to replay a result after updates.
 
 Imports use the same native original storage as `artifact put`. Back up before writing. Earlier releases can preserve the original bytes. Use the development build for dataset queries.
+
+[Compare a CVE across NVD and KEV](README.md#compare-a-cve-across-sources) with `datasets lookup-cve` or the read-only MCP tool `lookup_cve`. Save the returned pin to replay the source selection. This read adds no stored edges and requires no migration.
 
 ## Beta 3 baseline
 
