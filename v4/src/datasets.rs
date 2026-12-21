@@ -1,6 +1,8 @@
 //! Versioned local references. Snapshots share the engagement's native original
 //! storage. All records and link claims are derived from verified input bytes.
 mod catalog;
+mod cve;
+pub(crate) use cve::CveLookup;
 mod feed;
 mod nvd_sets;
 pub(crate) use nvd_sets::{Lookup as NvdLookup, Pin as NvdPin, Status as NvdStatus};
@@ -97,6 +99,8 @@ pub(crate) struct Import {
 pub(crate) enum Read {
     /// Show the currently pinned NVD files or a prior set by digest.
     NvdStatus(NvdStatus),
+    /// Compare one CVE across local NVD and KEV editions and cite explicit CWE links.
+    LookupCve(CveLookup),
     /// Find a CVE in the selected annual and rolling NVD files.
     LookupNvd(NvdLookup),
     /// Inspect a pending or completed feed checkpoint.
@@ -277,6 +281,7 @@ impl Read {
     pub fn validate(&self) -> Result<()> {
         match self {
             Self::NvdStatus(status) => status.validate(),
+            Self::LookupCve(lookup) => lookup.validate(),
             Self::LookupNvd(lookup) => lookup.validate(),
             Self::List(list) => list.validate(),
             Self::Status { snapshot_id } | Self::Verify { snapshot_id } => {
@@ -290,6 +295,7 @@ impl Read {
     pub async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Vec<u8>> {
         let result = match self {
             Self::NvdStatus(status) => status.apply(client, owner).await?,
+            Self::LookupCve(lookup) => lookup.apply(root, client, owner).await?,
             Self::LookupNvd(lookup) => lookup.apply(root, client, owner).await?,
             Self::Status { snapshot_id } => feed::status(client, owner, &snapshot_id).await?,
             Self::List(list) => list.apply(client, owner).await?,

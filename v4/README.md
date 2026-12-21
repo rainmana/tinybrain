@@ -155,6 +155,18 @@ Use a snapshot ID from the receipt for `datasets search ID --limit 3` or `datase
 
 Direct `datasets import-nvd` and [`datasets import-jsonl`](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#define-a-local-catalog) accept up to 4 GiB and 200,000 records per file. Each saves progress every 512 records. Use `datasets status ID` and `datasets resume ID` after interruption. Only complete snapshots are searchable. [Checkpoint and integrity checks](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#resume-and-verify-a-feed)
 
+## Compare a CVE across sources
+
+With the [KEV sample](#search-a-local-cisa-kev-snapshot) and a [pinned NVD set](#import-resumable-feeds) in the same notebook, run the following from the source build.
+
+```sh
+"$TB" --data-dir "$D" datasets lookup-cve CVE-2026-152070 --kev-snapshot-id sample-kev
+```
+
+The result keeps KEV and NVD records separate. Each entry in `cwe_links` points to the exact claims that cite that CWE, grouped by latest NVD versions, earlier NVD versions and KEV. Check the status and dates before drawing conclusions. These links come from explicit identifiers supplied by the publishers.
+
+Select an earlier NVD set with `--set-id ID`. With one KEV snapshot you can omit `--kev-snapshot-id`. With several, choose one from `datasets list`. An unavailable source is distinct from a source with no matching record. Save the returned `pin` and repeat the lookup with `--pin PIN` in place of both source options to reproduce the selection after updates or backup restore. [Replay and citation guide](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#compare-nvd-and-kev)
+
 ## Import custom reference data
 
 Source builds after [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) accept **your** vocabulary. No reference records are preloaded. For a quick example, start in an empty working directory with `TB` and a disposable notebook `D` from [Local CLI](#local-cli). Back up before importing into an existing notebook.
@@ -536,6 +548,7 @@ The read-only server can disclose any pinned source range in the selected engage
 | `search_kev` | `snapshot_id`, optional `cve` or `text`, `after`, `limit` | Verified [KEV edition](#search-a-local-cisa-kev-snapshot), full matching records and a continuation token. Source builds after Beta 3. |
 | `nvd_status` | Optional `set_id` | Pinned years, modified files, revision, prior set ID and update times. |
 | `lookup_nvd` | `cve`, optional `set_id` | Exact CVE across [pinned feeds](#import-resumable-feeds), with byte citations, status, conflicting claims and coverage. |
+| `lookup_cve` | `cve`, optional `set_id` and `kev_snapshot_id`, or `cve` and `pin` | [NVD and KEV evidence](#compare-a-cve-across-sources), cited CWE references and a reusable source selection. |
 | `list_datasets` | Optional `after`, `limit` | Snapshot metadata for [local reference data](#import-custom-reference-data), including KEV. |
 | `search_dataset` | `snapshot_id`, optional `id` or `text`, `kind`, `relation`, `target`, `after`, `limit` | Catalog, list, NVD or JSON Lines records with snapshot metadata. Feed results include byte citations. |
 | `diff_datasets` | `before_id`, `after_id`, optional `after`, `limit` | Edition manifests, totals and changed IDs, including KEV. NVD and JSON Lines comparisons include formatting changes. |

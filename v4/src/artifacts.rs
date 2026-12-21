@@ -108,12 +108,16 @@ pub(crate) async fn datasets(
     owner: &str,
     after: Option<&str>,
     limit: usize,
+    parser: Option<&str>,
 ) -> Result<Vec<Value>> {
     let mut page = g()
         .n_with_label_where("TinybrainEngagement", SourcePredicate::eq("id", owner))
         .out(Some(EDGE))
         .has_label(LABEL)
         .has_key("dataset_parser");
+    if let Some(name) = parser {
+        page = page.has("dataset_parser", name);
+    }
     if let Some(key) = after {
         page = page.where_(Predicate::gt("key", key));
     }

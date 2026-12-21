@@ -128,6 +128,42 @@ fn manifest(catalog: &Catalog, receipt: &Value) -> Value {
     })
 }
 
+async fn open_snapshot(
+    root: &Path,
+    client: &Client,
+    owner: &str,
+    id: &str,
+) -> Result<(Vec<u8>, Catalog, Value)> {
+    let receipt = artifacts::record(client, owner, id)
+        .await?
+        .context("snapshot not found")?;
+    let bytes = artifacts::dataset_bytes(root, &receipt, &[PARSER], MAX_BYTES)?;
+    let edition = Catalog::parse(&bytes)?;
+    let snapshot = manifest(&edition, &receipt);
+    Ok((bytes, edition, snapshot))
+}
+
+/// Resolve an explicit KEV acquisition within the caller's existing read.
+pub(crate) async fn lookup(
+    root: &Path,
+    client: &Client,
+    owner: &str,
+    snapshot_id: &str,
+    cve: &str,
+) -> Result<Value> {
+    store::validate_id(snapshot_id)?;
+    ensure!(valid_cve(cve), "invalid CVE ID");
+    let (bytes, edition, snapshot) = open_snapshot(root, client, owner, snapshot_id).await?;
+    let Some((record, citation)) = edition.lookup(&bytes, cve)? else {
+        return Ok(json!({
+            "outcome":"not_found", "snapshot":snapshot, "record":null, "citation":null
+        }));
+    };
+    Ok(json!({
+        "outcome":"found", "snapshot":snapshot, "record":record, "citation":citation
+    }))
+}
+
 impl Read {
     pub fn validate(&self) -> Result<()> {
         match self {
@@ -164,12 +200,7 @@ impl Read {
             Self::Verify { snapshot_id } => snapshot_id,
             Self::Search(query) => &query.snapshot_id,
         };
-        let receipt = artifacts::record(client, owner, id)
-            .await?
-            .context("snapshot not found")?;
-        let bytes = artifacts::dataset_bytes(root, &receipt, &[PARSER], MAX_BYTES)?;
-        let edition = Catalog::parse(&bytes)?;
-        let snapshot = manifest(&edition, &receipt);
+        let (_, edition, snapshot) = open_snapshot(root, client, owner, id).await?;
         let mut result = json!({"snapshot":snapshot});
         if let Self::Search(query) = self {
             query.page(edition, &mut result)?;
@@ -179,7 +210,7 @@ impl Read {
 }
 
 impl Search {
-    fn page(self, edition: Catalog, result: &mut Value) -> Result<()> {
+    fn page(self, mut edition: Catalog, result: &mut Value) -> Result<()> {
         // Detect accidental reuse across queries. Authorization comes from the bound reader.
         // Page size may change.
         let cursor = |id: &str| -> Result<String> {
@@ -196,6 +227,7 @@ impl Search {
             after = id;
         }
         let text = self.text.as_deref().map(str::to_ascii_lowercase);
+        edition.rows.sort_unstable_by(|a, b| a.id().cmp(b.id()));
         let mut hits = edition.rows.into_iter().filter(|row| {
             row.id() > after
                 && self.cve.as_deref().is_none_or(|id| row.id() == id)

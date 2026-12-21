@@ -12,6 +12,104 @@ tracks publisher formats, rights and test coverage.
 | [CISA KEV in #62](https://github.com/rainmana/tinybrain/pull/62) | [Import a KEV JSON snapshot](../../v4/README.md#search-a-local-cisa-kev-snapshot), verify it and search by CVE ID or literal text with the CLI or read-only MCP. |
 | [Development source](../../v4/README.md#import-custom-reference-data) | Import [annual NVD files](#import-annual-nvd-feeds), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
 
+## Compare NVD and KEV
+
+Use a [source build](../../v4/README.md#build) after Beta 3. In the same
+notebook, [pin an NVD baseline](#pin-a-baseline) and
+[import a KEV edition](../../v4/README.md#search-a-local-cisa-kev-snapshot).
+The following example uses the three-row test subset named `sample-kev`.
+Set `TB` and `D` as in [Local CLI](../../v4/README.md#local-cli).
+
+```sh
+CVE=CVE-2026-152070
+"$TB" --data-dir "$D" datasets lookup-cve "$CVE" --kev-snapshot-id sample-kev > comparison.json
+PIN=$(python3 -c 'import json; print(json.load(open("comparison.json"))["pin"])')
+"$TB" --data-dir "$D" datasets lookup-cve "$CVE" --pin "$PIN"
+```
+
+The read-only MCP tool `lookup_cve` accepts
+`{"cve":"CVE-2026-152070","kev_snapshot_id":"sample-kev"}`. To replay,
+send `cve` and the returned `pin`. Keep the pin with the CVE ID in your notes.
+You can also use the same pin with another CVE to compare both against the
+same editions. Keep the comparison file private. It includes source text and
+the engagement ID.
+
+### Choose editions
+
+- With just the CVE ID, TinyBrain uses the current NVD set and the sole KEV
+  snapshot. If several KEV editions exist, choose `--kev-snapshot-id ID`
+  from `datasets list` or use a saved pin. This avoids guessing the edition
+  from a label, import order or file date.
+- To pair a historical NVD set with a specific KEV edition, supply both
+  `--set-id ID` and `--kev-snapshot-id ID`. MCP uses `set_id` and
+  `kev_snapshot_id`.
+- Use `--pin` alone with the CVE ID to replay the selection. It binds the
+  engagement, NVD set, KEV acquisition ID and a checksum covering the KEV
+  parser, original digest, source label and acquisition time. An absent source stays absent.
+  Separate restores can reuse a label for different KEV bytes. A replay
+  refuses that mismatch. Treat the pin as a reference within your notebook.
+  It grants no access and provides no publisher authentication.
+
+### Read the evidence
+
+The two sources answer independently. A query joins only exact CVE IDs.
+The `nvd` object preserves the [NVD outcomes](#look-up-a-cve), including
+all tied latest claims, older rows and rejection statuses. The `kev` object
+contains the full matching record and the edition manifest.
+
+| Result | Meaning |
+| --- | --- |
+| `unavailable` | The selection has no source for this side. Imported annual files need a pinned set to participate. |
+| `year_not_covered` | NVD lacks the annual file and no update matched. |
+| `not_found` | The selected edition or covered NVD year had no match. A KEV omission proves only absence from that file. |
+| `found` | Read the source claims, dates and status. A match alone cannot establish applicability to an installation. |
+| `conflict` | NVD records at the latest timestamp differ in bytes. Inspect all tied claims. |
+
+A missing explicitly selected snapshot, an invalid pin or a failed integrity
+check fails the query. TinyBrain rechecks the entire KEV file and verifies
+NVD indexes, file sizes and matching byte ranges. To rehash a complete NVD
+original, run `datasets verify SNAPSHOT_ID`. Each `citation` gives a zero-based
+byte offset, length in bytes and SHA-256 for the original JSON object. The
+NVD object includes the enclosing `cve` field. KEV offsets follow publisher
+order even when search results sort differently.
+
+Each `cwe_links` entry groups a single explicit numeric CWE identifier.
+For example, `/nvd/matches/0/record/weaknesses/1` is a JSON Pointer to the
+second assertion in the first NVD match. Follow it within the answer to
+see the source and role. `nvd_latest` includes all tied latest versions,
+`nvd_history` contains older claims and `kev` points into the KEV record's
+`cwes` array. Repeated claims keep separate pointers. No link is inferred
+from prose, a placeholder, or another record's CVSS score. These references
+do not include CWE definitions or independently verified mappings.
+
+### Check the citations
+
+From the source checkout's `v4/` directory, the
+[offline rehearsal](../../v4/scripts/rehearse-cve.py) hashes the selected
+originals, compares up to 20 CLI results with a separate MCP reader and
+checks the cited bytes and CWE claims. Add `--all` to repeat the MCP check
+for every KEV ID. Allow several minutes for a full catalog. Use
+`--set-id ID` for a prior NVD set.
+
+```sh
+python3 scripts/rehearse-cve.py --binary "$TB" --data-dir "$D" --kev-snapshot-id sample-kev
+```
+
+In the [Linux x64 check](../../v4/evidence/nvd/4.0.0-beta.4.dev.5-release.json),
+all 1,861 CVE IDs in [one KEV edition](https://github.com/cisagov/kev-data/blob/b1ef00331a9d0310564b42d15796615e02b73a28/known_exploited_vulnerabilities.json)
+had an NVD match. The two publishers supplied different amounts of detail.
+
+| Explicit CWE IDs in the KEV record and the latest NVD records | CVEs |
+| --- | ---: |
+| At least one shared ID | 1,446 |
+| Both list IDs with no overlap | 147 |
+| Only NVD lists an ID | 66 |
+| Only KEV lists an ID | 93 |
+| Neither lists an ID | 109 |
+
+These counts describe the selected files. Different IDs can describe
+different levels of detail. An omitted ID leaves the mapping unresolved.
+
 ## Keep an NVD lookup reproducible
 
 Start in `v4/` with Python 3.11+, the current source build and an initialized
@@ -390,7 +488,7 @@ A mapping by itself establishes neither compliance nor an audit opinion.
 ## Future feed updates
 
 Extend [NVD updates](#check-for-updates) with record-level review of
-unreconciled changes and cross-source links. For enterprise feeds, keep
+unreconciled changes before an annual refresh. Extend [CVE comparisons](#compare-nvd-and-kev) to versioned CWE definitions and control mappings. For enterprise feeds, keep
 each organization's mappings and access rules separate from publisher data.
 Plan STIX bundle import separately from TAXII delivery and RSS notifications.
 

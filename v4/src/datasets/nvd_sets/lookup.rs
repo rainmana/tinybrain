@@ -33,10 +33,24 @@ impl Lookup {
     }
 
     pub(crate) async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Value> {
-        let year = self.year()?;
-        let (set_id, manifest) = resolve(client, owner, self.set_id.as_deref())
+        Self::optional(root, client, owner, &self.cve, self.set_id.as_deref())
             .await?
-            .context("NVD set not found")?;
+            .context("NVD set not found")
+    }
+
+    // An unconfigured notebook is different from a missing explicit pin.
+    // Resolve and read the selection once for either lookup.
+    pub(crate) async fn optional(
+        root: &Path,
+        client: &Client,
+        owner: &str,
+        cve: &str,
+        selected: Option<&str>,
+    ) -> Result<Option<Value>> {
+        let year = cve_year(cve)?;
+        let Some((set_id, manifest)) = resolve(client, owner, selected).await? else {
+            return Ok(None);
+        };
         let annual = manifest.annual.iter().find(|m| m.year == Some(year));
         let covered = annual.is_some();
 
@@ -45,10 +59,10 @@ impl Lookup {
         let mut hits = Vec::new();
         for member in manifest.modified.iter().rev().chain(annual) {
             let mut data = open_member(root, client, owner, member, false).await?;
-            let Some(entry @ (offset, bytes, sha256)) = data.entries.get(&self.cve) else {
+            let Some(entry @ (offset, bytes, sha256)) = data.entries.get(cve) else {
                 continue;
             };
-            let record = data.reader.read(&self.cve, entry)?;
+            let record = data.reader.read(cve, entry)?;
             let modified = timestamp(
                 record["last_modified"]
                     .as_str()
@@ -62,18 +76,17 @@ impl Lookup {
             });
             hit["year"] = json!(member.year);
             hit["feed_last_modified"] = json!(member.last_modified);
-            hit["citation"] =
-                json!({"id":self.cve, "offset":offset, "bytes":bytes, "sha256":sha256});
+            hit["citation"] = json!({"id":cve, "offset":offset, "bytes":bytes, "sha256":sha256});
             hit["record"] = record;
             hits.push((modified, hit));
         }
 
         let (outcome, matches) = rank(hits, covered);
-        Ok(json!({
-            "cve":self.cve, "set_id":set_id, "revision":manifest.revision,
+        Ok(Some(json!({
+            "cve":cve, "set_id":set_id, "revision":manifest.revision,
             "year":year, "year_covered":covered, "outcome":outcome, "matches":matches,
             "initial_window_overlap_verified": false
-        }))
+        })))
     }
 }
 

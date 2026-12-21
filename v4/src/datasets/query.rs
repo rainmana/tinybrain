@@ -78,7 +78,8 @@ impl List {
 
     pub(super) async fn apply(self, client: &Client, owner: &str) -> Result<Value> {
         let limit = self.limit.unwrap_or(20) as usize;
-        let rows = artifacts::datasets(client, owner, self.after.as_deref(), limit + 1).await?;
+        let rows =
+            artifacts::datasets(client, owner, self.after.as_deref(), limit + 1, None).await?;
         let snapshots = rows
             .iter()
             .take(limit)
