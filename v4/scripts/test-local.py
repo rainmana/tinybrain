@@ -19,6 +19,7 @@ import threading
 import time
 import zipfile
 
+from feed_checks import verify_feeds
 from mcp_test_client import VERSION, mcp_client
 from upgrade_packages import file_hashes, kill_after_batch
 from writer_evidence import WRITES
@@ -2794,6 +2795,7 @@ def run_checks(binary, root, *, traced_imports=False):
     verify_subject_links(binary, root, env, call, parsed)
     kev_digest = verify_kev(binary, root, env, call, parsed)
     verify_datasets(binary, root, env, call, parsed)
+    verify_feeds(binary, root, env, call, parsed)
     verify_native_artifacts(binary, root, env, parsed, call)
     verify_finding_history(root, call, parsed)
     verify_finding_assessments(binary, root, env, call, parsed)
@@ -3053,6 +3055,7 @@ def run_checks(binary, root, *, traced_imports=False):
             'native_artifact_stream_recovery_and_backup': True, 'evidence_linked_finding_lifecycle': True,
             'kev_snapshot_sha256': kev_digest,
             'local_dataset_editions': True,
+            'feed_checks_sha256': hashlib.sha256(Path(__file__).with_name('feed_checks.py').read_text(encoding='utf-8').encode()).hexdigest(),
             'attributed_finding_assessments_and_mcp': True,
             'finding_subject_links_and_history': True,
             'verified_source_locations_and_history': True,

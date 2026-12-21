@@ -48,6 +48,8 @@ def verify(directory, target, commit, version):
                 'CLI or MCP version mismatch')
         check_writer(check)
         require(check.get('local_dataset_editions') is True, 'Missing local dataset checks')
+        require(check.get('feed_checks_sha256') == hashlib.sha256(
+            (ROOT / 'scripts/feed_checks.py').read_text(encoding='utf-8').encode()).hexdigest(), 'Missing resumable feed checks')
         require(check.get('kev_snapshot_sha256') == hashlib.sha256(
             (ROOT / 'tests/kev/sample.json').read_bytes()).hexdigest(),
             'Missing KEV checks or unexpected catalog sample')

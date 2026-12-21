@@ -1,6 +1,6 @@
-# Tinybrain 4.0.0-beta.4.dev.2
+# Tinybrain 4.0.0-beta.4.dev.3
 
-This development build follows [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3). It adds local [CISA KEV](README.md#search-a-local-cisa-kev-snapshot) and [custom catalog and list](README.md#import-custom-reference-data) imports, edition comparisons and read-only MCP queries. The source checkout includes an [offline converter for the OWASP ASVS 5.0.0 English CSV](../docs/v4/REFERENCE_DATA.md). Supply your own files. TinyBrain makes no requests for updates.
+This development build follows [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3). It adds [resumable NVD CVE and JSON Lines](README.md#import-resumable-feeds), [CISA KEV](README.md#search-a-local-cisa-kev-snapshot) and [custom catalog and list](README.md#import-custom-reference-data) imports, edition comparisons and read-only MCP queries. The source checkout includes an [offline converter for the OWASP ASVS 5.0.0 English CSV](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md). No datasets are bundled. The CLI and MCP server work offline. Only the separate [NVD helper](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#import-annual-nvd-feeds) with `--fetch` requests annual files from NIST.
 
 Imports use the same native original storage as `artifact put`. Back up before writing. Earlier releases can preserve the original bytes. Use the development build for dataset queries.
 

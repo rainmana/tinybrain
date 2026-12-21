@@ -47,6 +47,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
+      - name: Check NVD file verification and explicit fetch with synthetic data
+        run: python scripts/test-nvd-feed.py -v
       - name: Test the offline ASVS converter with synthetic records
         run: python scripts/test-asvs.py -v
       - name: Check temporary executable cleanup

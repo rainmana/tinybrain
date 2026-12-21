@@ -2,7 +2,7 @@
 
 HelixDB replaces PocketBase as the v4 storage engine. Tinybrain stores a security observation, its source, its ingestion time, and its original bytes in an isolated local Helix database. The CLI and MCP server can retrieve those bytes and verify their SHA-256 digest. The native build matrix covers Linux, macOS and Windows on x64 and ARM64. Each passing CI job runs the evidence, MCP and backup checks on its own release executable.
 
-This notebook is the evidence foundation for security engineering, incident response, intelligence analysis and research. Humans, agents and deterministic programs can verify originals independently of a model. Beta 3 adds batch retrieval, backup storage reports and optional compression to the evidence, review and reporting workflows in Beta 2. [Upgrade and rollback guide](RELEASE.md#upgrade-from-beta2) Newer source builds add [custom reference data](#import-custom-reference-data) with explicit links. [Product scope](https://github.com/rainmana/tinybrain/blob/main/docs/v4/SECURITY_ROADMAP.md)
+This notebook is the evidence foundation for security engineering, incident response, intelligence analysis and research. Humans, agents and deterministic programs can verify originals independently of a model. Beta 3 adds batch retrieval, backup storage reports and optional compression to the evidence, review and reporting workflows in Beta 2. [Upgrade and rollback guide](RELEASE.md#upgrade-from-beta2) Newer source builds add [resumable NVD imports](#import-resumable-feeds) and [custom reference data](#import-custom-reference-data) with explicit links. [Product scope](https://github.com/rainmana/tinybrain/blob/main/docs/v4/SECURITY_ROADMAP.md)
 
 ## Build
 
@@ -136,6 +136,22 @@ The exact lookup returns one record. The text search has two hits. Repeat the sa
 
 The read-only MCP tool `search_kev` accepts `{"snapshot_id":"sample-kev","text":"Acronis","limit":1}` and returns the same page as the CLI. Only the CLI imports files. A connected client can send the returned text and source label to its model provider. Treat record contents as untrusted data.
 
+## Import resumable feeds
+
+From the `v4/` source directory, set `TB` and initialize `D` as in [Local CLI](#local-cli). Back up an existing notebook first. For a full NVD CVE JSON 2.0 import, choose a new private folder outside the notebook. Allow space for both the staged JSON and the notebook originals plus the index. Our 25-year test used about 6 GiB in total before backups.
+
+```sh
+FEEDS="$HOME/nvd-cve"
+python3 scripts/nvd-feed.py "$FEEDS" --all --fetch --binary "$TB" --data-dir "$D"
+"$TB" --data-dir "$D" datasets list --limit 100
+```
+
+The separate Python 3.11+ helper checks NIST’s META and imports each year from 2002 through the current UTC year. Use `--year 2002` in place of `--all` to try one. Omit `--fetch` to use local files only. A complete run prints a JSON receipt with every snapshot ID. Retry with the same files to reuse completed work. Choose a fresh folder if NIST publishes a different edition. [Offline setup and update guide](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#import-annual-nvd-feeds)
+
+Use a snapshot ID from the receipt for `datasets search ID --limit 3` or `datasets search ID --id CVE-ID`. Results include the status, attributed CVSS metrics and explicit numeric CWE links when supplied. For each result, `citations` gives the original byte offset, length and SHA-256. Check all bytes with `datasets verify ID`. Read-only MCP clients can use `search_dataset` with the same ID. Treat all returned text as untrusted.
+
+Direct `datasets import-nvd` and [`datasets import-jsonl`](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#define-a-local-catalog) accept up to 4 GiB and 200,000 records per file. Each saves progress every 512 records. Use `datasets status ID` and `datasets resume ID` after interruption. Only complete snapshots are searchable. [Checkpoint and integrity checks](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#resume-and-verify-a-feed)
+
 ## Import custom reference data
 
 Source builds after [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) accept **your** vocabulary. No reference records are preloaded. For a quick example, start in an empty working directory with `TB` and a disposable notebook `D` from [Local CLI](#local-cli). Back up before importing into an existing notebook.
@@ -193,7 +209,7 @@ JSON
   --relation reviewed_by --target groups:operations
 ```
 
-Both queries return B.1. A relation and target must match the **same** supplied link. Targets are literal IDs. TinyBrain does not resolve them, enforce a shared ontology or infer compliance. Give your mappings stable IDs and document who maintains them. See [publisher formats and the OWASP ASVS example](../docs/v4/REFERENCE_DATA.md) for other sources.
+Both queries return B.1. A relation and target must match the **same** supplied link. Targets are literal IDs. TinyBrain does not resolve them, enforce a shared ontology or infer compliance. Give your mappings stable IDs and document who maintains them. See [publisher formats and the OWASP ASVS example](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md) for other sources.
 
 ### Verify and update
 
@@ -516,8 +532,8 @@ The read-only server can disclose any pinned source range in the selected engage
 |---|---|---|
 | `search_kev` | `snapshot_id`, optional `cve` or `text`, `after`, `limit` | Verified [KEV edition](#search-a-local-cisa-kev-snapshot), full matching records and a continuation token. Source builds after Beta 3. |
 | `list_datasets` | Optional `after`, `limit` | Snapshot metadata for [local reference data](#import-custom-reference-data), including KEV. |
-| `search_dataset` | `snapshot_id`, optional `id` or `text`, `kind`, `relation`, `target`, `after`, `limit` | Verified JSON or line records and their snapshot. |
-| `diff_datasets` | `before_id`, `after_id`, optional `after`, `limit` | Edition manifests, totals and a page of changed IDs, including KEV. |
+| `search_dataset` | `snapshot_id`, optional `id` or `text`, `kind`, `relation`, `target`, `after`, `limit` | Catalog, list, NVD or JSON Lines records with snapshot metadata. Feed results include byte citations. |
+| `diff_datasets` | `before_id`, `after_id`, optional `after`, `limit` | Edition manifests, totals and changed IDs, including KEV. NVD and JSON Lines comparisons include formatting changes. |
 | `create_session` | `name`, `task_type` and optional metadata and retry key | Session and stable ID. Requires `mcp --allow-write` |
 | `get_session` | `session_id` | Native or imported session with its engagement ID |
 | `list_sessions` | Optional `task_type`, `status`, `limit`, `offset` | Filtered page of sessions and next offset |

@@ -1,0 +1,212 @@
+{
+  "version": "4.0.0-beta.4.dev.3",
+  "binary_sha256": "a2cea9af69ab09e1c271c5f68b1cca64614e0d8662b6b59cdb78584cd1e59c41",
+  "rehearsal_sha256": "edd84bf890247f25842a527cd4d0c9dd91bef7ce0015de7db6b25b7693a7253b",
+  "helper_sha256": "a6d6b59513efa36d4c5ee3899e1777db096b8d70743789703ec5bfe9682df829",
+  "verified_files": 25,
+  "records": 450194,
+  "original_bytes": 3080099054,
+  "cli_mcp_citations_checked": 250,
+  "annual": [
+    {
+      "year": 2002,
+      "edition": "2026-11-12T03:02:58.8381505",
+      "records": 6771,
+      "bytes": 27134878,
+      "sha256": "d7bb6863c179cc05f52639ffd008caa533bec69753800ceb7577a3a05f39bb3b",
+      "meta_sha256": "dd8e5d050efe09e8e3b72df0aa1df5a3a1a5190d2a93fb76d665d02bf8b861ce"
+    },
+    {
+      "year": 2003,
+      "edition": "2026-12-18T03:06:57.6822234",
+      "records": 1556,
+      "bytes": 7914241,
+      "sha256": "e702d92623ee4dc1f1a134942dbbd28349c83fe1edf7c730ba8229a8a2de9037",
+      "meta_sha256": "b2a4d3b77e49154c64b277458996670be16c930e0a96ec2062f3d5f71ae38394"
+    },
+    {
+      "year": 2004,
+      "edition": "2026-11-25T03:03:53.5582346",
+      "records": 2707,
+      "bytes": 16381447,
+      "sha256": "7843942c0a5e7135fd485bac364aac430615c9af26431ae6fbe1428209f8eda8",
+      "meta_sha256": "8ee91b63b6a0265a53e4898a807c440fd6fce9909642bbbf101c9dc602a67999"
+    },
+    {
+      "year": 2005,
+      "edition": "2026-10-21T03:05:24.5920158",
+      "records": 4770,
+      "bytes": 25790311,
+      "sha256": "ef0783fd2178dfe857a9c8c7df4dcee5eb1400bdfab01b5fa329f69365a47b6d",
+      "meta_sha256": "ef9bc15b07e6146e46e1d147d3808e2a0e44aea28b24a04a3095c62e5939490a"
+    },
+    {
+      "year": 2006,
+      "edition": "2026-12-10T03:08:24.5210669",
+      "records": 7145,
+      "bytes": 41239443,
+      "sha256": "be69198f81abe1055a16ecd66b90caf2a9773dcda5a8bc9a7d4ee215225fd671",
+      "meta_sha256": "542636ae33c12245f29e28a42aae6e61d31a3443d8090f4ac3c08676c9029a42"
+    },
+    {
+      "year": 2007,
+      "edition": "2026-11-07T03:03:40.7275217",
+      "records": 6580,
+      "bytes": 39413386,
+      "sha256": "bc27fa84f376dd1077606d2d1dc67a74e06307792daecff0a1d4fa8c7cb98661",
+      "meta_sha256": "4ad92360697b0da6da5d9808fd279b4609c26c6b5cdfb41c42016044ef6fcec6"
+    },
+    {
+      "year": 2008,
+      "edition": "2026-12-10T03:08:14.330073",
+      "records": 7179,
+      "bytes": 45541385,
+      "sha256": "ac5bfae53405159317866e9233afabbe7f45d32156aceba5212e9a33593c7d28",
+      "meta_sha256": "ce57413e075ac5fc848dc26fda6352cba549cac309d45bb408efcac88e4ad518"
+    },
+    {
+      "year": 2009,
+      "edition": "2026-12-01T03:07:20.2946826",
+      "records": 5054,
+      "bytes": 43665295,
+      "sha256": "bdce87fbc0946c9ae4158904713a8c99c8730756ca09dfecbce0c83687f505be",
+      "meta_sha256": "35d6d27304800e03a95de9233ee493aac7ce22d1765c06b00dc05a814fe4ebe6"
+    },
+    {
+      "year": 2010,
+      "edition": "2026-12-10T03:08:06.4259667",
+      "records": 5251,
+      "bytes": 47126297,
+      "sha256": "38da76d8e031e1585e3b6370a39333930b4d817872fd7e452a405eba54723142",
+      "meta_sha256": "b159111d49bf572148afac6b6401880c8ff4b7df671b0b7af9bb969cd6bddd54"
+    },
+    {
+      "year": 2011,
+      "edition": "2026-12-10T03:07:56.5659302",
+      "records": 4900,
+      "bytes": 46656438,
+      "sha256": "6080dd29340585ff3998526b369aae7233a1c614ac9c17c81c1edf831412e39e",
+      "meta_sha256": "c5edddf06ed8bce5b3ee8fe239a67ffec548c8b548958215284f2dacd15c5951"
+    },
+    {
+      "year": 2012,
+      "edition": "2026-12-18T03:06:22.3547523",
+      "records": 5946,
+      "bytes": 54478849,
+      "sha256": "e78c841b6e5e36b955436afbbe92292ca9d18f362c6e5a2ec1e88eb0290c08bd",
+      "meta_sha256": "db185522f8bbb1d2fdd91c542e140b708dd7fca5fb94ce85775be7718b1a2546"
+    },
+    {
+      "year": 2013,
+      "edition": "2026-12-10T03:07:18.4521338",
+      "records": 6836,
+      "bytes": 59700020,
+      "sha256": "0daa5338c37cfc38f28a78527ad24e7eb6df56dff0923a048fe0c07d9a8d856f",
+      "meta_sha256": "de6af36bf53724df06fb7df680e4903ab60f6a972fedcf4656c14f5b2282e8c3"
+    },
+    {
+      "year": 2014,
+      "edition": "2026-12-01T03:07:13.9160374",
+      "records": 9011,
+      "bytes": 55315134,
+      "sha256": "22e532fd6cf4e3ae4b0b171565b3d340367eab95098e1d58aa3259c1f930807c",
+      "meta_sha256": "6c6ca8dfc09413b24128d395b63a061a1da8d779dab4048329881b3319f36fc9"
+    },
+    {
+      "year": 2015,
+      "edition": "2026-12-10T03:07:00.2478699",
+      "records": 8788,
+      "bytes": 55308150,
+      "sha256": "d55f483141c6b53288b20f23115ba25f88a12028d13fd42f35434f3a36ba05c7",
+      "meta_sha256": "e55c157cfe678e9c3c6f7dabd4a2559f55a2f427f463ef84703a74b5e9d60043"
+    },
+    {
+      "year": 2016,
+      "edition": "2026-12-19T03:05:29.1221158",
+      "records": 10658,
+      "bytes": 70310671,
+      "sha256": "8b50573d1dc3484f1bde5cefdf9a7d2b99477d11472e95afd0e071e4ecffddeb",
+      "meta_sha256": "4d31401642913545b39f0f8b47eab6204990900de5505d6820e90fb8418dfcc0"
+    },
+    {
+      "year": 2017,
+      "edition": "2026-12-10T03:06:40.1739687",
+      "records": 17115,
+      "bytes": 101852580,
+      "sha256": "62eacbd32d8aec6b6282124cceca645aa1152c5619c4edf0c42ddf505fb60d63",
+      "meta_sha256": "a934e86ec6f47f3e86a8c7e44cdc231995e06b328018cd26fd7aa5a9ddc43dba"
+    },
+    {
+      "year": 2018,
+      "edition": "2026-12-18T03:05:50.1606986",
+      "records": 17822,
+      "bytes": 108768574,
+      "sha256": "f710bbd13dacb8c1c695c0a2715502153658c8054205de45789a3b41e2df4661",
+      "meta_sha256": "2cd97ec40d73ad6e556c606f9d8d01e8f0a9698deb7a5fc30a942a4625521d39"
+    },
+    {
+      "year": 2019,
+      "edition": "2026-12-16T03:04:31.5966263",
+      "records": 17689,
+      "bytes": 126189170,
+      "sha256": "5f5cac040aa4296f808ee5dca4fe5639b27c42f73a9078e08db900ac51a53180",
+      "meta_sha256": "9be4a48b689bcba14839a2fcf39a339ae99c836964c54b4e9e5085ec94ff5a46"
+    },
+    {
+      "year": 2020,
+      "edition": "2026-12-18T03:05:25.9214392",
+      "records": 21142,
+      "bytes": 165763110,
+      "sha256": "9a269efc69baac369a9640b7189e5ee764e65d2e831f5a47ff701e0998f383f8",
+      "meta_sha256": "7a0634e7d21710f3541027a2667c5b7820232e2be2cefe62bdd2b436973a457a"
+    },
+    {
+      "year": 2021,
+      "edition": "2026-12-19T03:04:47.4402318",
+      "records": 23504,
+      "bytes": 197994784,
+      "sha256": "76bc51f006d8e3329c196e9512e4d1a3d4ea1c86ed2630567c1330ca60718d45",
+      "meta_sha256": "d05f0c5a78ffd5a237206ef347b7012b5f3643fc5b506a24feff7e3c9925080e"
+    },
+    {
+      "year": 2022,
+      "edition": "2026-12-19T03:04:19.5608106",
+      "records": 27645,
+      "bytes": 217495201,
+      "sha256": "77d5bb277e4285192277ace10c42f4f3f00d116c984a6d0fe53f66cdcd151aab",
+      "meta_sha256": "1282ec573005d91b51548505da5ecb9b195a5ce9662ba511f762f633e6fa9a19"
+    },
+    {
+      "year": 2023,
+      "edition": "2026-12-19T03:03:48.0129151",
+      "records": 31522,
+      "bytes": 248732190,
+      "sha256": "c5775386bb23e40cb3c6da8ac66e408b454da8a0010629d3f4a68323b221e9ad",
+      "meta_sha256": "414bc8b59e03d776313f75a8f501f693b6177bcac44f4aaef39b1740aa16a212"
+    },
+    {
+      "year": 2024,
+      "edition": "2026-12-19T03:03:10.1800988",
+      "records": 39393,
+      "bytes": 295031046,
+      "sha256": "d1b600688ad213dd1553e9ff65815b0f5e42dab2ecd37c14b994480b83047eb8",
+      "meta_sha256": "8526ef853a22ee2a18366ccf6095b8295cddc9aa0b88dc9f48816ae9cf985130"
+    },
+    {
+      "year": 2025,
+      "edition": "2026-12-19T03:02:30.6596932",
+      "records": 45775,
+      "bytes": 297157818,
+      "sha256": "cc426f146c81d04b75409a5a4621f7c2bb2949262255c8b5711eb1c1d9bc9166",
+      "meta_sha256": "320e89e5717cf4bcd480d9237219767799a19d7c97cff9a78357630ab5306224"
+    },
+    {
+      "year": 2026,
+      "edition": "2026-12-20T03:00:05.9237428",
+      "records": 115435,
+      "bytes": 685138636,
+      "sha256": "7ab969e2a2e4e7680bcb12977fefd2f84cb7cef664eeb6bbb5c870df1ca0d0c2",
+      "meta_sha256": "bd295f2e062324742b662479f27b15517111847ed3cf5bb59b833a5e5a2027d3"
+    }
+  ]
+}

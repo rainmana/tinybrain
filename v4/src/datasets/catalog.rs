@@ -109,11 +109,18 @@ impl Record {
     }
 }
 
+pub(super) fn json_line(bytes: &[u8]) -> Result<Value> {
+    let Object(record): Object<Record> =
+        serde_json::from_slice(bytes).map_err(|e| super::json_error("catalog record", e))?;
+    record.validate()?;
+    Ok(serde_json::to_value(record)?)
+}
+
 impl Catalog {
     pub fn json(bytes: &[u8]) -> Result<Self> {
         ensure!(bytes.len() as u64 <= MAX_BYTES, "catalog exceeds 4 MiB");
         let Object(input): Object<Edition> =
-            serde_json::from_slice(bytes).context("invalid catalog JSON")?;
+            serde_json::from_slice(bytes).map_err(|e| super::json_error("catalog JSON", e))?;
         ensure!(
             input.format == "tinybrain.catalog.v1",
             "unsupported catalog format"
@@ -162,7 +169,7 @@ impl Catalog {
         Ok(result)
     }
 
-    fn empty(
+    pub(super) fn empty(
         namespace: String,
         edition: String,
         license: String,

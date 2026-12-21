@@ -58,7 +58,7 @@ fn digits(text: &str) -> bool {
     !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
 }
 
-pub(super) fn valid_cve(id: &str) -> bool {
+pub(crate) fn valid_cve(id: &str) -> bool {
     id.strip_prefix("CVE-")
         .and_then(|s| s.split_once('-'))
         .is_some_and(|(year, number)| {
