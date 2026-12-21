@@ -149,7 +149,9 @@ python3 scripts/nvd-feed.py "$FEEDS" --all --sync --fetch --binary "$TB" --data-
 
 The separate Python 3.11+ helper checks NIST’s META and imports each year from 2002 through the current UTC year. Use `--year 2002` in place of `--all` to try one. Omit `--fetch` to use local files only. A complete run prints a JSON receipt with every snapshot ID. A sync reuses matching files from the earlier annual importer and publishes the selection together. Save the returned `set_id` to replay a lookup with `--set-id ID` after later updates.
 
-Use `--modified` instead of `--all` to add recent changes. Use `--check` instead of `--sync` to compare metadata without importing or downloading archives. Only overlapping eight-day modified windows can follow each other. After a gap, use `--all --sync --rebase` to replace the active updates with an annual baseline. Review any unreconciled changes and add the latest modified file again. [Offline setup, result meanings and refresh instructions](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#keep-an-nvd-lookup-reproducible)
+Use `--modified` instead of `--all` to add recent changes. Use `--check` instead of `--sync` to compare metadata without importing or downloading archives. Only overlapping eight-day modified windows can follow each other. After a gap, preview a fresh annual baseline before replacing the active updates. Then check the latest modified file again. [Offline setup, result meanings and refresh instructions](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#keep-an-nvd-lookup-reproducible)
+
+To [review individual changes](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#preview-an-nvd-refresh), replace `--sync` with `--preview`. This can import missing snapshots. The current selection stays active. Read `preview.totals`, `preview.changes` and the source citations, then pass `--review-id ID` from `preview.review_id` to `--sync`. Replacing active modified files also requires `--rebase`. The native `datasets preview-nvd` command and MCP tool `preview_nvd` only read previously imported snapshots.
 
 Use a snapshot ID from the receipt for `datasets search ID --limit 3` or `datasets search ID --id CVE-ID`. Results include the status, attributed CVSS metrics and explicit numeric CWE links when supplied. For each result, `citations` gives the original byte offset, length and SHA-256. Check all bytes with `datasets verify ID`. Read-only MCP clients can use `search_dataset` with the same ID. Treat all returned text as untrusted.
 
@@ -546,6 +548,7 @@ The read-only server can disclose any pinned source range in the selected engage
 | Tool | Input | Result |
 |---|---|---|
 | `search_kev` | `snapshot_id`, optional `cve` or `text`, `after`, `limit` | Verified [KEV edition](#search-a-local-cisa-kev-snapshot), full matching records and a continuation token. Source builds after Beta 3. |
+| `preview_nvd` | `base` and either `annual` (list of `YEAR=ID`) or `modified` with `modified_at`. Optional `annual_at`, `rebase`, `base_set_id`, `expected_engagement`, `after`, `limit` | Changes to the latest records, source citations, totals and a review ID. Use `rebase: true` to model replacing active modified feeds. |
 | `nvd_status` | Optional `set_id` | Pinned years, modified files, revision, prior set ID and update times. |
 | `lookup_nvd` | `cve`, optional `set_id` | Exact CVE across [pinned feeds](#import-resumable-feeds), with byte citations, status, conflicting claims and coverage. |
 | `lookup_cve` | `cve`, optional `set_id` and `kev_snapshot_id`, or `cve` and `pin` | [NVD and KEV evidence](#compare-a-cve-across-sources), cited CWE references and a reusable source selection. |

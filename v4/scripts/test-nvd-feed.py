@@ -37,10 +37,21 @@ BASELINE = dict(engagement_id=OWNER, revision=1, set_id='1' * 64, previous_set_i
                 annual=[ANNUAL], modified=[])
 PIN = ('pin-nvd', '--base', '0', '--expected-engagement', OWNER, '--annual', '2002=' + SNAPSHOT['snapshot_id'],
        '--annual-at', '2002=' + STAMP)
+REVIEW = 'b' * 64
+TOTALS = dict(added=0, removed=0, newer=0, older=0, conflicting=0, resolved=0, unchanged=4)
 
 
 def page(*snapshots, after=None):
     return dict(engagement_id=OWNER, snapshots=list(snapshots), next_after=after)
+
+
+def preview(base, **fields):
+    result = dict(format='tinybrain.nvd-preview.v1', engagement_id=OWNER,
+                  base=base['revision'], base_set_id=base['set_id'], review_id=REVIEW,
+                  annual=[ANNUAL], modified=[], would_publish=True, unreconciled=None,
+                  totals=TOTALS, changes=[], next_after=None)
+    result.update(fields)
+    return result
 
 
 class FeedTests(unittest.TestCase):
@@ -115,6 +126,13 @@ class FeedTests(unittest.TestCase):
                      ['--modified'], ['--year', '2002', '--sync'], ['--all', '--check'],
                      [*YEAR, '--sync', '--check'], [*YEAR, '--check', '--rebase'],
                      [*BOOK, '--modified', '--sync', '--rebase'],
+                     ['--all', '--preview'], [*BOOK, '--modified', '--preview', '--rebase'],
+                     [*YEAR, '--preview', '--check'], [*YEAR, '--preview', '--sync'],
+                     [*YEAR, '--preview', '--limit', '0'], [*YEAR, '--preview', '--limit', '101'],
+                     [*YEAR, '--preview', '--after', 'a' * 97],
+                     [*YEAR, '--preview', '--after', ''], [*YEAR, '--sync', '--after', 'cursor'],
+                     [*YEAR, '--check', '--limit', '1'], [*YEAR, '--preview', '--review-id', REVIEW],
+                     [*YEAR, '--sync', '--review-id', 'bad'], [*YEAR, '--sync', '--review-id', REVIEW.upper()],
                      ['--all', '--data-dir', str(self.root), '--binary', 'tinybrain']):
             with self.subTest(args=args), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 self.cli(*args)
@@ -216,6 +234,95 @@ class FeedTests(unittest.TestCase):
             self.assertEqual(retry['before'], retry['after'])
             self.assertEqual(run.call_count, 7)
 
+    def test_preview_stages_then_pages_without_pinning(self):
+        added = [dict(cve=f'CVE-2002-{1000+i}', change='added', before=[], after=[ANNUAL]) for i in range(4)]
+        totals = dict(TOTALS, added=4, unchanged=0)
+        first = preview(EMPTY, totals=totals, changes=added[:1], next_after='cursor')
+        rest = preview(EMPTY, totals=totals, changes=added[1:])
+        pages = [EMPTY, page(), dict(complete=True, created=True, snapshot=SNAPSHOT), first,
+                 EMPTY, page(SNAPSHOT), rest]
+        with patch.object(feed, 'datasets', side_effect=pages) as run, \
+                patch.object(feed, 'download', side_effect=[io.BytesIO(x) for x in (META, GZIP, META)]) as get:
+            report = self.cli(*YEAR, '--preview', '--fetch', '--limit', '1')
+            self.assertEqual(report['mode'], 'preview')
+            self.assertEqual((report['downloaded'], report['imported'], report['reused']), (1, 1, 0))
+            self.assertEqual(report['preview'], first)
+            self.assertEqual(report['before'], report['after'])
+            self.assertFalse(report['created'])
+            self.assertEqual((self.root / DIGEST / self.raw.name).read_bytes(), DATA)
+            self.assertEqual(run.call_args_list[2].args[-2:], ('--expected-engagement', OWNER))
+            self.assertEqual(run.call_args.args[1:], ('preview-nvd', *PIN[1:], '--limit', '1'))
+            later = self.cli(*YEAR, '--preview', '--fetch', '--after', first['next_after'])
+            self.assertEqual(later['preview'], rest)
+            self.assertEqual((later['downloaded'], later['imported'], later['reused']), (0, 0, 1))
+            self.assertEqual(get.call_count, 3)
+            self.assertEqual(run.call_args.args[1:], ('preview-nvd', *PIN[1:], '--after', 'cursor'))
+            self.assertNotIn('pin-nvd', [c.args[1] for c in run.call_args_list])
+
+    def test_preview_rejects_invalid_receipts(self):
+        self.meta.write_bytes(META)
+        row = dict(cve='CVE-2002-1001', change='added', before=[], after=[ANNUAL])
+        expected = preview(EMPTY, totals=dict(TOTALS, added=4, unchanged=0), changes=[row], next_after='cursor')
+        for bad in (dict(format='other'), dict(engagement_id=OTHER), dict(base=False), dict(base_set_id=REVIEW),
+                    dict(review_id='bad'), dict(would_publish=False), dict(annual=[dict(ANNUAL, year=2003)]),
+                    dict(annual=[dict(ANNUAL, snapshot_id='other')]), dict(modified=[ANNUAL]),
+                    dict(totals=dict(TOTALS, older=-1)), dict(unreconciled={}),
+                    dict(changes=[{}]), dict(changes=[row, row]), dict(next_after='')):
+            pages = [EMPTY, page(SNAPSHOT), dict(expected, **bad), EMPTY]
+            with self.subTest(bad=bad), patch.object(feed, 'datasets', side_effect=pages) as run:
+                report = self.cli(*YEAR, '--preview', success=False)
+                self.assertNotIn('preview', report)
+                self.assertEqual(report['after'], EMPTY)
+                self.assertEqual([c.args[1] for c in run.call_args_list],
+                                 ['nvd-status', 'list', 'preview-nvd', 'nvd-status'])
+
+    def test_guarded_pin_accepts_concurrent_match_and_checks_echo(self):
+        self.meta.write_bytes(META)
+        for created in (True, False):
+            pages = [EMPTY, page(SNAPSHOT), dict(BASELINE, created=created, review_id=REVIEW)]
+            with patch.object(feed, 'datasets', side_effect=pages) as run:
+                report = self.cli(*YEAR, '--sync', '--review-id', REVIEW)
+                self.assertEqual(run.call_args.args[1:], (*PIN, '--review-id', REVIEW))
+                self.assertEqual(report['after'], BASELINE)
+                self.assertEqual(report['review_id'], REVIEW)
+                self.assertIs(report['created'], created)
+        for reply in (dict(BASELINE, created=True), dict(BASELINE, created=True, review_id='c' * 64)):
+            with patch.object(feed, 'datasets', side_effect=[EMPTY, page(SNAPSHOT), reply, BASELINE]):
+                report = self.cli(*YEAR, '--sync', '--review-id', REVIEW, success=False)
+                self.assertNotIn('review_id', report)
+                self.assertEqual(report['after'], BASELINE)
+
+    def test_unchanged_sync_still_checks_review_id_at_current_head(self):
+        self.meta.write_bytes(META)
+        pages = [BASELINE, page(SNAPSHOT), preview(BASELINE, would_publish=False),
+                 BASELINE, page(SNAPSHOT), dict(BASELINE, created=False, review_id=REVIEW),
+                 BASELINE, page(SNAPSHOT), subprocess.CalledProcessError(1, 'tinybrain'), BASELINE]
+        with patch.object(feed, 'datasets', side_effect=pages) as run:
+            review = self.cli(*YEAR, '--preview')['preview']
+            self.assertFalse(review['would_publish'])
+            flags = ('pin-nvd', '--base', '1', '--expected-engagement', OWNER, '--base-set-id',
+                     BASELINE['set_id'], *PIN[5:], '--review-id')
+            report = self.cli(*YEAR, '--sync', '--review-id', review['review_id'])
+            self.assertEqual(run.call_args.args[1:], (*flags, REVIEW))
+            self.assertFalse(report['created'])
+            self.assertEqual(report['review_id'], REVIEW)
+            self.assertEqual(report['after'], BASELINE)
+            stale = self.cli(*YEAR, '--sync', '--review-id', 'd' * 64, success=False)
+            self.assertEqual(run.call_args_list[-2].args[1:], (*flags, 'd' * 64))
+            self.assertEqual(stale['after'], BASELINE)
+            self.assertNotIn('review_id', stale)
+
+    def test_manual_annual_acquisition_matches_preview_and_sync(self):
+        self.meta.write_bytes(META)
+        for entry in (dict(ANNUAL, snapshot_id='manual'), dict(ANNUAL, last_modified='2024-07-19T08:04:10Z')):
+            old = dict(BASELINE, annual=[entry])
+            new = dict(BASELINE, revision=2, set_id='2' * 64, previous_set_id=old['set_id'])
+            calls = [old, page(SNAPSHOT), preview(old), old, page(SNAPSHOT), dict(new, created=True)]
+            with patch.object(feed, 'datasets', side_effect=calls):
+                report = self.cli(*YEAR, '--preview')
+                self.assertEqual(report['changed'], 1)
+                self.assertEqual(report['preview']['annual'], self.cli(*YEAR, '--sync')['after']['annual'])
+
     def test_concurrent_pin_must_match_expected_set(self):
         self.meta.write_bytes(META)
         pages = [EMPTY, page(SNAPSHOT)]
@@ -304,6 +411,7 @@ class FeedTests(unittest.TestCase):
                     self.assertTrue(check['rebase_required'])
                     self.assertIn('--rebase', check['feeds'][0]['sync_blocked'])
                 self.cli(*BOOK, '--modified', '--sync', success=False)
+                self.cli(*BOOK, '--modified', '--preview', success=False)
                 self.assertTrue(all(c.args[1] == 'nvd-status' for c in run.call_args_list))
 
     def test_remote_refresh_preserves_old_files(self):
@@ -354,6 +462,21 @@ class FeedTests(unittest.TestCase):
         modified = dict(SNAPSHOT, snapshot_id=key, sha256=digest, source=feed.BASE + 'nvdcve-2.0-modified.json.gz')
         overlay = dict(BASELINE, revision=2, set_id='2' * 64, previous_set_id=BASELINE['set_id'],
                        modified=[dict(snapshot_id=key, sha256=digest, last_modified=stamp)])
+        staged = preview(BASELINE, modified=overlay['modified'])
+        unchanged = preview(overlay, modified=overlay['modified'], would_publish=False)
+        for base, expected in [(BASELINE, staged), (overlay, unchanged)]:
+            with patch.object(feed, 'datasets', side_effect=[base, page(modified), expected]) as run:
+                report = self.cli(*BOOK, '--modified', '--preview')
+                self.assertEqual(report['after'], base)
+                self.assertEqual(report['preview'], expected)
+                self.assertEqual(run.call_args.args[1:], ('preview-nvd', '--base', str(base['revision']),
+                                                         '--expected-engagement', OWNER, '--base-set-id',
+                                                         base['set_id'], '--modified', key, '--modified-at', stamp))
+        manual = dict(overlay, modified=[dict(overlay['modified'][0], snapshot_id='manual')])
+        expected = preview(manual, modified=manual['modified'], would_publish=False)
+        with patch.object(feed, 'datasets', side_effect=[manual, page(modified), expected]) as run:
+            self.assertEqual(self.cli(*BOOK, '--modified', '--preview')['preview'], expected)
+            self.assertEqual(run.call_args.args[-3], 'manual')
         pages = [BASELINE, page(modified), dict(overlay, created=True)]
         with patch.object(feed, 'datasets', side_effect=pages) as run:
             report = self.cli(*BOOK, '--modified', '--sync')
@@ -370,6 +493,14 @@ class FeedTests(unittest.TestCase):
             self.assertIn('--rebase', self.cli(*YEAR, '--sync', success=False)['error'])
             self.assertTrue(self.cli(*YEAR, '--check')['rebase_required'])
         counts = dict(missing=0, older=2, conflicting=1)
+        pages = [overlay, page(SNAPSHOT), preview(overlay, unreconciled=counts)]
+        with patch.object(feed, 'datasets', side_effect=pages) as run:
+            report = self.cli(*YEAR, '--preview')
+            self.assertTrue(report['rebase_required'])
+            self.assertEqual(report['after'], overlay)
+            self.assertEqual(report['preview']['unreconciled'], counts)
+            self.assertEqual(run.call_args.args[1:], ('preview-nvd', '--base', '2', '--expected-engagement', OWNER,
+                                                     '--base-set-id', overlay['set_id'], '--rebase', *PIN[5:]))
         pages = [overlay, page(SNAPSHOT), dict(BASELINE, revision=3, set_id='3' * 64, created=True,
                                                previous_set_id=overlay['set_id'], unreconciled=counts)]
         stderr = io.StringIO()

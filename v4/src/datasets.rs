@@ -5,7 +5,9 @@ mod cve;
 pub(crate) use cve::CveLookup;
 mod feed;
 mod nvd_sets;
-pub(crate) use nvd_sets::{Lookup as NvdLookup, Pin as NvdPin, Status as NvdStatus};
+pub(crate) use nvd_sets::{
+    Lookup as NvdLookup, Pin as NvdPin, Preview as NvdPreview, Status as NvdStatus,
+};
 mod query;
 
 use crate::{artifacts, kev, migration::files::is_digest, platform, store};
@@ -97,6 +99,8 @@ pub(crate) struct Import {
 
 #[derive(clap::Subcommand)]
 pub(crate) enum Read {
+    /// Preview a proposed NVD selection without publishing it. Uses already imported snapshots.
+    PreviewNvd(NvdPreview),
     /// Show the currently pinned NVD files or a prior set by digest.
     NvdStatus(NvdStatus),
     /// Compare one CVE across local NVD and KEV editions and cite explicit CWE links.
@@ -280,6 +284,7 @@ fn inline(root: &Path, receipt: &Value) -> Result<Edition> {
 impl Read {
     pub fn validate(&self) -> Result<()> {
         match self {
+            Self::PreviewNvd(preview) => preview.validate(),
             Self::NvdStatus(status) => status.validate(),
             Self::LookupCve(lookup) => lookup.validate(),
             Self::LookupNvd(lookup) => lookup.validate(),
@@ -294,6 +299,7 @@ impl Read {
 
     pub async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Vec<u8>> {
         let result = match self {
+            Self::PreviewNvd(preview) => preview.apply(root, client, owner).await?,
             Self::NvdStatus(status) => status.apply(client, owner).await?,
             Self::LookupCve(lookup) => lookup.apply(root, client, owner).await?,
             Self::LookupNvd(lookup) => lookup.apply(root, client, owner).await?,

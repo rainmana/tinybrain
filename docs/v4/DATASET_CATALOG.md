@@ -39,6 +39,8 @@ The `tinybrain.nvd-cve.v1` parser streams a complete, uncompressed `NVD_CVE` 2.0
 
 The [pinned NVD set](REFERENCE_DATA.md#pin-a-baseline) records year assignments, snapshot IDs, digests, editions and supplied META times. A modified file contains both new and revised CVEs. Its rolling window can omit a previously seen record without withdrawing it. Read the [update and rebase rules](REFERENCE_DATA.md#check-for-updates) before replacing a set.
 
+A [refresh preview](REFERENCE_DATA.md#preview-an-nvd-refresh) compares the latest cited bytes per CVE across two selections. Its review ID covers the engagement, base set, proposed members, source labels, acquisition times and content digests. It can guard a later pin without storing a new review object. Only publishing creates a new set.
+
 [Cross-source lookups](REFERENCE_DATA.md#compare-nvd-and-kev) join an NVD set with a KEV snapshot by exact CVE ID. They group explicit numeric CWE references in the response and retain a pointer to each source claim. CWE definitions and general graph traversal remain separate work.
 
 ## Local editions and mappings
