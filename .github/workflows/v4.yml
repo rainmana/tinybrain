@@ -47,6 +47,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
+      - name: Test the offline ASVS converter with synthetic records
+        run: python scripts/test-asvs.py -v
       - name: Check temporary executable cleanup
         run: python scripts/test-package-cleanup.py -v
       - name: Install the pinned native Rust toolchain

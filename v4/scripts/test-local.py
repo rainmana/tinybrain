@@ -31,7 +31,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
     with mcp_client(binary, a, env) as request:
         tools = {t['name']:t for t in request('tools/list')['result']['tools']}
         assert set(tools) == {'get_observation','read_artifact','read_artifacts','search_observations','list_observations',
-                              'search_kev',
+                              'search_kev','list_datasets','search_dataset','diff_datasets',
                               'list_annotations','get_annotation_history','get_context_snapshot','get_task_progress',
                               'list_context_snapshots','list_task_progress','get_task_progress_history',
                               'get_session','list_sessions','resume_session','get_finding_history','list_finding_assessments',
@@ -108,6 +108,8 @@ def verify_mcp(binary, a, b, root, env, evidence):
             assert switched['isError'] and 'identity changed' in switched['structuredContent']['error']
             for tool, args in [('read_artifacts', {'ids':['obs.1']}), ('list_findings', {}), ('list_finding_subjects', {}),
                                ('search_kev', {'snapshot_id':'sample'}),
+                               ('list_datasets', {}), ('search_dataset', {'snapshot_id':'sample'}),
+                               ('diff_datasets', {'before_id':'sample','after_id':'updated'}),
                                ('list_finding_repositories', {}), ('read_finding_source', {'subject_id':'app'}),
                                ('list_report_templates', {}), ('get_report_template', {'template_id':'brief','revision':1}),
                                ('get_report_template_history', {'template_id':'brief'}),
@@ -1331,6 +1333,11 @@ def verify_kev(binary, root, env, call, parsed):
     load(db, 'updated', update, label='synthetic revision')
     load(other, 'sample', raw)
     source.unlink()
+    editions = parsed(db, 'datasets', 'list')['snapshots']
+    assert [s['snapshot_id'] for s in editions] == ['sample', 'updated']
+    delta = parsed(db, 'datasets', 'diff', 'sample', 'updated')
+    assert delta['counts'] == dict(added=0, removed=1, changed=1, unchanged=1)
+    assert delta['changes'] == [dict(id=first['cveID'], change='removed'), dict(id=second['cveID'], change='changed')]
     query = ('kev', 'search', 'sample')
     assert parsed(db, 'kev', 'search', 'updated', '--cve', second['cveID'])['records'] == [edited]
     assert parsed(db, 'kev', 'search', 'updated', '--cve', first['cveID'])['records'] == []
@@ -1373,6 +1380,149 @@ def verify_kev(binary, root, env, call, parsed):
     call(restored, 'kev', 'verify', 'sample', failure='')
     call(restored, *query, failure='')
     return digest
+
+
+def verify_datasets(binary, root, env, call, parsed):
+    db, other, source = root/'datasets', root/'other-datasets', root/'local-input'
+    owner = parsed(db, 'init')['engagement_id']
+    parsed(other, 'init')
+    label = 'Local review checklist'
+
+    def load(target, key, body, *flags, origin=label, sha=None, failure=None):
+        source.write_bytes(body)
+        command = 'import-lines' if flags else 'import'
+        args = ('datasets', command, key, '--file', source, '--source', origin,
+                '--sha256', sha or hashlib.sha256(body).hexdigest(), *flags)
+        if failure is not None:
+            return call(target, *args, failure=failure)
+        return parsed(target, *args)
+
+    def catalog(edition, *records, namespace='acme'):
+        return json.dumps(dict(format='tinybrain.catalog.v1', namespace=namespace, edition=edition,
+                               license='internal', records=records)).encode()
+
+    links = [dict(relation='maps_to', target='nist:PR.AA-01'), dict(relation='see_also', target='acme:B')]
+    a = dict(id='A.1', kind='control', text='Review logs', links=links)
+    b = dict(id='B', kind='control', text='Review backups')
+    c = dict(id='C', kind='note', text='Review quarterly')
+    d = dict(id='D', kind='note', text='Archive')
+    original = catalog('1', c, a, b)
+    updated = catalog('2', d, c, dict(a, links=links[:1]))
+    absent = root/'no-notebook'
+    source.write_bytes(original)
+    preview = ('datasets', 'import', 'first', '--file', source, '--source', label)
+    report = parsed(absent, *preview, '--dry-run')
+    assert report['dry_run'] and report['metadata']['count'] == 3
+    assert report['sha256'] == hashlib.sha256(original).hexdigest()
+    call(absent, *preview, failure='--sha256')
+    assert not absent.exists()
+    load(db, 'first', original, sha='0'*64, failure='')
+    load(db, 'first', catalog('1', a, b, a), failure='duplicate ID at record 3')
+    load(db, 'first', catalog('1', a, dict(b, text=42)), failure='invalid catalog JSON')
+    call(db, 'artifact', 'verify', 'first', failure='artifact not found')
+    assert parsed(db, 'artifact', 'reconcile')['clean']
+    saved = load(db, 'first', original)
+    snap = saved['snapshot']
+    expected = dict(snapshot_id='first', namespace='acme', edition='1', license='internal', kind=None,
+                    count=3, sha256=hashlib.sha256(original).hexdigest(), bytes=len(original),
+                    source=label, engagement_id=owner)
+    assert saved['created'] and snap['parser'] and all(snap[k] == v for k, v in expected.items()), snap
+    assert load(db, 'first', original) == dict(saved, created=False)
+    load(db, 'first', original, origin='Other source', failure='')
+    load(db, 'first', updated, failure='')
+    next_snap = load(db, 'second', updated)['snapshot']
+    load(db, 'other', catalog('1', a, namespace='other'))
+    load(other, 'first', original)
+    parsed(db, 'artifact', 'put', 'ignored', '--source', label, body=original)
+    call(db, 'datasets', 'search', 'ignored', failure='')
+
+    lines = ['# checklist', 'Review', '', 'Review']
+    body = ('\r\n'.join(lines) + '\r\n').encode()
+    flags = ('--namespace', 'acme', '--edition', 'v1', '--license', 'Internal', '--kind', 'term')
+    source.write_bytes(body)
+    report = parsed(absent, 'datasets', 'import-lines', 'lines', '--file', source, '--source', label,
+                    *flags, '--dry-run')
+    assert report['dry_run'] and report['metadata']['kind'] == 'term'
+    assert report['sha256'] == hashlib.sha256(body).hexdigest() and not absent.exists()
+    terms = load(db, 'lines', body, *flags)['snapshot']
+    assert terms['kind'] == 'term' and terms['count'] == len(lines)
+    load(db, 'lines', body, *flags[:-1], 'changed', failure='')
+    source.unlink()
+    rows = []
+    for index, text in enumerate(lines):
+        digest = hashlib.sha256(text.encode()).hexdigest()
+        rows.append(dict(id=f'{digest}.{lines[:index].count(text)+1}', kind='term', text=text, links=[]))
+    rows.sort(key=lambda row: row['id'])
+    assert parsed(db, 'datasets', 'search', 'lines')['records'] == rows
+    listed = parsed(db, 'datasets', 'list', '--limit', '2')
+    assert listed['engagement_id'] == owner and listed['next_after'] == 'lines'
+    rest = parsed(db, 'datasets', 'list', '--limit', '2', '--after', listed['next_after'])
+    assert [s['snapshot_id'] for s in listed['snapshots'] + rest['snapshots']] == ['first', 'lines', 'other', 'second']
+    assert listed['snapshots'][0]['sha256'] == snap['sha256'] and rest['next_after'] is None
+
+    reordered = b'Review\n-NEW\nReview\n# checklist\n\n'
+    load(db, 'lines-next', reordered, *flags[:3], 'v2', *flags[4:])
+    plus = parsed(db, 'datasets', 'search', 'lines-next', '--text', '-NEW')['records']
+    assert len(plus) == 1
+    diff = parsed(db, 'datasets', 'diff', 'lines', 'lines-next')
+    assert diff['counts'] == dict(added=1, removed=0, changed=0, unchanged=4)
+    assert diff['changes'] == [dict(id=plus[0]['id'], change='added')]
+    load(other, 'hyphens', catalog('1', dict(b, id='-B'), a))
+    hyphens = ('datasets', 'search', 'hyphens')
+    first = parsed(other, *hyphens, '--limit', '1')
+    assert parsed(other, *hyphens, '--id', '-B')['records'] == first['records']
+    assert parsed(other, *hyphens, '--after', first['next_after'])['records'] == [a]
+
+    query = ('datasets', 'search', 'first')
+    assert parsed(db, *query, '--id', 'A.1')['records'] == [a]
+    assert parsed(db, *query, '--id', 'unknown')['records'] == []
+    assert parsed(db, *query, '--text', 'Review*')['records'] == []
+    assert parsed(db, *query, '--relation', 'maps_to', '--target', 'nist:PR.AA-01')['records'] == [a]
+    assert parsed(db, *query, '--relation', 'maps_to', '--target', 'acme:B')['records'] == []
+    filters = ('--text', 'rEvIeW', '--kind', 'control', '--limit', '1')
+    page = parsed(db, *query, *filters)
+    cursor = page['next_after']
+    assert page['records'] == [a] and page['snapshot'] == snap and cursor
+    call(other, *query, *filters, '--after', cursor, failure='')
+    call(db, *query, '--text', 'rEvIeW', '--after', cursor, failure='')
+    call(db, 'datasets', 'search', 'second', *filters, '--after', cursor, failure='')
+    for incompatible in ('other', 'lines'):
+        call(db, 'datasets', 'diff', 'first', incompatible, failure='')
+    compare = ('datasets', 'diff', 'first', 'second', '--limit', '2')
+    delta = parsed(db, *compare)
+    assert delta['before'] == snap and delta['after'] == next_snap
+    assert delta['counts'] == dict(added=1, removed=1, changed=1, unchanged=1)
+    assert delta['changes'] == [dict(id='A.1', change='changed'), dict(id='B', change='removed')]
+    token = delta['next_after']
+    assert token
+    call(db, 'datasets', 'diff', 'second', 'first', '--after', token, failure='')
+    backup, restored = root/'dataset-backup', root/'dataset-restore'
+    receipt = parsed(db, 'backup', '--into', backup)
+    assert parsed(restored, 'restore', '--from', backup) == receipt
+    before = file_hashes(restored)
+    assert call(restored, 'artifact', 'get', 'first') == original
+    assert call(restored, 'artifact', 'get', 'lines') == body
+    assert parsed(restored, 'datasets', 'verify', 'lines')['snapshot'] == terms
+    tail = parsed(restored, *query, *filters, '--after', cursor)
+    assert tail['records'] == [dict(b, links=[])] and tail['next_after'] is None
+    final = parsed(restored, *compare, '--after', token)
+    assert final['changes'] == [dict(id='D', change='added')] and final['next_after'] is None
+    assert final['counts'] == delta['counts']
+    with mcp_client(binary, restored, env) as request:
+        for tool, args, result in [
+            ('list_datasets', dict(limit=2), listed),
+            ('search_dataset', dict(snapshot_id='first', text='rEvIeW', kind='control', limit=1, after=cursor), tail),
+            ('diff_datasets', dict(before_id='first', after_id='second', limit=2, after=token), final),
+        ]:
+            reply = request('tools/call', dict(name=tool, arguments=args))
+            assert reply['result']['structuredContent'] == result
+            reply = request('tools/call', dict(name=tool, arguments=dict(args, data_dir=str(other))))
+            assert 'error' in reply or reply['result']['isError']
+    assert file_hashes(restored) == before
+    (restored/'originals-v1'/snap['sha256']).write_bytes(original.replace(b'logs', b'data'))
+    call(restored, 'datasets', 'verify', 'first', failure='')
+    call(restored, *query, failure='')
+    call(restored, *compare, failure='')
 
 
 def verify_native_artifacts(binary, root, env, parsed, call):
@@ -2643,6 +2793,7 @@ def run_checks(binary, root, *, traced_imports=False):
     verify_code_locations(binary, root, env, call, parsed)
     verify_subject_links(binary, root, env, call, parsed)
     kev_digest = verify_kev(binary, root, env, call, parsed)
+    verify_datasets(binary, root, env, call, parsed)
     verify_native_artifacts(binary, root, env, parsed, call)
     verify_finding_history(root, call, parsed)
     verify_finding_assessments(binary, root, env, call, parsed)
@@ -2901,6 +3052,7 @@ def run_checks(binary, root, *, traced_imports=False):
             'live_and_restored_attachment_receipts': True,
             'native_artifact_stream_recovery_and_backup': True, 'evidence_linked_finding_lifecycle': True,
             'kev_snapshot_sha256': kev_digest,
+            'local_dataset_editions': True,
             'attributed_finding_assessments_and_mcp': True,
             'finding_subject_links_and_history': True,
             'verified_source_locations_and_history': True,

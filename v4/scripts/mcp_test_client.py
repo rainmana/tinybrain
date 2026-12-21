@@ -42,7 +42,12 @@ def mcp_client(binary, directory, env, allow_write=False, *, expected_version=VE
                 line = replies.get(timeout=timeout)
             except queue.Empty:
                 raise AssertionError(f'MCP timeout during {method}') from None
-            assert line, (method, child.poll())
+            if not line:
+                status = child.poll()
+                # Include fatal runtime diagnostics if the process exited.
+                # A running server could still have its stderr pipe open.
+                detail = child.stderr.read()[-2048:] if status is not None else ''
+                raise AssertionError((method, status, detail))
             reply = json.loads(line)
             assert reply['id'] == sequence, reply
             return reply

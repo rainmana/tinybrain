@@ -14,40 +14,43 @@
 
 <p align="center">
   <a href="https://github.com/rainmana/tinybrain/releases/latest"><img alt="Download the stable release" src="https://img.shields.io/github/v/release/rainmana/tinybrain?style=for-the-badge&amp;label=Stable&amp;color=237565"></a>
-  <a href="#try-the-v4-beta"><img alt="Try v4 beta.2" src="https://img.shields.io/badge/v4_preview-beta.2-394979?style=for-the-badge"></a>
+  <a href="#try-the-v4-beta"><img alt="Try v4 beta.3" src="https://img.shields.io/badge/v4_preview-beta.3-394979?style=for-the-badge"></a>
 </p>
 
-<p align="center"><a href="#try-the-v4-beta">Download Beta 2</a> · <a href="#project-checklist">Features</a> · <a href="#connect-an-ai-client">Codex &amp; Claude Code</a> · <a href="#in-development">Beta 3 candidate</a> · <a href="#star-history">Star history</a></p>
+<p align="center"><a href="#try-the-v4-beta">Download Beta 3</a> · <a href="#project-checklist">Features</a> · <a href="#connect-an-ai-client">Codex &amp; Claude Code</a> · <a href="#new-in-beta-3">New in Beta 3</a> · <a href="#in-development">In development</a> · <a href="#star-history">Star history</a></p>
 
 **What did we see, who checked it, and did the fix hold?** TinyBrain keeps the original bytes alongside the notes, decisions and retests that refer to them. Work from a terminal or connect an AI client over [MCP](#connect-an-ai-client). The v4 notebook runs locally with embedded HelixDB. No account, model or separate database server is required.
 
-| When you need to… | In Beta 2 you can… |
+| When you need to… | In Beta 3 you can… |
 | --- | --- |
-| **Return to work tomorrow** | [Resume a session](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#start-and-resume-a-session) with its tasks, or reopen a handoff that records the exact evidence and work still outstanding. |
-| **Find the original** | Search notes by text, filter by source or SHA-256, and [recover the exact bytes](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#finding-captured-evidence) behind a citation. |
-| **Review a fix** | [Follow a finding](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#track-an-evidence-linked-finding) from the first observation through remediation, a failed or passing retest, and independent review. |
-| **Explain a changed conclusion** | Reconstruct the timeline as it stood before a correction and [reproduce the original report](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#reproduce-a-timeline-report) with its pinned template. |
+| **Return to work tomorrow** | [Resume a session](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#start-and-resume-a-session) with its tasks, or reopen a handoff that records the exact evidence and work still outstanding. |
+| **Find the original** | Search notes by text, filter by source or SHA-256, and [recover the exact bytes](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#finding-captured-evidence) behind a citation. |
+| **Review a fix** | [Follow a finding](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#track-an-evidence-linked-finding) from the first observation through remediation, a failed or passing retest, and independent review. |
+| **Explain a changed conclusion** | Reconstruct the timeline as it stood before a correction and [reproduce the original report](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#reproduce-a-timeline-report) with its pinned template. |
+| **Plan your next backup** | [Check storage use](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#measure-backup-storage-and-try-compression) by tables, logs and originals, and see how close the backup is to its limits. |
 
 ## Choose a version
 
 | Version | Best for | Get started |
 | --- | --- | --- |
-| **[Beta 2](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2)** · v4 prerelease | The HelixDB evidence notebook, local CLI and stdio MCP server. | [Six native downloads](#try-the-v4-beta) · [Beta 2 guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md) |
+| **[Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3)** · v4 prerelease | The HelixDB evidence notebook, local CLI and stdio MCP server. | [Six native downloads](#try-the-v4-beta) · [Beta 3 guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md) |
 | **[v3.0.1](https://github.com/rainmana/tinybrain/releases/tag/v3.0.1)** · stable | The Go and SQLite application with its dashboard, HTTP API and MCP tools. | [Run v3](#run-stable-v3) · [v3 guide](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md) |
-| **Beta 3 candidate** · source build | Batch retrieval, reads that leave the notebook unchanged, optional compression and storage reports. | [What changed](#in-development) · [Upgrade from Beta 2](v4/RELEASE.md#upgrade-from-beta2) |
+| **Current source** · after Beta 3 | Search CISA KEV, OWASP ASVS 5.0.0 and your own reference data. Compare editions offline. | [Build from source](v4/README.md#build) · [Offline reference data](#offline-reference-data-in-source-builds) |
 
 > [!IMPORTANT]
-> **Upgrading from Beta 1?** Keep your original notebook and a verified backup. Restore a working copy in a new directory. The first successful `artifact put` upgrades that copy to schema 2, which Beta 1 cannot open. [Upgrade and rollback instructions](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/RELEASE.md#upgrade-from-beta1)
+> **Upgrading?** Keep the original notebook and executable. Make and verify a backup with your current version, then [restore a working copy with Beta 3](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/RELEASE.md#restore-a-working-copy).
+>
+> [Beta 2](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/RELEASE.md#upgrade-from-beta2) and Beta 3 share the same schema and backup formats. Leave compression off for the first comparison. Coming from [Beta 1](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/RELEASE.md#upgrade-from-beta1)? The first successful `artifact put` upgrades that copy to schema 2, which Beta 1 cannot open.
 
 ## Try the v4 beta
 
-Choose a ZIP, check its SHA-256 and extract it. The CLI and the MCP server share one executable. [Checksums](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.2/SHA256SUMS) · [Tested systems and runtime requirements](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/RELEASE.md)
+Choose a ZIP, check its SHA-256 and extract it. The CLI and the MCP server share one executable. The version check below should print `tinybrain 4.0.0-beta.3`. [Checksums](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.3/SHA256SUMS) · [System requirements](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/RELEASE.md#installation-requirements) · [Known warnings](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/RELEASE.md#package-inventory-and-remaining-warnings)
 
 | System | Intel or AMD x64 | ARM64 |
 | --- | --- | --- |
-| Linux | [Linux x64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.2/tinybrain-x86_64-unknown-linux-gnu.zip) | [Linux ARM64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.2/tinybrain-aarch64-unknown-linux-gnu.zip) |
-| macOS | [Intel Mac ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.2/tinybrain-x86_64-apple-darwin.zip) | [Apple silicon ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.2/tinybrain-aarch64-apple-darwin.zip) |
-| Windows | [Windows x64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.2/tinybrain-x86_64-pc-windows-msvc.zip) | [Windows ARM64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.2/tinybrain-aarch64-pc-windows-msvc.zip) |
+| Linux | [Linux x64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.3/tinybrain-x86_64-unknown-linux-gnu.zip) | [Linux ARM64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.3/tinybrain-aarch64-unknown-linux-gnu.zip) |
+| macOS | [Intel Mac ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.3/tinybrain-x86_64-apple-darwin.zip) | [Apple silicon ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.3/tinybrain-aarch64-apple-darwin.zip) |
+| Windows | [Windows x64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.3/tinybrain-x86_64-pc-windows-msvc.zip) | [Windows ARM64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.3/tinybrain-aarch64-pc-windows-msvc.zip) |
 
 ### Save a note and find it again
 
@@ -102,7 +105,7 @@ SESSION_ID=$(./tinybrain --data-dir "$D" session create --name "Export timing" -
 ./tinybrain --data-dir "$D-restored" session resume "$SESSION_ID"
 ```
 
-The restored session includes the **Shift change** snapshot. A snapshot captures selected work. A portable backup copies the whole notebook, including stored original files. [Backup guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#backup-and-restore)
+The restored session includes the **Shift change** snapshot. A snapshot captures selected work. A portable backup copies the whole notebook, including stored original files. [Backup guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#backup-and-restore)
 
 </details>
 
@@ -122,44 +125,46 @@ Try this question with the demo notebook.
 
 > Find the note about the nightly export. Quote the original line, give me its source and SHA-256, and tell me what we still need to verify.
 
-Use `--allow-write` only when you want the client to store observations or update work. [MCP setup and tool reference](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#mcp-stdio) · [Compare reviews on synthetic evidence](docs/v4/LOCAL_MODEL_REVIEW.md)
+Use `--allow-write` only when you want the client to store observations or update work. [MCP setup and tool reference](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#mcp-stdio) · [Compare reviews on synthetic evidence](docs/v4/LOCAL_MODEL_REVIEW.md)
 
 > [!WARNING]
 > Notebooks, backups and reports contain plaintext. Use private, encrypted storage and keep independent copies of originals. Read-only access still lets a client send retrieved data to its provider. Use a separate notebook for material you have approved for that client.
 
 ## Project checklist
 
-### Core features in v4 beta.2
+<a id="core-features-in-v4-beta2"></a>
 
-- [x] **Sessions and tasks** · Start and resume sessions, update tasks and reopen previous revisions. [Save a handoff](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#capture-a-context-snapshot) with evidence hashes and explicit omissions.
-- [x] **Search and history** · Find text or binary observations, check their provenance and [append attributed notes](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#attributed-annotations) without losing earlier interpretations.
+### Core features in v4 beta.3
+
+- [x] **Sessions and tasks** · Start and resume sessions, update tasks and reopen previous revisions. [Save a handoff](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#capture-a-context-snapshot) with evidence hashes and explicit omissions.
+- [x] **Search and history** · Find text or binary observations, check their provenance and [append attributed notes](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#attributed-annotations) without losing earlier interpretations.
 - [x] **Backup and recovery** · Verify every file against a SHA-256 manifest and restore into a new directory.
-- [x] **Legacy import** · [Bring over supported records](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#import-legacy-sessions-into-helixdb) from closed v3 SQLite and v2 PocketBase databases, including sessions, entries, relationships, snapshots, task progress and supported local attachments.
+- [x] **Legacy import** · [Bring over supported records](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#import-legacy-sessions-into-helixdb) from closed v3 SQLite and v2 PocketBase databases, including sessions, entries, relationships, snapshots, task progress and supported local attachments.
 - [x] **Offline operation** · Work with local files and HelixDB using the CLI. Native CI exercises Linux, macOS and Windows on both x64 and ARM64.
 
 ### New in Beta 2
 
-- [x] [Batch capture](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#store-observations-in-batches) stores up to 32 observations in a single request, with a 1 MiB combined limit. Retry an interrupted submission using the original IDs.
-- [x] [Original files](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#store-a-native-original-file) stream from a path or stdin. Verify a file, recover its bytes or check the notebook for missing and unreferenced files.
-- [x] [Findings and retests](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#track-an-evidence-linked-finding) preserve the evidence behind each decision. [Competing assessments](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#record-competing-assessments) keep each reviewer's attribution, confidence and citations.
-- [x] [Assets and components](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#link-findings-to-assets-and-components) connect findings to affected versions. [Source citations](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#pin-a-finding-to-source-lines) pin a revision, path, line range and optional symbol.
-- [x] [Hypothesis reviews](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#review-a-hypothesis-across-findings) compare supporting and contradicting evidence across findings.
-- [x] [Evidence timelines](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#reconstruct-an-evidence-timeline) retain late arrivals, corrections and withdrawals. Inspect the event order at an earlier revision.
-- [x] [Reproducible reports](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#reproduce-a-timeline-report) preserve the selected events and original JSON. [Versioned templates](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.2/v4/README.md#edit-and-pin-a-report-template) reproduce the text of an earlier handoff or evidence register.
+- [x] [Batch capture](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#store-observations-in-batches) stores up to 32 observations in a single request, with a 1 MiB combined limit. Retry an interrupted submission using the original IDs.
+- [x] [Original files](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#store-a-native-original-file) stream from a path or stdin. Verify a file, recover its bytes or check the notebook for missing and unreferenced files.
+- [x] [Findings and retests](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#track-an-evidence-linked-finding) preserve the evidence behind each decision. [Competing assessments](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#record-competing-assessments) keep each reviewer's attribution, confidence and citations.
+- [x] [Assets and components](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#link-findings-to-assets-and-components) connect findings to affected versions. [Source citations](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#pin-a-finding-to-source-lines) pin a revision, path, line range and optional symbol.
+- [x] [Hypothesis reviews](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#review-a-hypothesis-across-findings) compare supporting and contradicting evidence across findings.
+- [x] [Evidence timelines](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#reconstruct-an-evidence-timeline) retain late arrivals, corrections and withdrawals. Inspect the event order at an earlier revision.
+- [x] [Reproducible reports](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#reproduce-a-timeline-report) preserve the selected events and original JSON. [Versioned templates](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#edit-and-pin-a-report-template) reproduce the text of an earlier handoff or evidence register.
 - [x] **Faster backup copies** · Four workers sync files concurrently. TinyBrain checks the staged copy before publishing it.
 
-## In development
+### New in Beta 3
 
-**Beta 3 is ready for testing from [source](v4/README.md#build).** The downloads above still point to Beta 2. To try the candidate, keep the original and [restore a verified backup into a new directory](v4/RELEASE.md#upgrade-from-beta2). Both versions use the same notebook schema and backup formats.
+- [x] **[Review without growing the notebook](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#compare-individual-and-batched-reads)** · Look up a note, search from an MCP client or make a backup. Readers keep checkpoints in memory and leave the notebook files unchanged.
+- [x] **[Read up to 32 originals at once](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#read-observations-in-batches)** · Use `observation get-batch` or the read-only MCP tool `read_artifacts` for up to 1 MiB of inline originals. Get verified bytes in request order. A missing or invalid entry fails the whole request.
+- [x] **[Check a write after a timeout](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#check-a-write-after-a-query-deadline)** · A write can finish before its confirmation arrives. The CLI and MCP explain how to check what was saved before retrying. [Storage errors](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#recover-from-a-storage-error) also identify the affected component.
+- [x] **[Resume interrupted storage work](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#resume-an-interrupted-write)** · When TinyBrain combines storage tables, it saves progress in smaller steps. The next writer can reuse completed tables after checking that the work is still valid.
+- [x] **[See where disk space goes](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#measure-backup-storage-and-try-compression)** · Run `verify-backup PATH --storage` to inspect tables, logs, metadata and originals. Opt into Zstandard for new tables and write-ahead logs. Original files keep their exact bytes. Compression is off by default.
 
-- **[Review without growing the notebook](v4/README.md#compare-individual-and-batched-reads)**. Look up a note, search from an MCP client or make a backup. TinyBrain keeps the reader’s checkpoint in memory and leaves existing files alone.
-- **[Read a group of originals](v4/README.md#read-observations-in-batches)** with `observation get-batch` or the read-only MCP tool `read_artifacts`. Receive verified bytes in request order using one reader. A missing or invalid entry fails the entire request.
-- **[Check a write after a timeout](v4/README.md#check-a-write-after-a-query-deadline)**. A write can finish before its confirmation arrives. The CLI and MCP now explain how to check the result, from verifying the original bytes to reviewing a task’s revision history.
-- **[Recover from disk errors](v4/README.md#recover-from-a-storage-error)**. A failed write identifies the affected storage component and warns when the record may already be visible. Check it before retrying.
-- **[Resume after an interrupted write](v4/README.md#resume-an-interrupted-write)**. If a writer stops while it combines storage tables, the next writer can pick up the unfinished work as soon as it owns the notebook lock. In a [Linux comparison](docs/v4/IMPLEMENTATION_LEDGER.md#recovery-after-an-interrupted-local-compaction), Beta 2 paused for about 28–29 seconds in seven of twelve trials. All 96 follow-up writes on the development build took under half a second each.
-- **[Reuse finished storage tables](v4/README.md#resume-an-interrupted-write)**. If a short write ends while TinyBrain is merging tables, it saves the progress the worker reported. The next writer can reuse those tables. Beta 3 [splits large merges into smaller tables](docs/v4/IMPLEMENTATION_LEDGER.md#finish-large-merges-across-short-writes) so work can carry over even when one key range takes several writes. In an [earlier 1,200-round Linux test](docs/v4/IMPLEMENTATION_LEDGER.md#reuse-completed-tables-across-short-writes), the final backup held the same number of originals and revisions in 198 MB, down from 1.56 GB in the earlier run.
-- **[See where disk space goes](v4/README.md#measure-backup-storage-and-try-compression)** with `verify-backup PATH --storage`. Inspect the size of tables, logs, metadata and original files, plus remaining backup capacity.
-- **[Opt into Zstandard](v4/README.md#measure-backup-storage-and-try-compression)** for new tables and write-ahead logs. Existing notebooks can mix compressed and uncompressed tables. Original files keep their exact bytes.
+<details>
+<summary><strong>What changed on disk? Linux measurements from development builds</strong></summary>
+
+**How quickly could writing resume?** In a [Linux comparison](docs/v4/IMPLEMENTATION_LEDGER.md#recovery-after-an-interrupted-local-compaction), Beta 2 paused for about 28–29 seconds in seven of twelve trials. All 96 follow-up writes on the development build took under half a second each. In an [earlier 1,200-round test](docs/v4/IMPLEMENTATION_LEDGER.md#reuse-completed-tables-across-short-writes), the final backup measured 198 MB with table reuse, down from 1.56 GB in the previous run for the same number of originals and revisions. Beta 3 also [splits large merges into smaller tables](docs/v4/IMPLEMENTATION_LEDGER.md#finish-large-merges-across-short-writes).
 
 **What changed for a review of 320 notes?** We restored the same notebook twice per build on Linux x64 and verified every original. Here’s how many engine metadata files the reads added after MCP startup.
 
@@ -168,7 +173,7 @@ Use `--allow-write` only when you want the client to store observations or updat
 | 320 individual requests | 640 | 0 |
 | 10 requests of 32 notes | 20 | 0 |
 
-Batching still saves round trips. Each request sees a fresh snapshot, so another process can add a note between calls. [Repeat the comparison](v4/README.md#compare-individual-and-batched-reads)
+Batching still saves round trips. Each request sees a fresh snapshot, so another process can add a note between calls. [Repeat the comparison](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#compare-individual-and-batched-reads)
 
 **How much space does compression save?** In a shared Linux test, each notebook held 4,096 synthetic observations of 256 bytes each. These are measured backup sizes from one run per setting.
 
@@ -180,13 +185,25 @@ Batching still saves round trips. Each request sees a fresh snapshot, so another
 
 In the mixed test, median read time rose from 49.7 ms to 77.6 ms. Compression stays optional. A separate [100,000-record exercise](https://github.com/rainmana/tinybrain/pull/51) verified backups and restored samples at five milestones. Backup size varied as the engine reclaimed files. [Method and limits](docs/v4/IMPLEMENTATION_LEDGER.md#storage-accounting-and-table-compression-after-beta-2)
 
-**How much room does a backup need?** Two [paced runs](docs/v4/IMPLEMENTATION_LEDGER.md#paced-ingestion-and-backup-headroom) stored the same 19,200 originals on Linux x64. Both ended with 71 active tables. The final backups held 6,880 payload files at 8 records/s and 12,030 at 16 records/s. Checkpoints still referenced many older tables. Use [`verify-backup --storage`](v4/README.md#measure-backup-storage-and-try-compression) to check the remaining file and manifest limits on your own backup.
+**How much room does a backup need?** Two [paced runs](docs/v4/IMPLEMENTATION_LEDGER.md#paced-ingestion-and-backup-headroom) stored the same 19,200 originals on Linux x64. Both ended with 71 active tables. The final backups held 6,880 payload files at 8 records/s and 12,030 at 16 records/s. Checkpoints still referenced many older tables. Use [`verify-backup --storage`](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md#measure-backup-storage-and-try-compression) to check the remaining file and manifest limits on your own backup.
+
+</details>
+
+## In development
 
 ### Offline reference data in source builds
 
+**The catalog tools require a [source build](v4/README.md#build) after Beta 3.** The Beta 3 ZIPs contain no catalogs or catalog tools. You supply the files locally. TinyBrain makes no network requests to fetch or update them.
+
 **Which edition did I check?** [Import a CISA KEV catalog](v4/README.md#search-a-local-cisa-kev-snapshot) from a local file, then ask the CLI or a read-only MCP client about a CVE. Each result carries the edition, origin and digest. Keep the next edition under a new ID and you can reproduce an earlier lookup after an update or a backup restore. A missing ID means only that the selected file has no matching row.
 
-This work follows the Beta 3 candidate. The [three-record sample](v4/tests/kev/README.md) lets you try it offline with a source build.
+Try the [three-record sample](v4/tests/kev/README.md) from the 2026.12.18 edition or [rehearse a full import](v4/tests/kev/README.md#rehearse-the-full-edition) with your own copy of that edition.
+
+**Can I bring my own standard?** [Import a checklist or a JSON catalog](v4/README.md#import-custom-reference-data) with your own record IDs, types and named links. For example, find every requirement that references one internal policy. A new edition gets a separate snapshot. `datasets diff` shows which records changed, including across KEV editions.
+
+- [x] [Convert OWASP ASVS 5.0.0](docs/v4/REFERENCE_DATA.md#convert-owasp-asvs-500) from its English CSV and look up requirements by level or section. [Load a plain-text collection](docs/v4/REFERENCE_DATA.md#import-a-literal-text-collection) with the Big List of Naughty Strings example.
+- [x] Preview an import without opening a notebook. List, search and compare snapshots from the CLI or a read-only MCP client.
+- [ ] [Add native feeds and more formats](docs/v4/REFERENCE_DATA.md#proposed-publisher-adapters), including NVD and ATT&CK. These need larger imports and source-specific versioning.
 
 ### Still planned
 

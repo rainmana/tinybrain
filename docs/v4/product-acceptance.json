@@ -70,7 +70,15 @@
       "contracts": ["AT-DATASET", "AT-SEARCH", "AT-BACKUP"],
       "scope": "Verify the complete local CISA KEV edition against its pinned digest. Interrupt before committing the acquisition, retry twice and compare every field and ID on the live CLI and restored MCP pages. Verify original bytes and empty results for an unknown CVE. This covers JSON snapshots only.",
       "implementation": "v4/scripts/rehearse-kev.py",
-      "evidence": ["v4/evidence/kev/4.0.0-beta.4.dev.1-debug.json", "v4/evidence/kev/4.0.0-beta.4.dev.1-release.json"]
+      "evidence": ["v4/evidence/kev/4.0.0-beta.4.dev.2-debug.json", "v4/evidence/kev/4.0.0-beta.4.dev.2-release.json"]
+    },
+    {
+      "case": "local-dataset-editions",
+      "requirements": ["TB4-DATASET-03AD206607", "TB4-DATASET-0B70280D33", "TB4-DATASET-FFC22C0AD8"],
+      "contracts": ["AT-DATASET", "AT-SEARCH", "AT-BACKUP"],
+      "scope": "Preview and import bounded local JSON and UTF-8 lists. Compare immutable editions by stable IDs, match an explicit link, reject conflicting retries and corrupt originals, and replay CLI and read-only MCP pages after backup and restore.",
+      "implementation": "v4/scripts/test-local.py",
+      "evidence": ["v4/evidence/linux-debug.json", "v4/evidence/linux-release.json"]
     },
     {
       "case": "source-backed-security-knowledge",

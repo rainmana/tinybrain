@@ -1,0 +1,241 @@
+//! Versioned local references. Snapshots share the engagement's native original
+//! storage. All records and link claims are derived from verified input bytes.
+mod catalog;
+mod query;
+
+use crate::{artifacts, kev, migration::files::is_digest, platform, store};
+use anyhow::{Context, Result, ensure};
+use catalog::{Catalog, MAX_BYTES, Metadata};
+use helix_db::Client;
+pub(crate) use query::{Diff, List, Search};
+use serde_json::{Value, json};
+use std::{
+    collections::BTreeMap,
+    io::Read as _,
+    path::{Path, PathBuf},
+};
+
+const JSON: &str = "tinybrain.catalog.v1";
+const LINES: &str = "tinybrain.lines.v1";
+
+#[derive(clap::Subcommand)]
+pub(crate) enum Command {
+    /// Validate and preserve a tinybrain.catalog.v1 JSON file.
+    Import(Import),
+    /// Preserve a UTF-8 list. Each line is a literal, including comments and blanks.
+    ImportLines {
+        #[command(flatten)]
+        input: Import,
+        /// Stable identifier for this collection.
+        #[arg(long)]
+        namespace: String,
+        #[arg(long)]
+        edition: String,
+        /// License reference or internal restrictions supplied by the owner.
+        #[arg(long)]
+        license: String,
+        /// Type assigned to every line.
+        #[arg(long)]
+        kind: String,
+    },
+    #[command(flatten)]
+    Read(Read),
+}
+
+#[derive(clap::Args)]
+pub(crate) struct Import {
+    /// A new native acquisition ID for this edition.
+    snapshot_id: String,
+    /// Local regular file up to 4 MiB.
+    #[arg(long)]
+    file: PathBuf,
+    /// Origin and attribution, recorded verbatim. No URL is fetched.
+    #[arg(long)]
+    source: String,
+    /// Expected lowercase SHA-256. Required to commit.
+    #[arg(long, required_unless_present = "dry_run")]
+    sha256: Option<String>,
+    /// Validate the input and display its digest without opening the notebook.
+    #[arg(long)]
+    dry_run: bool,
+}
+
+#[derive(clap::Subcommand)]
+pub(crate) enum Read {
+    /// List dataset acquisition receipts in snapshot ID order without reading the files.
+    List(List),
+    /// Recheck an original and return the verified edition manifest.
+    Verify { snapshot_id: String },
+    /// Search a custom JSON or line edition. Use kev search for KEV records.
+    Search(Search),
+    /// Compare two editions of one dataset by record ID, including KEV.
+    Diff(Diff),
+}
+
+impl Command {
+    pub async fn execute(self, path: &Path) -> Result<Vec<u8>> {
+        let result = match self {
+            Self::Read(read) => return store::execute(path, store::Action::Datasets(read)).await,
+            Self::Import(input) => input.import(path, JSON, Catalog::json).await?,
+            Self::ImportLines {
+                input,
+                namespace,
+                edition,
+                license,
+                kind,
+            } => {
+                input
+                    .import(path, LINES, |bytes| {
+                        Catalog::lines(bytes, &namespace, &edition, &license, &kind)
+                    })
+                    .await?
+            }
+        };
+        Ok(serde_json::to_vec(&result)?)
+    }
+}
+
+impl Import {
+    async fn import(
+        self,
+        path: &Path,
+        parser: &'static str,
+        parse: impl FnOnce(&[u8]) -> Result<Catalog>,
+    ) -> Result<Value> {
+        store::validate_id(&self.snapshot_id)?;
+        store::validate_source(&self.source)?;
+        ensure!(
+            self.dry_run || self.sha256.is_some(),
+            "expected SHA-256 is required"
+        );
+        ensure!(
+            self.sha256.as_deref().is_none_or(is_digest),
+            "invalid expected SHA-256"
+        );
+        let mut bytes = Vec::new();
+        platform::regular(&self.file)?
+            .take(MAX_BYTES + 1)
+            .read_to_end(&mut bytes)?;
+        ensure!(bytes.len() as u64 <= MAX_BYTES, "catalog exceeds 4 MiB");
+        let digest = store::sha256_hex(&bytes);
+        ensure!(
+            self.sha256.is_none_or(|expected| expected == digest),
+            "catalog SHA-256 mismatch"
+        );
+        let meta = parse(&bytes)?.meta;
+        if self.dry_run {
+            return Ok(
+                json!({"dry_run":true, "parser":parser, "sha256":digest, "bytes":bytes.len(), "metadata":meta}),
+            );
+        }
+        // Publish exactly the bytes that passed validation. Retrying with a
+        // different interpretation of a line file must conflict as well.
+        let metadata = serde_json::to_string(&meta)?;
+        let input = artifacts::Input::Dataset {
+            parser,
+            metadata: Some(&metadata),
+            bytes: &bytes,
+        };
+        let guard = platform::lock_engagement(path, true)?;
+        let root = platform::locked_root(&guard)?;
+        let receipt =
+            artifacts::put(&root, &self.snapshot_id, &self.source, input, Some(&digest)).await?;
+        Ok(json!({"created":receipt["created"], "snapshot":summary(&receipt)?}))
+    }
+}
+
+fn metadata(receipt: &Value) -> Result<Metadata> {
+    let text = receipt["dataset_meta"]
+        .as_str()
+        .context("missing dataset metadata")?;
+    Ok(serde_json::from_str(text)?)
+}
+
+fn summary(receipt: &Value) -> Result<Value> {
+    let mut snapshot = json!({
+        "snapshot_id":receipt["artifact_id"], "engagement_id":receipt["engagement_id"],
+        "parser":receipt["dataset_parser"], "sha256":receipt["sha256"], "bytes":receipt["bytes"],
+        "source":receipt["source"], "acquired_unix_ms":receipt["acquired_unix_ms"],
+        "publisher_authenticated":false
+    });
+    // Earlier KEV acquisitions have no cached metadata. Read their edition
+    // only when the caller explicitly verifies, searches or compares them.
+    if receipt["dataset_parser"] != kev::PARSER {
+        let meta = metadata(receipt)?;
+        snapshot["namespace"] = json!(meta.namespace);
+        snapshot["edition"] = json!(meta.edition);
+        snapshot["license"] = json!(meta.license);
+        snapshot["kind"] = json!(meta.kind);
+        snapshot["count"] = json!(meta.count);
+    }
+    Ok(snapshot)
+}
+
+struct Edition {
+    snapshot: Value,
+    records: BTreeMap<String, Value>,
+}
+
+async fn load(root: &Path, client: &Client, owner: &str, id: &str) -> Result<Edition> {
+    let (receipt, bytes) = artifacts::read_dataset(
+        root,
+        client,
+        owner,
+        id,
+        &[JSON, LINES, kev::PARSER],
+        MAX_BYTES,
+    )
+    .await?;
+    if receipt["dataset_parser"] == kev::PARSER {
+        let (snapshot, records) = kev::edition(&bytes, &receipt)?;
+        return Ok(Edition { snapshot, records });
+    }
+    let meta = metadata(&receipt)?;
+    let catalog = if receipt["dataset_parser"] == LINES {
+        Catalog::lines(
+            &bytes,
+            &meta.namespace,
+            &meta.edition,
+            &meta.license,
+            meta.kind.as_deref().context("missing line kind")?,
+        )?
+    } else {
+        Catalog::json(&bytes)?
+    };
+    ensure!(catalog.meta == meta, "dataset metadata mismatch");
+    Ok(Edition {
+        snapshot: summary(&receipt)?,
+        records: catalog.records,
+    })
+}
+
+impl Read {
+    pub fn validate(&self) -> Result<()> {
+        match self {
+            Self::List(list) => list.validate(),
+            Self::Verify { snapshot_id } => store::validate_id(snapshot_id),
+            Self::Search(query) => query.validate(),
+            Self::Diff(query) => query.validate(),
+        }
+    }
+
+    pub async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Vec<u8>> {
+        let result = match self {
+            Self::List(list) => list.apply(client, owner).await?,
+            Self::Verify { snapshot_id } => {
+                let edition = load(root, client, owner, &snapshot_id).await?;
+                json!({"snapshot":edition.snapshot})
+            }
+            Self::Search(query) => {
+                let edition = load(root, client, owner, &query.snapshot_id).await?;
+                query.apply(edition)?
+            }
+            Self::Diff(query) => {
+                let before = load(root, client, owner, &query.before_id).await?;
+                let after = load(root, client, owner, &query.after_id).await?;
+                query.apply(before, after)?
+            }
+        };
+        Ok(serde_json::to_vec(&result)?)
+    }
+}

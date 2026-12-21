@@ -1,0 +1,33 @@
+{
+  "format": "tinybrain.kev-rehearsal.v1",
+  "binary_sha256": "8ec7c4707d9481d0f0c56393a91c5ed8376a890c1521fd40c729366843d613fd",
+  "rehearsal_sha256": "446a784de24c05d675237cd33d62cdf1a101a2f583e160a0d7117756e37e1f97",
+  "source": "https://github.com/cisagov/kev-data/blob/b1ef00331a9d0310564b42d15796615e02b73a28/known_exploited_vulnerabilities.json",
+  "sha256": "995789d1d2691cf7b98643f2a1bf927ad3aeb4bc507d8ffbdd6b7907c1268bd1",
+  "records": 1861,
+  "pages": [
+    100,
+    97,
+    99,
+    100,
+    97,
+    99,
+    100,
+    97,
+    99,
+    100,
+    97,
+    99,
+    100,
+    97,
+    99,
+    100,
+    97,
+    99,
+    85
+  ],
+  "cwe_references": 1827,
+  "interrupted_before_commit": true,
+  "restored_read_only": true,
+  "all_fields_exact": true
+}

@@ -1,6 +1,8 @@
-# Tinybrain 4.0.0-beta.4.dev.1
+# Tinybrain 4.0.0-beta.4.dev.2
 
-This development build follows the [Beta 3 candidate](https://github.com/rainmana/tinybrain/pull/61). It adds [local CISA KEV snapshot imports and searches](README.md#search-a-local-cisa-kev-snapshot) to the CLI and a read-only `search_kev` tool to stdio MCP. The first import uses the same native original storage as `artifact put`. Back up before writing. Older builds can preserve those bytes but cannot run KEV queries.
+This development build follows [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3). It adds local [CISA KEV](README.md#search-a-local-cisa-kev-snapshot) and [custom catalog and list](README.md#import-custom-reference-data) imports, edition comparisons and read-only MCP queries. The source checkout includes an [offline converter for the OWASP ASVS 5.0.0 English CSV](../docs/v4/REFERENCE_DATA.md). Supply your own files. TinyBrain makes no requests for updates.
+
+Imports use the same native original storage as `artifact put`. Back up before writing. Earlier releases can preserve the original bytes. Use the development build for dataset queries.
 
 ## Beta 3 baseline
 

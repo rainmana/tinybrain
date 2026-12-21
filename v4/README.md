@@ -2,7 +2,7 @@
 
 HelixDB replaces PocketBase as the v4 storage engine. Tinybrain stores a security observation, its source, its ingestion time, and its original bytes in an isolated local Helix database. The CLI and MCP server can retrieve those bytes and verify their SHA-256 digest. The native build matrix covers Linux, macOS and Windows on x64 and ARM64. Each passing CI job runs the evidence, MCP and backup checks on its own release executable.
 
-This notebook is the evidence foundation for security engineering, incident response, intelligence analysis and research. Humans, agents and deterministic programs can verify originals independently of a model. Beta 3 adds batch retrieval, backup storage reports and optional compression to the evidence, review and reporting workflows in Beta 2. [Upgrade and rollback guide](RELEASE.md#upgrade-from-beta2) Intelligence mappings and wider interoperability remain on the roadmap. [Product scope](https://github.com/rainmana/tinybrain/blob/main/docs/v4/SECURITY_ROADMAP.md)
+This notebook is the evidence foundation for security engineering, incident response, intelligence analysis and research. Humans, agents and deterministic programs can verify originals independently of a model. Beta 3 adds batch retrieval, backup storage reports and optional compression to the evidence, review and reporting workflows in Beta 2. [Upgrade and rollback guide](RELEASE.md#upgrade-from-beta2) Newer source builds add [custom reference data](#import-custom-reference-data) with explicit links. [Product scope](https://github.com/rainmana/tinybrain/blob/main/docs/v4/SECURITY_ROADMAP.md)
 
 ## Build
 
@@ -111,7 +111,7 @@ Reconciliation is read-only. A `clean: false` report identifies an interrupted s
 
 ## Search a local CISA KEV snapshot
 
-Available in source builds after the Beta 3 candidate. Use this to answer **what did this particular catalog say when I reviewed it?** Supply a local copy of CISA’s Known Exploited Vulnerabilities (KEV) JSON, a source label and a trusted lowercase SHA-256. TinyBrain makes no network requests. A matching hash confirms the bytes you chose. You remain responsible for authenticating their origin.
+Available in source builds after Beta 3. Use this to answer **what did this particular catalog say when I reviewed it?** Supply a local copy of CISA’s Known Exploited Vulnerabilities (KEV) JSON, a source label and a trusted lowercase SHA-256. TinyBrain makes no network requests. A matching hash confirms the bytes you chose. You remain responsible for authenticating their origin.
 
 Back up your notebook before its first [native original](#store-a-native-original-file). From the source checkout’s `v4` directory, use the [three-record test sample](tests/kev/README.md) and the `TB` and `D` variables from [Local CLI](#local-cli).
 
@@ -135,6 +135,73 @@ The exact lookup returns one record. The text search has two hits. Repeat the sa
 - **Limits** are 4 MiB per UTF-8 JSON file, 10,000 records and 8,192 bytes per compact JSON record. Validation rejects count mismatches, malformed records and duplicate IDs before writing. It preserves additional fields and explicit CWE references. TinyBrain reparses the verified file for each request. The original bytes travel in the notebook backup. The adapter does not fetch updates, infer relationships or remove old editions.
 
 The read-only MCP tool `search_kev` accepts `{"snapshot_id":"sample-kev","text":"Acronis","limit":1}` and returns the same page as the CLI. Only the CLI imports files. A connected client can send the returned text and source label to its model provider. Treat record contents as untrusted data.
+
+## Import custom reference data
+
+Source builds after [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) accept **your** vocabulary. No reference records are preloaded. For a quick example, start in an empty working directory with `TB` and a disposable notebook `D` from [Local CLI](#local-cli). Back up before importing into an existing notebook.
+
+### Compare two editions of a list
+
+<!-- quickstart-catalog-list -->
+```sh
+printf 'Review backups\nCheck restore logs\n' > checklist.txt
+preview_list() {
+  "$TB" --data-dir "$D" datasets import-lines "$1" --file checklist.txt \
+    --source 'Local checklist' --namespace operations --edition "$1" \
+    --license Internal --kind task --dry-run
+}
+save_list() {
+  "$TB" --data-dir "$D" datasets import-lines "$1" --file checklist.txt \
+    --source 'Local checklist' --namespace operations --edition "$1" \
+    --license Internal --kind task --sha256 "$2"
+}
+preview_list jan
+save_list jan 5a381d67773f62c864e6a3e7465e9aa63947af38ed29f684014c7f808e97d84e
+printf 'Check restore logs\nReview backups\nRecord the reviewer\n' > checklist.txt
+preview_list feb
+save_list feb 1086b42cf464032cee0ad3fa973d5e713ff87c821a4661d611022df676db211c
+"$TB" --data-dir "$D" datasets list
+"$TB" --data-dir "$D" datasets verify feb
+"$TB" --data-dir "$D" datasets diff jan feb
+"$TB" --data-dir "$D" datasets search feb --text reviewer
+```
+
+The diff reports one addition and two unchanged items. A UTF-8 line becomes one literal record, including blank, repeated and comment lines. LF and CRLF delimit entries. A final newline adds no extra entry. IDs combine the SHA-256 of the text without the delimiter, a dot and the occurrence number starting at 1. Reordering lines preserves their IDs. Editing a line produces a removal and an addition. Use JSON for stable IDs across edits.
+
+### Map an internal requirement
+
+<!-- quickstart-catalog-json -->
+```sh
+cat > policy.json <<'JSON'
+{
+  "format": "tinybrain.catalog.v1",
+  "namespace": "operations",
+  "edition": "2026.01",
+  "license": "Internal",
+  "records": [
+    {"id": "B.1", "kind": "control", "text": "Retain a restore log.",
+     "links": [{"relation": "reviewed_by", "target": "groups:operations"}]}
+  ]
+}
+JSON
+"$TB" --data-dir "$D" datasets import policy-jan --file policy.json \
+  --source 'Operations handbook' --dry-run
+"$TB" --data-dir "$D" datasets import policy-jan --file policy.json \
+  --source 'Operations handbook' --sha256 2fa7ab3c01ab888966858ba426a99dda9d9686dce5d330eec87fc5272e2a88de
+"$TB" --data-dir "$D" datasets search policy-jan --id B.1
+"$TB" --data-dir "$D" datasets search policy-jan --kind control \
+  --relation reviewed_by --target groups:operations
+```
+
+Both queries return B.1. A relation and target must match the **same** supplied link. Targets are literal IDs. TinyBrain does not resolve them, enforce a shared ontology or infer compliance. Give your mappings stable IDs and document who maintains them. See [publisher formats and the OWASP ASVS example](../docs/v4/REFERENCE_DATA.md) for other sources.
+
+### Verify and update
+
+- **Before import**, check the source and rights. `--dry-run` validates the file and reports its SHA-256 without opening the notebook. A write requires the expected lowercase digest. The examples use known bytes. For third-party data, check a trusted digest independently. Treat all text as untrusted, including anything sent to an MCP client.
+- **For an update**, obtain the new file separately and use a fresh snapshot ID. Retrying the same import is safe. Changing the file, label or interpretation under that ID fails. `datasets list` reads acquisition metadata. Use `datasets verify ID` to check the original and get the full manifest, including the count for KEV. `artifact get ID` recovers the exact file.
+- **Compare** two snapshots with the same parser, namespace and line kind. `datasets diff OLD NEW` also accepts two KEV editions. Counts cover both entire editions. Changes list added, removed and changed IDs in ASCII order. Record contents, including the order of links, determine changes. A removal means absence from the new file. For KEV lookups, use `kev search`.
+- **Search** by exact ID or literal text (1–256 UTF-8 bytes, ignoring ASCII case). Optional kind, relation and target filters match exactly. List, search and diff default to 20 results. Use `--limit 1` through `--limit 100`. Repeat the query with `--after` and the returned `next_after` until it is null.
+- **Limits** are 4 MiB per file, 10,000 records, 8,192 bytes per compact JSON record including links and 32 distinct links per record. Use 1–128 ASCII letters, digits, dots, underscores or hyphens for namespace, kind, relation and snapshot ID. Record IDs and targets also accept `:` and `/`. Edition and license are required, up to 128 and 512 UTF-8 bytes respectively. Duplicate IDs, unknown fields and invalid records reject the file before a write.
 
 ## Track an evidence-linked finding
 
@@ -447,7 +514,10 @@ The read-only server can disclose any pinned source range in the selected engage
 
 | Tool | Input | Result |
 |---|---|---|
-| `search_kev` | `snapshot_id`, optional `cve` or `text`, `after`, `limit` | Verified [KEV edition](#search-a-local-cisa-kev-snapshot), full matching records and a continuation token. Source builds after the Beta 3 candidate. |
+| `search_kev` | `snapshot_id`, optional `cve` or `text`, `after`, `limit` | Verified [KEV edition](#search-a-local-cisa-kev-snapshot), full matching records and a continuation token. Source builds after Beta 3. |
+| `list_datasets` | Optional `after`, `limit` | Snapshot metadata for [local reference data](#import-custom-reference-data), including KEV. |
+| `search_dataset` | `snapshot_id`, optional `id` or `text`, `kind`, `relation`, `target`, `after`, `limit` | Verified JSON or line records and their snapshot. |
+| `diff_datasets` | `before_id`, `after_id`, optional `after`, `limit` | Edition manifests, totals and a page of changed IDs, including KEV. |
 | `create_session` | `name`, `task_type` and optional metadata and retry key | Session and stable ID. Requires `mcp --allow-write` |
 | `get_session` | `session_id` | Native or imported session with its engagement ID |
 | `list_sessions` | Optional `task_type`, `status`, `limit`, `offset` | Filtered page of sessions and next offset |

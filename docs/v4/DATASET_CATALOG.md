@@ -1,6 +1,6 @@
 # Dataset source and redistribution catalog
 
-The [local CISA KEV JSON adapter](../../v4/README.md#search-a-local-cisa-kev-snapshot) is available in source builds after the Beta 3 candidate. The repository includes a [three-record CC0 sample](../../v4/tests/kev/README.md). Other adapters remain candidates. Public availability does not establish redistribution rights. The importer must preserve publisher, source URL/local origin, exact version or snapshot time, SHA-256, license text/reference and attribution, native IDs, parser version, errors, counts and import time. Keep source records and historical versions; never infer a CVE/CWE/TTP edge without a source reference.
+The [local CISA KEV JSON adapter](../../v4/README.md#search-a-local-cisa-kev-snapshot) and [custom JSON and literal lists](../../v4/README.md#import-custom-reference-data) are available in source builds after Beta 3. The repository includes a [three-record CC0 sample](../../v4/tests/kev/README.md) and an [offline converter for the English ASVS 5.0.0 CSV](REFERENCE_DATA.md). Other publisher adapters remain candidates. Public availability does not establish redistribution rights. The importer must preserve publisher, source URL/local origin, exact version or snapshot time, SHA-256, license text/reference and attribution, native IDs, parser version, errors, counts and import time. Keep source records and historical versions; never infer a CVE/CWE/TTP edge without a source reference.
 
 Repository metadata and additional license/directory observations are in [dataset-repository-metadata.json](evidence/dataset-repository-metadata.json) and [dataset-source-observations.json](evidence/dataset-source-observations.json). Official page retrievals and failures are in [official-pages.json](evidence/official-pages.json). Metadata is discovery evidence, not a substitute for a per-release license check.
 
@@ -31,7 +31,13 @@ The `tinybrain.kev.v1` parser accepts one JSON catalog up to 4 MiB. Each import 
 
 The parser checks the required fields from the [pinned schema](https://github.com/cisagov/kev-data/blob/b1ef00331a9d0310564b42d15796615e02b73a28/known_exploited_vulnerabilities_schema.json), dates, CVE IDs, optional string fields, explicit CWE identifiers and duplicate records. A malformed edition fails as a unit. Exact lookup and literal substring search return full source records with the edition manifest. An absent ID creates no assertion. The reader preserves publisher references without generating graph edges or claiming the origin was authenticated. CSV, remote acquisition, dataset removal and inferred status changes are outside this adapter.
 
-## Import contract and release sequence
+## Local editions and mappings
+
+The CLI imports one bounded JSON catalog or UTF-8 list at a time. The `tinybrain.catalog.v1` format carries a namespace, edition, license and typed records with optional explicit links. The `tinybrain.lines.v1` parser uses caller-supplied metadata and assigns stable IDs to duplicate lines. Both preserve the exact submitted file. Keep original publisher files and conversion receipts alongside any derived catalogs. The [reference data guide](REFERENCE_DATA.md) covers offline updates, provenance and the limits of these mappings.
+
+## Planned import contract and release sequence
+
+<a id="import-contract-and-release-sequence"></a>
 
 Start with lawful pinned local fixtures for KEV, a CVE/CWE mapping pair and ATT&CK, plus one OWASP standard. Expand source adapters individually; do not describe the whole catalog as supported because the generic JSON parser works. Obtain official formats from the exact source version, retain unmodified input, and publish manifest/report counts with rejected-record locations. Fixtures selected for CI must have redistribution rights; keep a fetch-on-demand integration suite for sources that cannot be bundled.
 

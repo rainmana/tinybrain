@@ -29,6 +29,7 @@ pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 pub enum Action {
+    Datasets(crate::datasets::Read),
     Kev(crate::kev::Read),
     Finding(crate::findings::Command),
     Template(crate::findings::templates::Command),
@@ -103,7 +104,8 @@ impl Action {
             Self::Report(cmd) => cmd.writes().then_some(WriteKind::Change),
             Self::Timeline(cmd) => cmd.writes().then_some(WriteKind::Change),
             Self::Hypothesis(cmd) => cmd.writes().then_some(WriteKind::Change),
-            Self::Kev(_)
+            Self::Datasets(_)
+            | Self::Kev(_)
             | Self::Doctor
             | Self::TaskHistory(_)
             | Self::ListObservations(_)
@@ -132,6 +134,7 @@ impl Action {
             Self::Report(command) => command.validate(),
             Self::Timeline(command) => command.validate(),
             Self::Hypothesis(command) => command.validate(),
+            Self::Datasets(read) => read.validate(),
             Self::Kev(read) => read.validate(),
             Self::Doctor => Ok(()),
             Self::CreateSession(args) => args.validate(),
@@ -426,13 +429,16 @@ pub(crate) async fn execute_scoped(
             }
         }
         let engagement_id = close_after(reader, header).await?;
+        // The dispatch future holds the largest CLI or MCP operation. Keep
+        // it out of the enclosing writer and reader futures to limit worker
+        // stack use in debug builds.
         with_writer(&root, kind, async |client| {
-            run_action(&root, client, &engagement_id, action).await
+            Box::pin(run_action(&root, client, &engagement_id, action)).await
         })
         .await
     } else {
         let result = match header {
-            Ok(engagement_id) => run_action(&root, &reader, &engagement_id, action).await,
+            Ok(engagement_id) => Box::pin(run_action(&root, &reader, &engagement_id, action)).await,
             Err(error) => Err(error),
         };
         close_after(reader, result).await
@@ -499,6 +505,7 @@ async fn run_action(
     action: Action,
 ) -> Result<Vec<u8>> {
     match action {
+        Action::Datasets(read) => read.apply(root, client, engagement_id).await,
         Action::Kev(read) => read.apply(root, client, engagement_id).await,
         Action::Template(command) => command.apply(client, engagement_id).await,
         Action::Report(command) => command.apply(root, client, engagement_id).await,
