@@ -90,7 +90,8 @@ impl List {
 }
 
 fn page<'a>(
-    items: impl Iterator<Item = (&'a str, Value)>,
+    items: impl Iterator<Item = &'a str>,
+    mut get: impl FnMut(&str) -> Result<Option<Value>>,
     scope: Value,
     after: Option<&str>,
     limit: Option<u32>,
@@ -108,14 +109,19 @@ fn page<'a>(
         );
         start = id;
     }
-    let mut hits = items.filter(|(id, _)| *id > start);
-    let result: Vec<_> = hits.by_ref().take(limit.unwrap_or(20) as usize).collect();
-    let next = if hits.next().is_some() {
-        Some(token(result.last().context("empty dataset page")?.0)?)
-    } else {
-        None
-    };
-    Ok((result.into_iter().map(|(_, record)| record).collect(), next))
+    let limit = limit.unwrap_or(20) as usize;
+    let mut result = Vec::new();
+    let mut last = None;
+    for id in items.filter(|id| *id > start) {
+        if let Some(row) = get(id)? {
+            if result.len() == limit {
+                return Ok((result, Some(token(last.context("empty dataset page")?)?)));
+            }
+            result.push(row);
+            last = Some(id);
+        }
+    }
+    Ok((result, None))
 }
 
 impl Search {
@@ -145,9 +151,34 @@ impl Search {
             edition.snapshot["parser"] != kev::PARSER,
             "use kev search for KEV snapshots"
         );
+        self.filtered(&edition.snapshot, edition.records.keys(), |id| {
+            Ok(edition.records[id].clone())
+        })
+    }
+
+    pub(super) fn feed(&self, mut data: super::feed::Published) -> Result<Value> {
+        let mut result = self.filtered(&data.snapshot, data.entries.keys(), |id| {
+            data.reader.read(id, &data.entries[id])
+        })?;
+        let mut citations = Vec::new();
+        for row in result["records"].as_array().context("missing records")? {
+            let id = row["id"].as_str().context("missing record ID")?;
+            let (offset, bytes, sha256) = &data.entries[id];
+            citations.push(json!({"id":id,"offset":offset,"bytes":bytes,"sha256":sha256}));
+        }
+        result["citations"] = Value::Array(citations);
+        Ok(result)
+    }
+
+    fn filtered<'a>(
+        &self,
+        snapshot: &Value,
+        ids: impl Iterator<Item = &'a String>,
+        get: impl FnMut(&str) -> Result<Value>,
+    ) -> Result<Value> {
         let scope = json!([
             "search",
-            edition.snapshot,
+            snapshot,
             self.id,
             self.text,
             self.kind,
@@ -155,30 +186,37 @@ impl Search {
             self.target
         ]);
         let text = self.text.as_deref().map(str::to_ascii_lowercase);
-        let matches = edition
-            .records
-            .iter()
-            .filter(|(id, row)| {
-                self.id.as_ref().is_none_or(|key| key == *id)
-                    && self.kind.as_ref().is_none_or(|kind| row["kind"] == *kind)
-                    && text.as_ref().is_none_or(|q| {
-                        row["text"]
-                            .as_str()
-                            .is_some_and(|s| s.to_ascii_lowercase().contains(q))
-                    })
-                    && ((self.relation.is_none() && self.target.is_none())
-                        || row["links"].as_array().is_some_and(|links| {
-                            links.iter().any(|link| {
-                                self.relation
-                                    .as_ref()
-                                    .is_none_or(|r| link["relation"] == *r)
-                                    && self.target.as_ref().is_none_or(|t| link["target"] == *t)
-                            })
-                        }))
-            })
-            .map(|(id, row)| (id.as_str(), row.clone()));
-        let (records, next) = page(matches, scope, self.after.as_deref(), self.limit)?;
-        Ok(json!({"snapshot":edition.snapshot,"records":records,"next_after":next}))
+        let mut get = get;
+        let matches = |id: &str| {
+            if self.id.as_ref().is_some_and(|key| key != id) {
+                return Ok(None);
+            }
+            let row = get(id)?;
+            let matched = self.kind.as_ref().is_none_or(|kind| row["kind"] == *kind)
+                && text.as_ref().is_none_or(|q| {
+                    row["text"]
+                        .as_str()
+                        .is_some_and(|s| s.to_ascii_lowercase().contains(q))
+                })
+                && ((self.relation.is_none() && self.target.is_none())
+                    || row["links"].as_array().is_some_and(|links| {
+                        links.iter().any(|link| {
+                            self.relation
+                                .as_ref()
+                                .is_none_or(|r| link["relation"] == *r)
+                                && self.target.as_ref().is_none_or(|t| link["target"] == *t)
+                        })
+                    }));
+            Ok(matched.then_some(row))
+        };
+        let (records, next) = page(
+            ids.map(String::as_str),
+            matches,
+            scope,
+            self.after.as_deref(),
+            self.limit,
+        )?;
+        Ok(json!({"snapshot":snapshot,"records":records,"next_after":next}))
     }
 }
 
@@ -198,7 +236,7 @@ impl Diff {
         );
         let ids: BTreeSet<_> = before.records.keys().chain(after.records.keys()).collect();
         let (mut added, mut removed, mut changed, mut unchanged) = (0, 0, 0, 0);
-        let mut changes = Vec::new();
+        let mut changes = std::collections::BTreeMap::new();
         for id in ids {
             let change = match (before.records.get(id), after.records.get(id)) {
                 (None, Some(_)) => {
@@ -219,13 +257,16 @@ impl Diff {
                 }
                 (None, None) => unreachable!(),
             };
-            changes.push((id.as_str(), change));
+            changes.insert(id.as_str(), change);
         }
         let scope = json!(["diff", before.snapshot, after.snapshot]);
-        let items = changes
-            .into_iter()
-            .map(|(id, change)| (id, json!({"id":id,"change":change})));
-        let (records, next) = page(items, scope, self.after.as_deref(), self.limit)?;
+        let (records, next) = page(
+            changes.keys().copied(),
+            |id| Ok(Some(json!({"id":id,"change":changes[id]}))),
+            scope,
+            self.after.as_deref(),
+            self.limit,
+        )?;
         Ok(json!({"before":before.snapshot,"after":after.snapshot,
             "counts":{"added":added,"removed":removed,"changed":changed,"unchanged":unchanged},
             "changes":records,"next_after":next}))

@@ -18,9 +18,9 @@ use std::{
 pub(crate) const DIR: &str = "originals-v1";
 pub(crate) const SCHEMA: &str = "2";
 const PART: &str = ".incoming";
-const LABEL: &str = "NativeArtifactV1";
-const EDGE: &str = "HAS_ORIGINAL";
-const RECEIPT_FIELDS: [&str; 7] = [
+pub(crate) const LABEL: &str = "NativeArtifactV1";
+pub(crate) const EDGE: &str = "HAS_ORIGINAL";
+const RECEIPT_FIELDS: [&str; 9] = [
     "key",
     "source",
     "sha256",
@@ -28,6 +28,8 @@ const RECEIPT_FIELDS: [&str; 7] = [
     "acquired_ms",
     "dataset_parser",
     "dataset_meta",
+    "feed_plan",
+    "feed_checkpoint",
 ];
 
 #[derive(Subcommand)]
@@ -76,7 +78,7 @@ fn directory(root: &Path, create: bool) -> Result<Option<PathBuf>> {
     }
 }
 
-async fn record(client: &Client, owner: &str, id: &str) -> Result<Option<Value>> {
+pub(crate) async fn record(client: &Client, owner: &str, id: &str) -> Result<Option<Value>> {
     let read = read_batch()
         .var_as(
             "rows",
@@ -177,10 +179,16 @@ fn receipt(owner: &str, row: &Value) -> Result<Value> {
         validate_metadata(metadata.as_str().context("invalid dataset metadata")?)?;
         receipt["dataset_meta"] = metadata.clone();
     }
+    for key in ["feed_plan", "feed_checkpoint"] {
+        if let Some(value) = row.get(key) {
+            ensure!(value.is_string(), "invalid feed receipt");
+            receipt[key] = value.clone();
+        }
+    }
     Ok(receipt)
 }
 
-fn verified(dir: &Path, hash: &str, bytes: u64) -> Result<File> {
+pub(crate) fn verified(dir: &Path, hash: &str, bytes: u64) -> Result<File> {
     let mut file = platform::child_file(dir, &[], hash)?;
     ensure!(
         copy_and_hash(file.try_clone()?, io::sink())? == (bytes, hash.to_owned()),
@@ -223,6 +231,12 @@ impl Drop for Incoming {
 
 pub(crate) enum Input<'a> {
     Original(Option<File>),
+    // The full source is backed up immediately. Only a validated, complete
+    // index earns dataset_parser and becomes visible to dataset queries.
+    Feed {
+        file: File,
+        plan: &'a str,
+    },
     Dataset {
         parser: &'static str,
         metadata: Option<&'a str>,
@@ -232,18 +246,13 @@ pub(crate) enum Input<'a> {
 
 /// Read only an explicitly imported dataset. Bound and verify the same
 /// bytes the parser will see, even if the underlying file was replaced.
-pub(crate) async fn read_dataset(
+pub(crate) fn dataset_bytes(
     root: &Path,
-    client: &Client,
-    owner: &str,
-    id: &str,
+    receipt: &Value,
     parsers: &[&str],
     max_bytes: u64,
-) -> Result<(Value, Vec<u8>)> {
+) -> Result<Vec<u8>> {
     use std::io::Read;
-    let receipt = record(client, owner, id)
-        .await?
-        .context("snapshot not found")?;
     ensure!(
         receipt["dataset_parser"]
             .as_str()
@@ -261,7 +270,7 @@ pub(crate) async fn read_dataset(
         bytes.len() as u64 == size && store::sha256_hex(&bytes) == hash,
         "snapshot integrity mismatch"
     );
-    Ok((receipt, bytes))
+    Ok(bytes)
 }
 
 /// Caller holds the exclusive engagement lock.
@@ -275,8 +284,9 @@ pub(crate) async fn put(
     store::validate_id(id)?;
     store::validate_source(source)?;
     ensure!(expected.is_none_or(is_digest), "invalid expected SHA-256");
-    let (parser, metadata) = match &input {
-        Input::Original(_) => (None, None),
+    let (parser, metadata, plan) = match &input {
+        Input::Original(_) => (None, None, None),
+        Input::Feed { plan, .. } => (None, None, Some(*plan)),
         Input::Dataset {
             parser, metadata, ..
         } => {
@@ -284,12 +294,26 @@ pub(crate) async fn put(
             if let Some(data) = metadata {
                 validate_metadata(data)?;
             }
-            (Some(*parser), *metadata)
+            (Some(*parser), *metadata, None)
         }
     };
 
     let (owner, previous) =
         store::inspect(root, async |reader, owner| record(reader, owner, id).await).await?;
+    // A feed caller already streamed and hashed this input before locking.
+    // Do not stage another multi-gigabyte copy on a retry. The feed reader
+    // verifies the stored original again before it trusts a checkpoint.
+    if let (Some(prior), Some(plan)) = (&previous, plan) {
+        ensure!(
+            prior["source"] == source
+                && prior["sha256"].as_str() == expected
+                && prior["feed_plan"] == plan,
+            "feed ID already refers to different evidence, source or parser"
+        );
+        let mut receipt = prior.clone();
+        receipt["created"] = json!(false);
+        return Ok(receipt);
+    }
     let dir = directory(root, true)?.context("missing native artifact directory")?;
     let stage = dir.join(PART);
     if stage.symlink_metadata().is_ok() {
@@ -300,7 +324,7 @@ pub(crate) async fn put(
     let mut output = File::create_new(&stage)?;
     incoming = Incoming(stage);
     let (bytes, hash) = match input {
-        Input::Original(Some(file)) => copy_and_hash(file, &mut output)?,
+        Input::Original(Some(file)) | Input::Feed { file, .. } => copy_and_hash(file, &mut output)?,
         Input::Original(None) => stream_and_hash(io::stdin().lock(), &mut output)?,
         Input::Dataset { bytes, .. } => stream_and_hash(bytes, &mut output)?,
     };
@@ -313,6 +337,7 @@ pub(crate) async fn put(
             receipt["source"] == source
                 && receipt["sha256"] == hash
                 && receipt["bytes"] == bytes
+                && receipt["feed_plan"].as_str() == plan
                 && receipt["dataset_parser"].as_str() == parser,
             "artifact ID already refers to different evidence or source or parser"
         );
@@ -333,7 +358,9 @@ pub(crate) async fn put(
             platform::install_new(&incoming.0, &target)?
         }
         Err(e) => return Err(e.into()),
-        Ok(_) => (),
+        // On deduplication, leave no staging file for an interrupted
+        // graph commit or a subsequent checkpoint-only resume to inherit.
+        Ok(_) => fs::remove_file(&incoming.0)?,
     }
     verified(&dir, &hash, bytes)?;
     #[cfg(unix)]
@@ -355,6 +382,9 @@ pub(crate) async fn put(
     }
     if let Some(data) = metadata {
         properties.push(("dataset_meta", data));
+    }
+    if let Some(plan) = plan {
+        properties.push(("feed_plan", plan));
     }
     let write = write_batch()
         .var_as("original", g().add_n(LABEL, properties))

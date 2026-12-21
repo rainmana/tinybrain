@@ -35,7 +35,7 @@
 | --- | --- | --- |
 | **[Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3)** · v4 prerelease | The HelixDB evidence notebook, local CLI and stdio MCP server. | [Six native downloads](#try-the-v4-beta) · [Beta 3 guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md) |
 | **[v3.0.1](https://github.com/rainmana/tinybrain/releases/tag/v3.0.1)** · stable | The Go and SQLite application with its dashboard, HTTP API and MCP tools. | [Run v3](#run-stable-v3) · [v3 guide](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md) |
-| **Current source** · after Beta 3 | Search CISA KEV, OWASP ASVS 5.0.0 and your own reference data. Compare editions offline. | [Build from source](v4/README.md#build) · [Offline reference data](#offline-reference-data-in-source-builds) |
+| **Current source** · after Beta 3 | Search NVD, CISA KEV, OWASP ASVS 5.0.0 and your own reference data. Compare editions offline. | [Build from source](v4/README.md#build) · [Offline reference data](#offline-reference-data-in-source-builds) |
 
 > [!IMPORTANT]
 > **Upgrading?** Keep the original notebook and executable. Make and verify a backup with your current version, then [restore a working copy with Beta 3](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/RELEASE.md#restore-a-working-copy).
@@ -193,7 +193,9 @@ In the mixed test, median read time rose from 49.7 ms to 77.6 ms. Compression st
 
 ### Offline reference data in source builds
 
-**The catalog tools require a [source build](v4/README.md#build) after Beta 3.** The Beta 3 ZIPs contain no catalogs or catalog tools. You supply the files locally. TinyBrain makes no network requests to fetch or update them.
+**The catalog tools require a [source build](v4/README.md#build) after Beta 3.** The Beta 3 ZIPs contain no catalogs or catalog tools. A new notebook starts empty. The CLI and MCP server work offline. A separate Python helper can download annual NVD files on request.
+
+**Can I import the whole CVE history?** [Load NVD CVE JSON 2.0 by year](v4/README.md#import-resumable-feeds). If an import stops, completed years remain searchable. Every result points to the original bytes and keeps the publisher’s status, available CVSS scores and explicit CWE links. The [Linux rehearsal](docs/v4/REFERENCE_DATA.md#check-a-complete-import) imported 450,194 records from 25 annual files. Counts change as NIST revises the files.
 
 **Which edition did I check?** [Import a CISA KEV catalog](v4/README.md#search-a-local-cisa-kev-snapshot) from a local file, then ask the CLI or a read-only MCP client about a CVE. Each result carries the edition, origin and digest. Keep the next edition under a new ID and you can reproduce an earlier lookup after an update or a backup restore. A missing ID means only that the selected file has no matching row.
 
@@ -203,7 +205,8 @@ Try the [three-record sample](v4/tests/kev/README.md) from the 2026.12.18 editio
 
 - [x] [Convert OWASP ASVS 5.0.0](docs/v4/REFERENCE_DATA.md#convert-owasp-asvs-500) from its English CSV and look up requirements by level or section. [Load a plain-text collection](docs/v4/REFERENCE_DATA.md#import-a-literal-text-collection) with the Big List of Naughty Strings example.
 - [x] Preview an import without opening a notebook. List, search and compare snapshots from the CLI or a read-only MCP client.
-- [ ] [Add native feeds and more formats](docs/v4/REFERENCE_DATA.md#proposed-publisher-adapters), including NVD and ATT&CK. These need larger imports and source-specific versioning.
+- [x] Resume NVD or [custom JSON Lines](docs/v4/REFERENCE_DATA.md#define-a-local-catalog) imports from verified checkpoints, even after restoring a backup.
+- [ ] [Track NVD changes and add feed formats](docs/v4/REFERENCE_DATA.md#future-feed-updates) including ATT&CK in STIX 2.1, TAXII delivery and RSS updates.
 
 ### Still planned
 

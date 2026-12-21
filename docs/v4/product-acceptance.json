@@ -81,6 +81,22 @@
       "evidence": ["v4/evidence/linux-debug.json", "v4/evidence/linux-release.json"]
     },
     {
+      "case": "resumable-feed-editions",
+      "requirements": ["TB4-DATASET-03AD206607", "TB4-DATASET-0B70280D33", "TB4-DATASET-FFC22C0AD8"],
+      "contracts": ["AT-DATASET", "AT-SEARCH", "AT-BACKUP"],
+      "scope": "Pause NVD and JSON Lines imports after a block. Restore a pending NVD backup without the input path, complete and verify it, check citations through CLI and MCP, compare editions and reject corruption.",
+      "implementation": "v4/scripts/feed_checks.py",
+      "evidence": ["v4/evidence/linux-debug.json", "v4/evidence/linux-release.json"]
+    },
+    {
+      "case": "annual-nvd-coverage",
+      "requirements": ["TB4-DATASET-03AD206607", "TB4-DATASET-0B70280D33"],
+      "contracts": ["AT-DATASET", "AT-SEARCH"],
+      "scope": "Verify each annual NVD CVE 2.0 original against its META digest. Sample CLI and MCP citations, attributed CVSS claims and numeric CWE references against the staged annual files.",
+      "implementation": "v4/scripts/rehearse-nvd.py",
+      "evidence": ["v4/evidence/nvd/4.0.0-beta.4.dev.3-release.json"]
+    },
+    {
       "case": "source-backed-security-knowledge",
       "requirements": ["TB4-ANALYSIS-00B05C6E03", "TB4-DATASET-F32780A49F"],
       "contracts": ["AT-DATASET", "AT-INTEL"],

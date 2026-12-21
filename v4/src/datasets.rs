@@ -1,6 +1,7 @@
 //! Versioned local references. Snapshots share the engagement's native original
 //! storage. All records and link claims are derived from verified input bytes.
 mod catalog;
+mod feed;
 mod query;
 
 use crate::{artifacts, kev, migration::files::is_digest, platform, store};
@@ -15,11 +16,39 @@ use std::{
     path::{Path, PathBuf},
 };
 
+// Serde errors may quote attacker-controlled keys and terminal escapes.
+fn json_error(label: &str, error: serde_json::Error) -> anyhow::Error {
+    anyhow::anyhow!(
+        "invalid {label} at line {}, column {}",
+        error.line(),
+        error.column()
+    )
+}
+
 const JSON: &str = "tinybrain.catalog.v1";
 const LINES: &str = "tinybrain.lines.v1";
 
 #[derive(clap::Subcommand)]
 pub(crate) enum Command {
+    /// Stream a complete, uncompressed NVD CVE JSON 2.0 edition.
+    ImportNvd(feed::Input),
+    /// Stream one tinybrain.catalog.v1 record per UTF-8 line.
+    ImportJsonl {
+        #[command(flatten)]
+        input: feed::Input,
+        #[arg(long)]
+        namespace: String,
+        #[arg(long)]
+        edition: String,
+        #[arg(long)]
+        license: String,
+    },
+    /// Continue an interrupted feed from the notebook's verified original.
+    Resume {
+        snapshot_id: String,
+        #[arg(long,value_parser=clap::value_parser!(u32).range(1..))]
+        max_batches: Option<u32>,
+    },
     /// Validate and preserve a tinybrain.catalog.v1 JSON file.
     Import(Import),
     /// Preserve a UTF-8 list. Each line is a literal, including comments and blanks.
@@ -46,7 +75,7 @@ pub(crate) enum Command {
 pub(crate) struct Import {
     /// A new native acquisition ID for this edition.
     snapshot_id: String,
-    /// Local regular file up to 4 MiB.
+    /// Local regular file. Small catalogs accept 4 MiB and feeds accept 4 GiB.
     #[arg(long)]
     file: PathBuf,
     /// Origin and attribution, recorded verbatim. No URL is fetched.
@@ -62,11 +91,13 @@ pub(crate) struct Import {
 
 #[derive(clap::Subcommand)]
 pub(crate) enum Read {
+    /// Inspect a pending or completed feed checkpoint.
+    Status { snapshot_id: String },
     /// List dataset acquisition receipts in snapshot ID order without reading the files.
     List(List),
     /// Recheck an original and return the verified edition manifest.
     Verify { snapshot_id: String },
-    /// Search a custom JSON or line edition. Use kev search for KEV records.
+    /// Search an NVD, JSON Lines, catalog or literal list edition. Use kev search for KEV records.
     Search(Search),
     /// Compare two editions of one dataset by record ID, including KEV.
     Diff(Diff),
@@ -76,6 +107,20 @@ impl Command {
     pub async fn execute(self, path: &Path) -> Result<Vec<u8>> {
         let result = match self {
             Self::Read(read) => return store::execute(path, store::Action::Datasets(read)).await,
+            Self::ImportNvd(input) => input.import(path, None).await?,
+            Self::ImportJsonl {
+                input,
+                namespace,
+                edition,
+                license,
+            } => {
+                let meta = Catalog::empty(namespace, edition, license, None)?.meta;
+                input.import(path, Some(meta)).await?
+            }
+            Self::Resume {
+                snapshot_id,
+                max_batches,
+            } => feed::resume(path, &snapshot_id, max_batches).await?,
             Self::Import(input) => input.import(path, JSON, Catalog::json).await?,
             Self::ImportLines {
                 input,
@@ -177,20 +222,30 @@ struct Edition {
 }
 
 async fn load(root: &Path, client: &Client, owner: &str, id: &str) -> Result<Edition> {
-    let (receipt, bytes) = artifacts::read_dataset(
-        root,
-        client,
-        owner,
-        id,
-        &[JSON, LINES, kev::PARSER],
-        MAX_BYTES,
-    )
-    .await?;
+    let receipt = artifacts::record(client, owner, id)
+        .await?
+        .context("snapshot not found")?;
+    if receipt.get("feed_plan").is_some() {
+        let data = feed::open(root, client, &receipt, true).await?;
+        return Ok(Edition {
+            snapshot: data.snapshot,
+            records: data
+                .entries
+                .into_iter()
+                .map(|(id, (_, _, hash))| (id, Value::String(hash)))
+                .collect(),
+        });
+    }
+    inline(root, &receipt)
+}
+
+fn inline(root: &Path, receipt: &Value) -> Result<Edition> {
+    let bytes = artifacts::dataset_bytes(root, receipt, &[JSON, LINES, kev::PARSER], MAX_BYTES)?;
     if receipt["dataset_parser"] == kev::PARSER {
-        let (snapshot, records) = kev::edition(&bytes, &receipt)?;
+        let (snapshot, records) = kev::edition(&bytes, receipt)?;
         return Ok(Edition { snapshot, records });
     }
-    let meta = metadata(&receipt)?;
+    let meta = metadata(receipt)?;
     let catalog = if receipt["dataset_parser"] == LINES {
         Catalog::lines(
             &bytes,
@@ -204,7 +259,7 @@ async fn load(root: &Path, client: &Client, owner: &str, id: &str) -> Result<Edi
     };
     ensure!(catalog.meta == meta, "dataset metadata mismatch");
     Ok(Edition {
-        snapshot: summary(&receipt)?,
+        snapshot: summary(receipt)?,
         records: catalog.records,
     })
 }
@@ -213,7 +268,9 @@ impl Read {
     pub fn validate(&self) -> Result<()> {
         match self {
             Self::List(list) => list.validate(),
-            Self::Verify { snapshot_id } => store::validate_id(snapshot_id),
+            Self::Status { snapshot_id } | Self::Verify { snapshot_id } => {
+                store::validate_id(snapshot_id)
+            }
             Self::Search(query) => query.validate(),
             Self::Diff(query) => query.validate(),
         }
@@ -221,14 +278,22 @@ impl Read {
 
     pub async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Vec<u8>> {
         let result = match self {
+            Self::Status { snapshot_id } => feed::status(client, owner, &snapshot_id).await?,
             Self::List(list) => list.apply(client, owner).await?,
             Self::Verify { snapshot_id } => {
                 let edition = load(root, client, owner, &snapshot_id).await?;
                 json!({"snapshot":edition.snapshot})
             }
             Self::Search(query) => {
-                let edition = load(root, client, owner, &query.snapshot_id).await?;
-                query.apply(edition)?
+                let receipt = artifacts::record(client, owner, &query.snapshot_id)
+                    .await?
+                    .context("snapshot not found")?;
+                if receipt.get("feed_plan").is_some() {
+                    let data = feed::open(root, client, &receipt, false).await?;
+                    query.feed(data)?
+                } else {
+                    query.apply(inline(root, &receipt)?)?
+                }
             }
             Self::Diff(query) => {
                 let before = load(root, client, owner, &query.before_id).await?;

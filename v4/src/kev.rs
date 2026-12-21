@@ -1,5 +1,5 @@
 //! Engagement-owned local editions of the CISA Known Exploited Vulnerabilities catalog.
-mod catalog;
+pub(crate) mod catalog;
 
 use crate::{artifacts, migration::files::is_digest, platform, store};
 use anyhow::{Context, Result, ensure};
@@ -164,8 +164,10 @@ impl Read {
             Self::Verify { snapshot_id } => snapshot_id,
             Self::Search(query) => &query.snapshot_id,
         };
-        let (receipt, bytes) =
-            artifacts::read_dataset(root, client, owner, id, &[PARSER], MAX_BYTES).await?;
+        let receipt = artifacts::record(client, owner, id)
+            .await?
+            .context("snapshot not found")?;
+        let bytes = artifacts::dataset_bytes(root, &receipt, &[PARSER], MAX_BYTES)?;
         let edition = Catalog::parse(&bytes)?;
         let snapshot = manifest(&edition, &receipt);
         let mut result = json!({"snapshot":snapshot});
