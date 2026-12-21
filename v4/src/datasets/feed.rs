@@ -18,7 +18,7 @@ use std::{
     path::Path,
 };
 
-const NVD: &str = "tinybrain.nvd-cve.v1";
+pub(super) const NVD: &str = "tinybrain.nvd-cve.v1";
 const JSONL: &str = "tinybrain.catalog-jsonl.v1";
 const MAX_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 const MAX_ROWS: usize = 200_000;
@@ -36,6 +36,9 @@ struct Plan {
 pub(crate) struct Input {
     #[command(flatten)]
     input: Import,
+    /// Reject a change of notebook during a multi-file import.
+    #[arg(long, conflicts_with = "dry_run")]
+    expected_engagement: Option<String>,
     /// Pause after this many new 512-record blocks. Omit to finish.
     #[arg(long, value_parser=clap::value_parser!(u32).range(1..), conflicts_with="dry_run")]
     max_batches: Option<u32>,
@@ -87,6 +90,13 @@ impl Input {
         ensure!(input.sha256.is_some(), "expected SHA-256 is required");
         let guard = platform::lock_engagement(path, true)?;
         let root = platform::locked_root(&guard)?;
+        if let Some(expected) = self.expected_engagement {
+            store::inspect(&root, async |_, owner| {
+                ensure!(owner == expected, "engagement identity changed");
+                Ok(())
+            })
+            .await?;
+        }
         let id = input.snapshot_id;
         let encoded = serde_json::to_string(&plan)?;
         let source = artifacts::Input::Feed {

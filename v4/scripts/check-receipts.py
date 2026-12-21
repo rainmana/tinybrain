@@ -59,6 +59,7 @@ for profile in ('debug', 'release'):
         'live_and_restored_attachment_receipts': True,
         'local_dataset_editions': True,
         'feed_checks_sha256': hashlib.sha256((ROOT / 'scripts/feed_checks.py').read_text(encoding='utf-8').encode()).hexdigest(),
+        'nvd_helper_sha256': hashlib.sha256((ROOT / 'scripts/nvd-feed.py').read_text(encoding='utf-8').encode()).hexdigest(),
         'kev_snapshot_sha256': digest(ROOT / 'tests/kev/sample.json'),
         'native_artifact_stream_recovery_and_backup': True, 'evidence_linked_finding_lifecycle': True,
         'attributed_finding_assessments_and_mcp': True,
