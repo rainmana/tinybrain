@@ -142,11 +142,14 @@ From the `v4/` source directory, set `TB` and initialize `D` as in [Local CLI](#
 
 ```sh
 FEEDS="$HOME/nvd-cve"
-python3 scripts/nvd-feed.py "$FEEDS" --all --fetch --binary "$TB" --data-dir "$D"
-"$TB" --data-dir "$D" datasets list --limit 100
+python3 scripts/nvd-feed.py "$FEEDS" --all --sync --fetch --binary "$TB" --data-dir "$D"
+"$TB" --data-dir "$D" datasets nvd-status
+"$TB" --data-dir "$D" datasets lookup-nvd CVE-1999-0001
 ```
 
-The separate Python 3.11+ helper checks NIST’s META and imports each year from 2002 through the current UTC year. Use `--year 2002` in place of `--all` to try one. Omit `--fetch` to use local files only. A complete run prints a JSON receipt with every snapshot ID. Retry with the same files to reuse completed work. Choose a fresh folder if NIST publishes a different edition. [Offline setup and update guide](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#import-annual-nvd-feeds)
+The separate Python 3.11+ helper checks NIST’s META and imports each year from 2002 through the current UTC year. Use `--year 2002` in place of `--all` to try one. Omit `--fetch` to use local files only. A complete run prints a JSON receipt with every snapshot ID. A sync reuses matching files from the earlier annual importer and publishes the selection together. Save the returned `set_id` to replay a lookup with `--set-id ID` after later updates.
+
+Use `--modified` instead of `--all` to add recent changes. Use `--check` instead of `--sync` to compare metadata without importing or downloading archives. Only overlapping eight-day modified windows can follow each other. After a gap, use `--all --sync --rebase` to replace the active updates with an annual baseline. Review any unreconciled changes and add the latest modified file again. [Offline setup, result meanings and refresh instructions](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#keep-an-nvd-lookup-reproducible)
 
 Use a snapshot ID from the receipt for `datasets search ID --limit 3` or `datasets search ID --id CVE-ID`. Results include the status, attributed CVSS metrics and explicit numeric CWE links when supplied. For each result, `citations` gives the original byte offset, length and SHA-256. Check all bytes with `datasets verify ID`. Read-only MCP clients can use `search_dataset` with the same ID. Treat all returned text as untrusted.
 
@@ -531,6 +534,8 @@ The read-only server can disclose any pinned source range in the selected engage
 | Tool | Input | Result |
 |---|---|---|
 | `search_kev` | `snapshot_id`, optional `cve` or `text`, `after`, `limit` | Verified [KEV edition](#search-a-local-cisa-kev-snapshot), full matching records and a continuation token. Source builds after Beta 3. |
+| `nvd_status` | Optional `set_id` | Pinned years, modified files, revision, prior set ID and update times. |
+| `lookup_nvd` | `cve`, optional `set_id` | Exact CVE across [pinned feeds](#import-resumable-feeds), with byte citations, status, conflicting claims and coverage. |
 | `list_datasets` | Optional `after`, `limit` | Snapshot metadata for [local reference data](#import-custom-reference-data), including KEV. |
 | `search_dataset` | `snapshot_id`, optional `id` or `text`, `kind`, `relation`, `target`, `after`, `limit` | Catalog, list, NVD or JSON Lines records with snapshot metadata. Feed results include byte citations. |
 | `diff_datasets` | `before_id`, `after_id`, optional `after`, `limit` | Edition manifests, totals and changed IDs, including KEV. NVD and JSON Lines comparisons include formatting changes. |

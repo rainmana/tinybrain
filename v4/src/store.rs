@@ -30,6 +30,7 @@ pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
 
 pub enum Action {
     Datasets(crate::datasets::Read),
+    PinNvd(crate::datasets::NvdPin),
     Kev(crate::kev::Read),
     Finding(crate::findings::Command),
     Template(crate::findings::templates::Command),
@@ -98,7 +99,7 @@ impl Action {
             Self::CreateSnapshot(_) | Self::CreateTask(_) | Self::CreateSession(_) => {
                 Some(WriteKind::Create)
             }
-            Self::Annotate(_) => Some(WriteKind::Change),
+            Self::Annotate(_) | Self::PinNvd(_) => Some(WriteKind::Change),
             Self::Finding(cmd) => cmd.writes().then_some(WriteKind::Change),
             Self::Template(cmd) => cmd.writes().then_some(WriteKind::Change),
             Self::Report(cmd) => cmd.writes().then_some(WriteKind::Change),
@@ -135,6 +136,7 @@ impl Action {
             Self::Timeline(command) => command.validate(),
             Self::Hypothesis(command) => command.validate(),
             Self::Datasets(read) => read.validate(),
+            Self::PinNvd(pin) => pin.validate(),
             Self::Kev(read) => read.validate(),
             Self::Doctor => Ok(()),
             Self::CreateSession(args) => args.validate(),
@@ -505,6 +507,9 @@ async fn run_action(
     action: Action,
 ) -> Result<Vec<u8>> {
     match action {
+        Action::PinNvd(pin) => Ok(serde_json::to_vec(
+            &pin.apply(root, client, engagement_id).await?,
+        )?),
         Action::Datasets(read) => read.apply(root, client, engagement_id).await,
         Action::Kev(read) => read.apply(root, client, engagement_id).await,
         Action::Template(command) => command.apply(client, engagement_id).await,

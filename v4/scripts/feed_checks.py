@@ -1,9 +1,25 @@
 """Offline acceptance for resumable local NVD imports, using synthetic records only."""
 import hashlib
 import json
+from pathlib import Path
+import subprocess
+import sys
 
 from mcp_test_client import mcp_client
 from upgrade_packages import file_hashes
+
+
+def record(key, description):
+    return dict(id=key, sourceIdentifier='catalog@example.invalid', vulnStatus='Analyzed',
+                published='2026-01-02T00:00:00.000', lastModified='2026-01-09T00:00:00.000',
+                descriptions=[dict(lang='en', value=description)], weaknesses=[], metrics={}, references=[])
+
+
+def envelope(records, timestamp='2026-01-10T00:00:00.1234567'):
+    data = dict(format='NVD_CVE', version='2.0', startIndex=0, timestamp=timestamp,
+                resultsPerPage=len(records), totalResults=len(records),
+                vulnerabilities=[dict(cve=r) for r in records])
+    return json.dumps(data, separators=(',', ':')).encode()
 
 
 def verify_feeds(binary, root, env, call, parsed):
@@ -15,17 +31,6 @@ def verify_feeds(binary, root, env, call, parsed):
     vector = 'CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N'
     score = dict(version='3.1', vectorString=vector, baseScore=3.3, baseSeverity='LOW')
     ids = [f'CVE-2099-{700000+i}' for i in range(513)]
-
-    def record(key, description):
-        return dict(id=key, sourceIdentifier=authority, vulnStatus='Analyzed',
-                    published='2026-01-02T00:00:00.000', lastModified='2026-01-09T00:00:00.000',
-                    descriptions=[dict(lang='en', value=description)], weaknesses=[], metrics={}, references=[])
-
-    def envelope(records, timestamp=stamp):
-        data = dict(format='NVD_CVE', version='2.0', startIndex=0, timestamp=timestamp,
-                    resultsPerPage=len(records), totalResults=len(records),
-                    vulnerabilities=[dict(cve=r) for r in records])
-        return json.dumps(data, separators=(',', ':')).encode()
 
     # Put the first ID in the final batch to distinguish ID order from input order.
     records = [record(key, 'Synthetic review entry') for key in reversed(ids)]
@@ -74,7 +79,7 @@ def verify_feeds(binary, root, env, call, parsed):
     with mcp_client(binary, db, env, allow_write=True) as request:
         tools = request('tools/list')['result']['tools']
         names = {t['name'] for t in tools if 'dataset' in t['name'] or 'nvd' in t['name']}
-        assert names == {'search_dataset', 'list_datasets', 'diff_datasets'}
+        assert names == {'search_dataset', 'list_datasets', 'diff_datasets', 'lookup_nvd', 'nvd_status'}
         assert all(t['annotations']['readOnlyHint'] for t in tools if t['name'] in names)
         reply = request('tools/call', dict(name='search_dataset', arguments=dict(snapshot_id='feed')))
         assert reply['result']['isError']
@@ -163,3 +168,148 @@ def verify_feeds(binary, root, env, call, parsed):
     first = parsed(restored, 'datasets', 'search', 'policy', '--id', 'item-00000')
     check_citation(first, lines, lines.splitlines(keepends=True)[0])
     assert call(restored, 'artifact', 'get', 'policy') == lines
+    verify_nvd_sets(binary, root, env, call, parsed)
+    verify_nvd_helper(binary, root, env, parsed)
+
+
+def verify_nvd_sets(binary, root, env, call, parsed):
+    db, source = root/'nvd-sets', root/'synthetic-window.json'
+    backup, restored = root/'nvd-sets-backup', root/'nvd-sets-restored'
+    parsed(db, 'init')
+    status, pin, lookup = [('datasets', name) for name in ('nvd-status', 'pin-nvd', 'lookup-nvd')]
+    empty = parsed(db, *status)
+    assert empty['revision'] == 0 and empty['set_id'] is None and empty['annual'] == empty['modified'] == []
+
+    def load(key, day, *rows):
+        raw = envelope(rows, f'2026-01-{day}T00:00:00.000')
+        source.write_bytes(raw)
+        saved = parsed(db, 'datasets', 'import-nvd', key, '--file', source,
+                       '--source', 'Synthetic NVD set', '--sha256', hashlib.sha256(raw).hexdigest())
+        assert saved['complete'] and saved['snapshot']['count'] == len(rows)
+        return raw
+
+    early, a, b, c = 'CVE-1999-970000', 'CVE-2025-970001', 'CVE-2025-970002', 'CVE-2025-970003'
+    changed = '2026-01-10T12:00:00.000'
+    load('early', 10, record(early, 'Historical entry'))
+    load('annual', 10, record(a, 'Original'), record(b, 'Current'), record(c, 'Prior opinion'))
+    first = load('first', 11,
+                 dict(record(a, 'Withdrawn entry'), vulnStatus='Rejected', lastModified=changed),
+                 dict(record(c, 'First opinion'), lastModified=changed))
+    load('second', 12, dict(record(b, 'Stale'), lastModified='2026-01-08T00:00:00.000'),
+         dict(record(c, 'Different opinion'), lastModified=changed))
+    load('refresh', 23, dict(record(a, 'Fresh annual entry'), lastModified='2026-01-22T00:00:00.000'))
+    source.unlink()
+
+    initial = (*pin, '--base', '0', '--annual', '2002=early', '--annual', '2025=annual')
+    call(db, *pin, '--base', '0', '--annual', '2002=annual', failure='')
+    call(db, *pin, '--base', '1', '--annual', '2025=annual', failure='')
+    call(db, *initial, '--expected-engagement', '00000000-0000-0000-0000-000000000000', failure='')
+    assert parsed(db, *status) == empty
+    created = parsed(db, *initial)
+    assert created['created'] and created['revision'] == 1
+    assert [(r['year'], r['snapshot_id']) for r in created['annual']] == [(2002, 'early'), (2025, 'annual')]
+    assert not parsed(db, *initial)['created']
+    historical = parsed(db, *lookup, early)
+    assert historical['year_covered'] and historical['outcome'] == 'found'
+    missing = parsed(db, *lookup, 'CVE-2025-979999')
+    assert missing['year_covered'] and missing['outcome'] == 'not_found' and not missing['matches']
+    absent = parsed(db, *lookup, 'CVE-2024-979999')
+    assert not absent['year_covered'] and absent['outcome'] == 'year_not_covered' and not absent['matches']
+
+    first_window = ('--modified', 'first', '--modified-at', '2026-01-11T00:00:00-05:00')
+    second_window = ('--modified', 'second', '--modified-at', '2026-01-12T00:00:00-05:00')
+    call(db, *pin, '--base', '1', '--modified', 'first', failure='')
+    call(db, *pin, '--base', '1', '--base-set-id', '0'*64, *first_window, failure='')
+    update = parsed(db, *pin, '--base', '1', *first_window)
+    assert update['created'] and update['revision'] == 2
+    assert parsed(db, *pin, '--base', '1', *first_window) == dict(update, created=False)
+    call(db, *pin, '--base', '1', *second_window, failure='')
+    current = parsed(db, *pin, '--base', '2', *second_window)
+    assert current['revision'] == 3 and [r['snapshot_id'] for r in current['modified']] == ['first', 'second']
+    call(db, *pin, '--base', '3', '--modified', 'refresh', '--modified-at', '2026-01-23T00:00:00-05:00', failure='')
+    pinned = ('--set-id', current['set_id'])
+
+    # Omission from a subsequent window cannot erase an earlier rejection.
+    rejected = parsed(db, *lookup, a)
+    assert rejected['outcome'] == 'found' and rejected['set_id'] == current['set_id']
+    latest, older = rejected['matches']
+    assert latest['snapshot_id'] == 'first' and latest['latest'] and not older['latest']
+    assert latest['record']['vuln_status'] == 'Rejected' and older['record']['vuln_status'] == 'Analyzed'
+    ref = latest['citation']
+    block = first[ref['offset']:ref['offset'] + ref['bytes']]
+    assert hashlib.sha256(block).hexdigest() == ref['sha256'] and json.loads(block)['cve']['id'] == a
+    # Record timestamps outrank envelope timestamps. Conflicting ties remain visible.
+    ordered = parsed(db, *lookup, b)
+    assert ordered['outcome'] == 'found' and [m['snapshot_id'] for m in ordered['matches']] == ['annual', 'second']
+    assert [m['latest'] for m in ordered['matches']] == [True, False]
+    conflict = parsed(db, *lookup, c)
+    assert conflict['outcome'] == 'conflict'
+    assert {m['snapshot_id'] for m in conflict['matches'] if m['latest']} == {'first', 'second'}
+
+    rebase = (*pin, '--base', '3', '--annual', '2002=early', '--annual', '2025=refresh')
+    call(db, *rebase, failure='')
+    call(db, *pin, '--base', '3', '--annual', '2025=refresh', '--rebase', failure='')
+    fresh = parsed(db, *rebase, '--rebase')
+    assert fresh['unreconciled'] == dict(missing=2, older=0, conflicting=0)
+    assert fresh['revision'] == 4 and fresh['set_id'] != current['set_id'] and fresh['modified'] == []
+    assert parsed(db, *lookup, a)['matches'][0]['snapshot_id'] == 'refresh'
+    assert parsed(db, *lookup, a, *pinned) == rejected
+    receipt = parsed(db, 'backup', '--into', backup)
+    assert parsed(restored, 'restore', '--from', backup) == receipt
+    before = file_hashes(restored)
+    prior = parsed(restored, *status, *pinned)
+    assert prior['revision'] == 3 and prior['modified'] == current['modified']
+    assert parsed(restored, *lookup, c, *pinned) == conflict
+    with mcp_client(binary, restored, env) as request:
+        for name, args, expected in [
+            ('nvd_status', dict(set_id=current['set_id']), prior),
+            ('lookup_nvd', dict(cve=a, set_id=current['set_id']), rejected),
+        ]:
+            reply = request('tools/call', dict(name=name, arguments=args))
+            assert reply['result']['structuredContent'] == expected
+            reply = request('tools/call', dict(name=name, arguments=dict(args, data_dir=str(db))))
+            assert 'error' in reply or reply['result']['isError']
+    assert file_hashes(restored) == before
+
+
+def verify_nvd_helper(binary, root, env, parsed):
+    """Exercise the real helper/binary contract, including reuse of a #64-style import."""
+    db, files = root / 'nvd-helper', root / 'staged annual'
+    files.mkdir()
+    parsed(db, 'init')
+    key = 'CVE-2024-888888'
+
+    def stage(name, day, description):
+        stamp = f'2026-02-{day}T12:00:00'
+        row = dict(record(key, description), lastModified=stamp)
+        raw = envelope([row], stamp)
+        prefix = 'nvdcve-2.0-' + name
+        (files / (prefix + '.json')).write_bytes(raw)
+        digest = hashlib.sha256(raw).hexdigest()
+        (files / (prefix + '.meta')).write_text(
+            f'lastModifiedDate:{stamp}-05:00\nsize:{len(raw)}\ngzSize:100\nzipSize:100\nsha256:{digest}\n',
+            encoding='ascii')
+
+    def run(*flags):
+        command = [sys.executable, Path(__file__).with_name('nvd-feed.py'), files, *flags,
+                   '--binary', binary, '--data-dir', db]
+        return json.loads(subprocess.check_output(command, env=env, stdin=subprocess.DEVNULL, timeout=120))
+
+    stage('2024', '10', 'Annual')
+    year = ('--year', '2024')
+    assert run(*year)['imported'] == 1
+    (files / 'nvdcve-2.0-2024.json').unlink()
+    before = file_hashes(db)
+    assert run(*year, '--check')['changed'] == 1 and before == file_hashes(db)
+    baseline = run(*year, '--sync')
+    assert baseline['created'] and baseline['reused'] == 1
+    stage('modified', '11', 'Amended')
+    updated = run('--modified', '--sync')
+    assert updated['created'] and updated['after']['revision'] == 2
+    retry = run('--modified', '--sync')
+    assert not retry['created'] and retry['after'] == updated['after']
+    assert run(*year, '--check')['rebase_required']
+    refreshed = run(*year, '--sync', '--rebase')
+    assert refreshed['after']['unreconciled'] == dict(older=1, missing=0, conflicting=0)
+    old = parsed(db, 'datasets', 'lookup-nvd', key, '--set-id', updated['after']['set_id'])
+    assert old['matches'][0]['record']['text'] == 'Amended'

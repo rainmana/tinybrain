@@ -12,6 +12,125 @@ tracks publisher formats, rights and test coverage.
 | [CISA KEV in #62](https://github.com/rainmana/tinybrain/pull/62) | [Import a KEV JSON snapshot](../../v4/README.md#search-a-local-cisa-kev-snapshot), verify it and search by CVE ID or literal text with the CLI or read-only MCP. |
 | [Development source](../../v4/README.md#import-custom-reference-data) | Import [annual NVD files](#import-annual-nvd-feeds), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
 
+## Keep an NVD lookup reproducible
+
+Start in `v4/` with Python 3.11+, the current source build and an initialized
+notebook. Use `TB` and `D` from [Local CLI](../../v4/README.md#local-cli).
+Back up before writing. Keep source files in a separate private directory.
+
+### Pin a baseline
+
+```sh
+FEEDS="$HOME/nvd-cve"
+python3 scripts/nvd-feed.py "$FEEDS" --all --check --fetch --binary "$TB" --data-dir "$D"
+python3 scripts/nvd-feed.py "$FEEDS" --all --sync --fetch --binary "$TB" --data-dir "$D"
+"$TB" --data-dir "$D" datasets nvd-status
+```
+
+- `--check` compares META files with the selected snapshots. It reports changes
+  without downloading archives, importing records or writing the notebook.
+  Read `changed` and any `sync_blocked` messages. A successful check can find changes.
+- `--sync` reuses matching completed snapshots, including imports made by
+  [#64](https://github.com/rainmana/tinybrain/pull/64). The helper reads all
+  requested META files first. New downloads go into a directory named by the
+  uncompressed digest. An existing edition is never overwritten. Keep the
+  helper’s JSON receipt alongside the staged files.
+- Without `--fetch`, supply the META files in the specified directory and
+  JSON or gzip files for any missing imports. For an offline replay of one
+  downloaded edition, point the helper at its digest directory. Omit both
+  `--sync` and `--check` for the [standalone annual importer](#import-annual-nvd-feeds).
+- To start smaller, use `--year 2002` or repeat `--year`. A later annual sync
+  must include every year already pinned. You can expand to `--all` at any time.
+
+TinyBrain verifies each annual original and its CVE ID years before publishing
+the selected files together in Helix. If one file fails, the previous set stays
+active. A completed individual file remains available through `datasets search`
+and can be reused on retry. An interrupted file can resume from its checkpoint.
+The revision and notebook identity guard publication against concurrent changes.
+
+### Look up a CVE
+
+```sh
+SET=$("$TB" --data-dir "$D" datasets nvd-status | python3 -c 'import json,sys; print(json.load(sys.stdin)["set_id"])')
+"$TB" --data-dir "$D" datasets lookup-nvd CVE-1999-0001
+"$TB" --data-dir "$D" datasets lookup-nvd CVE-1999-0001 --set-id "$SET"
+```
+
+Save the `set_id` with your notes. Each set includes a `previous_set_id`
+back to its predecessor. Pass an earlier ID to `datasets nvd-status --set-id ID`
+or the read-only MCP tools `nvd_status` and `lookup_nvd`. The latter accepts
+`{"cve":"CVE-1999-0001"}` and an optional `set_id`. A lookup reads the relevant
+year by CVE identifier, including earlier IDs in 2002, and each pinned modified
+file. It checks the matching raw byte ranges and returns their citations.
+
+| Outcome | Interpretation |
+| --- | --- |
+| `found` | At least one record matched. Check the `latest` flags and the publisher's status, including `Rejected`. |
+| `conflict` | Multiple records share the newest CVE modification instant and differ in original bytes. Even a formatting change can cause this. Review all the tied records. |
+| `not_found` | The year was selected and no matching record appeared in this set. |
+| `year_not_covered` | The annual file was absent and no rolling update matched. A rolling update can still supply a positive match with `year_covered: false`. |
+
+The lookup orders claims by CVE `lastModified`. Values without a zone compare
+as UTC. Equal instants keep newer modified feeds first for display. The original
+timestamps and attributed scores remain available. The
+[NVD API notes](https://nvd.nist.gov/developers/vulnerabilities) describe
+changes that can leave `lastModified` unchanged. Never infer installation
+exposure or remediation from a match or absence alone.
+
+### Check for updates
+
+```sh
+python3 scripts/nvd-feed.py "$FEEDS" --modified --check --fetch --binary "$TB" --data-dir "$D"
+python3 scripts/nvd-feed.py "$FEEDS" --modified --sync --fetch --binary "$TB" --data-dir "$D"
+```
+
+The [NIST modified feed](https://nvd.nist.gov/vuln/data-feeds) covers both new
+and changed records in a rolling eight-day window. The helper uses the
+offset-aware META `lastModifiedDate` for window ordering. A record dropping
+out of the next window stays in the selected history. Check `stale_window`
+for a source at least eight days old and `window_gap` for a missed interval.
+A stale local file can still be used to reconstruct history.
+
+Annual files have independent dates, so `initial_window_overlap_verified`
+is false. Start with a fresh annual check. Neither file age nor a successful
+transfer proves the absence of omissions upstream. Consecutive modified
+files must advance by less than eight days. After a gap, 32 modified files
+or one million cumulative rolling records, refresh the annual baseline.
+An older annual META can simply mean that year has not changed. Compare
+`--all --check` results with the publisher before starting a new window history.
+
+After the first modified sync, use the [read-only rehearsal](../../v4/scripts/rehearse-nvd-updates.py)
+to compare results from the CLI and MCP with the original snapshot queries.
+Add `--set-id ID` to select a prior set containing one modified file.
+
+```sh
+python3 scripts/rehearse-nvd-updates.py --binary "$TB" --data-dir "$D"
+```
+
+The [Linux x64 receipt](../../v4/evidence/nvd/4.0.0-beta.4.dev.4-release.json)
+covers 25 annual files and one 9,602-record update. An independent comparison
+found 527 additional IDs, 276 newer records and 8,799 byte-identical repeats.
+
+### Refresh the annual files
+
+```sh
+python3 scripts/nvd-feed.py "$FEEDS" --all --check --fetch --binary "$TB" --data-dir "$D"
+python3 scripts/nvd-feed.py "$FEEDS" --all --sync --rebase --fetch --binary "$TB" --data-dir "$D"
+```
+
+**Rebasing replaces all active modified files with the selected annual
+editions.** This can temporarily bring back older answers. Review the
+`unreconciled` counts for missing IDs, older records and equal-time differences.
+Keep the prior set ID for comparison, then check and sync the modified feed
+again. A failed refresh leaves the prior selection active. Earlier editions
+remain in the notebook and backups. There is no automatic polling or pruning.
+
+For a manual selection, `datasets pin-nvd --base 0 --annual 2002=ID` publishes
+the first set. Add `--annual-at 2002=TIME` for its META time. Append a modified
+snapshot with `datasets pin-nvd --base 1 --modified ID --modified-at TIME`.
+Use the actual current revision and offset-aware META timestamps. These labels
+come from the caller. Only assign the modified role to a full modified feed.
+
 ## Import annual NVD feeds
 
 A new notebook contains no CVE records. Each [NVD CVE JSON 2.0 annual file](https://nvd.nist.gov/vuln/data-feeds)
@@ -84,8 +203,8 @@ The helper stops at the first error and reports `failed_year`. Earlier
 completed years stay available. Retry with the same files to reuse completed
 imports. If META has changed, fetch into another directory. Changed JSON
 gets a new snapshot ID. Compare two editions of the **same year** with
-`datasets diff OLD_ID NEW_ID`. There is no automatic polling, TAXII or RSS
-client, or incremental merge of NVD recent or modified feeds.
+`datasets diff OLD_ID NEW_ID`. Use [pinned sets](#keep-an-nvd-lookup-reproducible) for updates from the
+modified feed and lookups across years.
 
 ### Resume and verify a feed
 
@@ -270,8 +389,8 @@ A mapping by itself establishes neither compliance nor an audit opinion.
 
 ## Future feed updates
 
-For incremental NVD updates, track each change by CVE ID and `lastModified`
-and refresh affected annual files after a gap. For enterprise feeds, keep
+Extend [NVD updates](#check-for-updates) with record-level review of
+unreconciled changes and cross-source links. For enterprise feeds, keep
 each organization's mappings and access rules separate from publisher data.
 Plan STIX bundle import separately from TAXII delivery and RSS notifications.
 

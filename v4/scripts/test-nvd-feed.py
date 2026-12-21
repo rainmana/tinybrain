@@ -23,6 +23,24 @@ GZIP = gzip.compress(DATA, mtime=0)
 DIGEST = hashlib.sha256(DATA).hexdigest()
 META = (f'lastModifiedDate:2024-07-19T04:04:10-04:00\r\nsize:{len(DATA)}\r\n'
         f'zipSize:256\r\ngzSize:{len(GZIP)}\r\nsha256:{DIGEST.upper()}\r\n').encode()
+STAMP = '2024-07-19T04:04:10-04:00'
+BOOK = ('--binary', 'tinybrain', '--data-dir', 'book')
+YEAR = ('--year', '2002', *BOOK)
+OWNER = '11223344-5566-4789-9911-223344556677'
+OTHER = '88332211-6655-4899-9988-776655443322'
+EMPTY = dict(engagement_id=OWNER, revision=0, set_id=None, annual=[], modified=[])
+SNAPSHOT = dict(engagement_id=OWNER, snapshot_id='nvd-2002-' + DIGEST, sha256=DIGEST, count=4, bytes=len(DATA),
+                parser='tinybrain.nvd-cve.v1', source=feed.BASE + STEM + '.json.gz', edition='2024-07-19')
+ANNUAL = dict(year=2002, snapshot_id=SNAPSHOT['snapshot_id'], sha256=DIGEST, count=4,
+              bytes=len(DATA), edition=SNAPSHOT['edition'], last_modified=STAMP)
+BASELINE = dict(engagement_id=OWNER, revision=1, set_id='1' * 64, previous_set_id=None,
+                annual=[ANNUAL], modified=[])
+PIN = ('pin-nvd', '--base', '0', '--expected-engagement', OWNER, '--annual', '2002=' + SNAPSHOT['snapshot_id'],
+       '--annual-at', '2002=' + STAMP)
+
+
+def page(*snapshots, after=None):
+    return dict(engagement_id=OWNER, snapshots=list(snapshots), next_after=after)
 
 
 class FeedTests(unittest.TestCase):
@@ -94,6 +112,9 @@ class FeedTests(unittest.TestCase):
         self.cli('--year', '2002', success=False)
         for args in (['--year', '2001'], ['--all', '--year', '2002'], ['--year', '2002', '--f'],
                      ['--all', '--binary', 'tinybrain'], ['--all', '--data-dir', 'book'],
+                     ['--modified'], ['--year', '2002', '--sync'], ['--all', '--check'],
+                     [*YEAR, '--sync', '--check'], [*YEAR, '--check', '--rebase'],
+                     [*BOOK, '--modified', '--sync', '--rebase'],
                      ['--all', '--data-dir', str(self.root), '--binary', 'tinybrain']):
             with self.subTest(args=args), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 self.cli(*args)
@@ -146,7 +167,7 @@ class FeedTests(unittest.TestCase):
         self.raw.write_bytes(DATA)
         args = ('--year', '2002', '--binary', 'tinybrain', '--data-dir', 'book')
         key = 'nvd-2002-' + DIGEST
-        snapshot = dict(snapshot_id=key, sha256=DIGEST, count=4)
+        snapshot = SNAPSHOT
         valid = dict(snapshot=snapshot, created=False, complete=True)
         with patch.object(feed.subprocess, 'run') as run:
             run.side_effect = subprocess.CalledProcessError(1, 'tinybrain')
@@ -164,6 +185,202 @@ class FeedTests(unittest.TestCase):
             self.assertEqual(run.call_args.args[0][1:], [
                 '--data-dir', Path('book'), 'datasets', 'import-nvd', key,
                 '--file', str(self.raw), '--source', feed.BASE + self.archive.name, '--sha256', DIGEST])
+
+    def test_check_only_reads_status_and_meta(self):
+        changed = META.replace(DIGEST.upper().encode(), b'a' * 64)
+        with patch.object(feed, 'datasets', return_value=BASELINE) as run:
+            with patch.object(feed, 'download', return_value=io.BytesIO(changed)) as remote:
+                report = self.cli(*YEAR, '--check', '--fetch')
+            remote.assert_called_once_with(self.meta.name)
+            self.assertEqual(list(self.root.iterdir()), [])
+            self.assertEqual(report['feeds'][0]['change'], 'changed')
+            self.assertEqual(report['before'], report['after'])
+            self.assertEqual(report['verified'], 0)
+            self.meta.write_bytes(META)
+            self.assertEqual(self.cli(*YEAR, '--check')['changed'], 0)
+            self.assertEqual([c.args[1:] for c in run.call_args_list], [('nvd-status',)] * 2)
+
+    def test_existing_import_can_be_pinned_without_feed_then_retried(self):
+        self.meta.write_bytes(META)
+        first = page(dict(engagement_id=OWNER, snapshot_id='a'), after='a')
+        last = page(SNAPSHOT)
+        pages = [EMPTY, first, last, dict(BASELINE, created=True), BASELINE, last, BASELINE]
+        with patch.object(feed, 'datasets', side_effect=pages) as run:
+            result = self.cli(*YEAR, '--sync')
+            self.assertEqual(result['after'], BASELINE)
+            self.assertEqual((result['imported'], result['reused'], result['records']), (0, 1, 4))
+            self.assertEqual(run.call_args_list[2].args[1:], ('list', '--limit', '100', '--after', 'a'))
+            self.assertEqual(run.call_args.args[1:], PIN)
+            retry = self.cli(*YEAR, '--sync')
+            self.assertFalse(retry['created'])
+            self.assertEqual(retry['before'], retry['after'])
+            self.assertEqual(run.call_count, 7)
+
+    def test_concurrent_pin_must_match_expected_set(self):
+        self.meta.write_bytes(META)
+        pages = [EMPTY, page(SNAPSHOT)]
+        other = dict(BASELINE, annual=[dict(ANNUAL, snapshot_id='different')])
+        with patch.object(feed, 'datasets', side_effect=[*pages, dict(other, created=False), other]):
+            report = self.cli(*YEAR, '--sync', success=False)
+            self.assertEqual(report['after'], other)
+        with patch.object(feed, 'datasets', side_effect=[*pages, dict(BASELINE, created=False)]):
+            report = self.cli(*YEAR, '--sync')
+            self.assertEqual(report['after'], BASELINE)
+            self.assertFalse(report['created'])
+
+    def test_sync_rejects_wrong_canonical_source_or_hash(self):
+        self.meta.write_bytes(META)
+        for bad in (dict(SNAPSHOT, source='other'), dict(SNAPSHOT, sha256='0' * 64),
+                    dict(SNAPSHOT, parser='tinybrain.catalog.v1'), dict(SNAPSHOT, bytes=1)):
+            with patch.object(feed, 'datasets', side_effect=[EMPTY, page(bad), EMPTY]) as run:
+                self.assertIn('does not match', self.cli(*YEAR, '--sync', success=False)['error'])
+                self.assertEqual([c.args[1] for c in run.call_args_list], ['nvd-status', 'list', 'nvd-status'])
+
+    def test_status_requires_engagement_and_matching_revision_identity(self):
+        for state in (dict(EMPTY, engagement_id=None), dict(EMPTY, engagement_id='invalid'),
+                      dict(EMPTY, set_id='0' * 64), dict(BASELINE, set_id=None),
+                      dict(BASELINE, set_id='abc'), dict(BASELINE, set_id='F' * 64)):
+            with self.subTest(state=state), patch.object(feed, 'datasets', return_value=state) as run:
+                self.cli(*YEAR, '--check', '--fetch', success=False)
+                self.assertEqual(run.call_count, 1)
+
+    def test_rebinding_rejected_at_each_step(self):
+        self.meta.write_bytes(META)
+        self.raw.write_bytes(DATA)
+        wrong = dict(SNAPSHOT, engagement_id=OTHER)
+        attempts = [
+            [dict(page(), engagement_id=OTHER)],
+            [page(wrong)],
+            [page(), dict(complete=True, created=True, snapshot=wrong)],
+            [page(SNAPSHOT), dict(BASELINE, created=True, engagement_id=OTHER)],
+            [page(SNAPSHOT), dict(BASELINE, created=True, previous_set_id='f' * 64)],
+        ]
+        for attempt in attempts:
+            responses = [EMPTY, *attempt, dict(EMPTY, engagement_id=OTHER)]
+            with self.subTest(attempt=attempt), patch.object(feed, 'datasets', side_effect=responses) as run:
+                report = self.cli(*YEAR, '--sync', success=False)
+                self.assertIsNone(report['after'])
+                self.assertEqual(run.call_args.args[1:], ('nvd-status',))
+
+    def test_annual_missing_timestamp_enriched_and_rollback_blocked(self):
+        self.meta.write_bytes(META)
+        old = dict(BASELINE, annual=[dict(ANNUAL, last_modified=None)])
+        current = dict(BASELINE, revision=2, set_id='2' * 64, previous_set_id=old['set_id'])
+        with patch.object(feed, 'datasets', side_effect=[old, page(SNAPSHOT), dict(current, created=True)]) as run:
+            result = self.cli(*YEAR, '--sync')
+            self.assertEqual(result['feeds'][0]['change'], 'metadata')
+            self.assertEqual(result['after'], current)
+            self.assertEqual(run.call_args.args[-2:], ('--annual-at', '2002=' + STAMP))
+        self.meta.write_bytes(META.replace(b'07-19', b'07-18'))
+        with patch.object(feed, 'datasets', return_value=current) as run:
+            check = self.cli(*YEAR, '--check')
+            self.assertIn('rollback', check['feeds'][0]['sync_blocked'])
+            self.assertEqual(check['feeds'][0]['previous_last_modified'], STAMP)
+            self.cli(*YEAR, '--sync', success=False)
+            self.assertTrue(all(c.args[1] == 'nvd-status' for c in run.call_args_list))
+
+    def test_modified_clock_and_continuity_checks(self):
+        meta = self.root / 'nvdcve-2.0-modified.meta'
+        older = dict(ANNUAL, last_modified='2020-01-01T00:00:00Z', sha256='b' * 64)
+        baseline = dict(BASELINE, annual=[older])
+        previous = dict(snapshot_id='previous', sha256='c' * 64, last_modified='2024-07-11T08:04:10Z')
+        meta.write_bytes(META)
+        with patch.object(feed, 'datasets', return_value=baseline):
+            check = self.cli(*BOOK, '--modified', '--check')
+            self.assertFalse(check['window_gap'])
+            self.assertNotIn('sync_blocked', check['feeds'][0])
+        for prior, expected in [
+            (previous, 'window gap'),
+            (dict(previous, last_modified=STAMP), 'did not advance'),
+            (dict(previous, last_modified='2024-07-18T00:00:00Z', sha256=DIGEST), 'same SHA-256'),
+        ]:
+            state = dict(baseline, modified=[prior])
+            with self.subTest(prior=prior), patch.object(feed, 'datasets', return_value=state) as run:
+                check = self.cli(*BOOK, '--modified', '--check')
+                self.assertTrue(check['stale_window'])
+                self.assertIn(expected, check['feeds'][0]['sync_blocked'])
+                if prior == previous:
+                    self.assertTrue(check['window_gap'])
+                    self.assertTrue(check['rebase_required'])
+                    self.assertIn('--rebase', check['feeds'][0]['sync_blocked'])
+                self.cli(*BOOK, '--modified', '--sync', success=False)
+                self.assertTrue(all(c.args[1] == 'nvd-status' for c in run.call_args_list))
+
+    def test_remote_refresh_preserves_old_files(self):
+        self.meta.write_bytes(b'old')
+        self.raw.write_bytes(b'original')
+        records = [EMPTY, page(), dict(complete=True, created=True, snapshot=SNAPSHOT),
+                   dict(BASELINE, created=True)]
+        with patch.object(feed, 'datasets', side_effect=records) as run, \
+                patch.object(feed, 'download', side_effect=[io.BytesIO(META), io.BytesIO(GZIP)]) as get:
+            report = self.cli(*YEAR, '--sync', '--fetch')
+        self.assertEqual(report['downloaded'], 1)
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(run.call_args_list[2].args[-2:], ('--expected-engagement', OWNER))
+        self.assertEqual(run.call_args.args[1:], PIN)
+        self.assertEqual(self.meta.read_bytes(), b'old')
+        self.assertEqual(self.raw.read_bytes(), b'original')
+        self.assertEqual((self.root / DIGEST / self.raw.name).read_bytes(), DATA)
+        self.assertEqual((self.root / DIGEST / self.meta.name).read_bytes(), META)
+
+    def test_failed_second_import_never_pins_first(self):
+        self.meta.write_bytes(META)
+        self.raw.write_bytes(DATA)
+        (self.root / 'nvdcve-2.0-2003.meta').write_bytes(META)
+        (self.root / 'nvdcve-2.0-2003.json').write_bytes(DATA)
+        records = [EMPTY, page(), dict(complete=True, created=True, snapshot=SNAPSHOT),
+                   dict(complete=False), EMPTY]
+        with patch.object(feed, 'datasets', side_effect=records) as run:
+            report = self.cli(*YEAR, '--year', '2003', '--sync', success=False)
+        self.assertEqual((report['imported'], report['failed_year']), (1, 2003))
+        self.assertNotIn('pin-nvd', [c.args[1] for c in run.call_args_list])
+        self.assertEqual(report['before'], report['after'])
+
+    def test_modified_requires_baseline_and_annual_requires_all_pinned_years(self):
+        with patch.object(feed, 'datasets', return_value=EMPTY):
+            report = self.cli(*BOOK, '--modified', '--sync', success=False)
+            self.assertIn('annual baseline', report['error'])
+        with patch.object(feed, 'datasets', return_value=BASELINE):
+            report = self.cli(*BOOK, '--year', '2003', '--sync', success=False)
+            self.assertIn('every pinned year', report['error'])
+
+    def test_modified_then_explicit_rebase(self):
+        self.meta.write_bytes(META)
+        stamp = STAMP.replace('07-19', '07-20')
+        digest = hashlib.sha256(DATA.upper()).hexdigest()
+        meta = META.replace(STAMP.encode(), stamp.encode()).replace(DIGEST.upper().encode(), digest.encode())
+        (self.root / 'nvdcve-2.0-modified.meta').write_bytes(meta)
+        key = 'nvd-modified-' + digest
+        modified = dict(SNAPSHOT, snapshot_id=key, sha256=digest, source=feed.BASE + 'nvdcve-2.0-modified.json.gz')
+        overlay = dict(BASELINE, revision=2, set_id='2' * 64, previous_set_id=BASELINE['set_id'],
+                       modified=[dict(snapshot_id=key, sha256=digest, last_modified=stamp)])
+        pages = [BASELINE, page(modified), dict(overlay, created=True)]
+        with patch.object(feed, 'datasets', side_effect=pages) as run:
+            report = self.cli(*BOOK, '--modified', '--sync')
+            self.assertEqual(run.call_args.args[1:], ('pin-nvd', '--base', '1', '--expected-engagement', OWNER,
+                                                     '--base-set-id', BASELINE['set_id'], '--modified', key,
+                                                     '--modified-at', stamp))
+            self.assertEqual(report['after'], overlay)
+        pages = [overlay, page(modified), overlay]
+        with patch.object(feed, 'datasets', side_effect=pages) as run:
+            retry = self.cli(*BOOK, '--modified', '--sync')
+            self.assertFalse(retry['created'])
+            self.assertNotIn('pin-nvd', [c.args[1] for c in run.call_args_list])
+        with patch.object(feed, 'datasets', return_value=overlay):
+            self.assertIn('--rebase', self.cli(*YEAR, '--sync', success=False)['error'])
+            self.assertTrue(self.cli(*YEAR, '--check')['rebase_required'])
+        counts = dict(missing=0, older=2, conflicting=1)
+        pages = [overlay, page(SNAPSHOT), dict(BASELINE, revision=3, set_id='3' * 64, created=True,
+                                               previous_set_id=overlay['set_id'], unreconciled=counts)]
+        stderr = io.StringIO()
+        with patch.object(feed, 'datasets', side_effect=pages) as run, redirect_stderr(stderr):
+            report = self.cli(*YEAR, '--sync', '--rebase')
+            self.assertEqual(run.call_args.args[1:], ('pin-nvd', '--base', '2', '--expected-engagement', OWNER,
+                                                     '--base-set-id', overlay['set_id'], '--rebase', *PIN[5:]))
+            self.assertEqual(report['after']['modified'], [])
+            self.assertEqual(report['unreconciled'], counts)
+            self.assertIn('--set-id ' + overlay['set_id'], report['warning'])
+            self.assertIn(report['warning'], stderr.getvalue())
 
 
 if __name__ == '__main__':

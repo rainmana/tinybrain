@@ -2,6 +2,8 @@
 //! storage. All records and link claims are derived from verified input bytes.
 mod catalog;
 mod feed;
+mod nvd_sets;
+pub(crate) use nvd_sets::{Lookup as NvdLookup, Pin as NvdPin, Status as NvdStatus};
 mod query;
 
 use crate::{artifacts, kev, migration::files::is_digest, platform, store};
@@ -30,6 +32,8 @@ const LINES: &str = "tinybrain.lines.v1";
 
 #[derive(clap::Subcommand)]
 pub(crate) enum Command {
+    /// Publish an immutable NVD selection after validating each new snapshot.
+    PinNvd(NvdPin),
     /// Stream a complete, uncompressed NVD CVE JSON 2.0 edition.
     ImportNvd(feed::Input),
     /// Stream one tinybrain.catalog.v1 record per UTF-8 line.
@@ -91,6 +95,10 @@ pub(crate) struct Import {
 
 #[derive(clap::Subcommand)]
 pub(crate) enum Read {
+    /// Show the currently pinned NVD files or a prior set by digest.
+    NvdStatus(NvdStatus),
+    /// Find a CVE in the selected annual and rolling NVD files.
+    LookupNvd(NvdLookup),
     /// Inspect a pending or completed feed checkpoint.
     Status { snapshot_id: String },
     /// List dataset acquisition receipts in snapshot ID order without reading the files.
@@ -106,6 +114,7 @@ pub(crate) enum Read {
 impl Command {
     pub async fn execute(self, path: &Path) -> Result<Vec<u8>> {
         let result = match self {
+            Self::PinNvd(pin) => return store::execute(path, store::Action::PinNvd(pin)).await,
             Self::Read(read) => return store::execute(path, store::Action::Datasets(read)).await,
             Self::ImportNvd(input) => input.import(path, None).await?,
             Self::ImportJsonl {
@@ -267,6 +276,8 @@ fn inline(root: &Path, receipt: &Value) -> Result<Edition> {
 impl Read {
     pub fn validate(&self) -> Result<()> {
         match self {
+            Self::NvdStatus(status) => status.validate(),
+            Self::LookupNvd(lookup) => lookup.validate(),
             Self::List(list) => list.validate(),
             Self::Status { snapshot_id } | Self::Verify { snapshot_id } => {
                 store::validate_id(snapshot_id)
@@ -278,6 +289,8 @@ impl Read {
 
     pub async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Vec<u8>> {
         let result = match self {
+            Self::NvdStatus(status) => status.apply(client, owner).await?,
+            Self::LookupNvd(lookup) => lookup.apply(root, client, owner).await?,
             Self::Status { snapshot_id } => feed::status(client, owner, &snapshot_id).await?,
             Self::List(list) => list.apply(client, owner).await?,
             Self::Verify { snapshot_id } => {

@@ -564,4 +564,20 @@ Additional Linux x64 checks ran with Internet sockets denied after staging the a
 - A forced termination during the 2025 import left 7,680 records committed. The partial edition stayed out of dataset listings and search. Resume and verification returned all 45,775 records.
 - One original from the 2002 file backed a plain artifact, a pending acquisition and a complete snapshot. Beta 3 and the build from [#63](https://github.com/rainmana/tinybrain/pull/63) each restored the backup, returned all three originals byte for byte, added a file and backed up again. The new build restored the result and reproduced KEV and NVD search pages. The pending acquisition resumed from 512 records. The two completed editions compared equal on all 6,771 IDs.
 
-The [update plan](REFERENCE_DATA.md#future-feed-updates) covers changes between annual editions. NVD data stays outside the repository and release ZIPs. Searches require an explicit snapshot. The current view retains publisher claims and does not infer applicability to an installation.
+The following development build adds [updates between annual editions](REFERENCE_DATA.md#check-for-updates). NVD data stays outside the repository and release ZIPs. Single-edition searches require an explicit snapshot. The current view retains publisher claims and does not infer applicability to an installation.
+
+### Pinned NVD history and modified feeds
+
+Development build `4.0.0-beta.4.dev.4` adds [annual selection, modified feeds and exact lookup](REFERENCE_DATA.md#keep-an-nvd-lookup-reproducible). The CLI publishes an immutable [NVD set](../../v4/src/datasets/nvd_sets.rs) and its engagement ownership edge in one write after checking the selected inputs. The set ID is the digest of the manifest, including the engagement, previous set and publication time. Unchanged retries reuse the selection. The [lookup](../../v4/src/datasets/nvd_sets/lookup.rs) reads the relevant annual index and each modified index in turn. It orders claims by CVE modification time and exposes conflicting bytes at the newest instant.
+
+[Native tests](../../v4/scripts/feed_checks.py) exercise CLI and MCP reads, stale and mismatched requests, a gap between change windows, explicit rebase, exact byte references and reproduction after backup and restore. [Helper tests](../../v4/scripts/test-nvd-feed.py) cover metadata comparisons, bounded acquisition, partial failures and identity changes. Release assembly checks the helper and native test digests.
+
+On Linux x64 with Internet sockets denied after staging the inputs, the development build restored the backup made by the Linux package from [#64](https://github.com/rainmana/tinybrain/pull/64). The helper reused all 25 annual snapshots, containing 450,194 records, then added a 9,602-record modified file. Repeating both operations left the respective set IDs unchanged.
+
+- The [read-only rehearsal](../../v4/scripts/rehearse-nvd-updates.py) verified 26 snapshots and compared 30 exact CLI and MCP results with single-snapshot records and citations. The [receipt](../../v4/evidence/nvd/4.0.0-beta.4.dev.4-release.json) identifies the binary, scripts, annual digests and modified edition.
+- An independent streaming comparison identified 527 additional CVE IDs, 276 newer records and 8,799 byte-identical repeats. The combined files held 450,721 distinct IDs. These counts describe only the measured editions.
+- An intentional rebase to those same annual files reported exactly 527 missing and 276 older records. A next-year identifier returned `year_not_covered` on the annual set. The previous set still reproduced its modified record, and resyncing reused the archived modified snapshot.
+
+In a separate opt-in download test, the helper fetched an annual file and a modified file directly from NIST. Retrying the modified sync reused the completed file. Two local publishers then tried to append different synthetic windows to the same base. Exactly one advanced the revision. The winner's retry reused the result and the stale request failed.
+
+The first rolling file cannot prove a continuous history across independently published annual files. [Window checks and rebase reports](REFERENCE_DATA.md#refresh-the-annual-files) support review of gaps. Automatic polling, deletion and relationships inferred from text remain outside this scope.
