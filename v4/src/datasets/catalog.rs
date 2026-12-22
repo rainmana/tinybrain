@@ -15,6 +15,7 @@ const MAX_RECORD_BYTES: usize = 8192;
 
 pub(super) struct Catalog {
     pub meta: Metadata,
+    pub cwe: Option<super::cwe::Details>,
     pub records: BTreeMap<String, Value>,
 }
 
@@ -192,6 +193,7 @@ impl Catalog {
                 kind,
                 count: 0,
             },
+            cwe: None,
             records: BTreeMap::new(),
         })
     }

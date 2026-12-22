@@ -3840,7 +3840,7 @@ dependencies = [
 
 [[package]]
 name = "tinybrain"
-version = "4.0.0-beta.4.dev.6"
+version = "4.0.0-beta.4.dev.7"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3851,6 +3851,7 @@ dependencies = [
  "helix-db",
  "libc",
  "object_store",
+ "quick-xml",
  "rmcp",
  "rusqlite",
  "schemars",

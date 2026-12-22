@@ -235,6 +235,15 @@ impl Diff {
                 .all(|key| before.snapshot[key] == after.snapshot[key]),
             "incompatible dataset editions"
         );
+        // A CWE citation can move when a preceding entry is edited.
+        // Compare complete element bytes, including fields outside the projection.
+        let changed_record = |a: &Value, b: &Value| {
+            if before.snapshot["parser"] == super::cwe::PARSER {
+                a["citation"]["sha256"] != b["citation"]["sha256"]
+            } else {
+                a != b
+            }
+        };
         let ids: BTreeSet<_> = before.records.keys().chain(after.records.keys()).collect();
         let (mut added, mut removed, mut changed, mut unchanged) = (0, 0, 0, 0);
         let mut changes = std::collections::BTreeMap::new();
@@ -248,7 +257,7 @@ impl Diff {
                     removed += 1;
                     "removed"
                 }
-                (Some(a), Some(b)) if a != b => {
+                (Some(a), Some(b)) if changed_record(a, b) => {
                     changed += 1;
                     "changed"
                 }

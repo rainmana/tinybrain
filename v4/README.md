@@ -167,7 +167,22 @@ With the [KEV sample](#search-a-local-cisa-kev-snapshot) and a [pinned NVD set](
 
 The result keeps KEV and NVD records separate. Each entry in `cwe_links` points to the exact claims that cite that CWE, grouped by latest NVD versions, earlier NVD versions and KEV. Check the status and dates before drawing conclusions. These links come from explicit identifiers supplied by the publishers.
 
-Select an earlier NVD set with `--set-id ID`. With one KEV snapshot you can omit `--kev-snapshot-id`. With several, choose one from `datasets list`. An unavailable source is distinct from a source with no matching record. Save the returned `pin` and repeat the lookup with `--pin PIN` in place of both source options to reproduce the selection after updates or backup restore. [Replay and citation guide](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#compare-nvd-and-kev)
+Select an earlier NVD set with `--set-id ID`. With one KEV snapshot you can omit `--kev-snapshot-id`. With several, choose one from `datasets list`. An unavailable source is distinct from a source with no matching record. Save the returned `pin` and repeat the lookup with `--pin PIN` in place of the individual source options to reproduce the selection after updates or backup restore. [Replay and citation guide](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#compare-nvd-and-kev)
+
+## Check an ID against a CWE edition
+
+With a source build after Beta 3, use a local, uncompressed [MITRE CWE XML catalog](https://cwe.mitre.org/data/downloads.html). The following example uses the [5.1 XML file and observed digest](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#check-an-id-against-a-cwe-edition). Set `TB` and `D` as in [Local CLI](#local-cli). Back up before importing.
+
+```sh
+CWE="$HOME/Downloads/cwec_v5.1.xml"
+SOURCE="https://cwe.mitre.org/data/xml/cwec_v5.1.xml.zip"
+"$TB" --data-dir "$D" datasets import-cwe cwe-5.1 --file "$CWE" --source "$SOURCE" --dry-run
+"$TB" --data-dir "$D" datasets import-cwe cwe-5.1 --file "$CWE" --source "$SOURCE" \
+  --sha256 80a5cc6afa1a8921a914cd7a36b46cdea8581f56ee634a948b20e9fa7ee84d8e
+"$TB" --data-dir "$D" datasets search cwe-5.1 --id CWE-20
+```
+
+With NVD or KEV present, add `--cwe-snapshot-id cwe-5.1` to [a CVE lookup](#compare-a-cve-across-sources). Read `cwe_links[].resolution` for each cited ID. A result of `found` can be a grouping or view. Check the record’s `kind`, `status` and `mapping_usage` before interpreting it. A deprecated entry stays visible. An unknown ID has no record in this edition. Save the returned `pin` to reproduce the source choices. Without this option, existing lookups and pins keep their previous behavior.
 
 ## Import custom reference data
 
@@ -551,10 +566,10 @@ The read-only server can disclose any pinned source range in the selected engage
 | `preview_nvd` | `base` and either `annual` (list of `YEAR=ID`) or `modified` with `modified_at`. Optional `annual_at`, `rebase`, `base_set_id`, `expected_engagement`, `after`, `limit` | Changes to the latest records, source citations, totals and a review ID. Use `rebase: true` to model replacing active modified feeds. |
 | `nvd_status` | Optional `set_id` | Pinned years, modified files, revision, prior set ID and update times. |
 | `lookup_nvd` | `cve`, optional `set_id` | Exact CVE across [pinned feeds](#import-resumable-feeds), with byte citations, status, conflicting claims and coverage. |
-| `lookup_cve` | `cve`, optional `set_id` and `kev_snapshot_id`, or `cve` and `pin` | [NVD and KEV evidence](#compare-a-cve-across-sources), cited CWE references and a reusable source selection. |
+| `lookup_cve` | `cve`, optional `set_id`, `kev_snapshot_id` and `cwe_snapshot_id`, or `cve` and `pin` | [NVD and KEV evidence](#compare-a-cve-across-sources), cited CWE references and a reusable source selection. |
 | `list_datasets` | Optional `after`, `limit` | Snapshot metadata for [local reference data](#import-custom-reference-data), including KEV. |
-| `search_dataset` | `snapshot_id`, optional `id` or `text`, `kind`, `relation`, `target`, `after`, `limit` | Catalog, list, NVD or JSON Lines records with snapshot metadata. Feed results include byte citations. |
-| `diff_datasets` | `before_id`, `after_id`, optional `after`, `limit` | Edition manifests, totals and changed IDs, including KEV. NVD and JSON Lines comparisons include formatting changes. |
+| `search_dataset` | `snapshot_id`, optional `id` or `text`, `kind`, `relation`, `target`, `after`, `limit` | Catalog, list, CWE, NVD or JSON Lines records with snapshot metadata. Each CWE record includes its XML citation. |
+| `diff_datasets` | `before_id`, `after_id`, optional `after`, `limit` | Edition manifests, totals and changed IDs, including KEV. CWE, NVD and JSON Lines comparisons include formatting changes. |
 | `create_session` | `name`, `task_type` and optional metadata and retry key | Session and stable ID. Requires `mcp --allow-write` |
 | `get_session` | `session_id` | Native or imported session with its engagement ID |
 | `list_sessions` | Optional `task_type`, `status`, `limit`, `offset` | Filtered page of sessions and next offset |

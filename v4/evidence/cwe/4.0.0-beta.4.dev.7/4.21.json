@@ -1,0 +1,72 @@
+{
+  "version": "4.0.0-beta.4.dev.7",
+  "binary_sha256": "8694c724c1c1010e7058f8afc42de7c7272f6f9cc7bcfe80432e68d2eccd18a1",
+  "rehearsal_sha256": "36ba3798eee0e541a6595dbcc854780a48b393921e40e71c93afbc7bf70dcd54",
+  "cwe_sha256": "3bd5b7f8a1dbc2223fbcd95500bee6d501b8faaba7b62b78a9a7a16e2756bdeb",
+  "edition": "4.21",
+  "pages": 15,
+  "records": 1477,
+  "kinds": {
+    "category": 431,
+    "view": 62,
+    "weakness": 984
+  },
+  "statuses": {
+    "Deprecated": 67,
+    "Draft": 520,
+    "Incomplete": 701,
+    "Obsolete": 98,
+    "Stable": 91
+  },
+  "checked_citations": 1477,
+  "relations": {
+    "Has_Member": 5163,
+    "ChildOf": 1324,
+    "PeerOf": 103,
+    "CanPrecede": 148,
+    "CanAlsoBe": 28,
+    "Overlaps": 3,
+    "Requires": 13,
+    "StartsWith": 3
+  },
+  "nvd_sha256": [
+    "d7bb6863c179cc05f52639ffd008caa533bec69753800ceb7577a3a05f39bb3b",
+    "e702d92623ee4dc1f1a134942dbbd28349c83fe1edf7c730ba8229a8a2de9037",
+    "7843942c0a5e7135fd485bac364aac430615c9af26431ae6fbe1428209f8eda8",
+    "ef0783fd2178dfe857a9c8c7df4dcee5eb1400bdfab01b5fa329f69365a47b6d",
+    "be69198f81abe1055a16ecd66b90caf2a9773dcda5a8bc9a7d4ee215225fd671",
+    "bc27fa84f376dd1077606d2d1dc67a74e06307792daecff0a1d4fa8c7cb98661",
+    "ac5bfae53405159317866e9233afabbe7f45d32156aceba5212e9a33593c7d28",
+    "bdce87fbc0946c9ae4158904713a8c99c8730756ca09dfecbce0c83687f505be",
+    "38da76d8e031e1585e3b6370a39333930b4d817872fd7e452a405eba54723142",
+    "6080dd29340585ff3998526b369aae7233a1c614ac9c17c81c1edf831412e39e",
+    "e78c841b6e5e36b955436afbbe92292ca9d18f362c6e5a2ec1e88eb0290c08bd",
+    "0daa5338c37cfc38f28a78527ad24e7eb6df56dff0923a048fe0c07d9a8d856f",
+    "22e532fd6cf4e3ae4b0b171565b3d340367eab95098e1d58aa3259c1f930807c",
+    "d55f483141c6b53288b20f23115ba25f88a12028d13fd42f35434f3a36ba05c7",
+    "8b50573d1dc3484f1bde5cefdf9a7d2b99477d11472e95afd0e071e4ecffddeb",
+    "62eacbd32d8aec6b6282124cceca645aa1152c5619c4edf0c42ddf505fb60d63",
+    "f710bbd13dacb8c1c695c0a2715502153658c8054205de45789a3b41e2df4661",
+    "5f5cac040aa4296f808ee5dca4fe5639b27c42f73a9078e08db900ac51a53180",
+    "9a269efc69baac369a9640b7189e5ee764e65d2e831f5a47ff701e0998f383f8",
+    "76bc51f006d8e3329c196e9512e4d1a3d4ea1c86ed2630567c1330ca60718d45",
+    "77d5bb277e4285192277ace10c42f4f3f00d116c984a6d0fe53f66cdcd151aab",
+    "c5775386bb23e40cb3c6da8ac66e408b454da8a0010629d3f4a68323b221e9ad",
+    "d1b600688ad213dd1553e9ff65815b0f5e42dab2ecd37c14b994480b83047eb8",
+    "cc426f146c81d04b75409a5a4621f7c2bb2949262255c8b5711eb1c1d9bc9166",
+    "7ab969e2a2e4e7680bcb12977fefd2f84cb7cef664eeb6bbb5c870df1ca0d0c2",
+    "ecfbd4c4f5a16940ad1e424b855eb1670ef683aa738f8c3c07b31ca0670fb13f"
+  ],
+  "kev_sha256": "995789d1d2691cf7b98643f2a1bf927ad3aeb4bc507d8ffbdd6b7907c1268bd1",
+  "cves": 1,
+  "resolutions": {
+    "found": 1
+  },
+  "usage": {
+    "Allowed-with-Review": 1
+  },
+  "referenced_ids": 1,
+  "resolutions_sha256": "de1011f910695d9aae61309eee667831df90ceb4d5c436bbfd09e11d8b7a459d",
+  "cli_mcp_first_page_equal": true,
+  "cve_pins_checked": 2
+}
