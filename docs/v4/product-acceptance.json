@@ -177,6 +177,14 @@
       "evidence": ["v4/evidence/stix/4.0.0-beta.4.dev.8/enterprise-attack-20.0.json", "v4/evidence/stix/4.0.0-beta.4.dev.8/enterprise-attack-20.1.json", "v4/evidence/stix/4.0.0-beta.4.dev.8/ics-attack-20.0.json", "v4/evidence/stix/4.0.0-beta.4.dev.8/ics-attack-20.1.json", "v4/evidence/stix/4.0.0-beta.4.dev.8/mobile-attack-20.0.json", "v4/evidence/stix/4.0.0-beta.4.dev.8/mobile-attack-20.1.json"]
     },
     {
+      "case": "resume-taxii-collection",
+      "requirements": ["TB4-REMOTE-3A078337B4", "TB4-DATASET-6F98DFCFED"],
+      "contracts": ["AT-DATASET", "AT-SEARCH"],
+      "scope": "Resume two simulated TAXII 2.1 traversals over pinned local ICS files. Import only reviewed bundles and verify historical versions, citations and missing references in both snapshots. Live service compatibility remains untested.",
+      "implementation": "v4/scripts/rehearse-taxii-updates.py",
+      "evidence": ["v4/evidence/taxii/4.0.0-beta.4.dev.8/ics-update.json"]
+    },
+    {
       "case": "source-backed-security-knowledge",
       "requirements": ["TB4-ANALYSIS-00B05C6E03", "TB4-DATASET-F32780A49F"],
       "contracts": ["AT-DATASET", "AT-INTEL"],

@@ -45,10 +45,24 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-python@v6
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        with:
+          python-version: '3.14'
+      - name: Check TAXII timestamps and cursor handling on Python 3.14
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: |
+          python scripts/test-taxii-pages.py -v
+          python scripts/test-taxii-feed.py -v
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Check NVD file verification and explicit fetch with synthetic data
         run: python scripts/test-nvd-feed.py -v
+      - name: Check TAXII page parsing, HTTPS policy and cache integrity without a server
+        run: |
+          python scripts/test-taxii-pages.py -v
+          python scripts/test-taxii-transport.py -v
+          python scripts/test-taxii-feed.py -v
       - name: Test the offline ASVS converter with synthetic records
         run: python scripts/test-asvs.py -v
       - name: Check temporary executable cleanup
@@ -92,6 +106,14 @@ jobs:
             "dist/tinybrain-$TARGET.zip" --target "$TARGET" --deadlines
       - name: Replay three synthetic model reviews with the packaged executable
         run: python scripts/test-model-review.py "$TARGET" "dist/tinybrain-$TARGET.zip"
+      - name: Rehearse TAXII resume, update and restore with the packaged executable
+        run: |
+          command=(python scripts/rehearse-taxii.py "$TARGET" "dist/tinybrain-$TARGET.zip")
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python ../docs/v4/tools/deny_network.py "${command[@]}"
+          else
+            "${command[@]}"
+          fi
       - name: Upgrade the published beta.1 notebook and verify rollback
         run: |
           previous="$RUNNER_TEMP/tinybrain-beta1.zip"

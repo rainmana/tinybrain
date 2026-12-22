@@ -10,7 +10,7 @@ tracks publisher formats, rights and test coverage.
 | --- | --- |
 | [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) | Store a file as an original, verify its digest and recover its bytes. Dataset queries came later. |
 | [CISA KEV in #62](https://github.com/rainmana/tinybrain/pull/62) | [Import a KEV JSON snapshot](../../v4/README.md#search-a-local-cisa-kev-snapshot), verify it and search by CVE ID or literal text with the CLI or read-only MCP. |
-| [Development source](../../v4/README.md#import-custom-reference-data) | Import [annual NVD files](#import-annual-nvd-feeds), [MITRE CWE XML](#check-an-id-against-a-cwe-edition), [STIX 2.1](#import-stix-21), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
+| [Development source](../../v4/README.md#import-custom-reference-data) | Import [annual NVD files](#import-annual-nvd-feeds), [MITRE CWE XML](#check-an-id-against-a-cwe-edition), [STIX 2.1](#import-stix-21), [TAXII collections](#resume-a-taxii-collection), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
 
 ## Compare NVD and KEV
 
@@ -272,8 +272,8 @@ No external resource is resolved. Limits include 32 MiB, 10,000 entries,
 
 Use a [source build](../../v4/README.md#build) after Beta 3 and set `TB` and
 `D` as in [Local CLI](../../v4/README.md#local-cli). Back up your notebook
-before writing. The CLI reads an uncompressed local JSON bundle. Network
-delivery, including TAXII, is separate work.
+before writing. The CLI reads an uncompressed local JSON bundle. A separate
+[opt-in TAXII helper](#resume-a-taxii-collection) can stage that bundle.
 
 **Markings travel with the data.** Review the producer's terms before
 importing. TinyBrain retains object and granular markings as evidence.
@@ -430,6 +430,155 @@ lists and object links have a 256-item limit, with ATT&CK membership checked
 separately. The projected fields and citation must fit within 64 KiB per
 version and 128 MiB total before reference resolution. A result with
 multiple versions can occupy up to 128 KiB for one ID.
+
+## Resume a TAXII collection
+
+Use the [Python 3.11+ helper](../../v4/scripts/taxii-feed.py) from the
+source checkout and a development binary with `datasets import-stix`.
+It reads [TAXII 2.1 Get Objects](https://docs.oasis-open.org/cti/taxii/v2.1/os/taxii-v2.1-os.html)
+for one collection. Only `--fetch` enables HTTP requests. Only `--sync`
+can write the notebook. The native CLI and MCP server stay offline.
+
+### Stage and review
+
+Choose a collection you are authorized to read and store. Use a **private,
+trusted local directory** outside the notebook with room for the pages and
+bundle. The filesystem must support hard links. Use a restricted parent
+directory on Windows. Pages contain the original response bodies, including
+any continuation tokens. Keep the cache as sensitive as the feed. The
+endpoint is recorded in the notebook. Never put secrets in its path.
+
+From `v4/`, set `TB` and `D` as in [Local CLI](../../v4/README.md#local-cli).
+Back up the initialized notebook. Replace the illustrative URL, namespace
+and terms with your own. Use a different namespace per collection and
+access scope. This shell function keeps the options identical between runs.
+
+```sh
+URL='https://feed.example.invalid/api/collections/00000000-0000-4000-8000-000000000001/objects/'
+BASE="$HOME/private-feeds/review-1"
+NEXT="$HOME/private-feeds/review-2"
+mkdir -p -m 700 "$HOME/private-feeds"
+review_feed() {
+  python3 scripts/taxii-feed.py --binary "$TB" --endpoint "$URL" \
+    --namespace team.review --license 'Internal use only' "$@"
+}
+review_feed "$BASE" --fetch --max-pages 1
+review_feed "$BASE" --fetch
+```
+
+For authenticated feeds, add `--auth-env TAXII_AUTH` to each fetch.
+Supply the full Basic or Bearer Authorization value through that environment
+variable using your secret manager. Omit the option offline. The helper binds
+the variable name by digest. It cannot detect a change of account behind
+that name. Start over in a new directory if visibility or permissions change.
+
+A page budget counts newly downloaded pages. If `complete` is false,
+run the same fetch again. On interruption or a temporary HTTP error, retry
+when the provider allows. The helper rechecks saved pages before resuming.
+If the token expired, start a fresh directory. A completed directory always
+replays the same acquisition. An empty first result has no snapshot or
+cursor. Start a new acquisition to check again.
+
+For a nonempty result, inspect `bundle.json`, source terms, markings,
+`count` (distinct IDs), `objects` (all versions) and
+`unresolved_references`. Wait for `receipt.json` before relying on a
+staged bundle. TinyBrain [retains markings without enforcing sharing
+policy](#import-stix-21). Treat imported text as untrusted data.
+
+```sh
+review_feed "$BASE"                         # offline validation
+REVIEW='paste-the-review_id-you-checked'
+review_feed "$BASE" --sync --data-dir "$D" --review-id "$REVIEW"
+```
+
+The review ID binds the request, prior receipt, ordered page hashes and
+date headers, and the validated bundle. Save it separately. A digest detects
+changes relative to the reviewed bytes. It cannot authenticate a publisher.
+Using `--sync` without a pin skips the review requirement. Combining it
+with `--fetch` can import as soon as validation succeeds. A retry with
+identical inputs reuses the snapshot. Save the returned `snapshot_id` for
+`datasets search` or the read-only MCP tool `search_dataset`.
+
+### Apply later additions
+
+Keep the previous directory. Set `--after` to that directory on every
+command for this update. Review the new result before importing it.
+
+```sh
+review_feed "$NEXT" --after "$BASE" --fetch
+review_feed "$NEXT" --after "$BASE"
+REVIEW='paste-the-new-review_id-here'
+review_feed "$NEXT" --after "$BASE" --sync --data-dir "$D" --review-id "$REVIEW"
+OLD_SNAPSHOT='snapshot_id-from-the-first-sync'
+NEW_SNAPSHOT='snapshot_id-from-the-update'
+"$TB" --data-dir "$D" datasets diff "$OLD_SNAPSHOT" "$NEW_SNAPSHOT"
+```
+
+`--after` checks the prior receipt and bundle,
+then requests objects strictly later than the last server date added.
+That cursor is independent of STIX `modified`. Each continuation repeats
+the same filters and supplies the server's opaque `next` value. A new
+acquisition keeps earlier versions and appends newly observed object
+bytes. Identical prior objects are skipped. Conflicting bytes for the
+same version stop the import. An empty update retains the cursor.
+An unchanged bundle reuses its edition and snapshot ID.
+
+**History covers what this client observed.** The default TAXII version
+filter returns the latest version of each ID. Intermediate versions,
+deletions, backdated additions and later arrivals sharing the last timestamp
+can escape incremental polling. Absence never implies revocation. Periodically
+take a fresh baseline in a new directory without `--after` and compare it
+to the cumulative snapshot. Servers can change during pagination.
+
+The native original is a generated STIX bundle. Its object bytes match the
+pages exactly. Citation offsets refer to that bundle. The bundle edition
+uses the last date added when its content changed. For a named ATT&CK release
+with verified collection membership use [a publisher bundle](#check-a-published-edition).
+Notebook backups include the generated bundle. Preserve the page cache and
+receipts separately for acquisition audits and future updates.
+
+### Supported server behavior
+
+- Supply an exact HTTPS URL ending in `/collections/ID/objects/`. Use
+  simple path segments with letters, digits, dots, underscores, tildes or
+  hyphens. No discovery, redirects, query strings, userinfo, proxies or
+  background polling. TLS certificate checks stay enabled.
+- The helper requests STIX 2.1 and expects HTTP 200 with uncompressed
+  `application/taxii+json;version=2.1`. Nonempty pages need
+  `X-TAXII-Date-Added-First` and `X-TAXII-Date-Added-Last` in UTC with
+  six fractional digits and a trailing `Z`. Dates may tie across pages.
+  An empty terminal envelope omits `objects`.
+- A page with `more: true` needs objects and a fresh `next` token.
+  Servers that paginate solely by date are unsupported. Guessing a cursor
+  could skip objects with equal timestamps. Repeated IDs in one acquisition,
+  repeated tokens and out-of-order dates stop processing.
+- Request 1 to 1,000 objects per page with `--limit` (default 500).
+  Keep the same limit when resuming or replaying a directory. A traversal
+  allows 4,096 pages, 16 MiB per response body and 128 MiB of accepted
+  bodies in total. The socket inactivity timeout is 30 seconds. The
+  [STIX limits](#import-limits) apply to the entire cumulative bundle,
+  including 64 MiB and 50,000 object versions.
+
+### Try it offline
+
+Run the small [packaged workflow test](../../v4/scripts/rehearse-taxii.py)
+with synthetic responses. It uses a temporary notebook, checks failed
+updates and verifies CLI and MCP results after restoring a backup.
+
+```sh
+python3 scripts/rehearse-taxii.py --binary "$TB"
+```
+
+For the [larger rehearsal](../../v4/evidence/taxii/4.0.0-beta.4.dev.8/ics-update.json),
+place [both pinned ICS files](#check-a-published-edition) in one directory
+as `ics-attack-20.0.json` and `ics-attack-20.1.json`. Set `PUBLISHER` to
+that directory. Only the transport is simulated. The two publisher collection
+wrappers are excluded. The script runs both imports and checks all 5,146
+citations against the local files.
+
+```sh
+python3 scripts/rehearse-taxii-updates.py --binary "$TB" --publisher "$PUBLISHER"
+```
 
 ## Keep an NVD lookup reproducible
 
@@ -906,7 +1055,7 @@ A mapping by itself establishes neither compliance nor an audit opinion.
 
 Extend [CVE comparisons](#compare-nvd-and-kev) to versioned control mappings. For enterprise feeds, keep
 each organization's mappings and access rules separate from publisher data.
-Keep [local STIX imports](#import-stix-21) separate from future TAXII delivery and RSS notifications.
+Keep [TAXII delivery](#resume-a-taxii-collection) separate from [local STIX imports](#import-stix-21). Treat future RSS items as attributed notifications.
 
 Require an explicit request naming the source and destination. Bound downloads
 and decompression, validate redirects and save a receipt without credentials.
