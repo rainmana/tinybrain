@@ -487,11 +487,131 @@ def verify_cve_lookup(binary, root, env, call, parsed, db, branch, conflict, rej
             reply = lookup(**args)
             assert 'error' in reply or reply['result']['isError']
     assert file_hashes(restored) == before
+    verify_cwe_editions(binary, root, env, call, parsed, db, restored, joined)
     # Fail the entire read for damage outside the KEV match or within a selected NVD range.
     (restored/'originals-v1'/snapshot['sha256']).write_bytes(original.replace(b'970004', b'970005'))
     call(restored, *query, *replay, failure='')
     (db/'originals-v1'/first_window['sha256']).write_bytes(raw.replace(b'First opinion', b'Other opinion'))
     call(db, *query, *replay, failure='')
+
+
+def verify_cwe_editions(binary, root, env, call, parsed, db, branch, joined):
+    """Only explicit claims resolve, and only against the chosen local edition."""
+    source, absent = root/'synthetic-cwe.xml', root/'cwe-unopened'
+
+    def weakness(number, title, status='Draft', extra=''):
+        return (f'<Weakness ID="{number}" Name="{title}" Status="{status}" Abstraction="Base" Structure="Simple">'
+                f'<Description>Definition {number}</Description>{extra}</Weakness>')
+
+    relation = ('<Related_Weaknesses><Related_Weakness Nature="ChildOf" CWE_ID="999" '
+                'View_ID="1000" Ordinal="Primary"/></Related_Weaknesses>'
+                '<Mapping_Notes><Usage>Allowed</Usage></Mapping_Notes>')
+    linked = weakness(20, 'Input &amp; Δ', extra=relation)
+    old = ('<Weakness_Catalog xmlns="http://cwe.mitre.org/cwe-7" Name="CWE" Version="4.21" Date="2026-10-28">'
+           f'<Weaknesses>{linked}{weakness(22, "Retired", "Deprecated")}{weakness(999, "Parent")}</Weaknesses>'
+           '<Categories><Category ID="8" Name="Collection" Status="Draft">'
+           '<Summary>Group summary</Summary></Category></Categories>'
+           '<Views><View ID="1000" Name="Hierarchy" Type="Graph" Status="Draft">'
+           '<Objective>View objective</Objective></View></Views></Weakness_Catalog>').encode()
+    new = (old.replace(b'cwe-7', b'cwe-8').replace(b'4.21', b'5.1').replace(b'2026-10-28', b'2026-12-16')
+           .replace(b'Categories', b'Groupings').replace(b'Category', b'Grouping')
+           .replace(linked.encode(), (weakness(79, 'Added') + weakness(20, 'Revised', extra=relation)).encode()))
+
+    def args(name, label='Synthetic CWE'):
+        return 'datasets', 'import-cwe', name, '--file', source, '--source', label
+
+    digest = hashlib.sha256(old).hexdigest()
+    source.write_bytes(old)
+    dry = parsed(absent, *args('cwe.1'), '--dry-run')
+    assert dry['sha256'] == digest and dry['metadata']['count'] == 5 and not absent.exists()
+    before = file_hashes(db)
+    call(db, *args('cwe.1'), '--sha256', '0'*64, failure='')
+    for bad in [old[:-1], b'<!DOCTYPE Weakness_Catalog>' + old, old.replace(b'cwe-7', b'cwe-0'),
+                old.replace(b'ID="8"', b'ID="20"')]:
+        source.write_bytes(bad)
+        call(db, *args('cwe.1'), '--sha256', hashlib.sha256(bad).hexdigest(), failure='')
+    assert file_hashes(db) == before
+
+    source.write_bytes(old)
+    imported = parsed(db, *args('cwe.1'), '--sha256', digest)
+    snap = imported['snapshot']
+    assert imported['created'] and snap['namespace'] == 'mitre.cwe' and snap['edition'] == '4.21'
+    assert snap['parser'] == 'tinybrain.cwe.v1' and snap['sha256'] == digest and snap['count'] == 5
+    assert parsed(db, *args('cwe.1'), '--sha256', digest) == dict(imported, created=False)
+    parsed(branch, *args('cwe.1', 'Other acquisition'), '--sha256', digest)
+    source.write_bytes(new)
+    parsed(db, *args('cwe.2'), '--sha256', hashlib.sha256(new).hexdigest())
+    source.unlink()
+    assert call(db, 'artifact', 'get', 'cwe.1') == old
+    assert parsed(db, 'datasets', 'verify', 'cwe.1')['snapshot'] == snap
+    listed, = [s for s in parsed(db, 'datasets', 'list', '--limit', '100')['snapshots']
+               if s['snapshot_id'] == 'cwe.1']
+    assert listed == {k: v for k, v in snap.items() if k != 'cwe'}
+    search = ('datasets', 'search', 'cwe.1')
+    matches = parsed(db, *search, '--relation', 'ChildOf', '--target', 'CWE-999')
+    row, = matches['records']
+    assert row['id'] == 'CWE-20' and row['kind'] == 'weakness' and row['name'] == 'Input & Δ'
+    assert row['mapping_usage'] == 'Allowed' and row['status'] == 'Draft' and 'Definition 20' in row['text']
+    link, = row['links']
+    assert link['view_id'] == 'CWE-1000' and link['ordinal'] == 'Primary'
+    ref = row['citation']
+    block = old[ref['offset']:ref['offset'] + ref['bytes']]
+    assert ref['id'] == row['id'] and hashlib.sha256(block).hexdigest() == ref['sha256'] and block == linked.encode()
+    assert parsed(db, *search, '--id', 'CWE-20')['records'] == [row]
+    assert parsed(db, *search, '--kind', 'view')['records'][0]['id'] == 'CWE-1000'
+    # Two records changed. Moving the other three XML elements leaves their bytes intact.
+    diff = parsed(db, 'datasets', 'diff', 'cwe.1', 'cwe.2')
+    assert diff['counts'] == dict(added=1, changed=2, unchanged=3, removed=0)
+
+    query = ('datasets', 'lookup-cve', joined['cve'])
+    chosen = ('--set-id', joined['nvd']['set_id'], '--kev-snapshot-id', 'kev.1')
+    assert parsed(db, *query, *chosen) == parsed(db, *query, '--pin', joined['pin']) == joined
+    for bad in ['annual', 'kev.1', 'missing']:
+        call(db, *query, *chosen, '--cwe-snapshot-id', bad, failure='')
+    answer = parsed(db, *query, *chosen, '--cwe-snapshot-id', 'cwe.1')
+    assert answer['format'] == 'tinybrain.cve-evidence.v2' and answer['cwe_snapshot'] == snap
+    assert answer['nvd'] == joined['nvd'] and answer['kev'] == joined['kev']
+    resolutions = {}
+    for claim, enriched in zip(joined['cwe_links'], answer['cwe_links'], strict=True):
+        resolution = resolutions[claim['target']] = enriched['resolution']
+        assert enriched == dict(claim, resolution=resolution)
+    assert resolutions['CWE-20'] == dict(outcome='found', record=row)
+    assert resolutions['CWE-22']['outcome'] == 'deprecated'
+    assert resolutions['CWE-22']['record']['status'] == 'Deprecated'
+    assert resolutions['CWE-79'] == dict(outcome='unknown', record=None)
+    assert resolutions['CWE-8']['record']['kind'] == 'category' and 'CWE-999' not in resolutions
+    later = parsed(db, *query, *chosen, '--cwe-snapshot-id', 'cwe.2')
+    updated = {r['target']: r['resolution'] for r in later['cwe_links']}
+    assert updated['CWE-8']['record']['kind'] == 'grouping' and updated['CWE-79']['outcome'] == 'found'
+    assert updated['CWE-20']['record']['name'] == 'Revised' and answer['pin'] != later['pin']
+    replay = ('--pin', answer['pin'])
+    assert parsed(branch, *query, *chosen, '--cwe-snapshot-id', 'cwe.1')['cwe_links'] == answer['cwe_links']
+    call(branch, *query, *replay, failure='')
+    call(db, *query, *replay, '--cwe-snapshot-id', 'cwe.2', failure='')
+
+    backup, restored = root/'cwe-backup', root/'cwe-restored'
+    receipt = parsed(db, 'backup', '--into', backup)
+    assert parsed(restored, 'restore', '--from', backup) == receipt
+    before = file_hashes(restored)
+    assert parsed(restored, *query, *replay) == answer
+    with mcp_client(binary, restored, env) as request:
+        def read(name, **kwargs):
+            return request('tools/call', dict(name=name, arguments=kwargs))['result']['structuredContent']
+
+        assert read('search_dataset', snapshot_id='cwe.1', relation='ChildOf', target='CWE-999') == matches
+        assert read('diff_datasets', before_id='cwe.1', after_id='cwe.2') == diff
+        assert read('lookup_cve', cve=joined['cve'], set_id=joined['nvd']['set_id'],
+                    kev_snapshot_id='kev.1', cwe_snapshot_id='cwe.1') == answer
+        for expected in (joined, answer, later):
+            assert read('lookup_cve', cve=joined['cve'], pin=expected['pin']) == expected
+        for bad in [dict(cwe_snapshot_id='cwe.2'), dict(data_dir=str(db))]:
+            args = dict(cve=joined['cve'], pin=answer['pin'], **bad)
+            reply = request('tools/call', dict(name='lookup_cve', arguments=args))
+            assert 'error' in reply or reply['result']['isError']
+    assert file_hashes(restored) == before
+    (restored/'originals-v1'/digest).write_bytes(old.replace(b'View objective', b'View corrupted'))
+    call(restored, *query, *replay, failure='')
+    assert parsed(restored, *query, '--pin', joined['pin']) == joined
 
 
 def verify_nvd_helper(binary, root, env, parsed):

@@ -1,6 +1,6 @@
 # Dataset source and redistribution catalog
 
-Source builds after Beta 3 support [local CISA KEV JSON](../../v4/README.md#search-a-local-cisa-kev-snapshot), [annual and modified NVD CVE JSON 2.0](REFERENCE_DATA.md#keep-an-nvd-lookup-reproducible), [custom JSON and JSON Lines catalogs](REFERENCE_DATA.md#define-a-local-catalog) and [literal UTF-8 lists](REFERENCE_DATA.md#import-a-literal-text-collection). The repository includes a [three-record CC0 sample](../../v4/tests/kev/README.md) and an [offline converter for the English ASVS 5.0.0 CSV](REFERENCE_DATA.md#convert-owasp-asvs-500). Other publisher adapters remain candidates.
+Source builds after Beta 3 support [local CISA KEV JSON](../../v4/README.md#search-a-local-cisa-kev-snapshot), [annual and modified NVD CVE JSON 2.0](REFERENCE_DATA.md#keep-an-nvd-lookup-reproducible), [MITRE CWE XML](REFERENCE_DATA.md#check-an-id-against-a-cwe-edition), [custom JSON and JSON Lines catalogs](REFERENCE_DATA.md#define-a-local-catalog) and [literal UTF-8 lists](REFERENCE_DATA.md#import-a-literal-text-collection). The repository includes a [three-record CC0 sample](../../v4/tests/kev/README.md) and an [offline converter for the English ASVS 5.0.0 CSV](REFERENCE_DATA.md#convert-owasp-asvs-500). Other publisher adapters remain candidates.
 
 Public availability does not establish redistribution rights. Preserve publisher, source URL or local origin, exact version or snapshot time, SHA-256, license text or reference and attribution, native IDs, parser version, errors, counts and import time. Keep source records and historical versions. Cite an explicit source for each CVE, CWE or technique relationship.
 
@@ -41,7 +41,13 @@ The [pinned NVD set](REFERENCE_DATA.md#pin-a-baseline) records year assignments,
 
 A [refresh preview](REFERENCE_DATA.md#preview-an-nvd-refresh) compares the latest cited bytes per CVE across two selections. Its review ID covers the engagement, base set, proposed members, source labels, acquisition times and content digests. It can guard a later pin without storing a new review object. Only publishing creates a new set.
 
-[Cross-source lookups](REFERENCE_DATA.md#compare-nvd-and-kev) join an NVD set with a KEV snapshot by exact CVE ID. They group explicit numeric CWE references in the response and retain a pointer to each source claim. CWE definitions and general graph traversal remain separate work.
+[Cross-source lookups](REFERENCE_DATA.md#compare-nvd-and-kev) join an NVD set with a KEV snapshot by exact CVE ID. They group explicit numeric CWE references in the response and retain a pointer to each source claim. An explicit [CWE selection](REFERENCE_DATA.md#check-an-id-against-a-cwe-edition) resolves those references at read time. General graph traversal remains separate work.
+
+## MITRE CWE XML
+
+The `tinybrain.cwe.v1` parser reads UTF-8 XML in the CWE 7 and 8 namespaces. The checked editions are 4.21, 5.0 and 5.1. Catalog date, version, namespace and status come from the file. The notebook stores the original XML. Each result cites the exact element bytes. `Related_Weakness` preserves its nature and view, including repeated targets across views. Membership links keep their published direction. Querying a link does not import or infer its target.
+
+The snapshot carries the MITRE notice and license. Observe the [CWE Terms of Use](https://cwe.mitre.org/about/termsofuse.html) and the separate terms of any referenced work. Native tests use synthetic XML. The [read-only rehearsal](../../v4/scripts/rehearse-cwe.py) checks local publisher files with an independent XML parser.
 
 ## Local editions and mappings
 
@@ -51,7 +57,7 @@ The `tinybrain.catalog.v1` format carries a namespace, edition, license and type
 
 <a id="import-contract-and-release-sequence"></a>
 
-Extend the KEV, NVD and ASVS coverage with pinned fixtures for the CWE catalog and ATT&CK. Validate each publisher format independently, retain unmodified input and report counts with rejected-record locations. Select fixtures with redistribution rights for CI and keep a separate opt-in integration suite for sources that cannot be bundled.
+Extend KEV, NVD, CWE and ASVS coverage with pinned fixtures for ATT&CK. Validate each publisher format independently, retain unmodified input and report counts with rejected-record locations. Select fixtures with redistribution rights for CI and keep a separate opt-in integration suite for sources that cannot be bundled.
 
 NVD and JSON Lines imports save each index block and checkpoint together in Helix. Only completed snapshots appear in dataset listings and search. [Verify or resume](REFERENCE_DATA.md#resume-and-verify-a-feed) a single edition by ID. Future directory imports should use an explicit manifest and stable order, report unsupported records and reproduce the same source IDs and hashes after a restart.
 

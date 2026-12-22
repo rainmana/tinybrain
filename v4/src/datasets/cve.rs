@@ -1,6 +1,6 @@
-//! A read-time join over the two publishers' exact CVE identifiers. Source
-//! editions and claims stay separate, including disagreements and omissions.
-use super::NvdLookup;
+//! Join exact CVE identifiers and optionally resolve cited IDs in a selected
+//! CWE edition. Source claims stay separate, including disagreements.
+use super::{Edition, NvdLookup, cwe_edition};
 use crate::{artifacts, kev, migration::files::is_digest, store};
 use anyhow::{Context, Result, ensure};
 use helix_db::Client;
@@ -20,38 +20,50 @@ pub(crate) struct CveLookup {
     /// Select the KEV edition. Required when more than one is present.
     #[arg(long, allow_hyphen_values = true)]
     kev_snapshot_id: Option<String>,
+    /// Resolve explicit CWE references against this local XML snapshot.
+    #[arg(long, allow_hyphen_values = true)]
+    cwe_snapshot_id: Option<String>,
     /// Reuse the exact source selection returned by an earlier lookup.
-    #[arg(long, conflicts_with_all = ["set_id", "kev_snapshot_id"])]
+    #[arg(long, conflicts_with_all = ["set_id", "kev_snapshot_id", "cwe_snapshot_id"])]
     pin: Option<String>,
 }
 
 // IDs cannot contain colons. An empty field pins the absence of that source.
-// A checksum detects accidental edits and same-name KEV acquisitions in
+// A checksum detects accidental edits and same-name acquisitions in
 // divergent restores. Access still requires the engagement-scoped reader.
 struct Selection<'a> {
     owner: &'a str,
     nvd: Option<&'a str>,
     kev: Option<&'a str>,
+    cwe: Option<&'a str>,
 }
 
 impl<'a> Selection<'a> {
     fn parse(pin: &'a str) -> Result<Self> {
-        ensure!(pin.len() <= 300, "invalid CVE pin");
+        // Version, five separators, UUID, two digests and two snapshot IDs.
+        ensure!(
+            pin.len() <= 2 + 5 + 36 + 2 * 64 + 2 * 128,
+            "invalid CVE pin"
+        );
         let mut parts = pin.split(':');
-        let [
-            Some("v1"),
-            Some(owner),
-            Some(nvd),
-            Some(kev),
-            Some(checksum),
-            None,
-        ] = std::array::from_fn(|_| parts.next())
+        let [Some(version), Some(owner), Some(nvd), Some(kev)] =
+            std::array::from_fn(|_| parts.next())
         else {
             anyhow::bail!("invalid CVE pin")
         };
+        let cwe = match version {
+            "v1" => None,
+            "v2" => {
+                let id = parts.next().context("invalid CVE pin")?;
+                store::validate_id(id)?;
+                Some(id)
+            }
+            _ => anyhow::bail!("invalid CVE pin"),
+        };
         ensure!(
             uuid::Uuid::try_parse(owner).is_ok()
-                && is_digest(checksum)
+                && parts.next().is_some_and(is_digest)
+                && parts.next().is_none()
                 && (nvd.is_empty() || is_digest(nvd)),
             "invalid CVE pin"
         );
@@ -62,25 +74,34 @@ impl<'a> Selection<'a> {
             owner,
             nvd: (!nvd.is_empty()).then_some(nvd),
             kev: (!kev.is_empty()).then_some(kev),
+            cwe,
         })
     }
 
-    fn pin(&self, snapshot: &Value) -> Result<String> {
-        let prefix = format!(
-            "v1:{}:{}:{}",
+    fn pin(&self, kev: &Value, cwe: Option<&Value>) -> Result<String> {
+        ensure!(
+            self.cwe.is_some() == cwe.is_some(),
+            "incomplete CWE selection"
+        );
+        let ids = format!(
+            "{}:{}:{}",
             self.owner,
             self.nvd.unwrap_or_default(),
             self.kev.unwrap_or_default()
         );
-        // Freeze v1 to stored identity and provenance. License wording and
-        // new display fields in the KEV manifest can change between builds.
-        let digest = store::sha256_hex(&serde_json::to_vec(&(
-            &prefix,
-            &snapshot["parser"],
-            &snapshot["sha256"],
-            &snapshot["source"],
-            &snapshot["acquired_unix_ms"],
-        ))?);
+        let prefix = match self.cwe {
+            Some(id) => format!("v2:{ids}:{id}"),
+            None => format!("v1:{ids}"),
+        };
+        // Keep the v1 checksum input unchanged. v2 appends the same stored
+        // identity fields for CWE. Exclude display wording from both versions.
+        let mut identity = vec![Value::String(prefix.clone())];
+        for snapshot in std::iter::once(kev).chain(cwe) {
+            for key in ["parser", "sha256", "source", "acquired_unix_ms"] {
+                identity.push(snapshot[key].clone());
+            }
+        }
+        let digest = store::sha256_hex(&serde_json::to_vec(&identity)?);
         Ok(format!("{prefix}:{digest}"))
     }
 }
@@ -90,7 +111,9 @@ impl CveLookup {
         ensure!(kev::catalog::valid_cve(&self.cve), "invalid CVE ID");
         if let Some(pin) = &self.pin {
             ensure!(
-                self.set_id.is_none() && self.kev_snapshot_id.is_none(),
+                self.set_id.is_none()
+                    && self.kev_snapshot_id.is_none()
+                    && self.cwe_snapshot_id.is_none(),
                 "choose either a pin or individual source IDs"
             );
             Selection::parse(pin)?;
@@ -99,7 +122,7 @@ impl CveLookup {
             self.set_id.as_deref().is_none_or(is_digest),
             "invalid NVD set ID"
         );
-        if let Some(id) = &self.kev_snapshot_id {
+        for id in self.kev_snapshot_id.iter().chain(&self.cwe_snapshot_id) {
             store::validate_id(id)?;
         }
         Ok(())
@@ -107,18 +130,18 @@ impl CveLookup {
 
     pub(super) async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Value> {
         let replay = self.pin.as_deref().map(Selection::parse).transpose()?;
-        let (set_id, kev_id) = if let Some(saved) = &replay {
+        let (set_id, kev_id, cwe_id) = if let Some(saved) = &replay {
             ensure!(
                 saved.owner == owner,
                 "CVE pin belongs to another engagement"
             );
-            (saved.nvd, saved.kev.map(str::to_owned))
+            (saved.nvd, saved.kev.map(str::to_owned), saved.cwe)
         } else {
             let id = match self.kev_snapshot_id {
                 Some(id) => Some(id),
                 None => single_kev(client, owner).await?,
             };
-            (self.set_id.as_deref(), id)
+            (self.set_id.as_deref(), id, self.cwe_snapshot_id.as_deref())
         };
 
         let kev = if let Some(id) = &kev_id {
@@ -133,21 +156,32 @@ impl CveLookup {
         }
         .unwrap_or_else(|| json!({"outcome":"unavailable", "set_id":null, "matches":[]}));
 
+        let cwe = match cwe_id {
+            Some(id) => Some(cwe_edition(root, client, owner, id).await?),
+            None => None,
+        };
         let selection = Selection {
             owner,
             nvd: nvd["set_id"].as_str(),
             kev: kev_id.as_deref(),
+            cwe: cwe_id,
         };
-        let pin = selection.pin(&kev["snapshot"])?;
+        let pin = selection.pin(&kev["snapshot"], cwe.as_ref().map(|e| &e.snapshot))?;
         ensure!(
             self.pin.is_none_or(|expected| expected == pin),
             "CVE pin does not match these sources"
         );
-        let links = cwe_links(&nvd, &kev)?;
-        Ok(json!({
+        let links = cwe_links(&nvd, &kev, cwe.as_ref())?;
+        let mut answer = json!({
             "format":"tinybrain.cve-evidence.v1", "engagement_id":owner, "cve":self.cve,
-            "pin":pin, "nvd":nvd, "kev":kev, "cwe_links":links
-        }))
+            "pin":pin, "nvd":nvd, "kev":kev
+        });
+        answer["cwe_links"] = Value::Array(links);
+        if let Some(edition) = cwe {
+            answer["format"] = json!("tinybrain.cve-evidence.v2");
+            answer["cwe_snapshot"] = edition.snapshot;
+        }
+        Ok(answer)
     }
 }
 
@@ -174,7 +208,7 @@ struct Claims {
 
 // JSON pointers refer to this answer, not to the original files. Retain every
 // assertion once, without multiplying duplicate claims from different sources.
-fn cwe_links(nvd: &Value, kev: &Value) -> Result<Vec<Value>> {
+fn cwe_links(nvd: &Value, kev: &Value, cwe: Option<&Edition>) -> Result<Vec<Value>> {
     let mut by_id = BTreeMap::<&str, Claims>::new();
     let hits = nvd["matches"].as_array().context("missing NVD matches")?;
     for (i, hit) in hits.iter().enumerate() {
@@ -211,10 +245,20 @@ fn cwe_links(nvd: &Value, kev: &Value) -> Result<Vec<Value>> {
     Ok(by_id
         .into_iter()
         .map(|(target, claims)| {
-            json!({
+            let mut link = json!({
                 "relation":"references_cwe", "target":target, "nvd_latest":claims.nvd_latest,
                 "nvd_history":claims.nvd_history, "kev":claims.kev
-            })
+            });
+            if let Some(edition) = cwe {
+                let record = edition.records.get(target);
+                let outcome = match record {
+                    None => "unknown",
+                    Some(row) if row["status"] == "Deprecated" => "deprecated",
+                    Some(_) => "found",
+                };
+                link["resolution"] = json!({"outcome":outcome, "record":record});
+            }
+            link
         })
         .collect())
 }
@@ -230,30 +274,32 @@ mod tests {
             owner,
             nvd: None,
             kev: None,
+            cwe: None,
         }
-        .pin(&Value::Null)?;
+        .pin(&Value::Null, None)?;
         let saved = Selection::parse(&empty)?;
-        assert!(saved.kev.is_none() && saved.nvd.is_none());
+        assert!(saved.kev.is_none() && saved.nvd.is_none() && saved.cwe.is_none());
         let hash = "a".repeat(64);
         let id = "z".repeat(128);
         let full = Selection {
             owner,
             nvd: Some(&hash),
             kev: Some(&id),
+            cwe: None,
         };
         let mut snapshot =
             json!({"parser":kev::PARSER,"sha256":hash,"source":"first","acquired_unix_ms":123});
-        let pin = full.pin(&snapshot)?;
+        let pin = full.pin(&snapshot, None)?;
         let saved = Selection::parse(&pin)?;
-        assert_eq!(saved.pin(&snapshot)?, pin);
+        assert_eq!(saved.pin(&snapshot, None)?, pin);
         assert_eq!(
             pin.rsplit(':').next(),
             Some("0d93e98c2b2166b931ebf804dc690ab36d473eee25ec7c064768654cabe2a681")
         );
         snapshot["license_scope"] = json!("Revised display wording");
-        assert_eq!(saved.pin(&snapshot)?, pin);
+        assert_eq!(saved.pin(&snapshot, None)?, pin);
         snapshot["source"] = json!("other");
-        assert_ne!(saved.pin(&snapshot)?, pin);
+        assert_ne!(saved.pin(&snapshot, None)?, pin);
         for invalid in [
             format!("{pin}:"),
             pin.replace("v1:", "v2:"),
@@ -262,6 +308,78 @@ mod tests {
         ] {
             assert!(Selection::parse(&invalid).is_err());
         }
+        Ok(())
+    }
+
+    #[test]
+    fn v2_binds_both_acquisitions_and_requires_an_explicit_cwe_id() -> Result<()> {
+        let nvd = "a".repeat(64);
+        let kev = "k".repeat(128);
+        let cwe = "w".repeat(128);
+        let selection = Selection {
+            owner: "3bcc80ed-3d86-4b66-ac5a-00870f9054ac",
+            nvd: Some(&nvd),
+            kev: Some(&kev),
+            cwe: Some(&cwe),
+        };
+        let snapshot = json!({"parser":"fixture","sha256":"b".repeat(64),"source":"one","acquired_unix_ms":12});
+        let pin = selection.pin(&snapshot, Some(&snapshot))?;
+        let saved = Selection::parse(&pin)?;
+        assert_eq!(saved.cwe, Some(cwe.as_str()));
+        assert_eq!(saved.pin(&snapshot, Some(&snapshot))?, pin);
+        assert_eq!(
+            pin.rsplit(':').next(),
+            Some("5af007e793e0144a573237a9c9d1471653ec56db4e77f05ed8daeb2c2c0bc57d")
+        );
+        for key in ["parser", "sha256", "source", "acquired_unix_ms"] {
+            let mut other = snapshot.clone();
+            other[key] = Value::Null;
+            assert_ne!(saved.pin(&snapshot, Some(&other))?, pin);
+            assert_ne!(saved.pin(&other, Some(&snapshot))?, pin);
+        }
+        assert!(saved.pin(&snapshot, None).is_err());
+        for invalid in [
+            pin.replace(&cwe, ""),
+            pin.replace(&cwe, "../bad"),
+            pin.replace("v2:", "v1:"),
+            pin.replace("v2:", "v3:"),
+            format!("{pin}:"),
+        ] {
+            assert!(Selection::parse(&invalid).is_err());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn resolves_exact_ids_once_and_preserves_deprecated_claims() -> Result<()> {
+        let nvd =
+            json!({"matches":[{"latest":false,"record":{"weaknesses":[{"target":"CWE-2"}]}}]});
+        let kev = json!({"record":{"cwes":["CWE-1","CWE-2","CWE-2","CWE-3"]}});
+        let edition = Edition {
+            snapshot: Value::Null,
+            records: BTreeMap::from([
+                ("CWE-1".into(), json!({"kind":"category","status":"Stable"})),
+                (
+                    "CWE-2".into(),
+                    json!({"kind":"weakness","status":"Deprecated"}),
+                ),
+                ("CWE-30".into(), json!({"kind":"weakness","status":"Draft"})),
+            ]),
+        };
+        let mut links = cwe_links(&nvd, &kev, Some(&edition))?;
+        assert_eq!(links.len(), 3);
+        assert_eq!(links[0]["resolution"]["outcome"], "found");
+        assert_eq!(links[0]["resolution"]["record"]["kind"], "category");
+        assert_eq!(links[1]["resolution"]["outcome"], "deprecated");
+        assert_eq!(links[1]["resolution"]["record"], edition.records["CWE-2"]);
+        assert_eq!(
+            links[2]["resolution"],
+            json!({"outcome":"unknown","record":null})
+        );
+        for link in &mut links {
+            link.as_object_mut().unwrap().remove("resolution");
+        }
+        assert_eq!(links, cwe_links(&nvd, &kev, None)?);
         Ok(())
     }
 }

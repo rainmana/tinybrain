@@ -2,6 +2,7 @@
 //! storage. All records and link claims are derived from verified input bytes.
 mod catalog;
 mod cve;
+mod cwe;
 pub(crate) use cve::CveLookup;
 mod feed;
 mod nvd_sets;
@@ -38,6 +39,8 @@ const LINES: &str = "tinybrain.lines.v1";
 pub(crate) enum Command {
     /// Publish an immutable NVD selection after validating each new snapshot.
     PinNvd(NvdPin),
+    /// Preserve an uncompressed MITRE CWE XML edition (up to 32 MiB).
+    ImportCwe(Import),
     /// Stream a complete, uncompressed NVD CVE JSON 2.0 edition.
     ImportNvd(feed::Input),
     /// Stream one tinybrain.catalog.v1 record per UTF-8 line.
@@ -83,7 +86,7 @@ pub(crate) enum Command {
 pub(crate) struct Import {
     /// A new native acquisition ID for this edition.
     snapshot_id: String,
-    /// Local regular file. Small catalogs accept 4 MiB and feeds accept 4 GiB.
+    /// Local regular file. CWE XML accepts 32 MiB, other inline catalogs 4 MiB.
     #[arg(long)]
     file: PathBuf,
     /// Origin and attribution, recorded verbatim. No URL is fetched.
@@ -103,7 +106,7 @@ pub(crate) enum Read {
     PreviewNvd(NvdPreview),
     /// Show the currently pinned NVD files or a prior set by digest.
     NvdStatus(NvdStatus),
-    /// Compare one CVE across local NVD and KEV editions and cite explicit CWE links.
+    /// Compare local NVD and KEV claims and optionally resolve cited IDs in a CWE edition.
     LookupCve(CveLookup),
     /// Find a CVE in the selected annual and rolling NVD files.
     LookupNvd(NvdLookup),
@@ -113,7 +116,7 @@ pub(crate) enum Read {
     List(List),
     /// Recheck an original and return the verified edition manifest.
     Verify { snapshot_id: String },
-    /// Search an NVD, JSON Lines, catalog or literal list edition. Use kev search for KEV records.
+    /// Search an NVD, CWE, JSON Lines, catalog or literal list edition. Use kev search for KEV records.
     Search(Search),
     /// Compare two editions of one dataset by record ID, including KEV.
     Diff(Diff),
@@ -124,6 +127,7 @@ impl Command {
         let result = match self {
             Self::PinNvd(pin) => return store::execute(path, store::Action::PinNvd(pin)).await,
             Self::Read(read) => return store::execute(path, store::Action::Datasets(read)).await,
+            Self::ImportCwe(input) => input.import(path, cwe::PARSER, cwe::parse).await?,
             Self::ImportNvd(input) => input.import(path, None).await?,
             Self::ImportJsonl {
                 input,
@@ -174,20 +178,29 @@ impl Import {
             self.sha256.as_deref().is_none_or(is_digest),
             "invalid expected SHA-256"
         );
+        let limit = if parser == cwe::PARSER {
+            cwe::MAX_BYTES
+        } else {
+            MAX_BYTES
+        };
         let mut bytes = Vec::new();
         platform::regular(&self.file)?
-            .take(MAX_BYTES + 1)
+            .take(limit + 1)
             .read_to_end(&mut bytes)?;
-        ensure!(bytes.len() as u64 <= MAX_BYTES, "catalog exceeds 4 MiB");
+        ensure!(
+            bytes.len() as u64 <= limit,
+            "catalog exceeds {} MiB",
+            limit >> 20
+        );
         let digest = store::sha256_hex(&bytes);
         ensure!(
             self.sha256.is_none_or(|expected| expected == digest),
             "catalog SHA-256 mismatch"
         );
-        let meta = parse(&bytes)?.meta;
+        let Catalog { meta, cwe, .. } = parse(&bytes)?;
         if self.dry_run {
             return Ok(
-                json!({"dry_run":true, "parser":parser, "sha256":digest, "bytes":bytes.len(), "metadata":meta}),
+                json!({"dry_run":true, "parser":parser, "sha256":digest, "bytes":bytes.len(), "metadata":with_cwe_details(serde_json::to_value(&meta)?, cwe)}),
             );
         }
         // Publish exactly the bytes that passed validation. Retrying with a
@@ -202,7 +215,9 @@ impl Import {
         let root = platform::locked_root(&guard)?;
         let receipt =
             artifacts::put(&root, &self.snapshot_id, &self.source, input, Some(&digest)).await?;
-        Ok(json!({"created":receipt["created"], "snapshot":summary(&receipt)?}))
+        Ok(
+            json!({"created":receipt["created"], "snapshot":with_cwe_details(summary(&receipt)?, cwe)}),
+        )
     }
 }
 
@@ -211,6 +226,15 @@ fn metadata(receipt: &Value) -> Result<Metadata> {
         .as_str()
         .context("missing dataset metadata")?;
     Ok(serde_json::from_str(text)?)
+}
+
+// Older readers strictly decode the cached metadata to list all datasets.
+// Add publisher-specific details only after parsing the original XML.
+fn with_cwe_details(mut snapshot: Value, details: Option<cwe::Details>) -> Value {
+    if let Some(details) = details {
+        snapshot["cwe"] = json!(details);
+    }
+    snapshot
 }
 
 fn summary(receipt: &Value) -> Result<Value> {
@@ -256,14 +280,32 @@ async fn load(root: &Path, client: &Client, owner: &str, id: &str) -> Result<Edi
     inline(root, &receipt)
 }
 
+async fn cwe_edition(root: &Path, client: &Client, owner: &str, id: &str) -> Result<Edition> {
+    let receipt = artifacts::record(client, owner, id)
+        .await?
+        .context("CWE snapshot not found")?;
+    ensure!(
+        receipt["dataset_parser"] == cwe::PARSER,
+        "expected a CWE XML snapshot"
+    );
+    inline(root, &receipt)
+}
+
 fn inline(root: &Path, receipt: &Value) -> Result<Edition> {
-    let bytes = artifacts::dataset_bytes(root, receipt, &[JSON, LINES, kev::PARSER], MAX_BYTES)?;
+    let cwe = receipt["dataset_parser"] == cwe::PARSER;
+    let bytes = if cwe {
+        artifacts::dataset_bytes(root, receipt, &[cwe::PARSER], cwe::MAX_BYTES)?
+    } else {
+        artifacts::dataset_bytes(root, receipt, &[JSON, LINES, kev::PARSER], MAX_BYTES)?
+    };
     if receipt["dataset_parser"] == kev::PARSER {
         let (snapshot, records) = kev::edition(&bytes, receipt)?;
         return Ok(Edition { snapshot, records });
     }
     let meta = metadata(receipt)?;
-    let catalog = if receipt["dataset_parser"] == LINES {
+    let catalog = if cwe {
+        cwe::parse(&bytes)?
+    } else if receipt["dataset_parser"] == LINES {
         Catalog::lines(
             &bytes,
             &meta.namespace,
@@ -276,7 +318,7 @@ fn inline(root: &Path, receipt: &Value) -> Result<Edition> {
     };
     ensure!(catalog.meta == meta, "dataset metadata mismatch");
     Ok(Edition {
-        snapshot: summary(receipt)?,
+        snapshot: with_cwe_details(summary(receipt)?, catalog.cwe),
         records: catalog.records,
     })
 }

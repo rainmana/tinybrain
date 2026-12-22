@@ -145,6 +145,22 @@
       "evidence": ["v4/evidence/nvd/4.0.0-beta.4.dev.6-release.json"]
     },
     {
+      "case": "versioned-cwe",
+      "requirements": ["TB4-DATASET-9763737136", "TB4-DATASET-3040872DA4", "TB4-DATASET-AA2E48087B"],
+      "contracts": ["AT-DATASET", "AT-SEARCH", "AT-BACKUP"],
+      "scope": "Validate and search local CWE XML editions. Resolve only explicit CWE references from NVD and KEV, keep original citations and unknown or deprecated IDs, and replay both pin formats across restore.",
+      "implementation": "v4/scripts/feed_checks.py",
+      "evidence": ["v4/evidence/linux-debug.json", "v4/evidence/linux-release.json"]
+    },
+    {
+      "case": "cwe-edition-rehearsal",
+      "requirements": ["TB4-DATASET-9763737136", "TB4-DATASET-3040872DA4", "TB4-DATASET-AA2E48087B"],
+      "contracts": ["AT-DATASET", "AT-SEARCH"],
+      "scope": "Independently check each entry and XML citation, compare editions by element bytes and verify paired CVE lookups with and without CWE resolution through MCP.",
+      "implementation": "v4/scripts/rehearse-cwe.py",
+      "evidence": ["v4/evidence/cwe/4.0.0-beta.4.dev.7/4.21.json", "v4/evidence/cwe/4.0.0-beta.4.dev.7/5.0.json", "v4/evidence/cwe/4.0.0-beta.4.dev.7/5.1.json"]
+    },
+    {
       "case": "source-backed-security-knowledge",
       "requirements": ["TB4-ANALYSIS-00B05C6E03", "TB4-DATASET-F32780A49F"],
       "contracts": ["AT-DATASET", "AT-INTEL"],

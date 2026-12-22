@@ -10,7 +10,7 @@ tracks publisher formats, rights and test coverage.
 | --- | --- |
 | [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) | Store a file as an original, verify its digest and recover its bytes. Dataset queries came later. |
 | [CISA KEV in #62](https://github.com/rainmana/tinybrain/pull/62) | [Import a KEV JSON snapshot](../../v4/README.md#search-a-local-cisa-kev-snapshot), verify it and search by CVE ID or literal text with the CLI or read-only MCP. |
-| [Development source](../../v4/README.md#import-custom-reference-data) | Import [annual NVD files](#import-annual-nvd-feeds), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
+| [Development source](../../v4/README.md#import-custom-reference-data) | Import [annual NVD files](#import-annual-nvd-feeds), [MITRE CWE XML](#check-an-id-against-a-cwe-edition), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
 
 ## Compare NVD and KEV
 
@@ -79,8 +79,8 @@ second assertion in the first NVD match. Follow it within the answer to
 see the source and role. `nvd_latest` includes all tied latest versions,
 `nvd_history` contains older claims and `kev` points into the KEV record's
 `cwes` array. Repeated claims keep separate pointers. No link is inferred
-from prose, a placeholder, or another record's CVSS score. These references
-do not include CWE definitions or independently verified mappings.
+from prose, a placeholder, or another record's CVSS score. To check
+the published definition and mapping guidance, [choose a CWE edition](#check-an-id-against-a-cwe-edition).
 
 ### Check the citations
 
@@ -109,6 +109,164 @@ had an NVD match. The two publishers supplied different amounts of detail.
 
 These counts describe the selected files. Different IDs can describe
 different levels of detail. An omitted ID leaves the mapping unresolved.
+
+## Check an ID against a CWE edition
+
+A citation tells you which ID a publisher used. The corresponding CWE
+edition can also tell you whether MITRE recommends using that entry for
+mapping. For example, in CWE 5.1, CWE-20 has status `Stable` and mapping
+usage `Discouraged`. TinyBrain shows both fields and preserves the original
+claim.
+
+### Import local XML
+
+Start with the [current source build](../../v4/README.md#build) and set
+`TB` and `D` as in [Local CLI](../../v4/README.md#local-cli). Back up the
+notebook before importing. Download an edition from [MITRE](https://cwe.mitre.org/data/downloads.html)
+and extract the XML outside the notebook. The native command accepts the
+uncompressed file. The `--source` label records its origin without making
+a network request.
+
+The following SHA-256 values identify the exact XML bytes we tested.
+They are observations from the downloads, without publisher signatures.
+Compare the file you intend to use with a trusted copy or receipt.
+
+| Catalog | Namespace | Entries | Uncompressed XML SHA-256 |
+| --- | --- | ---: | --- |
+| [4.21](https://cwe.mitre.org/data/xml/cwec_v4.21.xml.zip) | `cwe-7` | 1,477 | `3bd5b7f8a1dbc2223fbcd95500bee6d501b8faaba7b62b78a9a7a16e2756bdeb` |
+| [5.0](https://cwe.mitre.org/data/xml/cwec_v5.0.xml.zip) | `cwe-8` | 1,477 | `47165a9593def89c69b9ef50c34d99ac68db55df8373613e85e9cc9ceecefb1d` |
+| [5.1](https://cwe.mitre.org/data/xml/cwec_v5.1.xml.zip) | `cwe-8` | 1,479 | `80a5cc6afa1a8921a914cd7a36b46cdea8581f56ee634a948b20e9fa7ee84d8e` |
+
+Use the [5.1 example](../../v4/README.md#check-an-id-against-a-cwe-edition)
+to check the digest and counts with `--dry-run` before committing. A dry run
+takes a data directory argument but does not open the notebook. Use a new
+snapshot ID per acquisition. Repeating the same ID, file and source label
+reuses the snapshot. The original XML, MITRE terms, edition, catalog date
+and acquisition details stay together. Follow the [CWE Terms of Use](https://cwe.mitre.org/about/termsofuse.html)
+when copying or distributing the material. Third-party references retain
+their own terms.
+
+`datasets list` shows the cached edition, total count, terms and origin.
+Use `datasets verify` or `datasets search` to read the original and see the
+catalog date, XML namespace, counts by kind and deprecated count under
+`snapshot.cwe`. Earlier readers need the new build to verify the XML.
+
+### Search and compare
+
+```sh
+"$TB" --data-dir "$D" datasets verify cwe-5.1
+"$TB" --data-dir "$D" datasets search cwe-5.1 --id CWE-20
+"$TB" --data-dir "$D" datasets search cwe-5.1 --relation ChildOf --target CWE-20 --limit 5
+"$TB" --data-dir "$D" datasets search cwe-5.1 --kind view --limit 5
+```
+
+The read-only MCP tool `search_dataset` accepts the same filters. Each record
+has a name and description. Text search covers both. `kind` preserves
+`weakness`, `category`, `grouping` or `view` as supplied. `status` distinguishes
+obsolete and deprecated entries. When present, `mapping_usage` comes directly
+from `Mapping_Notes/Usage`.
+
+The `links` array retains explicit relationships and membership, including
+`view_id` and any ordinal or chain ID. The same pair can occur in several
+views. A link alone does not establish that a target is present in a partial
+catalog. The `citation` gives the entry ID, byte offset, length and SHA-256
+for the complete element, from its opening tag through its closing tag.
+Verify it against the original returned by `artifact get SNAPSHOT_ID`.
+
+With 5.0 and 5.1 imported, run the comparison below or use `diff_datasets`
+with `before_id` and `after_id`.
+
+```sh
+"$TB" --data-dir "$D" datasets diff cwe-5.0 cwe-5.1 --limit 10
+```
+
+This compares raw element hashes. Moving an otherwise identical entry leaves
+it unchanged. Formatting or an edit outside the displayed fields can change
+its hash. The tested update added two IDs, removed none, changed 128 and
+left 1,349 byte-identical.
+
+### Resolve the IDs cited for a CVE
+
+After loading [sample KEV](../../v4/README.md#search-a-local-cisa-kev-snapshot)
+or your own KEV and NVD snapshots, choose the CWE snapshot explicitly.
+
+```sh
+"$TB" --data-dir "$D" datasets lookup-cve CVE-2026-152070 \
+  --kev-snapshot-id sample-kev --cwe-snapshot-id cwe-5.1
+```
+
+The read-only MCP call `lookup_cve` takes the following arguments.
+
+```json
+{"cve":"CVE-2026-152070","kev_snapshot_id":"sample-kev","cwe_snapshot_id":"cwe-5.1"}
+```
+
+`tinybrain.cve-evidence.v2` adds the verified `cwe_snapshot` manifest and
+a `resolution` on each explicit `cwe_links` entry. Each ID occurs once.
+The original NVD and KEV pointers stay intact, including historical claims
+and disagreements.
+
+| Outcome | Interpretation |
+| --- | --- |
+| `found` | The ID exists in this edition. Check its kind, status and mapping guidance. |
+| `deprecated` | The edition explicitly marks this ID deprecated. The original entry remains visible. |
+| `unknown` | The edition has no entry for this ID. The record is null. |
+
+A missing, unreadable or incompatible snapshot fails the request. An
+empty `cwe_links` array means there were no explicit numeric claims to
+resolve. No replacement IDs or new mappings are inferred from prose.
+Publisher data is untrusted. Treat guidance as context for review.
+
+Save the returned `pin` and replay it with the CVE ID alone. The v2 pin
+covers the CWE snapshot ID, parser, SHA-256, source label and acquisition
+time alongside the NVD and KEV choices. Without a CWE selection, new queries
+and earlier v1 pins continue to return the two-source result. The read
+creates no persistent relationships. Every selected XML file is rechecked
+and parsed on each request.
+
+### Verify a catalog offline
+
+Run the [rehearsal](../../v4/scripts/rehearse-cwe.py) from `v4/`. It checks
+every record, link and byte span against a separate XML reader. It can also
+compare editions and replay the original and enriched answers through MCP.
+
+```sh
+python3 scripts/rehearse-cwe.py --binary "$TB" --data-dir "$D" \
+  --cwe-snapshot-id cwe-5.1 --before-id cwe-5.0 \
+  --kev-snapshot-id sample-kev --cve CVE-2026-152070
+```
+
+Omit `--before-id` for one edition. Replace `--cve CVE-2026-152070` with
+`--all-kev` for every ID in the selected KEV file. A complete run can take
+tens of minutes. The default is one reader. Add `--workers 3` to split the
+work across three read-only MCP processes on a machine with spare CPU and
+memory. The receipt omits paths, source labels, record text, notebook IDs
+and reusable pins.
+
+The [Linux x64 rehearsal](../../v4/evidence/cwe/4.0.0-beta.4.dev.7/5.1.json)
+checked all 1,479 entries in CWE 5.1 and both pin formats across 1,861
+KEV IDs. The KEV and NVD records cited 221 distinct CWE IDs. All were
+present. The table counts each CVE and CWE pair once, including IDs cited
+only by historical NVD records.
+
+| Mapping usage in this edition | CVE and CWE pairs |
+| --- | ---: |
+| Allowed | 1,013 |
+| Allowed with review | 633 |
+| Discouraged | 485 |
+| Prohibited | 65 |
+
+These are the selected edition’s mapping instructions. A successful lookup
+alone says nothing about the accuracy of the original claim.
+
+The XML reader supports UTF-8 XML 1.0 with the CWE 7 namespace for 4.x
+and CWE 8 for 5.x. It checks IDs, dates, status, mapping usage and link
+structure. It preserves short classifier strings as supplied and does
+not perform full XSD validation. It rejects DTDs, processing instructions
+and custom entities.
+No external resource is resolved. Limits include 32 MiB, 10,000 entries,
+64 nested elements, 16 KiB per captured text field, 512 links per entry and
+50,000 total links. External bibliography items remain in the original.
 
 ## Keep an NVD lookup reproducible
 
@@ -585,7 +743,7 @@ A mapping by itself establishes neither compliance nor an audit opinion.
 
 ## Future feed updates
 
-Extend [CVE comparisons](#compare-nvd-and-kev) to versioned CWE definitions and control mappings. For enterprise feeds, keep
+Extend [CVE comparisons](#compare-nvd-and-kev) to versioned control mappings. For enterprise feeds, keep
 each organization's mappings and access rules separate from publisher data.
 Plan STIX bundle import separately from TAXII delivery and RSS notifications.
 
