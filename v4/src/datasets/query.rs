@@ -7,7 +7,8 @@ use helix_db::Client;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::{borrow::Cow, collections::BTreeSet};
+use std::{borrow::Cow, cmp::Reverse, collections::BTreeSet};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 #[derive(clap::Args, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -37,6 +38,15 @@ pub(crate) struct Search {
     #[arg(long)]
     #[serde(default)]
     unresolved_only: bool,
+    /// Match an RSS item category exactly, including case.
+    #[arg(long, allow_hyphen_values = true)]
+    category: Option<String>,
+    /// Include RSS items published at or after this RFC 3339 timestamp.
+    #[arg(long)]
+    published_since: Option<String>,
+    /// Include RSS items published strictly before this RFC 3339 timestamp.
+    #[arg(long)]
+    published_before: Option<String>,
     /// Match a literal substring in record text, ignoring ASCII case.
     #[arg(long, allow_hyphen_values = true)]
     text: Option<String>,
@@ -101,7 +111,7 @@ impl List {
 }
 
 fn page<'a>(
-    items: impl Iterator<Item = &'a str>,
+    mut items: impl Iterator<Item = &'a str>,
     mut get: impl FnMut(&str) -> Result<Option<Value>>,
     scope: Value,
     after: Option<&str>,
@@ -111,19 +121,19 @@ fn page<'a>(
         let data = serde_json::to_vec(&(&scope, id))?;
         Ok(format!("{id}.{}", store::sha256_hex(&data)))
     };
-    let mut start = "";
     if let Some(cursor) = after {
         let (id, _) = cursor.rsplit_once('.').context("invalid dataset cursor")?;
         ensure!(
             valid_id(id) && token(id)? == cursor,
             "dataset cursor does not match this query"
         );
-        start = id;
+        // Resume in the query's order. RSS publication order differs from ID order.
+        ensure!(items.any(|item| item == id), "unknown dataset cursor");
     }
     let limit = limit.unwrap_or(20) as usize;
     let mut result = Vec::new();
     let mut last = None;
-    for id in items.filter(|id| *id > start) {
+    for id in items {
         if let Some(row) = get(id)? {
             if result.len() == limit {
                 return Ok((result, Some(token(last.context("empty dataset page")?)?)));
@@ -135,9 +145,78 @@ fn page<'a>(
     Ok((result, None))
 }
 
+fn publication_time(value: &str) -> Result<OffsetDateTime> {
+    // The time parser allows arbitrary date/time separators and truncates
+    // extra fractional digits. Neither is safe for exact query boundaries.
+    ensure!(
+        value.len() <= 35
+            && matches!(value.as_bytes().get(10), Some(b'T' | b't'))
+            && value.split_once('.').is_none_or(|(_, fraction)| fraction
+                .bytes()
+                .take_while(u8::is_ascii_digit)
+                .count()
+                <= 9),
+        "invalid RSS publication time"
+    );
+    OffsetDateTime::parse(value, &Rfc3339).context("expected RFC 3339 publication time")
+}
+
 impl Search {
+    fn publication_bounds(&self) -> Result<(Option<OffsetDateTime>, Option<OffsetDateTime>)> {
+        let since = self
+            .published_since
+            .as_deref()
+            .map(publication_time)
+            .transpose()?;
+        let before = self
+            .published_before
+            .as_deref()
+            .map(publication_time)
+            .transpose()?;
+        ensure!(
+            since.zip(before).is_none_or(|(a, b)| a < b),
+            "invalid RSS publication range"
+        );
+        Ok((since, before))
+    }
+
+    fn rss_ids<'a>(&self, edition: &'a Edition) -> Result<impl Iterator<Item = &'a String>> {
+        let (since, before) = self.publication_bounds()?;
+        let mut rows = Vec::new();
+        for (id, row) in &edition.records {
+            if self.category.as_ref().is_some_and(|c| {
+                !row["categories"]
+                    .as_array()
+                    .is_some_and(|categories| categories.iter().any(|v| v == c))
+            }) {
+                continue;
+            }
+            let date = row["published_utc"]
+                .as_str()
+                .map(publication_time)
+                .transpose()?;
+            if let Some(at) = date {
+                if since.is_some_and(|s| at < s) || before.is_some_and(|b| at >= b) {
+                    continue;
+                }
+            } else if since.is_some() || before.is_some() {
+                continue;
+            }
+            rows.push((Reverse(date), id));
+        }
+        rows.sort_unstable();
+        Ok(rows.into_iter().map(|(_, id)| id))
+    }
+
     pub(super) fn validate(&self) -> Result<()> {
         store::validate_id(&self.snapshot_id)?;
+        self.publication_bounds()?;
+        ensure!(
+            self.category
+                .as_ref()
+                .is_none_or(|s| !s.trim().is_empty() && s.len() <= 256),
+            "expected 1 to 256 bytes of RSS category"
+        );
         ensure!(
             self.id.is_none() || self.text.is_none(),
             "choose either id or text"
@@ -171,9 +250,12 @@ impl Search {
             edition.snapshot["parser"] != kev::PARSER,
             "use kev search for KEV snapshots"
         );
-        self.filtered(&edition.snapshot, edition.records.keys(), |id| {
-            Ok(Cow::Borrowed(&edition.records[id]))
-        })
+        let get = |id: &str| Ok(Cow::Borrowed(&edition.records[id]));
+        if edition.snapshot["parser"] == super::rss::PARSER {
+            self.filtered(&edition.snapshot, self.rss_ids(&edition)?, get)
+        } else {
+            self.filtered(&edition.snapshot, edition.records.keys(), get)
+        }
     }
 
     pub(super) fn feed(&self, mut data: super::feed::Published) -> Result<Value> {
@@ -245,6 +327,21 @@ impl Search {
                 self.unresolved_only
             ]);
         }
+        if self.category.is_some()
+            || self.published_since.is_some()
+            || self.published_before.is_some()
+        {
+            ensure!(
+                snapshot["parser"] == super::rss::PARSER,
+                "category and publication filters require RSS"
+            );
+            scope = json!([
+                scope,
+                self.category,
+                self.published_since,
+                self.published_before
+            ]);
+        }
         let text = self.text.as_deref().map(str::to_ascii_lowercase);
         let mut get = get;
         let matches = |id: &str| {
@@ -299,7 +396,9 @@ impl Diff {
                 .map(|v| &v["citation"]["sha256"])
         }
         let changed_record = |a: &Value, b: &Value| match before.snapshot["parser"].as_str() {
-            Some(super::cwe::PARSER | super::stix::PARSER) => digests(a).ne(digests(b)),
+            Some(super::cwe::PARSER | super::stix::PARSER | super::rss::PARSER) => {
+                digests(a).ne(digests(b))
+            }
             _ => a != b,
         };
         let ids: BTreeSet<_> = before.records.keys().chain(after.records.keys()).collect();
@@ -338,5 +437,60 @@ impl Diff {
         Ok(json!({"before":before.snapshot,"after":after.snapshot,
             "counts":{"added":added,"removed":removed,"changed":changed,"unchanged":unchanged},
             "changes":records,"next_after":next}))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rss() -> Edition {
+        let mut records = std::collections::BTreeMap::new();
+        for (id, date) in [
+            ("d", Some("2026-01-01T00:00:00Z")),
+            ("c", Some("2026-01-01T00:00:00Z")),
+            ("a", None),
+            ("b", Some("2025-12-31T23:59:59Z")),
+        ] {
+            records.insert(id.into(), json!({"id": id, "published_utc": date}));
+        }
+        Edition {
+            snapshot: json!({"parser": super::super::rss::PARSER}),
+            records,
+        }
+    }
+
+    #[test]
+    fn rss_continuations_follow_publication_order_including_ties_and_undated_items() -> Result<()> {
+        let mut query: Search = serde_json::from_value(json!({"snapshot_id": "rss", "limit": 1}))?;
+        for expected in ["c", "d", "b", "a"] {
+            let result = query.apply(rss())?;
+            assert_eq!(result["records"][0]["id"], expected);
+            query.after = result["next_after"].as_str().map(String::from);
+            assert_eq!(query.after.is_none(), expected == "a");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn publication_filters_are_scoped_to_rss_and_exact_instants() -> Result<()> {
+        for invalid in [
+            "2026-01-01",
+            "2026-01-01T00:00:00",
+            "2026-01-01T00:00:00.0000000001Z",
+            "2026-01-01X00:00:00Z",
+            "2026-01-01.00:00:00.0000000001Z",
+        ] {
+            assert!(publication_time(invalid).is_err());
+        }
+        let query: Search = serde_json::from_value(json!({
+            "snapshot_id": "rss", "published_since": "2025-12-31T19:00:00-05:00"
+        }))?;
+        query.validate()?;
+        assert_eq!(query.apply(rss())?["records"].as_array().unwrap().len(), 2);
+        let mut catalog = rss();
+        catalog.snapshot["parser"] = json!(super::super::JSON);
+        assert!(query.apply(catalog).is_err());
+        Ok(())
     }
 }
