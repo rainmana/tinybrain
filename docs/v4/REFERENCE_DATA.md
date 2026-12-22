@@ -10,7 +10,7 @@ tracks publisher formats, rights and test coverage.
 | --- | --- |
 | [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) | Store a file as an original, verify its digest and recover its bytes. Dataset queries came later. |
 | [CISA KEV in #62](https://github.com/rainmana/tinybrain/pull/62) | [Import a KEV JSON snapshot](../../v4/README.md#search-a-local-cisa-kev-snapshot), verify it and search by CVE ID or literal text with the CLI or read-only MCP. |
-| [Development source](../../v4/README.md#import-custom-reference-data) | Import [annual NVD files](#import-annual-nvd-feeds), [MITRE CWE XML](#check-an-id-against-a-cwe-edition), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
+| [Development source](../../v4/README.md#import-custom-reference-data) | Import [annual NVD files](#import-annual-nvd-feeds), [MITRE CWE XML](#check-an-id-against-a-cwe-edition), [STIX 2.1](#import-stix-21), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
 
 ## Compare NVD and KEV
 
@@ -267,6 +267,169 @@ and custom entities.
 No external resource is resolved. Limits include 32 MiB, 10,000 entries,
 64 nested elements, 16 KiB per captured text field, 512 links per entry and
 50,000 total links. External bibliography items remain in the original.
+
+## Import STIX 2.1
+
+Use a [source build](../../v4/README.md#build) after Beta 3 and set `TB` and
+`D` as in [Local CLI](../../v4/README.md#local-cli). Back up your notebook
+before writing. The CLI reads an uncompressed local JSON bundle. Network
+delivery, including TAXII, is separate work.
+
+**Markings travel with the data.** Review the producer's terms before
+importing. TinyBrain retains object and granular markings as evidence.
+It does not implement clearance checks, resolve sharing policy or filter
+marked fields. A read-only MCP client can receive the content it reads.
+Only grant access to people and tools authorized for the entire notebook,
+including its backups.
+
+### Try a custom bundle
+
+From `v4/` in the source checkout, use the [synthetic review](../../v4/tests/stix/review.json).
+This example has four objects and three distinct IDs. One ID has two
+versions. Its latest version is revoked and the prior version remains
+available in `previous_versions`. One relationship names an identity
+missing from this file.
+
+```sh
+"$TB" --data-dir "$D" datasets import-stix review-1 --file tests/stix/review.json \
+  --source "Synthetic review" --namespace demo.review --edition 1 --license MIT --dry-run
+"$TB" --data-dir "$D" datasets import-stix review-1 --file tests/stix/review.json \
+  --source "Synthetic review" --namespace demo.review --edition 1 --license MIT \
+  --sha256 f3a9dc247d9ac4ae06e503a0a1fda21e5ad6e4293d7aa5cee12da41973c944b2
+"$TB" --data-dir "$D" datasets verify review-1
+"$TB" --data-dir "$D" datasets search review-1 --external-id REVIEW-7
+"$TB" --data-dir "$D" datasets search review-1 --relation related-to \
+  --source-ref x-review--60b4495a-ed3c-48bb-b60e-b05d7dc5808a
+```
+
+The last query returns the relationship itself. The typed link has
+`source_present: true` and `target_present: false`. Presence means that
+this ID occurs in the bundle, regardless of revocation or deprecation.
+No placeholder object is created. To check the same relationship through
+read-only MCP, pass these arguments to `search_dataset`.
+
+```json
+{
+  "snapshot_id": "review-1",
+  "relation": "related-to",
+  "source_ref": "x-review--60b4495a-ed3c-48bb-b60e-b05d7dc5808a"
+}
+```
+
+Use a stable namespace for each internal collection. Supply the edition,
+license or internal restrictions and source label on every import. Retry
+with identical bytes and labels to reuse a snapshot. Give each update a new
+snapshot ID. A dry run validates the bundle without opening the notebook.
+A write requires a matching lowercase SHA-256 digest.
+
+### Check a published edition
+
+Follow the [ICS example](../../v4/README.md#import-a-stix-bundle). Use
+`--attack` only for complete, versioned collections. TinyBrain recognizes
+the collection ID for each domain and checks every member's ID and
+modification time. This mode expects one version per ID, one collection
+and no extra objects outside the membership list except marking definitions.
+It selects `mitre.attack.enterprise`, `mitre.attack.mobile` or
+`mitre.attack.ics` as the namespace. The catalog date or version of an
+individual technique can differ from the edition of the collection.
+
+The following files come from MITRE's [v20.1 repository snapshot](https://github.com/mitre-attack/attack-stix-data/tree/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7).
+These digests identify the tested bytes. A matching file, collection ID
+or user-supplied label alone cannot authenticate a publisher.
+Include [MITRE's copyright designation and license](https://github.com/mitre-attack/attack-stix-data/blob/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7/LICENSE.txt)
+with copies. Respect third-party rights and any additional markings.
+
+| File | Objects | Uncompressed SHA-256 |
+| --- | ---: | --- |
+| [enterprise-attack-20.0.json](https://raw.githubusercontent.com/mitre-attack/attack-stix-data/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7/enterprise-attack/enterprise-attack-20.0.json) | 26,690 | `2339a3c36353d5ee2c07e98af3fafbf00761e0e3979ede06402657445b7b4278` |
+| [enterprise-attack-20.1.json](https://raw.githubusercontent.com/mitre-attack/attack-stix-data/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7/enterprise-attack/enterprise-attack-20.1.json) | 26,699 | `539a843a7b53ed9749740b2123dddae3726b1a4831841c32aca740b011b910b5` |
+| [ics-attack-20.0.json](https://raw.githubusercontent.com/mitre-attack/attack-stix-data/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7/ics-attack/ics-attack-20.0.json) | 2,566 | `7bffdff9853f04117a607bb5de652140a5724a3a06afc88bdc3faee37103d622` |
+| [ics-attack-20.1.json](https://raw.githubusercontent.com/mitre-attack/attack-stix-data/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7/ics-attack/ics-attack-20.1.json) | 2,570 | `3f6448369f9135ade84ff6437479441530d0b262f910dca991879a7146b524ff` |
+| [mobile-attack-20.0.json](https://raw.githubusercontent.com/mitre-attack/attack-stix-data/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7/mobile-attack/mobile-attack-20.0.json) | 2,684 | `c7d6c923c1f8462ab1c5db0195d81e2585db9949d574128391c682f229c6695a` |
+| [mobile-attack-20.1.json](https://raw.githubusercontent.com/mitre-attack/attack-stix-data/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7/mobile-attack/mobile-attack-20.1.json) | 2,706 | `632e2ec40848394f9873a7a3485fc32f92b861a4e7271f7e88e0cb02f11bb6af` |
+
+In the [six checked files](IMPLEMENTATION_LEDGER.md#local-stix-21-and-mitre-attck),
+12 nested references in ICS 20.0 point to four missing IDs. All four IDs
+appear in ICS 20.1. Verifying the earlier snapshot still shows its gaps.
+
+For a second edition, repeat the import with that edition's path, label,
+digest and a new ID. Compare two snapshots from one domain. The following
+commands assume both ICS files are present under the IDs shown. Run the
+rehearsal from `v4/` with Python 3.11 or later.
+
+```sh
+"$TB" --data-dir "$D" datasets search ics-20.0 --unresolved-only
+"$TB" --data-dir "$D" datasets search ics-20.1 --unresolved-only
+"$TB" --data-dir "$D" datasets diff ics-20.0 ics-20.1
+python3 scripts/rehearse-stix.py --binary "$TB" --data-dir "$D" \
+  --snapshot-id ics-20.1 --before-id ics-20.0
+```
+
+The [rehearsal](../../v4/scripts/rehearse-stix.py) independently reads
+the original files, checks every paginated object, reference and byte
+citation, compares editions and samples CLI and MCP results. It prints
+aggregate counts and digests. The reader verifies and parses the original
+on each query, so a full rehearsal of a large bundle can take several minutes.
+
+### Interpret a result
+
+- `datasets list` reads the cached edition, attribution, terms and distinct
+  ID count. `datasets verify` and `datasets search` also return
+  `snapshot.stix` with the bundle ID and totals for all versions, including
+  flags, references and missing references. Each occurrence counts, even
+  when several objects refer to the same absent ID. ATT&CK membership
+  contributes to the totals and is summarized in `collection`.
+- The record ID is the STIX ID. `--external-id` matches any exact external
+  ID on the latest version. Check `source_name` because several publishers
+  can use the same label. `--kind` matches the STIX type. Literal text
+  covers name, description, ATT&CK short name, external IDs and relationship
+  type when present. `--source-ref`, `--target` and `--relation` must
+  match the same link. The equivalent MCP fields are `source_ref`, `target`,
+  `relation` and `external_id`.
+- Use `--unresolved-only` (MCP `unresolved_only: true`) to find objects
+  with missing references. This also applies to a missing relationship
+  source or marking definition. When combined, `unresolved_only`,
+  `source_ref`, `target` and `relation` must match the same link. Results
+  count objects, so one object can account for several missing references.
+- The latest version comes first. Older versions within the bundle appear
+  in ascending time order under `previous_versions`. Filters apply to the
+  latest version. `revoked` and `x_mitre_deprecated` are independent flags,
+  both false when omitted. A changed relationship or an absent ID never
+  implies revocation.
+- `object_marking_refs` and `granular_markings` retain their original
+  selectors and IDs. Look up a referenced marking with `--id` in the same
+  snapshot. Selectors refer to the original JSON. The reader checks that
+  they point to existing properties or array elements, including properties
+  outside the projection.
+- A relationship keeps its own ID, version, source and target. Other
+  properties ending in `_ref` or `_refs` become explicit links with JSON
+  Pointer paths. Extension definition IDs also become links. No schema
+  resolution, pattern evaluation, URL retrieval or graph writes occur.
+- Each `citation` gives the ID, byte offset, length and SHA-256 of the
+  complete object. Retrieve the exact bundle with `artifact get SNAPSHOT_ID`.
+  Unknown properties and extension payloads remain in those bytes. A diff
+  compares raw object digests across every version of an ID. Whitespace
+  inside the object counts as a change. Moving the object or resolving a
+  formerly missing target alone leaves its digest unchanged.
+
+### Import limits
+
+The reader checks the [STIX 2.1](https://docs.oasis-open.org/cti/stix/v2.1/os/stix-v2.1-os.html)
+bundle envelope and selected fields. It does not validate every object
+schema or extension. Use a UTF-8 JSON bundle with `type`, `id` and a
+nonempty `objects` array. Use canonical lowercase `type--UUID` IDs and
+`spec_version` set to `2.1` on objects. Standard cyber-observables can omit
+the version. Versioned objects need UTC `created` and `modified` timestamps
+with three to nine fractional digits and a trailing `Z`. A duplicate key,
+repeated ID and modification instant, conflicting creation time or version
+after revocation rejects the import.
+
+Limits include 64 MiB per bundle, 16 KiB for the envelope, 8 MiB per input
+object, 50,000 objects, 64 versions per ID and 300,000 references. Indexed
+lists and object links have a 256-item limit, with ATT&CK membership checked
+separately. The projected fields and citation must fit within 64 KiB per
+version and 128 MiB total before reference resolution. A result with
+multiple versions can occupy up to 128 KiB for one ID.
 
 ## Keep an NVD lookup reproducible
 
@@ -728,8 +891,6 @@ schema or download updates.
 | Source | Import and update plan |
 | --- | --- |
 | [OWASP Top 10](https://top10.owasp.org/2025/) | Pin the edition, language and Markdown revision. Keep risk categories distinct from ASVS requirements. Check the specific artifact before sharing. The 2025 site lists CC BY 3.0 and the [repository](https://github.com/OWASP/Top10/blob/master/LICENSE) lists CC BY-SA 4.0. |
-| [MITRE ATT&CK](https://attack.mitre.org/resources/attack-data-and-tools/) | Import a versioned STIX 2.1 bundle per domain. Keep STIX IDs, modifications, external IDs, relationships, revoked and deprecated states. Include [MITRE's notice and license](https://github.com/mitre-attack/attack-stix-data/blob/master/LICENSE.txt) with copies. |
-| [Custom STIX 2.1](https://docs.oasis-open.org/cti/stix/v2.1/os/stix-v2.1-os.html) | Pin extension definitions and versions with the bundle. Preserve unknown properties, custom objects, unresolved references and markings. Keep schema URLs inert. Sharing depends on the producer's terms and markings. |
 | [NIST CSF 2.0](https://csrc.nist.gov/Projects/cybersecurity-framework/Filters) | Import the Core JSON export by function, category and subcategory. Record export filters. Version informative references separately and check each source's terms. |
 | [SOC 2](https://www.aicpa-cima.com/resources/download/2017-trust-services-criteria-with-revised-points-of-focus-2022) | Start with local references to AICPA's 2017 Trust Services Criteria and 2022 revised points of focus. Include copyrighted text only with permission. |
 | [HIPAA Security Rule](https://www.hhs.gov/hipaa/for-professionals/security/index.html) | Pin the applicable [regulatory text](https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C) by date, section and paragraph. Track effective dates separately from proposed changes. |
@@ -745,7 +906,7 @@ A mapping by itself establishes neither compliance nor an audit opinion.
 
 Extend [CVE comparisons](#compare-nvd-and-kev) to versioned control mappings. For enterprise feeds, keep
 each organization's mappings and access rules separate from publisher data.
-Plan STIX bundle import separately from TAXII delivery and RSS notifications.
+Keep [local STIX imports](#import-stix-21) separate from future TAXII delivery and RSS notifications.
 
 Require an explicit request naming the source and destination. Bound downloads
 and decompression, validate redirects and save a receipt without credentials.

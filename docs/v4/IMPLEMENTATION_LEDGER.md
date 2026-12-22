@@ -609,3 +609,19 @@ Development build `4.0.0-beta.4.dev.7` adds [CWE XML imports](REFERENCE_DATA.md#
 On Linux x64 with Internet sockets denied, the [rehearsal](../../v4/scripts/rehearse-cwe.py) compared every returned entry with a separate Expat reader. The receipts cover [4.21](../../v4/evidence/cwe/4.0.0-beta.4.dev.7/4.21.json), [5.0](../../v4/evidence/cwe/4.0.0-beta.4.dev.7/5.0.json) and [5.1](../../v4/evidence/cwe/4.0.0-beta.4.dev.7/5.1.json). Each snapshot verified 15 pages, all record spans, projected fields and links. The 5.0 to 5.1 comparison detected two additions, no removals, 128 changed XML elements and 1,349 unchanged elements.
 
 MCP replayed both pin formats over 1,861 KEV IDs and the same 25 annual NVD files and modified window used for the earlier comparison. The resulting 2,196 distinct CVE and CWE pairs referenced 221 different IDs. All resolved in the selected 5.1 edition. An independent scan of the original files agreed on every pair, resolution outcome and definition digest. Counts include historical claims. They do not establish the accuracy or applicability of a mapping.
+
+### Local STIX 2.1 and MITRE ATT&CK
+
+Development build `4.0.0-beta.4.dev.8` adds [local bundle imports](REFERENCE_DATA.md#import-stix-21). The [reader](../../v4/src/datasets/stix.rs) checks complete ATT&CK collections and accepts explicit metadata for custom bundles. The [projection](../../v4/src/datasets/stix/projection.rs) preserves status, versions, marking references and source byte citations. Markings describe the material. They do not restrict access. TAXII delivery, policy enforcement and automatic mapping to findings remain separate work.
+
+[Native CLI and MCP checks](../../v4/scripts/feed_checks.py) cover a revoked object with history, a missing granular marking, an unresolved endpoint that appears in a later file, retries, invalid input, backup, restore and damaged originals. The Linux x64 executable ran the [synthetic review](../../v4/tests/stix/review.json) and the ICS 20.1 example offline. A second backup restored all six publisher files. Reading each original through the CLI reproduced all 133,345,870 bytes by SHA-256, and the missing-reference searches reproduced both ICS results. The [previous Linux x64 package](https://github.com/rainmana/tinybrain/pull/68) could still list acquisitions and replay an earlier CVE pin after the restore. STIX queries require the new reader.
+
+With Internet sockets denied, the [publisher rehearsal](../../v4/scripts/rehearse-stix.py) checked 63,915 object citations and 373,121 reference occurrences across six files. The totals include both editions of each domain. Every page used the built CLI. The first page and an external ID query also ran through read-only MCP. The [source digests](REFERENCE_DATA.md#check-a-published-edition) identify the uncompressed input files.
+
+| Domain | 20.0 objects | 20.1 objects | Added | Changed | Unchanged | Removed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Enterprise | [26,690](../../v4/evidence/stix/4.0.0-beta.4.dev.8/enterprise-attack-20.0.json) | [26,699](../../v4/evidence/stix/4.0.0-beta.4.dev.8/enterprise-attack-20.1.json) | 9 | 204 | 26,486 | 0 |
+| ICS | [2,566](../../v4/evidence/stix/4.0.0-beta.4.dev.8/ics-attack-20.0.json) | [2,570](../../v4/evidence/stix/4.0.0-beta.4.dev.8/ics-attack-20.1.json) | 4 | 13 | 2,553 | 0 |
+| Mobile | [2,684](../../v4/evidence/stix/4.0.0-beta.4.dev.8/mobile-attack-20.0.json) | [2,706](../../v4/evidence/stix/4.0.0-beta.4.dev.8/mobile-attack-20.1.json) | 22 | 7 | 2,677 | 0 |
+
+All 12 missing references occurred in ICS 20.0. They cite four absent IDs in nested log source references. Those IDs are present in ICS 20.1. A reference resolving establishes only that the selected bundle contains the ID.

@@ -10,6 +10,8 @@ pub(crate) use nvd_sets::{
     Lookup as NvdLookup, Pin as NvdPin, Preview as NvdPreview, Status as NvdStatus,
 };
 mod query;
+mod stix;
+mod unique;
 
 use crate::{artifacts, kev, migration::files::is_digest, platform, store};
 use anyhow::{Context, Result, ensure};
@@ -39,6 +41,20 @@ const LINES: &str = "tinybrain.lines.v1";
 pub(crate) enum Command {
     /// Publish an immutable NVD selection after validating each new snapshot.
     PinNvd(NvdPin),
+    /// Import a local STIX 2.1 bundle with --attack or explicit catalog metadata.
+    ImportStix {
+        #[command(flatten)]
+        input: Import,
+        /// Read the edition and namespace from a MITRE ATT&CK collection.
+        #[arg(long, conflicts_with_all = ["namespace", "edition", "license"])]
+        attack: bool,
+        #[arg(long, required_unless_present = "attack")]
+        namespace: Option<String>,
+        #[arg(long, required_unless_present = "attack")]
+        edition: Option<String>,
+        #[arg(long, required_unless_present = "attack")]
+        license: Option<String>,
+    },
     /// Preserve an uncompressed MITRE CWE XML edition (up to 32 MiB).
     ImportCwe(Import),
     /// Stream a complete, uncompressed NVD CVE JSON 2.0 edition.
@@ -86,7 +102,7 @@ pub(crate) enum Command {
 pub(crate) struct Import {
     /// A new native acquisition ID for this edition.
     snapshot_id: String,
-    /// Local regular file. CWE XML accepts 32 MiB, other inline catalogs 4 MiB.
+    /// Local regular file. STIX accepts 64 MiB, CWE XML 32 MiB, other inline catalogs 4 MiB.
     #[arg(long)]
     file: PathBuf,
     /// Origin and attribution, recorded verbatim. No URL is fetched.
@@ -116,7 +132,7 @@ pub(crate) enum Read {
     List(List),
     /// Recheck an original and return the verified edition manifest.
     Verify { snapshot_id: String },
-    /// Search an NVD, CWE, JSON Lines, catalog or literal list edition. Use kev search for KEV records.
+    /// Search an NVD, STIX, CWE, JSON Lines, catalog or literal list edition. Use kev search for KEV records.
     Search(Search),
     /// Compare two editions of one dataset by record ID, including KEV.
     Diff(Diff),
@@ -127,6 +143,30 @@ impl Command {
         let result = match self {
             Self::PinNvd(pin) => return store::execute(path, store::Action::PinNvd(pin)).await,
             Self::Read(read) => return store::execute(path, store::Action::Datasets(read)).await,
+            Self::ImportStix {
+                input,
+                attack,
+                namespace,
+                edition,
+                license,
+            } => {
+                let custom = if attack {
+                    None
+                } else {
+                    Some(
+                        Catalog::empty(
+                            namespace.context("missing namespace")?,
+                            edition.context("missing edition")?,
+                            license.context("missing license")?,
+                            None,
+                        )?
+                        .meta,
+                    )
+                };
+                input
+                    .import(path, stix::PARSER, |bytes| stix::parse(bytes, custom))
+                    .await?
+            }
             Self::ImportCwe(input) => input.import(path, cwe::PARSER, cwe::parse).await?,
             Self::ImportNvd(input) => input.import(path, None).await?,
             Self::ImportJsonl {
@@ -178,11 +218,7 @@ impl Import {
             self.sha256.as_deref().is_none_or(is_digest),
             "invalid expected SHA-256"
         );
-        let limit = if parser == cwe::PARSER {
-            cwe::MAX_BYTES
-        } else {
-            MAX_BYTES
-        };
+        let limit = inline_limit(parser);
         let mut bytes = Vec::new();
         platform::regular(&self.file)?
             .take(limit + 1)
@@ -197,10 +233,12 @@ impl Import {
             self.sha256.is_none_or(|expected| expected == digest),
             "catalog SHA-256 mismatch"
         );
-        let Catalog { meta, cwe, .. } = parse(&bytes)?;
+        let Catalog {
+            meta, cwe, stix, ..
+        } = parse(&bytes)?;
         if self.dry_run {
             return Ok(
-                json!({"dry_run":true, "parser":parser, "sha256":digest, "bytes":bytes.len(), "metadata":with_cwe_details(serde_json::to_value(&meta)?, cwe)}),
+                json!({"dry_run":true, "parser":parser, "sha256":digest, "bytes":bytes.len(), "metadata":with_details(serde_json::to_value(&meta)?, cwe, stix)}),
             );
         }
         // Publish exactly the bytes that passed validation. Retrying with a
@@ -216,7 +254,7 @@ impl Import {
         let receipt =
             artifacts::put(&root, &self.snapshot_id, &self.source, input, Some(&digest)).await?;
         Ok(
-            json!({"created":receipt["created"], "snapshot":with_cwe_details(summary(&receipt)?, cwe)}),
+            json!({"created":receipt["created"], "snapshot":with_details(summary(&receipt)?, cwe, stix)}),
         )
     }
 }
@@ -229,10 +267,17 @@ fn metadata(receipt: &Value) -> Result<Metadata> {
 }
 
 // Older readers strictly decode the cached metadata to list all datasets.
-// Add publisher-specific details only after parsing the original XML.
-fn with_cwe_details(mut snapshot: Value, details: Option<cwe::Details>) -> Value {
-    if let Some(details) = details {
+// Add publisher-specific details only after parsing the original.
+fn with_details(
+    mut snapshot: Value,
+    cwe: Option<cwe::Details>,
+    stix: Option<stix::Details>,
+) -> Value {
+    if let Some(details) = cwe {
         snapshot["cwe"] = json!(details);
+    }
+    if let Some(details) = stix {
+        snapshot["stix"] = json!(details);
     }
     snapshot
 }
@@ -291,19 +336,32 @@ async fn cwe_edition(root: &Path, client: &Client, owner: &str, id: &str) -> Res
     inline(root, &receipt)
 }
 
+fn inline_limit(parser: &str) -> u64 {
+    match parser {
+        cwe::PARSER => cwe::MAX_BYTES,
+        stix::PARSER => stix::MAX_BYTES,
+        _ => MAX_BYTES,
+    }
+}
+
 fn inline(root: &Path, receipt: &Value) -> Result<Edition> {
-    let cwe = receipt["dataset_parser"] == cwe::PARSER;
-    let bytes = if cwe {
-        artifacts::dataset_bytes(root, receipt, &[cwe::PARSER], cwe::MAX_BYTES)?
-    } else {
-        artifacts::dataset_bytes(root, receipt, &[JSON, LINES, kev::PARSER], MAX_BYTES)?
-    };
-    if receipt["dataset_parser"] == kev::PARSER {
+    let parser = receipt["dataset_parser"]
+        .as_str()
+        .context("expected a dataset")?;
+    let bytes = artifacts::dataset_bytes(
+        root,
+        receipt,
+        &[JSON, LINES, kev::PARSER, cwe::PARSER, stix::PARSER],
+        inline_limit(parser),
+    )?;
+    if parser == kev::PARSER {
         let (snapshot, records) = kev::edition(&bytes, receipt)?;
         return Ok(Edition { snapshot, records });
     }
     let meta = metadata(receipt)?;
-    let catalog = if cwe {
+    let catalog = if parser == stix::PARSER {
+        stix::parse(&bytes, meta.kind.is_none().then(|| meta.clone()))?
+    } else if parser == cwe::PARSER {
         cwe::parse(&bytes)?
     } else if receipt["dataset_parser"] == LINES {
         Catalog::lines(
@@ -318,7 +376,7 @@ fn inline(root: &Path, receipt: &Value) -> Result<Edition> {
     };
     ensure!(catalog.meta == meta, "dataset metadata mismatch");
     Ok(Edition {
-        snapshot: with_cwe_details(summary(receipt)?, catalog.cwe),
+        snapshot: with_details(summary(receipt)?, catalog.cwe, catalog.stix),
         records: catalog.records,
     })
 }

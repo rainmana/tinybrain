@@ -7,7 +7,7 @@ use helix_db::Client;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use std::{borrow::Cow, collections::BTreeSet};
 
 #[derive(clap::Args, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -27,6 +27,16 @@ pub(crate) struct Search {
     /// Match this exact record ID.
     #[arg(long, allow_hyphen_values = true)]
     id: Option<String>,
+    /// Exact publisher external ID on the latest version of a STIX object.
+    #[arg(long, allow_hyphen_values = true)]
+    external_id: Option<String>,
+    /// Match the source endpoint of a STIX relationship.
+    #[arg(long)]
+    source_ref: Option<String>,
+    /// Match STIX links with a missing target or source in this bundle.
+    #[arg(long)]
+    #[serde(default)]
+    unresolved_only: bool,
     /// Match a literal substring in record text, ignoring ASCII case.
     #[arg(long, allow_hyphen_values = true)]
     text: Option<String>,
@@ -138,6 +148,15 @@ impl Search {
                 .is_none_or(|s| !s.is_empty() && s.len() <= 256),
             "expected 1 to 256 bytes of text"
         );
+        ensure!(
+            self.external_id
+                .as_ref()
+                .is_none_or(|id| !id.trim().is_empty() && id.len() <= 256),
+            "invalid external ID"
+        );
+        if let Some(id) = &self.source_ref {
+            super::stix::identifier(id)?;
+        }
         for id in [&self.id, &self.target].into_iter().flatten() {
             ensure!(valid_id(id), "invalid reference ID");
         }
@@ -153,13 +172,13 @@ impl Search {
             "use kev search for KEV snapshots"
         );
         self.filtered(&edition.snapshot, edition.records.keys(), |id| {
-            Ok(edition.records[id].clone())
+            Ok(Cow::Borrowed(&edition.records[id]))
         })
     }
 
     pub(super) fn feed(&self, mut data: super::feed::Published) -> Result<Value> {
         let mut result = self.filtered(&data.snapshot, data.entries.keys(), |id| {
-            data.reader.read(id, &data.entries[id])
+            data.reader.read(id, &data.entries[id]).map(Cow::Owned)
         })?;
         let mut citations = Vec::new();
         for row in result["records"].as_array().context("missing records")? {
@@ -171,13 +190,40 @@ impl Search {
         Ok(result)
     }
 
+    fn matches_links(&self, row: &Value) -> bool {
+        if self.relation.is_none()
+            && self.target.is_none()
+            && self.source_ref.is_none()
+            && !self.unresolved_only
+        {
+            return true;
+        }
+        // All selectors must hold for one claim. A missing marking on a
+        // relationship is distinct from a missing relationship endpoint.
+        row["links"].as_array().is_some_and(|links| {
+            links.iter().any(|link| {
+                self.relation
+                    .as_ref()
+                    .is_none_or(|r| link["relation"] == *r)
+                    && self
+                        .source_ref
+                        .as_ref()
+                        .is_none_or(|s| link["source"] == *s)
+                    && self.target.as_ref().is_none_or(|t| link["target"] == *t)
+                    && (!self.unresolved_only
+                        || link["source_present"] == false
+                        || link["target_present"] == false)
+            })
+        })
+    }
+
     fn filtered<'a>(
         &self,
         snapshot: &Value,
         ids: impl Iterator<Item = &'a String>,
-        get: impl FnMut(&str) -> Result<Value>,
+        get: impl FnMut(&str) -> Result<Cow<'a, Value>>,
     ) -> Result<Value> {
-        let scope = json!([
+        let mut scope = json!([
             "search",
             snapshot,
             self.id,
@@ -186,6 +232,19 @@ impl Search {
             self.relation,
             self.target
         ]);
+        // Leave previously issued cursors unchanged when the extra filters are absent.
+        if self.external_id.is_some() || self.source_ref.is_some() || self.unresolved_only {
+            ensure!(
+                snapshot["parser"] == super::stix::PARSER,
+                "external ID, source reference and unresolved filters require STIX"
+            );
+            scope = json!([
+                scope,
+                self.external_id,
+                self.source_ref,
+                self.unresolved_only
+            ]);
+        }
         let text = self.text.as_deref().map(str::to_ascii_lowercase);
         let mut get = get;
         let matches = |id: &str| {
@@ -194,21 +253,18 @@ impl Search {
             }
             let row = get(id)?;
             let matched = self.kind.as_ref().is_none_or(|kind| row["kind"] == *kind)
+                && self.external_id.as_ref().is_none_or(|key| {
+                    row["external_references"]
+                        .as_array()
+                        .is_some_and(|refs| refs.iter().any(|r| r["external_id"] == *key))
+                })
                 && text.as_ref().is_none_or(|q| {
                     row["text"]
                         .as_str()
                         .is_some_and(|s| s.to_ascii_lowercase().contains(q))
                 })
-                && ((self.relation.is_none() && self.target.is_none())
-                    || row["links"].as_array().is_some_and(|links| {
-                        links.iter().any(|link| {
-                            self.relation
-                                .as_ref()
-                                .is_none_or(|r| link["relation"] == *r)
-                                && self.target.as_ref().is_none_or(|t| link["target"] == *t)
-                        })
-                    }));
-            Ok(matched.then_some(row))
+                && self.matches_links(&row);
+            Ok(matched.then(|| row.into_owned()))
         };
         let (records, next) = page(
             ids.map(String::as_str),
@@ -235,14 +291,16 @@ impl Diff {
                 .all(|key| before.snapshot[key] == after.snapshot[key]),
             "incompatible dataset editions"
         );
-        // A CWE citation can move when a preceding entry is edited.
-        // Compare complete element bytes, including fields outside the projection.
-        let changed_record = |a: &Value, b: &Value| {
-            if before.snapshot["parser"] == super::cwe::PARSER {
-                a["citation"]["sha256"] != b["citation"]["sha256"]
-            } else {
-                a != b
-            }
+        // Compare cited bytes across every version. An offset change or a
+        // newly resolved reference alone does not modify the source object.
+        fn digests(row: &Value) -> impl Iterator<Item = &Value> {
+            std::iter::once(row)
+                .chain(row["previous_versions"].as_array().into_iter().flatten())
+                .map(|v| &v["citation"]["sha256"])
+        }
+        let changed_record = |a: &Value, b: &Value| match before.snapshot["parser"].as_str() {
+            Some(super::cwe::PARSER | super::stix::PARSER) => digests(a).ne(digests(b)),
+            _ => a != b,
         };
         let ids: BTreeSet<_> = before.records.keys().chain(after.records.keys()).collect();
         let (mut added, mut removed, mut changed, mut unchanged) = (0, 0, 0, 0);

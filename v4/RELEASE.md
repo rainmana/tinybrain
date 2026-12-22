@@ -1,10 +1,12 @@
-# Tinybrain 4.0.0-beta.4.dev.7
+# Tinybrain 4.0.0-beta.4.dev.8
 
 This development build follows [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3). It adds [resumable NVD CVE and JSON Lines](README.md#import-resumable-feeds), [CISA KEV](README.md#search-a-local-cisa-kev-snapshot) and [custom catalog and list](README.md#import-custom-reference-data) imports, edition comparisons and read-only MCP queries. The source checkout includes an [offline converter for the OWASP ASVS 5.0.0 English CSV](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md). No datasets are bundled. The CLI and MCP server work offline. Only the separate [NVD helper](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#import-annual-nvd-feeds) with `--fetch` requests annual or modified files from NIST. Use `--sync` to pin matching annual snapshots already imported by an earlier build. The `datasets lookup-nvd` command and read-only `lookup_nvd` MCP tool accept a set ID to replay a result after updates.
 
 Imports use the same native original storage as `artifact put`. Back up before writing. Earlier releases can preserve the original bytes. Use the development build for dataset queries.
 
 [Preview an NVD refresh](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#preview-an-nvd-refresh) with `datasets preview-nvd` or `preview_nvd` in read-only MCP. The source helper can stage imports with `--preview`. Publish with `--sync --review-id ID` to require the same starting set, proposed snapshots and attribution. Existing unguarded sync commands still work.
+
+[Import local STIX 2.1](README.md#import-a-stix-bundle) with `datasets import-stix`. Use `--attack` for a versioned MITRE collection or supply your own namespace, edition and license. CLI and MCP searches can filter external IDs and relationship sources. Markings are retained. Only use clients authorized for the complete file. This build does not apply sharing policies or connect to TAXII.
 
 [Import MITRE CWE XML](README.md#check-an-id-against-a-cwe-edition) with `datasets import-cwe`. Check publisher definitions, explicit links and mapping guidance in one local edition. Add `--cwe-snapshot-id ID` to `datasets lookup-cve` or `cwe_snapshot_id` to MCP `lookup_cve` to resolve cited IDs and save the combined selection. Earlier pins retain their two-source format. No publisher catalog is included.
 

@@ -35,7 +35,7 @@
 | --- | --- | --- |
 | **[Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3)** · v4 prerelease | The HelixDB evidence notebook, local CLI and stdio MCP server. | [Six native downloads](#try-the-v4-beta) · [Beta 3 guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md) |
 | **[v3.0.1](https://github.com/rainmana/tinybrain/releases/tag/v3.0.1)** · stable | The Go and SQLite application with its dashboard, HTTP API and MCP tools. | [Run v3](#run-stable-v3) · [v3 guide](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md) |
-| **Current source** · after Beta 3 | Search NVD, CISA KEV, MITRE CWE, OWASP ASVS 5.0.0 and your own reference data. Compare editions offline. | [Build from source](v4/README.md#build) · [Offline reference data](#offline-reference-data-in-source-builds) |
+| **Current source** · after Beta 3 | Search NVD, CISA KEV, MITRE CWE, MITRE ATT&CK, STIX 2.1, OWASP ASVS 5.0.0 and your own reference data. Compare editions offline. | [Build from source](v4/README.md#build) · [Offline reference data](#offline-reference-data-in-source-builds) |
 
 > [!IMPORTANT]
 > **Upgrading?** Keep the original notebook and executable. Make and verify a backup with your current version, then [restore a working copy with Beta 3](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/RELEASE.md#restore-a-working-copy).
@@ -203,6 +203,8 @@ In the mixed test, median read time rose from 49.7 ms to 77.6 ms. Compression st
 
 **What did that CWE mean in the edition I used?** [Import a MITRE CWE catalog](v4/README.md#check-an-id-against-a-cwe-edition) and add `--cwe-snapshot-id cwe-5.1` to the lookup. Each cited ID gets its definition, status and mapping guidance when available. A retired ID keeps its original entry. A missing ID stays unresolved.
 
+**What changed in a feed?** [Compare two ATT&CK editions](docs/v4/REFERENCE_DATA.md#check-a-published-edition) or [try a custom STIX bundle](docs/v4/REFERENCE_DATA.md#try-a-custom-bundle). In the ICS 20.0 snapshot, `--unresolved-only` finds 12 records pointing to four missing objects. In 20.1, all 12 resolve. TinyBrain keeps both editions so you can see what was available when a decision was made.
+
 **Can I reproduce an answer after an update?** [Pin your NVD files](docs/v4/REFERENCE_DATA.md#keep-an-nvd-lookup-reproducible) and ask `datasets lookup-nvd CVE-1999-0001` or the read-only MCP tool `lookup_nvd`. TinyBrain checks the relevant year and subsequent modified files. Save the returned `set_id` to repeat the lookup later, even after a correction or rejection.
 
 **Which edition did I check?** [Import a CISA KEV catalog](v4/README.md#search-a-local-cisa-kev-snapshot) from a local file, then ask the CLI or a read-only MCP client about a CVE. Each result carries the edition, origin and digest. Keep the next edition under a new ID and you can reproduce an earlier lookup after an update or a backup restore. A missing ID means only that the selected file has no matching row.
@@ -218,7 +220,8 @@ Try the [three-record sample](v4/tests/kev/README.md) from the 2026.12.18 editio
 - [x] [Review an NVD update](docs/v4/REFERENCE_DATA.md#preview-an-nvd-refresh) in the CLI or MCP. Guard publication against changes to the files or the active set.
 - [x] [Compare NVD and KEV by CVE ID](v4/README.md#compare-a-cve-across-sources). Keep historical claims, disagreements and byte citations together.
 - [x] [Check CWE definitions against a specific edition](docs/v4/REFERENCE_DATA.md#check-an-id-against-a-cwe-edition). Trace an explicit relationship to its view and replay the same three sources after an update.
-- [ ] [Add more feed formats](docs/v4/REFERENCE_DATA.md#future-feed-updates) including ATT&CK in STIX 2.1, TAXII delivery and RSS updates.
+- [x] [Import local STIX 2.1](v4/README.md#import-a-stix-bundle) for ATT&CK Enterprise, Mobile, ICS or custom collections. Inspect markings, revocations, earlier versions and missing references.
+- [ ] [Add opt-in feed updates](docs/v4/REFERENCE_DATA.md#future-feed-updates) through TAXII and RSS.
 
 ### Still planned
 
