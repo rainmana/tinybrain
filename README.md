@@ -193,7 +193,7 @@ In the mixed test, median read time rose from 49.7 ms to 77.6 ms. Compression st
 
 ### Offline reference data in source builds
 
-**The catalog tools require a [source build](v4/README.md#build) after Beta 3.** The Beta 3 ZIPs contain no catalogs or catalog tools. A new notebook starts empty. The CLI and MCP server work offline. A separate Python helper can download annual or modified NVD files on request.
+**The catalog tools require a [source build](v4/README.md#build) after Beta 3.** The Beta 3 ZIPs contain no catalogs or catalog tools. A new notebook starts empty. The CLI and MCP server work offline. Separate Python helpers can fetch NVD files or a TAXII collection on request.
 
 **Can I import the whole CVE history?** [Load NVD CVE JSON 2.0 by year](v4/README.md#import-resumable-feeds). If an import stops, completed years remain searchable. Every result points to the original bytes and keeps the publisher’s status, available CVSS scores and explicit CWE links. The [Linux rehearsal](docs/v4/REFERENCE_DATA.md#check-a-complete-import) imported 450,194 records from 25 annual files. Counts change as NIST revises the files.
 
@@ -204,6 +204,8 @@ In the mixed test, median read time rose from 49.7 ms to 77.6 ms. Compression st
 **What did that CWE mean in the edition I used?** [Import a MITRE CWE catalog](v4/README.md#check-an-id-against-a-cwe-edition) and add `--cwe-snapshot-id cwe-5.1` to the lookup. Each cited ID gets its definition, status and mapping guidance when available. A retired ID keeps its original entry. A missing ID stays unresolved.
 
 **What changed in a feed?** [Compare two ATT&CK editions](docs/v4/REFERENCE_DATA.md#check-a-published-edition) or [try a custom STIX bundle](docs/v4/REFERENCE_DATA.md#try-a-custom-bundle). In the ICS 20.0 snapshot, `--unresolved-only` finds 12 records pointing to four missing objects. In 20.1, all 12 resolve. TinyBrain keeps both editions so you can see what was available when a decision was made.
+
+**What if my feed stops halfway through?** [Resume a TAXII 2.1 collection](docs/v4/REFERENCE_DATA.md#resume-a-taxii-collection) at the last verified page. Review the bundle offline, then import only the bytes you approved. When an update revokes an object, you can still read the version that informed the earlier decision. [Try a local example](docs/v4/REFERENCE_DATA.md#try-it-offline) without a server.
 
 **Can I reproduce an answer after an update?** [Pin your NVD files](docs/v4/REFERENCE_DATA.md#keep-an-nvd-lookup-reproducible) and ask `datasets lookup-nvd CVE-1999-0001` or the read-only MCP tool `lookup_nvd`. TinyBrain checks the relevant year and subsequent modified files. Save the returned `set_id` to repeat the lookup later, even after a correction or rejection.
 
@@ -221,7 +223,8 @@ Try the [three-record sample](v4/tests/kev/README.md) from the 2026.12.18 editio
 - [x] [Compare NVD and KEV by CVE ID](v4/README.md#compare-a-cve-across-sources). Keep historical claims, disagreements and byte citations together.
 - [x] [Check CWE definitions against a specific edition](docs/v4/REFERENCE_DATA.md#check-an-id-against-a-cwe-edition). Trace an explicit relationship to its view and replay the same three sources after an update.
 - [x] [Import local STIX 2.1](v4/README.md#import-a-stix-bundle) for ATT&CK Enterprise, Mobile, ICS or custom collections. Inspect markings, revocations, earlier versions and missing references.
-- [ ] [Add opt-in feed updates](docs/v4/REFERENCE_DATA.md#future-feed-updates) through TAXII and RSS.
+- [x] [Stage TAXII 2.1 updates](docs/v4/REFERENCE_DATA.md#apply-later-additions) from a selected HTTPS collection. Keep the original object bytes and compare observed versions.
+- [ ] [Track RSS items](docs/v4/REFERENCE_DATA.md#future-feed-updates) as dated notifications with source links.
 
 ### Still planned
 

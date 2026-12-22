@@ -53,6 +53,8 @@ The snapshot carries the MITRE notice and license. Observe the [CWE Terms of Use
 
 The `tinybrain.stix.v1` reader checks one [local STIX bundle](REFERENCE_DATA.md#import-stix-21) at a time. ATT&CK mode checks versioned Enterprise, ICS or Mobile collection membership. It records the notice and license from [MITRE's v20.1 release](https://github.com/mitre-attack/attack-stix-data/blob/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7/LICENSE.txt). Keep the original terms and third-party attribution with copies. A digest records file identity without authenticating the publisher.
 
+The [TAXII 2.1 helper](REFERENCE_DATA.md#resume-a-taxii-collection) stages a selected HTTPS collection for the same reader. A private cache stores original response bodies, date headers and a receipt. The notebook stores the generated bundle with exact object bytes, endpoint, namespace, edition and terms. The [offline update test](../../v4/scripts/rehearse-taxii-updates.py) uses simulated pages with local ICS files. Publisher access, marking policy and permission to retain those bytes remain the operator’s responsibility.
+
 Custom imports require explicit terms and edition information. The original includes any custom properties, marking definitions and extension payloads. The reader displays markings without enforcing sharing rules. Use a notebook and clients authorized for the entire input. The [synthetic bundle](../../v4/tests/stix/review.json) contains no publisher data. The [publisher rehearsal](../../v4/scripts/rehearse-stix.py) reads separately acquired local files.
 
 ## Local editions and mappings

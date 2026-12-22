@@ -6,7 +6,9 @@ Imports use the same native original storage as `artifact put`. Back up before w
 
 [Preview an NVD refresh](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#preview-an-nvd-refresh) with `datasets preview-nvd` or `preview_nvd` in read-only MCP. The source helper can stage imports with `--preview`. Publish with `--sync --review-id ID` to require the same starting set, proposed snapshots and attribution. Existing unguarded sync commands still work.
 
-[Import local STIX 2.1](README.md#import-a-stix-bundle) with `datasets import-stix`. Use `--attack` for a versioned MITRE collection or supply your own namespace, edition and license. CLI and MCP searches can filter external IDs and relationship sources. Markings are retained. Only use clients authorized for the complete file. This build does not apply sharing policies or connect to TAXII.
+[Import local STIX 2.1](README.md#import-a-stix-bundle) with `datasets import-stix`. Use `--attack` for a versioned MITRE collection or supply your own namespace, edition and license. CLI and MCP searches can filter external IDs and relationship sources. Markings are retained. Only use clients authorized for the complete file. The reader does not enforce sharing policies.
+
+The source checkout includes an [opt-in TAXII 2.1 helper](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#resume-a-taxii-collection). It can resume a collection, stage later additions and check a review ID before importing a bundle. Keep the private acquisition cache separately. Native ZIPs include the offline reader. The Python helper requires the source checkout.
 
 [Import MITRE CWE XML](README.md#check-an-id-against-a-cwe-edition) with `datasets import-cwe`. Check publisher definitions, explicit links and mapping guidance in one local edition. Add `--cwe-snapshot-id ID` to `datasets lookup-cve` or `cwe_snapshot_id` to MCP `lookup_cve` to resolve cited IDs and save the combined selection. Earlier pins retain their two-source format. No publisher catalog is included.
 

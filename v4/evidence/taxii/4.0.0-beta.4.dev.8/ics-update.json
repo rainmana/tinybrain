@@ -1,0 +1,39 @@
+{
+  "baseline": {
+    "bundle_sha256": "ee8a658c9b07127a36575cb3bfa6dce2ee714bdc4719327fee0f4e1befaf3254",
+    "checked_citations": 2565,
+    "citations_sha256": "0c0a1a12bf322acb890987f0d75fc70c57c5901eb0ba366408cd70a1004c557a",
+    "pages": 11,
+    "previous_versions": 0,
+    "received": 2565,
+    "records": 2565,
+    "unresolved_references": 12
+  },
+  "binary_sha256": "f5eda957de777e2dc8316dd55b706b1e86fc5796a408e6b688a99fc29f1fb4b9",
+  "cumulative": {
+    "bundle_sha256": "edd10e4bc5c0df18ca8adeb83fbe2623702ac6bf1efaf98302825c83fda696cf",
+    "checked_citations": 2581,
+    "citations_sha256": "d5e07f9449b8f7f6814964662801119b09d34eff266f68f677592acaf598fff2",
+    "pages": 16,
+    "previous_versions": 12,
+    "received": 16,
+    "records": 2569,
+    "unresolved_references": 0
+  },
+  "diff": {
+    "added": 4,
+    "changed": 12,
+    "removed": 0,
+    "unchanged": 2553
+  },
+  "publisher_sha256": {
+    "20.0": "7bffdff9853f04117a607bb5de652140a5724a3a06afc88bdc3faee37103d622",
+    "20.1": "3f6448369f9135ade84ff6437479441530d0b262f910dca991879a7146b524ff"
+  },
+  "rehearsal_sha256": "442f736f98eaac179c16c20c15099728e5ba20a7833cbff3aee1db033b6ba4d9",
+  "resumed_traversals": 2,
+  "synthetic_taxii": true,
+  "taxii_feed_sha256": "06d74e68bf2704ae6f51cc392ac812bf8b4d859d1880c7bcf3b46c23a6210492",
+  "taxii_pages_sha256": "82e3aa40c4bfa65da6a5c93b3229372675468447b3db9c1b9568cc4bfe4be4e3",
+  "version": "4.0.0-beta.4.dev.8"
+}

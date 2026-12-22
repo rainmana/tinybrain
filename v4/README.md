@@ -201,6 +201,16 @@ SOURCE="https://raw.githubusercontent.com/mitre-attack/attack-stix-data/f59b03ec
 
 **Check markings before sharing.** The CLI and read-only MCP tool `search_dataset` return markings, even on revoked records. The reader does not enforce dissemination policies or redact individual fields. Only use notebooks and clients authorized for the full input. References resolve within the selected bundle. Add `--unresolved-only` to a search to see objects with missing references. URLs and patterns remain inert.
 
+## Resume a TAXII collection
+
+Use the [TAXII 2.1 guide](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#resume-a-taxii-collection) to stage one HTTPS collection, review it offline and import the reviewed bundle. The Python 3.11+ helper lives in the source checkout. Only `--fetch` contacts the selected endpoint. A later `--after` acquisition in a fresh directory retains prior versions. Keep the private cache outside the notebook and preserve it separately from backups.
+
+Try the small offline example from `v4/` in the source checkout. It interrupts a simulated transfer, resumes, imports an update and checks the restored snapshots through read-only MCP. It uses a disposable notebook.
+
+```sh
+python3 scripts/rehearse-taxii.py --binary "$TB"
+```
+
 ## Import custom reference data
 
 Source builds after [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) accept **your** vocabulary. No reference records are preloaded. For a quick example, start in an empty working directory with `TB` and a disposable notebook `D` from [Local CLI](#local-cli). Back up before importing into an existing notebook.

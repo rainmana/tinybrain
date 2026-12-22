@@ -625,3 +625,18 @@ With Internet sockets denied, the [publisher rehearsal](../../v4/scripts/rehears
 | Mobile | [2,684](../../v4/evidence/stix/4.0.0-beta.4.dev.8/mobile-attack-20.0.json) | [2,706](../../v4/evidence/stix/4.0.0-beta.4.dev.8/mobile-attack-20.1.json) | 22 | 7 | 2,677 | 0 |
 
 All 12 missing references occurred in ICS 20.0. They cite four absent IDs in nested log source references. Those IDs are present in ICS 20.1. A reference resolving establishes only that the selected bundle contains the ID.
+
+## Resumable TAXII 2.1 collections
+
+The [source helper](../../v4/scripts/taxii-feed.py) stages one [Get Objects traversal](REFERENCE_DATA.md#resume-a-taxii-collection) for the existing `4.0.0-beta.4.dev.8` reader. The helper needs explicit authorization for each fetch. It binds saved pages to the request and previous page, checks source dates and continuations and runs the native dry run before issuing a review ID. A pinned offline import checks the ID before writing. The generated bundle retains each object's exact bytes. Raw page bodies and cursor tokens stay in the private acquisition cache outside notebook backups.
+
+The [package rehearsal](../../v4/scripts/rehearse-taxii.py) exercises interruption, retry, a mismatched review ID, conflicting versions, a revocation and a previously missing relationship target. It restores both snapshots and compares CLI and read-only MCP results. The six native Actions jobs run the rehearsal with the packaged binary. Linux runs with Internet sockets denied.
+
+The Linux x64 [offline rehearsal](../../v4/evidence/taxii/4.0.0-beta.4.dev.8/ics-update.json) simulated server pages using [two pinned ATT&CK ICS files](REFERENCE_DATA.md#check-a-published-edition). It excluded the collection wrapper in each file, paused and resumed each transfer, then checked every citation after the second import.
+
+| Acquisition | Pages | Incoming objects | Distinct IDs | Earlier versions | Checked citations | Unresolved references |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ICS 20.0 baseline | 11 | 2,565 | 2,565 | 0 | 2,565 | 12 |
+| ICS 20.1 additions and changes | 16 | 16 | 2,569 | 12 | 2,581 | 0 |
+
+Four IDs appeared, 12 changed and 2,553 stayed identical. The earlier snapshot still had all 12 unresolved references. These counts describe the two local files. A separate loopback HTTPS exercise used generated credentials and synthetic objects to check certificate validation, redirect refusal, interrupted transfers, truncated bodies and authenticated resume. No external TAXII service was tested.
