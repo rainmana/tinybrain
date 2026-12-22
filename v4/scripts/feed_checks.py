@@ -173,6 +173,139 @@ def verify_feeds(binary, root, env, call, parsed):
     assert call(restored, 'artifact', 'get', 'policy') == lines
     verify_nvd_sets(binary, root, env, call, parsed)
     verify_nvd_helper(binary, root, env, parsed)
+    verify_stix(binary, root, env, call, parsed)
+
+
+def verify_stix(binary, root, env, call, parsed):
+    """Keep versions, markings and explicit references scoped to the selected bundle."""
+    db, source = root/'stix', root/'synthetic-stix.json'
+    created = '2026-01-01T00:00:00.000Z'
+
+    def key(kind, number):
+        return f'{kind}--00000000-0000-4000-8000-{number:012d}'
+
+    def bundle(number, *objects):
+        return json.dumps(dict(type='bundle', id=key('bundle', number), objects=objects),
+                          ensure_ascii=False).encode()
+
+    mark = dict(type='marking-definition', spec_version='2.1', id=key('marking-definition', 1),
+                created=created, definition_type='statement', definition=dict(statement='Internal'))
+    item = dict(type='x-review', spec_version='2.1', id=key('x-review', 2), created=created, modified=created,
+                name='First Δ', x_details=dict(label='Original'), object_marking_refs=[mark['id']],
+                granular_markings=[dict(marking_ref=key('marking-definition', 3), selectors=['name'])],
+                external_references=[dict(source_name='local', external_id='R.1')])
+    revoked = dict(item, name='Withdrawn', modified='2026-01-02T00:00:00.000Z', revoked=True)
+    target = dict(type='x-review', spec_version='2.1', id=key('x-review', 4), created=created, modified=created,
+                  name='Archive', x_mitre_deprecated=True)
+    relation = dict(type='relationship', spec_version='2.1', id=key('relationship', 5), created=created,
+                    modified=created, relationship_type='related-to', source_ref=item['id'], target_ref=target['id'])
+    old = bundle(6, relation, item, mark)
+    # Latest first, references before definitions. Moving the relationship must not count as an edit.
+    new = bundle(7, revoked, relation, target, mark, item)
+
+    def args(edition):
+        return ('datasets', 'import-stix', edition, '--file', source, '--source', 'Synthetic STIX',
+                '--namespace', 'local', '--edition', edition, '--license', 'Internal')
+
+    # A synthetic collection exercises --attack without bundling publisher data.
+    collection = dict(type='x-mitre-collection', spec_version='2.1', created=created, modified=created,
+                      id='x-mitre-collection--90c00720-636b-4485-b342-8751d232bf09', x_mitre_version='1.0',
+                      x_mitre_contents=[dict(object_ref=item['id'], object_modified=created)])
+    attack = ('datasets', 'import-stix', 'demo', '--file', source, '--source', 'Test', '--attack', '--dry-run')
+    source.write_bytes(bundle(8, collection, item, mark))
+    metadata = parsed(db, *attack)['metadata']
+    assert metadata['namespace'] == 'mitre.attack.ics' and metadata['edition'] == '1.0'
+    assert metadata['stix']['collection']['members'] == 1 and 'MITRE Corporation' in metadata['license']
+    call(db, *attack, '--license', 'Internal', failure='')
+    source.write_bytes(bundle(8, collection, revoked, mark))
+    call(db, *attack, failure='')
+
+    source.write_bytes(old)
+    dry = parsed(db, *args('stix.1'), '--dry-run')
+    assert not db.exists() and dry['metadata']['count'] == 3
+    parsed(db, 'init')
+    before = file_hashes(db)
+    call(db, *args('stix.1'), '--sha256', '0'*64, failure='')
+    for bad in [old.replace(b'"label"', b'"label":1,"la\\u0062el"'), bundle(6, item, item),
+                old.replace(b'"2.1"', b'"2.0"', 1), old[:-1]]:
+        source.write_bytes(bad)
+        call(db, *args('stix.1'), '--sha256', hashlib.sha256(bad).hexdigest(), failure='')
+    assert file_hashes(db) == before
+
+    def ingest(name, data, count):
+        source.write_bytes(data)
+        command = (*args(name), '--sha256', hashlib.sha256(data).hexdigest())
+        result = parsed(db, *command)
+        snap = result['snapshot']
+        assert result['created'] and snap['parser'] == 'tinybrain.stix.v1' and snap['count'] == count
+        assert parsed(db, *command) == dict(result, created=False)
+        assert parsed(db, 'datasets', 'verify', name)['snapshot'] == snap
+        return snap
+
+    first = ingest('stix.1', old, 3)
+    assert first['sha256'] == dry['sha256'] and first['stix']['unresolved_references'] == 2
+    snap = ingest('stix.2', new, 4)
+    source.unlink()
+    assert call(db, 'artifact', 'get', 'stix.2') == new
+    meta = snap['stix']
+    assert meta['bundle_id'] == key('bundle', 7) and meta['objects'] == 5
+    # The endpoint is now present. The missing granular mark is cited in both versions.
+    assert meta['revoked'] == meta['deprecated'] == 1 and meta['unresolved_references'] == 2
+    listed = parsed(db, 'datasets', 'list')['snapshots']
+    assert listed[-1] == {k: v for k, v in snap.items() if k != 'stix'}
+
+    query = ('datasets', 'search')
+    filters = ('--relation', 'related-to', '--source-ref', item['id'], '--target', target['id'])
+    edges = parsed(db, *query, 'stix.1', *filters)
+    edge, = edges['records']
+    link, = [r for r in edge['links'] if r['relation'] == 'related-to']
+    assert link['source'] == item['id'] and link['target'] == target['id']
+    assert link['source_present'] is True and link['target_present'] is False
+    assert parsed(db, *query, 'stix.1', *filters, '--unresolved-only') == edges
+    assert not parsed(db, *query, 'stix.2', *filters, '--unresolved-only')['records']
+    assert not parsed(db, *query, 'stix.1', '--source-ref', target['id'])['records']
+    search = (*query, 'stix.2')
+    updated, = parsed(db, *search, *filters)['records']
+    assert any(r['relation'] == 'related-to' and r['target_present'] for r in updated['links'])
+    found = parsed(db, *search, '--external-id', 'R.1')
+    row, = found['records']
+    missing = parsed(db, *search, '--unresolved-only')
+    assert missing['records'] == [row]
+    assert not parsed(db, *search, '--unresolved-only', '--target', mark['id'])['records']
+    prior, = row['previous_versions']
+    assert row['revoked'] and not prior['revoked'] and row['id'] == item['id']
+    for actual, expected in [(row, revoked), (prior, item)]:
+        for field in ('modified', 'name', 'object_marking_refs', 'granular_markings'):
+            assert actual[field] == expected[field]
+        ref = actual['citation']
+        block = new[ref['offset']:ref['offset'] + ref['bytes']]
+        assert block == json.dumps(expected, ensure_ascii=False).encode()
+        assert ref['id'] == item['id'] and hashlib.sha256(block).hexdigest() == ref['sha256']
+    diff = parsed(db, 'datasets', 'diff', 'stix.1', 'stix.2')
+    assert diff['counts'] == dict(added=1, removed=0, changed=1, unchanged=2)
+    page = parsed(db, *search, '--kind', 'x-review', '--limit', '1')
+    assert page['records'] == [row] and page['next_after']
+    call(db, *search, '--kind', 'x-review', '--after', page['next_after'], '--external-id', 'R.1', failure='')
+    call(db, *search, '--kind', 'x-review', '--after', page['next_after'], '--unresolved-only', failure='')
+    backup, restored = root/'stix-backup', root/'stix-restored'
+    receipt = parsed(db, 'backup', '--into', backup)
+    assert parsed(restored, 'restore', '--from', backup) == receipt
+    before = file_hashes(restored)
+    with mcp_client(binary, restored, env) as request:
+        def read(name, **kwargs):
+            return request('tools/call', dict(name=name, arguments=kwargs))['result']['structuredContent']
+
+        assert read('diff_datasets', before_id='stix.1', after_id='stix.2') == diff
+        assert read('search_dataset', snapshot_id='stix.1', relation='related-to',
+                    source_ref=item['id'], target=target['id']) == edges
+        assert read('search_dataset', snapshot_id='stix.2', external_id='R.1') == found
+        assert read('search_dataset', snapshot_id='stix.2', unresolved_only=True) == missing
+        last = read('search_dataset', snapshot_id='stix.2', kind='x-review', after=page['next_after'])
+        archived, = last['records']
+        assert archived['id'] == target['id'] and archived['x_mitre_deprecated'] and last['next_after'] is None
+    assert file_hashes(restored) == before
+    (restored/'originals-v1'/snap['sha256']).write_bytes(new.replace(b'Original', b'Modified'))
+    call(restored, *search, '--id', relation['id'], failure='')
 
 
 def verify_nvd_sets(binary, root, env, call, parsed):

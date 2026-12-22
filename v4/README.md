@@ -2,7 +2,7 @@
 
 HelixDB replaces PocketBase as the v4 storage engine. Tinybrain stores a security observation, its source, its ingestion time, and its original bytes in an isolated local Helix database. The CLI and MCP server can retrieve those bytes and verify their SHA-256 digest. The native build matrix covers Linux, macOS and Windows on x64 and ARM64. Each passing CI job runs the evidence, MCP and backup checks on its own release executable.
 
-This notebook is the evidence foundation for security engineering, incident response, intelligence analysis and research. Humans, agents and deterministic programs can verify originals independently of a model. Beta 3 adds batch retrieval, backup storage reports and optional compression to the evidence, review and reporting workflows in Beta 2. [Upgrade and rollback guide](RELEASE.md#upgrade-from-beta2) Newer source builds add [resumable NVD imports](#import-resumable-feeds) and [custom reference data](#import-custom-reference-data) with explicit links. [Product scope](https://github.com/rainmana/tinybrain/blob/main/docs/v4/SECURITY_ROADMAP.md)
+This notebook is the evidence foundation for security engineering, incident response, intelligence analysis and research. Humans, agents and deterministic programs can verify originals independently of a model. Beta 3 adds batch retrieval, backup storage reports and optional compression to the evidence, review and reporting workflows in Beta 2. [Upgrade and rollback guide](RELEASE.md#upgrade-from-beta2) Newer source builds add [resumable NVD imports](#import-resumable-feeds), [local STIX 2.1 bundles](#import-a-stix-bundle) and [custom reference data](#import-custom-reference-data) with explicit links. [Product scope](https://github.com/rainmana/tinybrain/blob/main/docs/v4/SECURITY_ROADMAP.md)
 
 ## Build
 
@@ -183,6 +183,23 @@ SOURCE="https://cwe.mitre.org/data/xml/cwec_v5.1.xml.zip"
 ```
 
 With NVD or KEV present, add `--cwe-snapshot-id cwe-5.1` to [a CVE lookup](#compare-a-cve-across-sources). Read `cwe_links[].resolution` for each cited ID. A result of `found` can be a grouping or view. Check the record’s `kind`, `status` and `mapping_usage` before interpreting it. A deprecated entry stays visible. An unknown ID has no record in this edition. Save the returned `pin` to reproduce the source choices. Without this option, existing lookups and pins keep their previous behavior.
+
+## Import a STIX bundle
+
+With a development build and a backup of your notebook, choose the [STIX 2.1 JSON file for one ATT&CK domain](https://github.com/mitre-attack/attack-stix-data/tree/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7). Save the uncompressed file separately. This example looks up a mitigation by its external ID in ICS 20.1. Verify the file and source independently before writing.
+
+```sh
+STIX="$HOME/Downloads/ics-attack-20.1.json"
+SOURCE="https://raw.githubusercontent.com/mitre-attack/attack-stix-data/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7/ics-attack/ics-attack-20.1.json"
+"$TB" --data-dir "$D" datasets import-stix ics-20.1 --attack --file "$STIX" --source "$SOURCE" --dry-run
+"$TB" --data-dir "$D" datasets import-stix ics-20.1 --attack --file "$STIX" --source "$SOURCE" \
+  --sha256 3f6448369f9135ade84ff6437479441530d0b262f910dca991879a7146b524ff
+"$TB" --data-dir "$D" datasets search ics-20.1 --external-id M0948
+```
+
+`--attack` checks a versioned Enterprise, Mobile or ICS collection and reads its edition from the file. For a custom bundle, replace `--attack` with `--namespace NAME --edition VERSION --license TERMS`. See the [offline example and supported fields](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#import-stix-21) for a synthetic bundle you can try from a source checkout.
+
+**Check markings before sharing.** The CLI and read-only MCP tool `search_dataset` return markings, even on revoked records. The reader does not enforce dissemination policies or redact individual fields. Only use notebooks and clients authorized for the full input. References resolve within the selected bundle. Add `--unresolved-only` to a search to see objects with missing references. URLs and patterns remain inert.
 
 ## Import custom reference data
 
@@ -568,8 +585,8 @@ The read-only server can disclose any pinned source range in the selected engage
 | `lookup_nvd` | `cve`, optional `set_id` | Exact CVE across [pinned feeds](#import-resumable-feeds), with byte citations, status, conflicting claims and coverage. |
 | `lookup_cve` | `cve`, optional `set_id`, `kev_snapshot_id` and `cwe_snapshot_id`, or `cve` and `pin` | [NVD and KEV evidence](#compare-a-cve-across-sources), cited CWE references and a reusable source selection. |
 | `list_datasets` | Optional `after`, `limit` | Snapshot metadata for [local reference data](#import-custom-reference-data), including KEV. |
-| `search_dataset` | `snapshot_id`, optional `id` or `text`, `kind`, `relation`, `target`, `after`, `limit` | Catalog, list, CWE, NVD or JSON Lines records with snapshot metadata. Each CWE record includes its XML citation. |
-| `diff_datasets` | `before_id`, `after_id`, optional `after`, `limit` | Edition manifests, totals and changed IDs, including KEV. CWE, NVD and JSON Lines comparisons include formatting changes. |
+| `search_dataset` | `snapshot_id`, optional `id` or `text`, `kind`, `relation`, `target`, `after`, `limit` | Catalog, list, STIX, CWE, NVD or JSON Lines records with snapshot metadata. STIX also accepts `external_id`, `source_ref` and `unresolved_only`. STIX and CWE results cite the original bytes. |
+| `diff_datasets` | `before_id`, `after_id`, optional `after`, `limit` | Edition manifests, totals and changed IDs, including KEV. STIX, CWE, NVD and JSON Lines comparisons include formatting changes. |
 | `create_session` | `name`, `task_type` and optional metadata and retry key | Session and stable ID. Requires `mcp --allow-write` |
 | `get_session` | `session_id` | Native or imported session with its engagement ID |
 | `list_sessions` | Optional `task_type`, `status`, `limit`, `offset` | Filtered page of sessions and next offset |

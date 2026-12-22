@@ -1,0 +1,47 @@
+{
+  "type": "bundle",
+  "id": "bundle--5be0718b-1f4d-40b4-adb2-c6e9adf8de2b",
+  "objects": [
+    {
+      "type": "marking-definition",
+      "spec_version": "2.1",
+      "id": "marking-definition--c014f855-5722-439c-b8b4-70fa14362ade",
+      "created": "2026-01-01T00:00:00.000Z",
+      "definition_type": "statement",
+      "definition": {"statement": "Synthetic exercise data"}
+    },
+    {
+      "type": "x-review",
+      "spec_version": "2.1",
+      "id": "x-review--60b4495a-ed3c-48bb-b60e-b05d7dc5808a",
+      "created": "2026-01-02T00:00:00.000Z",
+      "modified": "2026-01-02T00:00:00.000Z",
+      "name": "Quarterly access review",
+      "external_references": [{"source_name": "demo", "external_id": "REVIEW-7"}],
+      "object_marking_refs": ["marking-definition--c014f855-5722-439c-b8b4-70fa14362ade"],
+      "x_owner_team": "Example team"
+    },
+    {
+      "type": "x-review",
+      "spec_version": "2.1",
+      "id": "x-review--60b4495a-ed3c-48bb-b60e-b05d7dc5808a",
+      "created": "2026-01-02T00:00:00.000Z",
+      "modified": "2026-03-01T00:00:00.000Z",
+      "name": "Quarterly access review",
+      "external_references": [{"source_name": "demo", "external_id": "REVIEW-7"}],
+      "object_marking_refs": ["marking-definition--c014f855-5722-439c-b8b4-70fa14362ade"],
+      "revoked": true,
+      "x_owner_team": "Example team"
+    },
+    {
+      "type": "relationship",
+      "spec_version": "2.1",
+      "id": "relationship--84bfb578-32fc-469f-bf29-70e65c24458f",
+      "created": "2026-01-03T00:00:00.000Z",
+      "modified": "2026-01-03T00:00:00.000Z",
+      "relationship_type": "related-to",
+      "source_ref": "x-review--60b4495a-ed3c-48bb-b60e-b05d7dc5808a",
+      "target_ref": "identity--014219e5-aec5-4172-8ed8-ae894b80a084"
+    }
+  ]
+}

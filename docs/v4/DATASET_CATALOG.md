@@ -1,6 +1,6 @@
 # Dataset source and redistribution catalog
 
-Source builds after Beta 3 support [local CISA KEV JSON](../../v4/README.md#search-a-local-cisa-kev-snapshot), [annual and modified NVD CVE JSON 2.0](REFERENCE_DATA.md#keep-an-nvd-lookup-reproducible), [MITRE CWE XML](REFERENCE_DATA.md#check-an-id-against-a-cwe-edition), [custom JSON and JSON Lines catalogs](REFERENCE_DATA.md#define-a-local-catalog) and [literal UTF-8 lists](REFERENCE_DATA.md#import-a-literal-text-collection). The repository includes a [three-record CC0 sample](../../v4/tests/kev/README.md) and an [offline converter for the English ASVS 5.0.0 CSV](REFERENCE_DATA.md#convert-owasp-asvs-500). Other publisher adapters remain candidates.
+Source builds after Beta 3 support [local CISA KEV JSON](../../v4/README.md#search-a-local-cisa-kev-snapshot), [annual and modified NVD CVE JSON 2.0](REFERENCE_DATA.md#keep-an-nvd-lookup-reproducible), [MITRE CWE XML](REFERENCE_DATA.md#check-an-id-against-a-cwe-edition), [ATT&CK and custom STIX](REFERENCE_DATA.md#import-stix-21), [custom JSON and JSON Lines catalogs](REFERENCE_DATA.md#define-a-local-catalog) and [literal UTF-8 lists](REFERENCE_DATA.md#import-a-literal-text-collection). The repository includes a [three-record CC0 sample](../../v4/tests/kev/README.md) and an [offline converter for the English ASVS 5.0.0 CSV](REFERENCE_DATA.md#convert-owasp-asvs-500). Other publisher adapters remain candidates.
 
 Public availability does not establish redistribution rights. Preserve publisher, source URL or local origin, exact version or snapshot time, SHA-256, license text or reference and attribution, native IDs, parser version, errors, counts and import time. Keep source records and historical versions. Cite an explicit source for each CVE, CWE or technique relationship.
 
@@ -49,6 +49,12 @@ The `tinybrain.cwe.v1` parser reads UTF-8 XML in the CWE 7 and 8 namespaces. The
 
 The snapshot carries the MITRE notice and license. Observe the [CWE Terms of Use](https://cwe.mitre.org/about/termsofuse.html) and the separate terms of any referenced work. Native tests use synthetic XML. The [read-only rehearsal](../../v4/scripts/rehearse-cwe.py) checks local publisher files with an independent XML parser.
 
+## STIX 2.1 and ATT&CK
+
+The `tinybrain.stix.v1` reader checks one [local STIX bundle](REFERENCE_DATA.md#import-stix-21) at a time. ATT&CK mode checks versioned Enterprise, ICS or Mobile collection membership. It records the notice and license from [MITRE's v20.1 release](https://github.com/mitre-attack/attack-stix-data/blob/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7/LICENSE.txt). Keep the original terms and third-party attribution with copies. A digest records file identity without authenticating the publisher.
+
+Custom imports require explicit terms and edition information. The original includes any custom properties, marking definitions and extension payloads. The reader displays markings without enforcing sharing rules. Use a notebook and clients authorized for the entire input. The [synthetic bundle](../../v4/tests/stix/review.json) contains no publisher data. The [publisher rehearsal](../../v4/scripts/rehearse-stix.py) reads separately acquired local files.
+
 ## Local editions and mappings
 
 The `tinybrain.catalog.v1` format carries a namespace, edition, license and typed records with optional explicit links. For larger collections, `tinybrain.catalog-jsonl.v1` takes the same records one per line with metadata supplied on the CLI. The `tinybrain.lines.v1` parser uses caller-supplied metadata and assigns stable IDs to duplicate literals. All three preserve the exact submitted file. Keep original publisher files and conversion receipts alongside any derived catalogs. The [reference data guide](REFERENCE_DATA.md) covers offline updates, provenance and the limits of these mappings.
@@ -57,7 +63,7 @@ The `tinybrain.catalog.v1` format carries a namespace, edition, license and type
 
 <a id="import-contract-and-release-sequence"></a>
 
-Extend KEV, NVD, CWE and ASVS coverage with pinned fixtures for ATT&CK. Validate each publisher format independently, retain unmodified input and report counts with rejected-record locations. Select fixtures with redistribution rights for CI and keep a separate opt-in integration suite for sources that cannot be bundled.
+Extend KEV, NVD, CWE, ASVS and STIX coverage as publishers release new editions. Validate each publisher format independently, retain unmodified input and report counts with rejected-record locations. Select fixtures with redistribution rights for CI and keep a separate opt-in integration suite for sources that cannot be bundled.
 
 NVD and JSON Lines imports save each index block and checkpoint together in Helix. Only completed snapshots appear in dataset listings and search. [Verify or resume](REFERENCE_DATA.md#resume-and-verify-a-feed) a single edition by ID. Future directory imports should use an explicit manifest and stable order, report unsupported records and reproduce the same source IDs and hashes after a restart.
 

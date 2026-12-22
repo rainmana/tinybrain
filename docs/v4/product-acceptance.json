@@ -161,6 +161,22 @@
       "evidence": ["v4/evidence/cwe/4.0.0-beta.4.dev.7/4.21.json", "v4/evidence/cwe/4.0.0-beta.4.dev.7/5.0.json", "v4/evidence/cwe/4.0.0-beta.4.dev.7/5.1.json"]
     },
     {
+      "case": "local-stix-bundles",
+      "requirements": ["TB4-DATASET-6F98DFCFED", "TB4-DATASET-4D5169DAA0"],
+      "contracts": ["AT-DATASET", "AT-SEARCH", "AT-BACKUP"],
+      "scope": "Validate local STIX 2.1 bundles. Preserve version history, markings, revocations and unresolved endpoints. Replay filtered searches and comparisons after backup and restore.",
+      "implementation": "v4/scripts/feed_checks.py",
+      "evidence": ["v4/evidence/linux-debug.json", "v4/evidence/linux-release.json"]
+    },
+    {
+      "case": "attack-bundle-rehearsal",
+      "requirements": ["TB4-DATASET-4FA39F0B4C", "TB4-DATASET-4D5169DAA0", "TB4-DATASET-6F98DFCFED"],
+      "contracts": ["AT-DATASET", "AT-SEARCH"],
+      "scope": "Check every ATT&CK object, citation, link and marking against local Enterprise, Mobile and ICS files. Compare editions and sample CLI and read-only MCP agreement.",
+      "implementation": "v4/scripts/rehearse-stix.py",
+      "evidence": ["v4/evidence/stix/4.0.0-beta.4.dev.8/enterprise-attack-20.0.json", "v4/evidence/stix/4.0.0-beta.4.dev.8/enterprise-attack-20.1.json", "v4/evidence/stix/4.0.0-beta.4.dev.8/ics-attack-20.0.json", "v4/evidence/stix/4.0.0-beta.4.dev.8/ics-attack-20.1.json", "v4/evidence/stix/4.0.0-beta.4.dev.8/mobile-attack-20.0.json", "v4/evidence/stix/4.0.0-beta.4.dev.8/mobile-attack-20.1.json"]
+    },
+    {
       "case": "source-backed-security-knowledge",
       "requirements": ["TB4-ANALYSIS-00B05C6E03", "TB4-DATASET-F32780A49F"],
       "contracts": ["AT-DATASET", "AT-INTEL"],
