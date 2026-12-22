@@ -209,7 +209,105 @@ The [Linux x64 receipt](../../v4/evidence/nvd/4.0.0-beta.4.dev.4-release.json)
 covers 25 annual files and one 9,602-record update. An independent comparison
 found 527 additional IDs, 276 newer records and 8,799 byte-identical repeats.
 
+### Preview an NVD refresh
+
+Use `--check` for a quick META comparison. Use `--preview` to see the actual
+records that would change. Back up before staging. The helper can **import**
+missing snapshots and resume partial imports. Completed imports are
+searchable individually and included in backups. The active set stays in
+place. Only `--fetch` contacts NIST. Omit it to use local META files and archives.
+
+For example, after at least one modified sync, check what returning to
+annual coverage would do. Save the review in a private directory outside the
+notebook. The example uses the previously prepared feed directory.
+
+```sh
+python3 scripts/nvd-feed.py "$FEEDS" --all --preview --limit 100 --fetch \
+  --binary "$TB" --data-dir "$D" > "$FEEDS/review.json"
+python3 -c 'import json,sys; p=json.load(sys.stdin)["preview"]; print(p["totals"], p["changes"][:1])' < "$FEEDS/review.json"
+```
+
+Use `--modified` in place of `--all` to preview the next rolling file.
+For a first set, every record is an addition. `preview.would_publish`
+describes whether the selection changes, even if a new edition contains
+identical records. The top-level `changed` counts feed changes.
+
+`preview.totals` counts each CVE once across both selections. The comparison
+uses the latest record time as in [lookup](#keep-an-nvd-lookup-reproducible).
+It treats a missing time zone as UTC. At a given instant, distinct hashes of
+the original record bytes count as different claims, even for a formatting
+change. Repeated copies of identical bytes count once.
+
+| Change | Meaning |
+| --- | --- |
+| `added` or `removed` | Only one selection contains the ID. Removal here means absence from the proposed set. |
+| `newer` or `older` | The latest `lastModified` moves forward or backward. |
+| `resolved` | One of several distinct versions tied at the previous latest time remains at that time. |
+| `conflicting` | The latest time stays the same and the bytes differ in any other way. |
+| `unchanged` | Both sets give the same latest claims. An existing tie can remain unchanged. |
+
+Read `preview.changes` for every category except `unchanged`. Each row
+includes `before` and `after` lists of all latest matches, including ties.
+An empty list means no match. Use the snapshot ID to find the original in
+`preview.sources` and the citation to verify its offset, length and SHA-256.
+Treat publisher content and source labels as untrusted. The separate
+`unreconciled` report compares the outgoing modified files with the annual
+baseline. These counts can differ from changes to effective lookup results.
+
+The default page contains up to 20 changed IDs in ASCII order. Repeat the
+preview with `--after` and the returned `preview.next_after` until it is
+null. Each page checks the originals and recomputes the full totals. Use
+`--limit 100` for fewer passes over a large notebook. A changed selection
+invalidates the cursor. Start a new review if the files or the head change.
+
+If you decide to proceed, use the saved review ID to guard the sync.
+
+```sh
+REVIEW=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["preview"]["review_id"])' < "$FEEDS/review.json")
+python3 scripts/nvd-feed.py "$FEEDS" --all --sync --rebase --review-id "$REVIEW" \
+  --fetch --binary "$TB" --data-dir "$D"
+```
+
+The helper checks META again. A changed source can stage another import.
+The writer checks the engagement, starting set, selected files and source
+attribution under the notebook lock. A mismatch prevents publication.
+The ID identifies the selection across pages. It provides no proof of who
+reviewed it or how many pages they read. Unguarded sync remains available.
+
+For a strictly read-only review, start from imported snapshots. Use the same
+selection flags for `datasets preview-nvd` as for `datasets pin-nvd` below.
+Supply `--rebase` to preview an annual replacement of modified files directly.
+The read-only MCP equivalent is `preview_nvd`. For example, given a current
+revision of 2 with only 2002 pinned and a modified feed, substitute the
+actual snapshot ID in the following arguments.
+
+```json
+{"base":2,"annual":["2002=SNAPSHOT_ID"],"rebase":true,"limit":10}
+```
+
+For a new edition, supply `annual_at` as a list of `YEAR=TIME` strings.
+For a rolling update, use `modified` and `modified_at` in place of the annual
+options. The native command and MCP return the preview object directly.
+Only the CLI can publish with `datasets pin-nvd --review-id ID`.
+
+To test against your current files, run the [read-only rehearsal](../../v4/scripts/rehearse-nvd-preview.py)
+after adding a modified feed. It previews removing the active rolling files
+while keeping the same annual editions. It checks every changed citation,
+compares the first CLI and MCP pages and leaves the selection in place.
+
+```sh
+python3 scripts/rehearse-nvd-preview.py --binary "$TB" --data-dir "$D"
+```
+
+For the editions in the [Linux x64 receipt](../../v4/evidence/nvd/4.0.0-beta.4.dev.6-release.json),
+527 CVEs would disappear and 276 would revert to older records. The other
+449,918 IDs would keep the same latest claims.
+
 ### Refresh the annual files
+
+Use the [guarded workflow](#preview-an-nvd-refresh) above to review changes
+before publication. For an unguarded sync after checking only META, run the
+following commands.
 
 ```sh
 python3 scripts/nvd-feed.py "$FEEDS" --all --check --fetch --binary "$TB" --data-dir "$D"
@@ -487,8 +585,7 @@ A mapping by itself establishes neither compliance nor an audit opinion.
 
 ## Future feed updates
 
-Extend [NVD updates](#check-for-updates) with record-level review of
-unreconciled changes before an annual refresh. Extend [CVE comparisons](#compare-nvd-and-kev) to versioned CWE definitions and control mappings. For enterprise feeds, keep
+Extend [CVE comparisons](#compare-nvd-and-kev) to versioned CWE definitions and control mappings. For enterprise feeds, keep
 each organization's mappings and access rules separate from publisher data.
 Plan STIX bundle import separately from TAXII delivery and RSS notifications.
 

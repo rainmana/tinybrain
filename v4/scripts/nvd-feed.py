@@ -1,4 +1,4 @@
-"""Verify or synchronize local NVD CVE JSON 2.0 feeds. Only --fetch contacts NIST."""
+"""Verify, preview or synchronize local NVD CVE JSON 2.0 feeds. Only --fetch contacts NIST."""
 import argparse
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -21,6 +21,7 @@ BASE = 'https://nvd.nist.gov/feeds/json/cve/2.0/'
 MAX_META = 8192
 MAX_JSON = 4 * 1024 ** 3
 MAX_GZIP = 1024 ** 3
+MAX_PREVIEW_CURSOR = 96
 CHUNK = 1024 ** 2
 WINDOW = timedelta(days=8)
 ERRORS = (OSError, EOFError, ValueError, HTTPException, zlib.error,
@@ -237,17 +238,23 @@ def validate_status(state):
     owner = state.get('engagement_id')
     if not isinstance(owner, str) or str(UUID(owner)) != owner:
         raise ValueError('invalid NVD engagement UUID')
-    if (type(state.get('revision')) is not int or state['revision'] < 0 or 'set_id' not in state
-            or not all(isinstance(state.get(k), list) for k in ('annual', 'modified'))):
+    if type(state.get('revision')) is not int or state['revision'] < 0 or 'set_id' not in state:
         raise ValueError('invalid NVD status')
+    validate_members(state)
     set_id = state['set_id']
     if state['revision'] == 0:
         if set_id is not None or state['annual'] or state['modified']:
             raise ValueError('invalid empty NVD status')
     elif not isinstance(set_id, str) or not re.fullmatch('[0-9a-f]{64}', set_id) or not state['annual']:
         raise ValueError('invalid NVD set identity')
+    return state
+
+
+def validate_members(state):
     years = set()
     for kind in ('annual', 'modified'):
+        if not isinstance(state.get(kind), list):
+            raise ValueError('invalid NVD selection')
         for entry in state[kind]:
             if (not isinstance(entry, dict) or not isinstance(entry.get('snapshot_id'), str)
                     or not isinstance(entry.get('sha256'), str)
@@ -259,7 +266,6 @@ def validate_status(state):
                 years.add(entry['year'])
             if kind == 'modified' or entry.get('last_modified') is not None:
                 timestamp(entry.get('last_modified'))
-    return state
 
 
 def compare_meta(summary, receipt, previous):
@@ -270,7 +276,11 @@ def compare_meta(summary, receipt, previous):
     same = old_hash == receipt['sha256']
     change = 'new' if not previous else 'changed'
     if same:
-        change = 'unchanged' if elapsed == timedelta(0) else 'metadata'
+        # Annual sync selects the canonical acquisition and exact META string.
+        # Count a change of attribution even when the underlying bytes match.
+        new_selection = receipt['year'] != 'modified' and (
+            previous['snapshot_id'] != canonical_id(receipt) or old_stamp != receipt['last_modified'])
+        change = 'metadata' if elapsed != timedelta(0) or new_selection else 'unchanged'
     receipt.update(previous_sha256=old_hash, previous_last_modified=old_stamp, change=change)
     summary['changed'] += int(change != 'unchanged')
     if receipt['year'] != 'modified':
@@ -302,10 +312,10 @@ def compare_meta(summary, receipt, previous):
 def plan(args, selected, summary):
     before = validate_status(datasets(args, 'nvd-status'))
     summary.update(before=before, after=before, changed=0, reused=0, created=False,
-                   mode='check' if args.check else 'sync')
+                   mode='check' if args.check else 'preview' if args.preview else 'sync')
     previous = {entry['year']: entry for entry in before['annual']}
     if args.modified:
-        if args.sync and not previous:
+        if not args.check and not previous:
             raise ValueError('sync an annual baseline before adding a modified feed')
         if before['modified']:
             previous['modified'] = before['modified'][-1]
@@ -329,46 +339,127 @@ def plan(args, selected, summary):
         summary['feeds'].append(receipt)
         if problem:
             receipt['sync_blocked'] = problem
-            if args.sync:
+            if not args.check:
                 raise ValueError(problem)
         metadata[year] = raw
     summary.pop('failed_year')
     return metadata
 
 
-def pin(args, summary):
+def selection_flags(args, summary):
     before = summary['before']
     flags = ['--base', str(before['revision']), '--expected-engagement', before['engagement_id']]
     if before['revision']:
         flags.extend(['--base-set-id', before['set_id']])
     if args.modified:
         feed = summary['feeds'][0]
+        # Equal rolling bytes at the same instant cannot be appended again.
+        # Review the active acquisition, including any manually chosen ID.
+        if feed['change'] == 'unchanged':
+            feed = before['modified'][-1]
         flags.extend(['--modified', feed['snapshot_id'], '--modified-at', feed['last_modified']])
     else:
-        if before['modified'] and args.rebase:
+        if before['modified'] and (args.rebase or args.preview):
             flags.append('--rebase')
         for feed in summary['feeds']:
             year = feed['year']
             flags.extend(['--annual', f"{year}={feed['snapshot_id']}",
                           '--annual-at', f"{year}={feed['last_modified']}"])
-    result = validate_status(datasets(args, 'pin-nvd', *flags))
-    check_owner(result, before['engagement_id'])
-    created = result.pop('created', None)
-    # A concurrent identical publication can return created=false at base+1.
-    if (type(created) is not bool or result['revision'] != before['revision'] + 1
-            or 'previous_set_id' not in result or result['previous_set_id'] != before['set_id']):
-        raise ValueError('unexpected NVD publication receipt')
+    return flags
+
+
+def match_selection(args, summary, result):
+    before = summary['before']
+    changed = any(result[k] != before[k] for k in ('annual', 'modified'))
     if args.modified:
-        if result['annual'] != before['annual'] or result['modified'][:-1] != before['modified']:
+        windows = result['modified']
+        if (result['annual'] != before['annual'] or not windows
+                or (changed and windows[:-1] != before['modified'])):
             raise ValueError('unexpected NVD baseline or modified history')
-        members = result['modified'][-1:]
+        if summary['feeds'][0]['change'] == 'unchanged':
+            if changed:
+                raise ValueError('unexpected change to an unchanged modified feed')
+            return False
+        members = windows[-1:]
     else:
         members = result['annual']
         if result['modified'] or [m['year'] for m in members] != [f['year'] for f in summary['feeds']]:
             raise ValueError('unexpected NVD annual selection')
     for member, receipt in zip(members, summary['feeds'], strict=True):
         if any(member.get(k) != receipt[k] for k in ('snapshot_id', 'sha256', 'last_modified')):
-            raise ValueError('published NVD set does not match the requested snapshots')
+            raise ValueError('NVD selection does not match the requested snapshots')
+    return changed
+
+
+def preview(args, summary):
+    before = summary['before']
+    flags = selection_flags(args, summary)
+    if args.limit is not None:
+        flags.extend(['--limit', str(args.limit)])
+    if args.after is not None:
+        flags.extend(['--after', args.after])
+    result = datasets(args, 'preview-nvd', *flags)
+    check_owner(result, before['engagement_id'])
+    validate_members(result)
+    changed = match_selection(args, summary, result)
+    if (result.get('format') != 'tinybrain.nvd-preview.v1'
+            or type(result.get('base')) is not int or result['base'] != before['revision']
+            or 'base_set_id' not in result or result['base_set_id'] != before['set_id']
+            or result.get('would_publish') is not changed
+            or not isinstance(result.get('review_id'), str) or not re.fullmatch('[0-9a-f]{64}', result['review_id'])):
+        raise ValueError('unexpected NVD preview receipt')
+
+    def valid_counts(counts, keys):
+        return isinstance(counts, dict) and all(type(counts.get(k)) is int and counts[k] >= 0 for k in keys)
+
+    kinds = ('added', 'removed', 'newer', 'older', 'conflicting', 'resolved')
+    if (not valid_counts(result.get('totals'), (*kinds, 'unchanged')) or 'unreconciled' not in result
+            or (result['unreconciled'] is not None) != summary.get('rebase_required', False)
+            or (result['unreconciled'] is not None
+                and not valid_counts(result['unreconciled'], ('missing', 'older', 'conflicting')))):
+        raise ValueError('invalid NVD preview counts')
+    changes = result.get('changes')
+    cursor = result.get('next_after')
+    total_changes = sum(result['totals'][kind] for kind in kinds)
+    if (not isinstance(changes, list) or len(changes) > min(args.limit or 100, total_changes)
+            or (not changed and total_changes) or 'next_after' not in result
+            or (cursor is not None and (not isinstance(cursor, str) or not cursor.strip()
+                                        or len(cursor) > MAX_PREVIEW_CURSOR or not changes or cursor == args.after))):
+        raise ValueError('invalid NVD preview page')
+    last = ''
+    for change in changes:
+        if (not isinstance(change, dict) or change.get('change') not in kinds
+                or not isinstance(change.get('cve'), str) or not re.fullmatch('CVE-[0-9]{4}-[0-9]{4,19}', change['cve'])
+                or change['cve'] <= last
+                or not all(isinstance(change.get(k), list) for k in ('before', 'after'))):
+            raise ValueError('invalid NVD preview change')
+        last = change['cve']
+    summary['preview'] = result
+
+
+def pin(args, summary):
+    before = summary['before']
+    flags = selection_flags(args, summary)
+    if args.review_id:
+        flags.extend(['--review-id', args.review_id])
+    result = validate_status(datasets(args, 'pin-nvd', *flags))
+    check_owner(result, before['engagement_id'])
+    created = result.pop('created', None)
+    if args.review_id and result.pop('review_id', None) != args.review_id:
+        raise ValueError('NVD publication does not match the reviewed selection')
+    changed = match_selection(args, summary, result)
+    # An unchanged reviewed selection still needs a native check of the review ID.
+    if not changed:
+        if not args.review_id or created is not False or result != before:
+            raise ValueError('unexpected unchanged NVD publication receipt')
+    # A concurrent identical publication can return created=false at base+1.
+    elif (type(created) is not bool or result['revision'] != before['revision'] + 1
+          or 'previous_set_id' not in result or result['previous_set_id'] != before['set_id']):
+        raise ValueError('unexpected NVD publication receipt')
+    if args.review_id:
+        summary['review_id'] = args.review_id
+    if not changed:
+        return
     summary.update(after=result, created=created)
     counts = result.get('unreconciled')
     if args.rebase and isinstance(counts, dict):
@@ -383,7 +474,8 @@ def pin(args, summary):
 def process(args, selected, summary):
     metadata = {}
     owner = None
-    if args.sync or args.check:
+    stage = args.sync or args.preview
+    if stage or args.check:
         metadata = plan(args, selected, summary)
         if args.check:
             return
@@ -393,7 +485,7 @@ def process(args, selected, summary):
         summary['failed_year'] = year
         if sys.stderr.isatty():
             print(f'[{position}/{len(selected)}] Verifying NVD {year}', file=sys.stderr)
-        receipt = summary['feeds'][position - 1] if args.sync else {}
+        receipt = summary['feeds'][position - 1] if stage else {}
         if 'records' in receipt:
             summary['reused'] += 1
         else:
@@ -401,7 +493,7 @@ def process(args, selected, summary):
             if args.fetch:
                 directory.mkdir(parents=True, exist_ok=True)
                 exists(directory, directory=True)
-                if args.sync:
+                if stage:
                     directory /= receipt['sha256']
                     if directory.resolve().is_relative_to(args.data_dir.resolve()):
                         raise ValueError('store feed files outside the TinyBrain notebook')
@@ -409,7 +501,7 @@ def process(args, selected, summary):
             if not exists(directory, directory=True):
                 raise ValueError('expected an existing feed directory')
             receipt.update(verify(directory, year, args.fetch, metadata.get(year)))
-            if not args.sync:
+            if not stage:
                 summary['feeds'].append(receipt)
             summary['verified'] += 1
             summary['downloaded'] += int(receipt['downloaded'])
@@ -423,8 +515,10 @@ def process(args, selected, summary):
                 print(f"  {action} {receipt['records']:,} records ({summary['records']:,} total)",
                       file=sys.stderr)
     summary.pop('failed_year')
-    if args.sync:
-        if summary['changed'] or summary.get('rebase_required'):
+    if args.preview:
+        preview(args, summary)
+    elif args.sync:
+        if args.review_id or summary['changed'] or summary.get('rebase_required'):
             pin(args, summary)
         elif validate_status(datasets(args, 'nvd-status')) != summary['before']:
             raise ValueError('NVD set changed during sync, retry against the current revision')
@@ -440,6 +534,11 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--sync', action='store_true', help='import and pin the complete selection')
     modes.add_argument('--check', action='store_true', help='compare META with the current set without writing')
+    modes.add_argument('--preview', action='store_true',
+                       help='import missing snapshots and compare records without changing the active selection')
+    parser.add_argument('--limit', type=int, help='maximum preview changes per page (1 to 100)')
+    parser.add_argument('--after', help='continue the same preview with its next_after cursor')
+    parser.add_argument('--review-id', help='require --sync to match the review_id from --preview')
     parser.add_argument('--rebase', action='store_true', help='allow annual sync to replace modified overlays')
     parser.add_argument('--fetch', action='store_true', help='read NIST META and, except in --check, missing feeds')
     parser.add_argument('--binary', type=Path, help='also import each verified file using this TinyBrain executable')
@@ -447,12 +546,20 @@ def main():
     args = parser.parse_args()
     if bool(args.binary) != bool(args.data_dir):
         parser.error('--binary and --data-dir must be supplied together')
-    if (args.sync or args.check) and not args.binary:
-        parser.error('--sync and --check require --binary and --data-dir')
-    if args.modified and not (args.sync or args.check):
-        parser.error('--modified requires --sync or --check')
-    if args.rebase and (not args.sync or args.modified):
-        parser.error('--rebase requires an annual --sync')
+    if (args.sync or args.preview or args.check) and not args.binary:
+        parser.error('--sync, --preview and --check require --binary and --data-dir')
+    if args.modified and not (args.sync or args.preview or args.check):
+        parser.error('--modified requires --sync, --preview or --check')
+    if args.rebase and (not (args.sync or args.preview) or args.modified):
+        parser.error('--rebase requires an annual --sync or --preview')
+    if not args.preview and (args.limit is not None or args.after is not None):
+        parser.error('--limit and --after require --preview')
+    if args.limit is not None and not 1 <= args.limit <= 100:
+        parser.error('--limit must be between 1 and 100')
+    if args.after is not None and (not args.after.strip() or len(args.after) > MAX_PREVIEW_CURSOR):
+        parser.error('--after requires a valid preview cursor')
+    if args.review_id is not None and (not args.sync or not re.fullmatch('[0-9a-f]{64}', args.review_id)):
+        parser.error('--review-id requires --sync and a lowercase SHA-256')
     if args.data_dir and args.directory.resolve().is_relative_to(args.data_dir.resolve()):
         parser.error('store feed files outside the TinyBrain notebook')
     current = datetime.now(timezone.utc).year
@@ -469,7 +576,7 @@ def main():
         process(args, selected, summary)
     except ERRORS as error:
         summary.update(error=str(error) or 'interrupted')
-        if args.sync and 'before' in summary:
+        if (args.sync or args.preview) and 'before' in summary:
             try:
                 current = validate_status(datasets(args, 'nvd-status'))
                 check_owner(current, summary['before']['engagement_id'])

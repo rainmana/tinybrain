@@ -1,8 +1,10 @@
 //! Append-only NVD coverage. Select an annual baseline and a sequence of
 //! overlapping modified feeds in a single engagement-owned Helix transaction.
 mod lookup;
+mod preview;
 mod reconcile;
 pub(crate) use lookup::Lookup;
+pub(crate) use preview::Preview;
 
 use super::feed;
 use crate::{artifacts, kev, migration::files::is_digest, store};
@@ -228,6 +230,15 @@ async fn open_member(
 
 #[derive(clap::Args)]
 pub(crate) struct Pin {
+    #[command(flatten)]
+    proposal: Proposal,
+    /// Only publish the exact selection returned by preview-nvd.
+    #[arg(long)]
+    review_id: Option<String>,
+}
+
+#[derive(clap::Args, Deserialize, JsonSchema)]
+struct Proposal {
     /// Expected current revision. Start with zero for the first set.
     #[arg(long)]
     base: u32,
@@ -244,9 +255,11 @@ pub(crate) struct Pin {
         required_unless_present = "modified",
         conflicts_with = "modified"
     )]
+    #[serde(default)]
     annual: Vec<String>,
     /// Optional lastModifiedDate from the annual META.
     #[arg(long, value_name = "YEAR=TIME", requires = "annual")]
+    #[serde(default)]
     annual_at: Vec<String>,
     /// Append a rolling NVD modified feed to the current selection.
     #[arg(long, requires = "modified_at")]
@@ -256,6 +269,7 @@ pub(crate) struct Pin {
     modified_at: Option<String>,
     /// Replace the current rolling windows with the selected annual baseline.
     #[arg(long, requires = "annual")]
+    #[serde(default)]
     rebase: bool,
 }
 
@@ -277,8 +291,33 @@ fn by_year(flags: &[String]) -> Result<BTreeMap<u16, &str>> {
     Ok(years)
 }
 
-impl Pin {
-    pub(crate) fn validate(&self) -> Result<()> {
+struct Candidate {
+    annual: Vec<Member>,
+    modified: Vec<Member>,
+    unreconciled: Option<reconcile::Unreconciled>,
+}
+
+impl Candidate {
+    fn matches(&self, prior: &Manifest) -> bool {
+        self.annual == prior.annual && self.modified == prior.modified
+    }
+}
+
+impl Proposal {
+    fn validate(&self) -> Result<()> {
+        // MCP does not go through clap's conflicts and required arguments.
+        ensure!(
+            self.annual.is_empty() == self.modified.is_some(),
+            "choose annual files or a modified feed"
+        );
+        ensure!(
+            self.modified.is_some() == self.modified_at.is_some(),
+            "supply both modified and modified_at"
+        );
+        ensure!(
+            !self.rebase || !self.annual.is_empty(),
+            "rebase requires annual files"
+        );
         ensure!(
             self.base_set_id.as_deref().is_none_or(is_digest),
             "invalid base set ID"
@@ -412,19 +451,9 @@ impl Pin {
         Ok(windows)
     }
 
-    // Executed on the recovered writer while holding the exclusive notebook
-    // lock. Validation failures never move the head or hide the prior selection.
-    pub(crate) async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Value> {
-        ensure!(
-            self.expected_engagement
-                .as_deref()
-                .is_none_or(|id| id == owner),
-            "engagement identity changed"
-        );
-        let current = resolve(client, owner, None).await?;
-        let prior = current.as_ref().map(|(_, m)| m);
-        let revision = prior.map_or(0, |m| m.revision);
-        let request = store::sha256_hex(&serde_json::to_vec(&(
+    fn request(&self) -> Result<String> {
+        // Preserve the pre-preview serialization for retries after upgrade.
+        Ok(store::sha256_hex(&serde_json::to_vec(&(
             self.base,
             &self.base_set_id,
             by_year(&self.annual)?,
@@ -432,40 +461,110 @@ impl Pin {
             &self.modified,
             &self.modified_at,
             self.rebase,
-        ))?);
-        let replay = prior.is_some_and(|m| m.request_sha256 == request);
+        ))?))
+    }
+
+    async fn prepare(
+        &self,
+        root: &Path,
+        client: &Client,
+        owner: &str,
+        base: Option<&(String, Manifest)>,
+    ) -> Result<Candidate> {
         ensure!(
-            self.base == revision || replay,
+            self.expected_engagement
+                .as_deref()
+                .is_none_or(|id| id == owner),
+            "engagement identity changed"
+        );
+        let prior = base.map(|(_, m)| m);
+        ensure!(
+            self.base == prior.map_or(0, |m| m.revision),
             "NVD base revision mismatch. Check nvd-status"
         );
         if let Some(expected) = &self.base_set_id {
-            let base = if replay {
-                prior.and_then(|m| m.previous_set_id.as_ref())
-            } else {
-                current.as_ref().map(|(id, _)| id)
-            };
-            ensure!(base == Some(expected), "NVD base set changed");
+            ensure!(
+                base.is_some_and(|(id, _)| id == expected),
+                "NVD base set changed"
+            );
         }
         let (annual, modified, unreconciled) = if let Some(id) = self.modified.as_deref() {
             let prior = prior.context("pin annual NVD files first")?;
             (
                 prior.annual.clone(),
-                self.append(root, client, owner, prior, id).await?,
+                Box::pin(self.append(root, client, owner, prior, id)).await?,
                 None,
             )
         } else {
-            let (annual, unreconciled) = self.baseline(root, client, owner, prior).await?;
+            let (annual, unreconciled) =
+                Box::pin(self.baseline(root, client, owner, prior)).await?;
             (annual, Vec::new(), unreconciled)
         };
+        Ok(Candidate {
+            annual,
+            modified,
+            unreconciled,
+        })
+    }
+}
+
+impl Pin {
+    pub(crate) fn validate(&self) -> Result<()> {
+        ensure!(
+            self.review_id.as_deref().is_none_or(is_digest),
+            "invalid NVD review ID"
+        );
+        self.proposal.validate()
+    }
+
+    // Executed on the recovered writer while holding the exclusive notebook
+    // lock. Validation failures never move the head or hide the prior selection.
+    pub(crate) async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Value> {
+        let current = resolve(client, owner, None).await?;
+        let request = self.proposal.request()?;
+        let replay = current
+            .as_ref()
+            .is_some_and(|(_, m)| m.request_sha256 == request);
+        // Validate an exact retry against its original base. A request made
+        // against a newer revision must instead supply a new review ID.
+        let previous;
+        let base = if replay {
+            previous = match current
+                .as_ref()
+                .and_then(|(_, m)| m.previous_set_id.as_deref())
+            {
+                Some(id) => resolve(client, owner, Some(id)).await?,
+                None => None,
+            };
+            previous.as_ref()
+        } else {
+            current.as_ref()
+        };
+        let candidate = self.proposal.prepare(root, client, owner, base).await?;
+        if let Some(expected) = &self.review_id {
+            let (id, _) = candidate.review(root, client, owner, base).await?;
+            ensure!(
+                &id == expected,
+                "NVD review ID mismatch. Preview this selection again"
+            );
+        }
         if let Some((id, old)) = &current
-            && old.annual == annual
-            && old.modified == modified
+            && candidate.matches(old)
         {
             let mut answer = old.status(id)?;
             answer["created"] = json!(false);
+            if let Some(review) = self.review_id {
+                answer["review_id"] = json!(review);
+            }
             return Ok(answer);
         }
         ensure!(!replay, "inconsistent NVD replay");
+        let Candidate {
+            annual,
+            modified,
+            unreconciled,
+        } = candidate;
+        let revision = self.proposal.base;
         let manifest = Manifest {
             engagement_id: owner.to_owned(),
             revision: revision.checked_add(1).context("NVD revision overflow")?,
@@ -497,6 +596,9 @@ impl Pin {
         ensure!(saved["owned"] == 1, "unexpected NVD set ownership count");
         let mut answer = manifest.status(&id)?;
         answer["created"] = json!(true);
+        if let Some(review) = self.review_id {
+            answer["review_id"] = json!(review);
+        }
         Ok(answer)
     }
 }

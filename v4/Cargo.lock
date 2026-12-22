@@ -3840,7 +3840,7 @@ dependencies = [
 
 [[package]]
 name = "tinybrain"
-version = "4.0.0-beta.4.dev.5"
+version = "4.0.0-beta.4.dev.6"
 dependencies = [
  "anyhow",
  "async-trait",

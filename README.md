@@ -197,6 +197,8 @@ In the mixed test, median read time rose from 49.7 ms to 77.6 ms. Compression st
 
 **Can I import the whole CVE history?** [Load NVD CVE JSON 2.0 by year](v4/README.md#import-resumable-feeds). If an import stops, completed years remain searchable. Every result points to the original bytes and keeps the publisher’s status, available CVSS scores and explicit CWE links. The [Linux rehearsal](docs/v4/REFERENCE_DATA.md#check-a-complete-import) imported 450,194 records from 25 annual files. Counts change as NIST revises the files.
 
+**What would an update change?** [Preview an NVD refresh](docs/v4/REFERENCE_DATA.md#preview-an-nvd-refresh) before switching editions. See which CVEs would disappear, roll back or show conflicting versions. Check the original bytes on both sides and use the review ID to publish only the selection you reviewed.
+
 **Do NVD and CISA cite the same weakness?** [Compare both editions in one lookup](docs/v4/REFERENCE_DATA.md#compare-nvd-and-kev) with `datasets lookup-cve CVE-2026-152070` or the read-only MCP tool `lookup_cve`. Follow each CWE reference back to the exact record. Save the returned `pin` to replay both sides after an update. A missing source and a checked catalog with no match give different answers.
 
 **Can I reproduce an answer after an update?** [Pin your NVD files](docs/v4/REFERENCE_DATA.md#keep-an-nvd-lookup-reproducible) and ask `datasets lookup-nvd CVE-1999-0001` or the read-only MCP tool `lookup_nvd`. TinyBrain checks the relevant year and subsequent modified files. Save the returned `set_id` to repeat the lookup later, even after a correction or rejection.
@@ -211,6 +213,7 @@ Try the [three-record sample](v4/tests/kev/README.md) from the 2026.12.18 editio
 - [x] Preview an import without opening a notebook. List, search and compare snapshots from the CLI or a read-only MCP client.
 - [x] Resume NVD or [custom JSON Lines](docs/v4/REFERENCE_DATA.md#define-a-local-catalog) imports from verified checkpoints, even after restoring a backup.
 - [x] [Check NVD freshness and sync modified records](docs/v4/REFERENCE_DATA.md#check-for-updates). Review conflicting timestamps and compare with the previous selection.
+- [x] [Review an NVD update](docs/v4/REFERENCE_DATA.md#preview-an-nvd-refresh) in the CLI or MCP. Guard publication against changes to the files or the active set.
 - [x] [Compare NVD and KEV by CVE ID](v4/README.md#compare-a-cve-across-sources). Keep historical claims, disagreements and byte citations together.
 - [ ] [Add more feed formats](docs/v4/REFERENCE_DATA.md#future-feed-updates) including ATT&CK in STIX 2.1, TAXII delivery and RSS updates.
 
