@@ -45,6 +45,15 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-python@v6
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        with:
+          python-version: '3.14'
+      - name: Check TAXII timestamps and cursor handling on Python 3.14
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: |
+          python scripts/test-taxii-pages.py -v
+          python scripts/test-taxii-feed.py -v
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Check NVD file verification and explicit fetch with synthetic data

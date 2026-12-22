@@ -34,6 +34,6 @@
   "resumed_traversals": 2,
   "synthetic_taxii": true,
   "taxii_feed_sha256": "06d74e68bf2704ae6f51cc392ac812bf8b4d859d1880c7bcf3b46c23a6210492",
-  "taxii_pages_sha256": "82e3aa40c4bfa65da6a5c93b3229372675468447b3db9c1b9568cc4bfe4be4e3",
+  "taxii_pages_sha256": "ea58808588a222307a587cb5f9f4eaa2609591c6be7c65f9aec0b5ce5c3862fa",
   "version": "4.0.0-beta.4.dev.8"
 }

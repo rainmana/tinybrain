@@ -135,6 +135,18 @@ class FeedTests(unittest.TestCase):
             self.call('--fetch', '--limit', '1', responses=[page(B)], error='bundle limit')
         self.native.assert_not_called()
 
+    def test_invalid_midnight_does_not_advance_the_cursor(self):
+        self.call('--fetch', responses=[page(A)])
+        self.call('--fetch', *self.after, cache=self.update,
+                  responses=[page(B, date='2026-01-01T24:00:00.000000Z')], error='UTC timestamp')
+        self.assertFalse((self.update/'page-0001').exists())
+        self.assertFalse((self.update/'receipt.json').exists())
+
+        midnight = '2026-01-02T00:00:00.000000Z'
+        retry = self.call('--fetch', *self.after, cache=self.update, responses=[page(B, date=midnight)])
+        self.assertEqual(self.fetch.call_args.kwargs['added_after'], FIRST)
+        self.assertEqual(retry['last_added'], midnight)
+
     def test_cache_damage_never_triggers_a_silent_redownload(self):
         self.call('--fetch', responses=[page(A, token=TOKEN), page(B)])
         for name in ('request.json', 'page-0001', 'page-0002', 'bundle.json', 'receipt.json'):

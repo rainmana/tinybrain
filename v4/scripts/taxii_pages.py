@@ -29,8 +29,9 @@ class Page:
 
 def timestamp(value: str) -> int:
     """Read TAXII's six-digit fractional UTC form as signed epoch nanoseconds."""
+    # Python 3.14 can normalize 24:00 to the next day. Reject it before parsing.
     if isinstance(value, str) and re.fullmatch(
-            r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}Z', value):
+            r'[0-9]{4}-[0-9]{2}-[0-9]{2}T(?:[01][0-9]|2[0-3]):[0-9]{2}:[0-9]{2}\.[0-9]{6}Z', value):
         try:
             delta = datetime.fromisoformat(value[:-1]) - datetime(1970, 1, 1)
         except ValueError:
