@@ -10,7 +10,7 @@ tracks publisher formats, rights and test coverage.
 | --- | --- |
 | [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) | Store a file as an original, verify its digest and recover its bytes. Dataset queries came later. |
 | [CISA KEV in #62](https://github.com/rainmana/tinybrain/pull/62) | [Import a KEV JSON snapshot](../../v4/README.md#search-a-local-cisa-kev-snapshot), verify it and search by CVE ID or literal text with the CLI or read-only MCP. |
-| [Development source](../../v4/README.md#import-custom-reference-data) | Import [annual NVD files](#import-annual-nvd-feeds), [MITRE CWE XML](#check-an-id-against-a-cwe-edition), [STIX 2.1](#import-stix-21), [TAXII collections](#resume-a-taxii-collection), [RSS 2.0](#import-rss-20), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
+| [Development source](../../v4/README.md#import-custom-reference-data) | Import [annual NVD files](#import-annual-nvd-feeds), [MITRE CWE XML](#check-an-id-against-a-cwe-edition), [STIX 2.1](#import-stix-21), [TAXII collections](#resume-a-taxii-collection), [RSS 2.0](#import-rss-20), [NIST CSF 2.0](#import-nist-csf-20), [control mappings](#map-internal-controls), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
 
 ## Compare NVD and KEV
 
@@ -1102,6 +1102,227 @@ staged JSON, including byte citations, status, CVSS scores and CWE links.
 Counts depend on the editions. These files have separate publication times
 and do not represent a single point-in-time snapshot of every NVD service.
 
+## Import NIST CSF 2.0
+
+Use a [source build](../../v4/README.md#build) after Beta 3. The CLI reads
+the NIST Cybersecurity Framework 2.0 **Reference Tool JSON export**. The
+input stays local. For a short example with synthetic data, skip to
+[Map internal controls](#map-internal-controls).
+
+### Choose an export
+
+1. Open the [NIST CSF Reference Tool](https://csrc.nist.gov/Projects/cybersecurity-framework/Filters#/csf/filters).
+   Choose **Active** for current outcomes or **All** to include withdrawn
+   categories and subcategories. Leave the other filters empty and all
+   informative references unselected.
+2. Export JSON. Keep the file unchanged and record the selection, source
+   URL and digest. The tool creates `csf-export.json` in the browser.
+   Do not pass the underlying web service response or an OSCAL catalog.
+3. From `v4/`, set `TB` and `D` as in [Local CLI](../../v4/README.md#local-cli).
+   Back up your initialized notebook. For the **Active** selection, preview
+   the file before publishing it.
+
+```sh
+CORE="$HOME/Downloads/csf-export.json"
+read_core() {
+  "$TB" --data-dir "$D" datasets import-csf csf-active \
+    --file "$CORE" --filters 'Active only' \
+    --source 'https://csrc.nist.gov/Projects/cybersecurity-framework/Filters#/csf/filters' "$@"
+}
+read_core --dry-run
+```
+
+The dry run reads no notebook. Compare the file to your trusted copy.
+The SHA-256 below pins the [tested export](../../v4/evidence/csf/4.0.0-beta.4.dev.10/publisher.json).
+If the publisher revises it, inspect the changes before supplying a new
+digest. Use a new snapshot ID for each revision. The filter label comes
+from you. The JSON contains no reliable record of the settings you chose.
+
+```sh
+read_core --sha256 4b36aa35df19197084b2d4e743de3cd4de08325820a6a9dbd6e45f494bc996c3
+"$TB" --data-dir "$D" datasets verify csf-active
+"$TB" --data-dir "$D" datasets search csf-active --id PR.AA-05
+"$TB" --data-dir "$D" datasets search csf-active --kind subcategory --relation parent --target PR.AA
+"$TB" --data-dir "$D" datasets search csf-active --kind implementation_example --target PR.AA-05
+```
+
+The second search returns six subcategories. The last one finds the
+publisher's implementation examples for a single outcome. Examples describe
+possible ways to implement an outcome. They do not add requirements.
+
+### Read the hierarchy and history
+
+The [three verified exports](../../v4/scripts/rehearse-csf-publisher.py) have
+different scopes. Each row in this table describes a separate file from the
+same edition.
+
+| Status filter | Functions | Categories | Subcategories | Examples | Total records | Withdrawn records |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Active | 6 | 22 | 106 | 363 | 497 | 0 |
+| All | 6 | 34 | 185 | 363 | 588 | 91 |
+| Withdrawn | 5 | 21 | 79 | 0 | 105 | 91 |
+
+The Withdrawn export retains 14 current ancestors for context. It omits
+134 explicit references present in All. For historical work, import All
+as `csf-all` and search locally. Restricting keywords in the Reference Tool
+can omit a needed withdrawal reason and cause validation to fail.
+
+```sh
+"$TB" --data-dir "$D" datasets search csf-all --csf-status withdrawn --id ID.AM-06
+"$TB" --data-dir "$D" datasets search csf-all --relation withdrawal_reference --target GV.RR-02
+"$TB" --data-dir "$D" datasets diff csf-active csf-all --limit 100
+```
+
+- Each `function`, `category`, `subcategory` and `implementation_example`
+  has a record. Search descriptions, titles and withdrawal reasons with
+  `--text`. Use `--csf-status active` or `--csf-status withdrawn`.
+  Read-only MCP `search_dataset` takes `csf_status` and the same filters.
+- A child has a `parent` link. The `party` links retain `first` and `third`
+  only where supplied. A withdrawn ID retains its original wording,
+  withdrawal reason and any explicit `withdrawal_reference` links.
+  A link with `target_present: false` cites an ID missing from this file.
+  Text alone never creates a link or redirects a lookup.
+- Every element and projection cites its exact byte offset, length and
+  SHA-256. A projection's citation ID identifies its original destination.
+  Repeated markers and pointers with the same ID must have identical bytes.
+  Diffs compare cited bytes, including whitespace and relationship changes.
+  Moving intact objects leaves the comparison unchanged.
+- The `tinybrain.csf.v1` reader accepts one `CSF_2_0_0` document in a
+  request type 4 export. It checks current Core IDs against
+  [Appendix A of CSWP 29](https://doi.org/10.6028/NIST.CSWP.29).
+  It rejects missing parents, conflicting duplicates, unknown definitions
+  without withdrawal reasons and external documents. The parser caps each
+  file at 4 MiB, with up to 10,000 elements and 10,000 projections.
+  Informative references need their own editions, terms and attribution.
+
+## Map internal controls
+
+Keep three independently versioned files. The first two hold the controls
+and the outcomes. The third records **who linked which IDs, when and why**.
+Updating the framework leaves the original comparison reproducible.
+
+Use the [synthetic kiosk example](../../v4/tests/csf/) in a disposable
+notebook. The text is fictional. Run these commands from `v4/` with
+`TB` and `D` set as above.
+
+```sh
+"$TB" --data-dir "$D" datasets import controls.1 --file tests/csf/controls.json \
+  --source 'Demo kiosk register' \
+  --sha256 8fd982ef9ac5b0ffa0a75188b78e278375b44ff2543350b9848330f1f2499a37
+"$TB" --data-dir "$D" datasets import-csf csf.1 --file tests/csf/core-1.json \
+  --source 'Synthetic Core example' --filters 'Active only' \
+  --sha256 062811e158f3fa31cf7f3896a106f02b802ed89def96904f9b57162f0012c277
+"$TB" --data-dir "$D" datasets import-mapping mapping.1 --file tests/csf/mapping.json \
+  --source 'Demo review' \
+  --sha256 acfc32d96338f2d279520d5abb6f607a43c0408e3c4b107abe9c5ed910183a12
+review_controls() {
+  "$TB" --data-dir "$D" datasets lookup-mapping mapping.1 \
+    --from-snapshot controls.1 --to-snapshot csf.1 "$@"
+}
+review_controls --source AC.1 --relation supports --target PR.AA-01
+review_controls --unresolved-only
+review_controls --source AC.3 --target PR.AA-02
+```
+
+| Result | Interpretation |
+| --- | --- |
+| `matched` with a `resolved` row | A reviewer linked AC.1 to PR.AA-01. Read the claim and both cited passages. |
+| `matched` with two `unresolved` rows | The selected editions lack AC.2 or PR.AA-99. Each missing endpoint is `null`. The original assertion remains visible. |
+| `unknown` with no rows | No explicit mapping matches the selection. A generic link in AC.3 cannot supply that evidence. |
+
+The read-only MCP tool `lookup_mapping` accepts the same query. For example,
+to start from a known target and see all claims that name it, pass
+
+```json
+{"mapping_id":"mapping.1","from_snapshot":"controls.1","to_snapshot":"csf.1","target":"PR.AA-01"}
+```
+
+Use `limit` (1–100) and pass `next_after` as `after` with the same selection.
+Claims always retain their original direction. Every query verifies the three
+original files. For each endpoint, the namespace, edition **and file digest**
+must match. A wrong snapshot fails the query, even if its label is identical.
+A missing match and a failed verification have different meanings.
+
+### Prepare a mapping CSV
+
+The [offline helper](../../v4/scripts/prepare-mapping.py) uses Python 3.11+
+and the local executable. It reads both verified snapshots, fills in the
+pins and checks the resulting JSON through a native dry run. It never
+publishes to the notebook. Supply a private output directory outside the
+notebook on a filesystem that supports hard links.
+
+```sh
+OUT=$(mktemp -d "$HOME/tinybrain-mapping.XXXXXX")
+python3 scripts/prepare-mapping.py tests/csf/claims.csv "$OUT/mapping.json" \
+  --binary "$TB" --data-dir "$D" --from-snapshot controls.1 --to-snapshot csf.1 \
+  --namespace demo.mapping --edition 1 --license MIT > "$OUT/conversion.json"
+cat "$OUT/conversion.json"
+"$TB" --data-dir "$D" datasets import-mapping from-csv --file "$OUT/mapping.json" \
+  --source 'Demo review from claims.csv' --dry-run
+```
+
+Check the records and both pins. The [example CSV](../../v4/tests/csf/claims.csv)
+recreates the same claims as the hand-written JSON with more compact
+formatting. It has its own file digest. Preserve your input and conversion
+receipt alongside the derived edition. To commit this example, run
+
+```sh
+"$TB" --data-dir "$D" artifact put mapping-csv --file tests/csf/claims.csv \
+  --source 'Demo review CSV' \
+  --sha256 d033b801a7056b4f75064ca687c3a2c44199bcf84ae52d0b0ce42b659d53df59
+"$TB" --data-dir "$D" datasets import-mapping from-csv --file "$OUT/mapping.json" \
+  --source 'Demo review from mapping-csv' \
+  --sha256 e67b6476bb8374e9dc5545f53415aa026b20c9dd1424e7a02ee386e4177d2e04
+```
+
+### Mapping format and updates
+
+Use the exact UTF-8 CSV header
+`id,source,relation,target,attribution,basis,effective_from,text`.
+All eight fields must be present. Each ID is stable within the mapping
+namespace. Give each assertion its own ID, even when two reviewers
+address the same pair. Use a case-sensitive relation and exact record
+IDs. The attribution names the claimant. The basis is `analyst` or
+`publisher`. The effective time is an RFC 3339 timestamp with a zone.
+It records when the claimant says the assertion takes effect. Queries
+return the selected edition without applying a current-time filter.
+Use `text` for rationale and scope, or leave it empty.
+
+You can author [mapping JSON](../../v4/tests/csf/mapping.json) directly.
+The `tinybrain.mapping.v1` envelope has its own namespace, edition,
+license, `from` and `to` pins and a `records` array. Each endpoint can be
+a `tinybrain.catalog.v1` JSON snapshot, including a [converted ASVS
+edition](#convert-owasp-asvs-500), or a `tinybrain.csf.v1` snapshot.
+JSON Lines feeds and ordinary catalog links stay separate. Both CSV
+and mapping JSON have a 4 MiB limit and allow up to 10,000 claims.
+Attribution is limited to 512 bytes and text to 8 KiB per claim.
+
+For a new endpoint edition, review the relationships again and create
+another mapping snapshot. `datasets diff` reports `mapping_pins_changed`
+and counts shared claim IDs as changed when either pin changes. This
+prevents identical wording from hiding a change of scope. With the same
+pins, diffs compare the exact bytes of each claim.
+
+**A resolved link confirms that both IDs exist.** Check the underlying
+evidence, applicability, withdrawals, effective dates and permissions
+before relying on it. The notebook neither authenticates the claimant
+nor decides compliance. Keep the original and derived files subject to
+their respective usage terms.
+
+### Reproduce the checks
+
+From `v4/`, run `python3 scripts/rehearse-csf.py --binary "$TB" --scale`
+to test the synthetic files and 10,000 claims in a temporary notebook.
+
+For the [publisher check](IMPLEMENTATION_LEDGER.md#checking-the-publisher-exports),
+save the three unfiltered status selections as `active.json`, `all.json`
+and `withdrawn.json`. Run
+`python3 scripts/rehearse-csf-publisher.py --binary "$TB" --active active.json --all all.json --withdrawn withdrawn.json`.
+The rehearsal requires the exact file digests in the
+[publisher receipt](../../v4/evidence/csf/4.0.0-beta.4.dev.10/publisher.json).
+Add `--asvs-csv "$CSV"` to include the ASVS example below. Both rehearsals
+work offline.
+
 ## Convert OWASP ASVS 5.0.0
 
 Obtain the [English CSV](https://asvs.owasp.org/downloads/) for ASVS 5.0.0.
@@ -1216,7 +1437,6 @@ schema or download updates.
 | Source | Import and update plan |
 | --- | --- |
 | [OWASP Top 10](https://top10.owasp.org/2025/) | Pin the edition, language and Markdown revision. Keep risk categories distinct from ASVS requirements. Check the specific artifact before sharing. The 2025 site lists CC BY 3.0 and the [repository](https://github.com/OWASP/Top10/blob/master/LICENSE) lists CC BY-SA 4.0. |
-| [NIST CSF 2.0](https://csrc.nist.gov/Projects/cybersecurity-framework/Filters) | Import the Core JSON export by function, category and subcategory. Record export filters. Version informative references separately and check each source's terms. |
 | [SOC 2](https://www.aicpa-cima.com/resources/download/2017-trust-services-criteria-with-revised-points-of-focus-2022) | Start with local references to AICPA's 2017 Trust Services Criteria and 2022 revised points of focus. Include copyrighted text only with permission. |
 | [HIPAA Security Rule](https://www.hhs.gov/hipaa/for-professionals/security/index.html) | Pin the applicable [regulatory text](https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C) by date, section and paragraph. Track effective dates separately from proposed changes. |
 
@@ -1229,7 +1449,7 @@ A mapping by itself establishes neither compliance nor an audit opinion.
 
 ## Future feed updates
 
-Extend [CVE comparisons](#compare-nvd-and-kev) to versioned control mappings. For enterprise feeds, keep
+Keep [CVE comparisons](#compare-nvd-and-kev) and [attributed mapping claims](#map-internal-controls) reproducible across updates. For enterprise feeds, keep
 each organization's mappings and access rules separate from publisher data.
 Keep [TAXII delivery](#resume-a-taxii-collection) separate from [local STIX imports](#import-stix-21). Keep [RSS items](#import-rss-20) separate from analyst assessments and follow-up decisions.
 

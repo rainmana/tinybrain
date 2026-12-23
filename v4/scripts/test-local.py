@@ -32,7 +32,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
     with mcp_client(binary, a, env) as request:
         tools = {t['name']:t for t in request('tools/list')['result']['tools']}
         assert set(tools) == {'get_observation','read_artifact','read_artifacts','search_observations','list_observations',
-                              'search_kev','list_datasets','search_dataset','diff_datasets','lookup_cve','lookup_nvd','nvd_status','preview_nvd',
+                              'search_kev','list_datasets','search_dataset','diff_datasets','lookup_mapping','lookup_cve','lookup_nvd','nvd_status','preview_nvd',
                               'list_annotations','get_annotation_history','get_context_snapshot','get_task_progress',
                               'list_context_snapshots','list_task_progress','get_task_progress_history',
                               'get_session','list_sessions','resume_session','get_finding_history','list_finding_assessments',
@@ -109,6 +109,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
             assert switched['isError'] and 'identity changed' in switched['structuredContent']['error']
             for tool, args in [('read_artifacts', {'ids':['obs.1']}), ('list_findings', {}), ('list_finding_subjects', {}),
                                ('search_kev', {'snapshot_id':'sample'}),
+                               ('lookup_mapping', {'mapping_id':'map','from_snapshot':'source','to_snapshot':'target'}),
                                ('lookup_cve', {'cve':'CVE-2025-1000'}),
                                ('preview_nvd', {'base':0, 'annual':['2025=sample']}),
                                ('nvd_status', {}), ('lookup_nvd', {'cve':'CVE-2025-1000'}),

@@ -78,6 +78,8 @@ fn header(ns: &str, attrs: &Fields) -> Result<Catalog> {
             count: 0,
         },
         records: BTreeMap::new(),
+        csf: None,
+        mapping: None,
         stix: None,
         rss: None,
         cwe: Some(Details {

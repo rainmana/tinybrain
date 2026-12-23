@@ -1,0 +1,31 @@
+{
+  "response": {
+    "requestType": 4,
+    "elements": {
+      "documents": [
+        {"doc_identifier":"CSF_2_0_0","name":"Cybersecurity Framework","version":"2.0","website":"https://www.nist.gov/cyberframework"}
+      ],
+      "elements": [
+        {"doc_identifier":"CSF_2_0_0","element_identifier":"PR","element_type":"function","text":"Protect the demonstration café during opening hours.","title":"PROTECT"},
+        {"doc_identifier":"CSF_2_0_0","element_identifier":"PR.AA","element_type":"category","text":"Assign access to café kiosks.","title":"Kiosk access"},
+        {"doc_identifier":"CSF_2_0_0","element_identifier":"PR.AA-01","element_type":"subcategory","text":"List owners of kiosk accounts and review the register monthly.","title":""},
+        {"doc_identifier":"CSF_2_0_0","element_identifier":"first","element_type":"party","text":"1st Party Risk","title":"1st"},
+        {"doc_identifier":"CSF_2_0_0","element_identifier":"PR.AA-01.001","element_type":"implementation_example","text":"Keep a register of account owners.","title":"Ex1"},
+        {"doc_identifier":"CSF_2_0_0","element_identifier":"PR.AA-02","element_type":"subcategory","text":"Check badge issuers before granting access.","title":""},
+        {"doc_identifier":"CSF_2_0_0","element_identifier":"first","element_type":"party","text":"1st Party Risk","title":"1st"}
+      ],
+      "relationship_types": [
+        {"description":"Synthetic Core hierarchy.","relationship_identifier":"projection"},
+        {"description":"Synthetic external link.","relationship_identifier":"external_reference"}
+      ],
+      "relationships": [
+        {"dest_doc_identifier":"CSF_2_0_0","dest_element_identifier":"PR.AA","provenance_doc_identifier":"CSF_2_0_0","relationship_identifier":"projection","source_doc_identifier":"CSF_2_0_0","source_element_identifier":"PR"},
+        {"dest_doc_identifier":"CSF_2_0_0","dest_element_identifier":"PR.AA-01","provenance_doc_identifier":"CSF_2_0_0","relationship_identifier":"projection","source_doc_identifier":"CSF_2_0_0","source_element_identifier":"PR.AA"},
+        {"dest_doc_identifier":"CSF_2_0_0","dest_element_identifier":"first","provenance_doc_identifier":"CSF_2_0_0","relationship_identifier":"projection","source_doc_identifier":"CSF_2_0_0","source_element_identifier":"PR.AA-01"},
+        {"dest_doc_identifier":"CSF_2_0_0","dest_element_identifier":"PR.AA-01.001","provenance_doc_identifier":"CSF_2_0_0","relationship_identifier":"projection","source_doc_identifier":"CSF_2_0_0","source_element_identifier":"PR.AA-01"},
+        {"dest_doc_identifier":"CSF_2_0_0","dest_element_identifier":"PR.AA-02","provenance_doc_identifier":"CSF_2_0_0","relationship_identifier":"projection","source_doc_identifier":"CSF_2_0_0","source_element_identifier":"PR.AA"},
+        {"dest_doc_identifier":"CSF_2_0_0","dest_element_identifier":"first","provenance_doc_identifier":"CSF_2_0_0","relationship_identifier":"projection","source_doc_identifier":"CSF_2_0_0","source_element_identifier":"PR.AA-02"}
+      ]
+    }
+  }
+}

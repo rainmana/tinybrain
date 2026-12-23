@@ -1,0 +1,13 @@
+{
+  "format": "tinybrain.mapping.v1",
+  "namespace": "demo.mapping",
+  "edition": "1",
+  "license": "MIT",
+  "from": {"namespace":"demo.controls","edition":"1","sha256":"8fd982ef9ac5b0ffa0a75188b78e278375b44ff2543350b9848330f1f2499a37"},
+  "to": {"namespace":"nist.csf","edition":"2.0","sha256":"062811e158f3fa31cf7f3896a106f02b802ed89def96904f9b57162f0012c277"},
+  "records": [
+    {"id":"m.3","source":"AC.2","relation":"references","target":"PR.AA-01","attribution":"Demo café handbook","basis":"publisher","effective_from":"2026-01-01T00:00:00Z","text":"The handbook links a control omitted from this register."},
+    {"id":"m.1","source":"AC.1","relation":"supports","target":"PR.AA-01","attribution":"Sample reviewer","basis":"analyst","effective_from":"2026-01-01T00:00:00Z","text":"The register lists account owners."},
+    {"id":"m.2","source":"AC.1","relation":"supports","target":"PR.AA-99","attribution":"Sample reviewer","basis":"analyst","effective_from":"2026-01-01T00:00:00Z","text":"This target is missing from the selected export."}
+  ]
+}

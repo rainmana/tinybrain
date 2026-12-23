@@ -1,0 +1,4 @@
+id,source,relation,target,attribution,basis,effective_from,text
+m.3,AC.2,references,PR.AA-01,Demo café handbook,publisher,2026-01-01T00:00:00Z,The handbook links a control omitted from this register.
+m.1,AC.1,supports,PR.AA-01,Sample reviewer,analyst,2026-01-01T00:00:00Z,The register lists account owners.
+m.2,AC.1,supports,PR.AA-99,Sample reviewer,analyst,2026-01-01T00:00:00Z,This target is missing from the selected export.
