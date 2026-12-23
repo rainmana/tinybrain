@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Updates &amp; notices</title>
+    <link>https://example.invalid/updates</link>
+    <atom:link href="https://example.invalid/feed.xml" rel="self" type="application/rss+xml"/>
+    <description>Synthetic maintenance notices for the café.</description>
+    <lastBuildDate>Fri, 02 Jan 2026 08:00:00 GMT</lastBuildDate>
+    <item>
+      <guid isPermaLink="false">window-7</guid>
+      <title>Maintenance scheduled</title>
+      <link>https://example.invalid/notices/7</link>
+      <pubDate>Fri, 02 Jan 2026 00:30:00 +0200</pubDate>
+      <author>team@example.invalid</author>
+      <description>Review the schedule &amp; plan ahead.</description>
+      <category>Maintenance</category>
+      <category>Operations</category>
+    </item>
+    <item>
+      <title>Service guide</title>
+      <link>https://example.invalid/guide?a=1&amp;b=2</link>
+      <description><![CDATA[See the <b>status</b> page.]]></description>
+    </item>
+    <item>
+      <guid isPermaLink="false">window-6</guid>
+      <title>Previous maintenance complete</title>
+      <link>https://example.invalid/notices/6</link>
+      <pubDate>Thu, 01 Jan 2026 07:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>

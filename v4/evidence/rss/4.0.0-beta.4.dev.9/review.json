@@ -1,0 +1,37 @@
+{
+  "binary_sha256": "8fae1f8d66ff1143f1665ef0983b1ec799798afbd717cce93a59de6a05aaea8e",
+  "checked_citations": 6,
+  "conditional_retry_reused": true,
+  "diff": {
+    "added": 1,
+    "changed": 1,
+    "removed": 1,
+    "unchanged": 1
+  },
+  "fixtures": {
+    "review-1.xml": "f8e94bf7402bfa74dc8e574cf9b61bf43f6067bdc97157d46078f5da127ce33a",
+    "review-2.xml": "99862524a8ad12314ae0dddf50f397d5206d17c4e7e5bd4a7cd205ad3000ce8b"
+  },
+  "query_sha256": "e8682215819b5005cc760663a94a3d4cd1309e26420f86f6ff2b06819358e853",
+  "rehearsal_sha256": "2d1b91c7817beac3315aee5341df7569180411b25cbc4396dec209b1899505e2",
+  "restored_mcp_matches_cli": true,
+  "restored_originals_match": true,
+  "rss_feed_sha256": "be6c236c74062b9502c2db8daf5ba67f2143c87e727a7280412ee069549fb988",
+  "rss_parser_sha256": "da6b330ecd0be3e3da7b4790dff84c3f2de203d802ce6e2494a948aefc55945c",
+  "scale": {
+    "checked_citations": 10000,
+    "over_limit_rejected": true,
+    "pages": 100,
+    "reversed_diff": {
+      "added": 0,
+      "changed": 0,
+      "removed": 0,
+      "unchanged": 10000
+    },
+    "reversed_sha256": "3c7e59fb72cf0a6cea94fa349c5579d31a7d44ba9335ee1fad85b4fc04cbde7e",
+    "source_sha256": "250764aa79bff11e8af147fbe3d548f08c3468c9514a49171d3313e593e8357c",
+    "undated": 1000
+  },
+  "synthetic_rss": true,
+  "version": "4.0.0-beta.4.dev.9"
+}

@@ -640,3 +640,15 @@ The Linux x64 [offline rehearsal](../../v4/evidence/taxii/4.0.0-beta.4.dev.8/ics
 | ICS 20.1 additions and changes | 16 | 16 | 2,569 | 12 | 2,581 | 0 |
 
 Four IDs appeared, 12 changed and 2,553 stayed identical. The earlier snapshot still had all 12 unresolved references. These counts describe the two local files. A separate loopback HTTPS exercise used generated credentials and synthetic objects to check certificate validation, redirect refusal, interrupted transfers, truncated bodies and authenticated resume. No external TAXII service was tested.
+
+## RSS 2.0 notifications
+
+Development build `4.0.0-beta.4.dev.9` adds [local RSS imports](REFERENCE_DATA.md#import-rss-20). The [native reader](../../v4/src/datasets/rss.rs) preserves original XML, channel metadata, item dates, author, categories, source attribution and exact item citations. Search results use newest publication time first, ID for ties and undated notices last. The [optional helper](../../v4/scripts/rss-feed.py) checks a selected HTTPS URL on request. It supports conditional retrieval and a pinned offline import. Feed contents never initiate a request.
+
+The [Linux x64 rehearsal](../../v4/evidence/rss/4.0.0-beta.4.dev.9/review.json) used the built executable with Internet sockets denied. The [two synthetic editions](../../v4/tests/rss/) have three notices each. The reader preserved all six item citations. The comparison found one addition, one correction, one absence and one unchanged item at a different offset. A mismatched review ID left the notebook untouched. A simulated HTTP 304 reused the snapshot. After restore, both originals matched and read-only MCP reproduced the CLI results.
+
+The optional [scale run](../../v4/scripts/rehearse-rss.py) checked all 10,000 synthetic item IDs and byte citations across 100 pages. It included equal publication times and 1,000 undated items. Reversing the XML order left all 10,000 unchanged. The reader rejected 10,001 items without writing to the notebook.
+
+A separate manual check retrieved the [RSS Advisory Board example](https://www.rssboard.org/files/sample-rss-2.xml) over HTTPS through an explicitly selected HTTP CONNECT proxy. The first response contained 4,206 bytes with SHA-256 `2e1e38968ee2da072fb0d08ade2654a1f18a274b6f43f13934a52bcfa993f605`. The next request returned HTTP 304. Offline imports reused one snapshot. All five IDs, UTC dates and item byte ranges matched an independent XML read. The previous Linux x64 build from [#70](https://github.com/rainmana/tinybrain/pull/70) could list the acquisition and retrieve the original. Reading the projected notices requires the RSS reader. The public sample is outside the repository and can change.
+
+A temporary loopback HTTPS server verified invalid certificates, redirect refusal, a truncated body, invalid XML, inconsistent validators, an unchanged edition and a changed chunked response. The helper never followed an article URL. The tests do not cover authentication, Atom, RDF, delivery rules or acknowledgment state.

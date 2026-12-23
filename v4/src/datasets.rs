@@ -10,6 +10,7 @@ pub(crate) use nvd_sets::{
     Lookup as NvdLookup, Pin as NvdPin, Preview as NvdPreview, Status as NvdStatus,
 };
 mod query;
+mod rss;
 mod stix;
 mod unique;
 
@@ -41,6 +42,20 @@ const LINES: &str = "tinybrain.lines.v1";
 pub(crate) enum Command {
     /// Publish an immutable NVD selection after validating each new snapshot.
     PinNvd(NvdPin),
+    /// Preserve a local RSS 2.0 feed as attributed notifications (up to 4 MiB).
+    ImportRss {
+        #[command(flatten)]
+        input: Import,
+        /// Stable identity for this feed across updates.
+        #[arg(long)]
+        namespace: String,
+        /// Label for this particular copy.
+        #[arg(long)]
+        edition: String,
+        /// Source terms or usage restrictions.
+        #[arg(long)]
+        license: String,
+    },
     /// Import a local STIX 2.1 bundle with --attack or explicit catalog metadata.
     ImportStix {
         #[command(flatten)]
@@ -132,7 +147,7 @@ pub(crate) enum Read {
     List(List),
     /// Recheck an original and return the verified edition manifest.
     Verify { snapshot_id: String },
-    /// Search an NVD, STIX, CWE, JSON Lines, catalog or literal list edition. Use kev search for KEV records.
+    /// Search an NVD, RSS, STIX, CWE, JSON Lines, catalog or literal list edition. Use kev search for KEV records.
     Search(Search),
     /// Compare two editions of one dataset by record ID, including KEV.
     Diff(Diff),
@@ -143,6 +158,17 @@ impl Command {
         let result = match self {
             Self::PinNvd(pin) => return store::execute(path, store::Action::PinNvd(pin)).await,
             Self::Read(read) => return store::execute(path, store::Action::Datasets(read)).await,
+            Self::ImportRss {
+                input,
+                namespace,
+                edition,
+                license,
+            } => {
+                let meta = Catalog::empty(namespace, edition, license, None)?.meta;
+                input
+                    .import(path, rss::PARSER, |bytes| rss::parse(bytes, meta))
+                    .await?
+            }
             Self::ImportStix {
                 input,
                 attack,
@@ -233,17 +259,18 @@ impl Import {
             self.sha256.is_none_or(|expected| expected == digest),
             "catalog SHA-256 mismatch"
         );
-        let Catalog {
-            meta, cwe, stix, ..
-        } = parse(&bytes)?;
+        let mut catalog = parse(&bytes)?;
+        // Only the original and metadata are published. Release potentially large
+        // projections before opening the embedded writer.
+        catalog.records.clear();
         if self.dry_run {
             return Ok(
-                json!({"dry_run":true, "parser":parser, "sha256":digest, "bytes":bytes.len(), "metadata":with_details(serde_json::to_value(&meta)?, cwe, stix)}),
+                json!({"dry_run":true, "parser":parser, "sha256":digest, "bytes":bytes.len(), "metadata":with_details(serde_json::to_value(&catalog.meta)?, &catalog)}),
             );
         }
         // Publish exactly the bytes that passed validation. Retrying with a
         // different interpretation of a line file must conflict as well.
-        let metadata = serde_json::to_string(&meta)?;
+        let metadata = serde_json::to_string(&catalog.meta)?;
         let input = artifacts::Input::Dataset {
             parser,
             metadata: Some(&metadata),
@@ -254,7 +281,7 @@ impl Import {
         let receipt =
             artifacts::put(&root, &self.snapshot_id, &self.source, input, Some(&digest)).await?;
         Ok(
-            json!({"created":receipt["created"], "snapshot":with_details(summary(&receipt)?, cwe, stix)}),
+            json!({"created":receipt["created"], "snapshot":with_details(summary(&receipt)?, &catalog)}),
         )
     }
 }
@@ -268,15 +295,14 @@ fn metadata(receipt: &Value) -> Result<Metadata> {
 
 // Older readers strictly decode the cached metadata to list all datasets.
 // Add publisher-specific details only after parsing the original.
-fn with_details(
-    mut snapshot: Value,
-    cwe: Option<cwe::Details>,
-    stix: Option<stix::Details>,
-) -> Value {
-    if let Some(details) = cwe {
+fn with_details(mut snapshot: Value, catalog: &Catalog) -> Value {
+    if let Some(details) = &catalog.rss {
+        snapshot["rss"] = json!(details);
+    }
+    if let Some(details) = &catalog.cwe {
         snapshot["cwe"] = json!(details);
     }
-    if let Some(details) = stix {
+    if let Some(details) = &catalog.stix {
         snapshot["stix"] = json!(details);
     }
     snapshot
@@ -351,7 +377,14 @@ fn inline(root: &Path, receipt: &Value) -> Result<Edition> {
     let bytes = artifacts::dataset_bytes(
         root,
         receipt,
-        &[JSON, LINES, kev::PARSER, cwe::PARSER, stix::PARSER],
+        &[
+            JSON,
+            LINES,
+            kev::PARSER,
+            cwe::PARSER,
+            stix::PARSER,
+            rss::PARSER,
+        ],
         inline_limit(parser),
     )?;
     if parser == kev::PARSER {
@@ -361,6 +394,8 @@ fn inline(root: &Path, receipt: &Value) -> Result<Edition> {
     let meta = metadata(receipt)?;
     let catalog = if parser == stix::PARSER {
         stix::parse(&bytes, meta.kind.is_none().then(|| meta.clone()))?
+    } else if parser == rss::PARSER {
+        rss::parse(&bytes, meta.clone())?
     } else if parser == cwe::PARSER {
         cwe::parse(&bytes)?
     } else if receipt["dataset_parser"] == LINES {
@@ -376,7 +411,7 @@ fn inline(root: &Path, receipt: &Value) -> Result<Edition> {
     };
     ensure!(catalog.meta == meta, "dataset metadata mismatch");
     Ok(Edition {
-        snapshot: with_details(summary(receipt)?, catalog.cwe, catalog.stix),
+        snapshot: with_details(summary(receipt)?, &catalog),
         records: catalog.records,
     })
 }

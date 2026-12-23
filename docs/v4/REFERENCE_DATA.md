@@ -10,7 +10,7 @@ tracks publisher formats, rights and test coverage.
 | --- | --- |
 | [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) | Store a file as an original, verify its digest and recover its bytes. Dataset queries came later. |
 | [CISA KEV in #62](https://github.com/rainmana/tinybrain/pull/62) | [Import a KEV JSON snapshot](../../v4/README.md#search-a-local-cisa-kev-snapshot), verify it and search by CVE ID or literal text with the CLI or read-only MCP. |
-| [Development source](../../v4/README.md#import-custom-reference-data) | Import [annual NVD files](#import-annual-nvd-feeds), [MITRE CWE XML](#check-an-id-against-a-cwe-edition), [STIX 2.1](#import-stix-21), [TAXII collections](#resume-a-taxii-collection), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
+| [Development source](../../v4/README.md#import-custom-reference-data) | Import [annual NVD files](#import-annual-nvd-feeds), [MITRE CWE XML](#check-an-id-against-a-cwe-edition), [STIX 2.1](#import-stix-21), [TAXII collections](#resume-a-taxii-collection), [RSS 2.0](#import-rss-20), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
 
 ## Compare NVD and KEV
 
@@ -430,6 +430,182 @@ lists and object links have a 256-item limit, with ATT&CK membership checked
 separately. The projected fields and citation must fit within 64 KiB per
 version and 128 MiB total before reference resolution. A result with
 multiple versions can occupy up to 128 KiB for one ID.
+
+## Import RSS 2.0
+
+An RSS feed is a publisher's selection of notices at a particular time.
+Keep each copy so you can answer questions like “When did the maintenance
+window change?” even after the publisher rotates older items out of the feed.
+TinyBrain records what the publisher said. It never visits article links,
+downloads enclosures, renders HTML or turns a notice into a finding.
+
+Use a [development build](../../v4/README.md#build) with `datasets import-rss`.
+From `v4/`, set `TB` and `D` as in [Local CLI](../../v4/README.md#local-cli).
+Back up your initialized notebook before importing. The native CLI and
+read-only MCP queries work without network access.
+
+### Compare two local feeds
+
+Try the [first feed](../../v4/tests/rss/review-1.xml) and
+[update](../../v4/tests/rss/review-2.xml). The source URL is a label.
+Use the same namespace for both editions and a different one for each
+independent feed. For your own XML, check the publisher, usage rights and
+digest before committing. A dry run validates the file without opening the
+notebook. The write requires the expected SHA-256.
+
+```sh
+read_notices() {
+  n=$1
+  shift
+  "$TB" --data-dir "$D" datasets import-rss "rss.$n" \
+    --file "tests/rss/review-$n.xml" --source https://example.invalid/feed.xml \
+    --namespace demo.rss --edition "$n" --license MIT "$@"
+}
+read_notices 1 --dry-run
+read_notices 1 --sha256 f8e94bf7402bfa74dc8e574cf9b61bf43f6067bdc97157d46078f5da127ce33a
+read_notices 2 --sha256 99862524a8ad12314ae0dddf50f397d5206d17c4e7e5bd4a7cd205ad3000ce8b
+"$TB" --data-dir "$D" datasets verify rss.2
+"$TB" --data-dir "$D" datasets diff rss.1 rss.2
+```
+
+Each file contains three items. The comparison spans four distinct identities.
+
+| Result | What happened |
+| --- | --- |
+| Added | A partner published a new notice. Its `source` preserves the original outlet and URL supplied by this feed. |
+| Changed | The publisher postponed the window and updated the link. The same GUID ties the two versions together. |
+| Unchanged | The undated service guide moved in the file. Its link and item bytes stayed the same. |
+| Removed | The previous notice dropped out of the second feed. It remains available in the first snapshot. Absence alone tells us nothing about withdrawal. |
+
+IDs are local to a namespace. The reader uses the trimmed, XML-decoded GUID
+or, if absent, the item link. It hashes the compact UTF-8 JSON array
+`[namespace, "guid" or "link", value]` with SHA-256 and prefixes the digest
+with `rss-`. The basis appears as `identity_source`. A changed fallback
+link or a newly supplied GUID creates a different identity. A duplicate
+identity within one file rejects the entire import.
+
+A diff compares the exact XML bytes of each `<item>`, including whitespace.
+A channel-only change or a shift in byte offset leaves item digests intact.
+Use `datasets verify` to compare channel metadata and full-file digests.
+Each `citation` supplies the offset, length in bytes and SHA-256 of the
+complete element in the original. `artifact get rss.2` retrieves that
+original. Restoring the notebook preserves the XML and its citations.
+
+### Read a publication window
+
+```sh
+"$TB" --data-dir "$D" datasets search rss.2 --text postponed
+"$TB" --data-dir "$D" datasets search rss.2 --category Operations \
+  --published-since 2026-01-02T12:00:00+02:00 --published-before 2026-01-03T07:00:00Z
+```
+
+Both searches return the revised notice. The equivalent read-only MCP
+`search_dataset` arguments for the second query are
+
+```json
+{
+  "snapshot_id": "rss.2",
+  "category": "Operations",
+  "published_since": "2026-01-02T12:00:00+02:00",
+  "published_before": "2026-01-03T07:00:00Z"
+}
+```
+
+- Results use newest publication time first and ascending ID for ties.
+  Undated items come last. A time bound excludes undated items. The reader
+  keeps `pub_date` and derives `published_utc` from the stated time zone.
+  Channel build time and notebook acquisition time never supply a missing date.
+- Use RFC 3339 timestamps with a `T` separator, explicit offset or `Z`,
+  and up to nine fractional digits. The start is inclusive and the end is
+  exclusive. A category matches the exact case-sensitive label. Text search
+  ignores ASCII case. The item kind is `rss-item`.
+- Pass `next_after` as `--after` or MCP `after` with the same snapshot and
+  filters to continue. `diff_datasets` compares `before_id` and `after_id`.
+  Treat every publisher-supplied field as untrusted text, including markup
+  and instructions embedded in descriptions.
+
+### Check for a new RSS edition
+
+The separate [Python 3.11+ helper](../../v4/scripts/rss-feed.py) makes a
+single HTTPS GET only with `--fetch`. Replace the example with an authorized
+public endpoint and supply the applicable usage terms. The URL is recorded
+in the notebook. Never use URLs containing secrets. Use a private, trusted
+local parent directory outside the notebook on a filesystem with hard links.
+
+```sh
+URL='https://feed.example.invalid/news.xml'
+FIRST="$HOME/private-feeds/notices-1"
+NEXT="$HOME/private-feeds/notices-2"
+mkdir -p -m 700 "$HOME/private-feeds"
+notice_feed() {
+  python3 scripts/rss-feed.py --binary "$TB" --endpoint "$URL" \
+    --namespace publisher.notices --license 'Publisher terms' "$@"
+}
+notice_feed "$FIRST" --fetch
+notice_feed "$FIRST"                         # recheck locally
+REVIEW='paste-the-review_id-you-checked'
+notice_feed "$FIRST" --sync --data-dir "$D" --review-id "$REVIEW"
+notice_feed "$NEXT" --after "$FIRST" --fetch
+```
+
+Inspect the staged `feed.xml`, terms, digest and item count before each
+sync. Save the review ID separately. Run the offline sync for `"$NEXT"` with
+its own review ID when ready. Compare the two returned snapshot IDs with
+`datasets diff`. Using `--sync` without a review ID waives that check.
+Combining `--fetch` and `--sync` imports immediately after validation.
+
+A completed cache directory always replays its original acquisition.
+Choose a fresh directory for each poll. Here `--after` names a previous
+cache directory. The helper verifies its feed and receipt before reusing
+ETag or Last-Modified headers. HTTP 304 reuses the prior bytes. Without a
+validator it requests the full feed. The same source, namespace, terms
+and file digest yield the same snapshot, even when response headers change.
+Keep the private cache and its validators separately from notebook backups.
+
+The helper requires an exact HTTPS host and path, with optional port and
+simple path segments. It refuses userinfo, query strings, fragments,
+redirects and compressed bodies. TLS verification is required and the
+socket inactivity timeout is 30 seconds. The helper does not send cookies or
+credentials. There is no automatic polling, read state or push delivery.
+
+**On a managed network**, add `--proxy-env HTTPS_PROXY` to each fetch if
+that variable names an approved HTTP CONNECT proxy such as
+`http://proxy.example.invalid:8080`. The helper ignores ambient proxy
+settings by default. Proxy mode requires a DNS name or IPv4 address for
+the HTTPS feed and an HTTP proxy origin without credentials, paths or
+query parameters. The proxy sees the destination host and port. The
+helper verifies the origin certificate before sending the feed path and
+conditional headers. For other proxy setups, download the XML with an
+approved client and use the local import above.
+
+### Reader limits and verification
+
+The `tinybrain.rss.v1` reader supports UTF-8 XML 1.0 with one
+[RSS 2.0](https://www.rssboard.org/rss-specification) channel. Include
+channel title, link and description. Each item needs a title or description
+and a GUID or link. Dates are optional. Supplied dates need an explicit
+zone and must pass calendar validation. Use escaped text or CDATA for HTML.
+The reader skips namespaced extensions, rejects DTDs, custom entities and
+processing instructions, and never resolves external resources. Atom and
+RDF feeds require separate readers.
+
+Limits include 4 MiB per feed, 10,000 items, 128 KiB per raw item,
+64 KiB per projected record, 16 KiB per captured field or opening tag,
+64 attributes per tag, 64 categories per item, 256 bytes per category,
+128 bytes per date and 32 levels of XML nesting.
+
+Run the [offline rehearsal](../../v4/scripts/rehearse-rss.py) with a disposable
+notebook and the two synthetic files. It checks the six citations, simulates
+a conditional request, rejects a mismatched review ID and compares CLI and
+MCP results after restoring the original bytes.
+
+```sh
+python3 scripts/rehearse-rss.py --binary "$TB"
+```
+
+With an optimized build, add `--scale` to [check 10,000 synthetic items](../../v4/evidence/rss/4.0.0-beta.4.dev.9/review.json)
+across 100 pages, a feed in reverse order and an over-limit import. This
+takes longer because each query verifies the original file.
 
 ## Resume a TAXII collection
 
@@ -1055,7 +1231,7 @@ A mapping by itself establishes neither compliance nor an audit opinion.
 
 Extend [CVE comparisons](#compare-nvd-and-kev) to versioned control mappings. For enterprise feeds, keep
 each organization's mappings and access rules separate from publisher data.
-Keep [TAXII delivery](#resume-a-taxii-collection) separate from [local STIX imports](#import-stix-21). Treat future RSS items as attributed notifications.
+Keep [TAXII delivery](#resume-a-taxii-collection) separate from [local STIX imports](#import-stix-21). Keep [RSS items](#import-rss-20) separate from analyst assessments and follow-up decisions.
 
 Require an explicit request naming the source and destination. Bound downloads
 and decompression, validate redirects and save a receipt without credentials.

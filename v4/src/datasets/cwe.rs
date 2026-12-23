@@ -79,6 +79,7 @@ fn header(ns: &str, attrs: &Fields) -> Result<Catalog> {
         },
         records: BTreeMap::new(),
         stix: None,
+        rss: None,
         cwe: Some(Details {
             date: date.into(),
             xml_namespace: ns.into(),

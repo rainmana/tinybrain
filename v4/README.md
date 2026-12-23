@@ -2,7 +2,7 @@
 
 HelixDB replaces PocketBase as the v4 storage engine. Tinybrain stores a security observation, its source, its ingestion time, and its original bytes in an isolated local Helix database. The CLI and MCP server can retrieve those bytes and verify their SHA-256 digest. The native build matrix covers Linux, macOS and Windows on x64 and ARM64. Each passing CI job runs the evidence, MCP and backup checks on its own release executable.
 
-This notebook is the evidence foundation for security engineering, incident response, intelligence analysis and research. Humans, agents and deterministic programs can verify originals independently of a model. Beta 3 adds batch retrieval, backup storage reports and optional compression to the evidence, review and reporting workflows in Beta 2. [Upgrade and rollback guide](RELEASE.md#upgrade-from-beta2) Newer source builds add [resumable NVD imports](#import-resumable-feeds), [local STIX 2.1 bundles](#import-a-stix-bundle) and [custom reference data](#import-custom-reference-data) with explicit links. [Product scope](https://github.com/rainmana/tinybrain/blob/main/docs/v4/SECURITY_ROADMAP.md)
+This notebook is the evidence foundation for security engineering, incident response, intelligence analysis and research. Humans, agents and deterministic programs can verify originals independently of a model. Beta 3 adds batch retrieval, backup storage reports and optional compression to the evidence, review and reporting workflows in Beta 2. [Upgrade and rollback guide](RELEASE.md#upgrade-from-beta2) Newer source builds add [resumable NVD imports](#import-resumable-feeds), [local STIX 2.1 bundles](#import-a-stix-bundle), [RSS 2.0 feeds](#import-an-rss-feed) and [custom reference data](#import-custom-reference-data) with explicit links. [Product scope](https://github.com/rainmana/tinybrain/blob/main/docs/v4/SECURITY_ROADMAP.md)
 
 ## Build
 
@@ -200,6 +200,23 @@ SOURCE="https://raw.githubusercontent.com/mitre-attack/attack-stix-data/f59b03ec
 `--attack` checks a versioned Enterprise, Mobile or ICS collection and reads its edition from the file. For a custom bundle, replace `--attack` with `--namespace NAME --edition VERSION --license TERMS`. See the [offline example and supported fields](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#import-stix-21) for a synthetic bundle you can try from a source checkout.
 
 **Check markings before sharing.** The CLI and read-only MCP tool `search_dataset` return markings, even on revoked records. The reader does not enforce dissemination policies or redact individual fields. Only use notebooks and clients authorized for the full input. References resolve within the selected bundle. Add `--unresolved-only` to a search to see objects with missing references. URLs and patterns remain inert.
+
+## Import an RSS feed
+
+With a backup of your notebook, try the synthetic RSS 2.0 example from `v4/` in a source checkout. For your own file, use a stable namespace for each feed and supply its source, edition and terms. The dry run verifies the XML and reports its SHA-256. Confirm the file independently before writing.
+
+```sh
+"$TB" --data-dir "$D" datasets import-rss rss.2 --file tests/rss/review-2.xml \
+  --source https://example.invalid/feed.xml --namespace demo.rss --edition 2 --license MIT --dry-run
+"$TB" --data-dir "$D" datasets import-rss rss.2 --file tests/rss/review-2.xml \
+  --source https://example.invalid/feed.xml --namespace demo.rss --edition 2 --license MIT \
+  --sha256 99862524a8ad12314ae0dddf50f397d5206d17c4e7e5bd4a7cd205ad3000ce8b
+"$TB" --data-dir "$D" datasets search rss.2 --category Operations --published-since 2026-01-02T00:00:00Z
+```
+
+The query returns the postponed maintenance notice. The read-only MCP tool `search_dataset` accepts the same filters as `category`, `published_since` and `published_before`. Newest notices appear first. Undated items appear last and drop out of time-bounded searches. Treat embedded markup and links as untrusted text. TinyBrain keeps the complete original XML and cites each item by offset, length and SHA-256.
+
+[Compare editions and check for updates](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#import-rss-20) with the separate Python 3.11+ helper in the source checkout. Only `--fetch` makes a request. For an offline exercise with a disposable notebook, run `python3 scripts/rehearse-rss.py --binary "$TB"`.
 
 ## Resume a TAXII collection
 

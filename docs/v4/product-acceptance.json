@@ -185,6 +185,14 @@
       "evidence": ["v4/evidence/taxii/4.0.0-beta.4.dev.8/ics-update.json"]
     },
     {
+      "case": "rss-notification-editions",
+      "requirements": ["TB4-DATASET-03AD206607", "TB4-DATASET-0E04F4C469", "TB4-DATASET-0B70280D33"],
+      "contracts": ["AT-DATASET", "AT-SEARCH", "AT-BACKUP"],
+      "scope": "Import two synthetic RSS 2.0 feeds. Compare notice identities, publication times, original XML citations and conditional retries. Check CLI and read-only MCP agreement after restore. Delivery and acknowledgment of alerts remain separate.",
+      "implementation": "v4/scripts/rehearse-rss.py",
+      "evidence": ["v4/evidence/rss/4.0.0-beta.4.dev.9/review.json"]
+    },
+    {
       "case": "source-backed-security-knowledge",
       "requirements": ["TB4-ANALYSIS-00B05C6E03", "TB4-DATASET-F32780A49F"],
       "contracts": ["AT-DATASET", "AT-INTEL"],
