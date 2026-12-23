@@ -1,0 +1,56 @@
+{
+  "absent": "unknown",
+  "binary_sha256": "b9be093c61de91ad3a8d9511e0a968e4c4b19ce59ccc551eea3a859a6fa718a2",
+  "citations_sha256": "515b64884fc8a1f641b914d0e59b16c247cfe860f1c071b3b268767d0d9f8f59",
+  "control_citations": 1,
+  "core_citations": 10,
+  "core_ids_sha256": "6f9a4fadbba7a732935e56f9b610909f41e66ac11e7350f78e857b0e73bbed5c",
+  "csf_parser_sha256": "f243a3b87ca24539c74ab521c185990561d99ebf49c565fda7019103b280a237",
+  "csv_review": {
+    "count": 3,
+    "csv_sha256": "d033b801a7056b4f75064ca687c3a2c44199bcf84ae52d0b0ce42b659d53df59",
+    "helper_sha256": "3be47257843a8c5b03cc7f22882e6382a818aa56702f8d0f1656b480d62b3a33",
+    "notebook_unchanged": true,
+    "output_sha256": "e67b6476bb8374e9dc5545f53415aa026b20c9dd1424e7a02ee386e4177d2e04"
+  },
+  "diff": {
+    "added": 0,
+    "changed": 1,
+    "removed": 0,
+    "unchanged": 4
+  },
+  "fixtures": {
+    "controls.json": "8fd982ef9ac5b0ffa0a75188b78e278375b44ff2543350b9848330f1f2499a37",
+    "core-1.json": "062811e158f3fa31cf7f3896a106f02b802ed89def96904f9b57162f0012c277",
+    "core-2.json": "07418afcf84aad2dece3f00e7112e22db4d354bff646e830aa3bb862168d520a",
+    "mapping.json": "acfc32d96338f2d279520d5abb6f607a43c0408e3c4b107abe9c5ed910183a12"
+  },
+  "generated_mapping_sha256": "6b2e01525817e008fb172ba7f21999c0912f8e46355aaf14518069320aa1d6eb",
+  "mapping_citations": 6,
+  "mapping_diff": {
+    "added": 0,
+    "changed": 3,
+    "removed": 0,
+    "unchanged": 0
+  },
+  "mapping_pins_changed": true,
+  "mapping_sha256": "4d3f7e2ed3bca038594633dc2991b6bdbacb503895c7e40e7583f10b034f3321",
+  "party_citations": 4,
+  "pin_mismatch_rejected": true,
+  "projection_citations": 12,
+  "query_sha256": "60a74e8696dcb77cdc5eefd3c622dddaa0357e446d8ce34946925fc8ea221a01",
+  "rehearsal_sha256": "cbeb5e22d2bf1406f660a513a4c90a3f0245c0f5cd4fa2be8ee4840e63dbcb68",
+  "restored_mcp_matches_cli": true,
+  "restored_originals_match": true,
+  "scale": {
+    "checked_citations": 10000,
+    "mapping_sha256": "0ca7403b6badf8d99bbd35df1bae3b0ab6e44718148b3cd6713844618d72bed4",
+    "over_limit_rejected": true,
+    "pages": 100,
+    "resolved": 5000,
+    "unresolved": 5000
+  },
+  "synthetic": true,
+  "unresolved": 2,
+  "version": "4.0.0-beta.4.dev.10"
+}

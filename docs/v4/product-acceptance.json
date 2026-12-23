@@ -193,6 +193,22 @@
       "evidence": ["v4/evidence/rss/4.0.0-beta.4.dev.9/review.json"]
     },
     {
+      "case": "csf-core-editions",
+      "requirements": ["TB4-DATASET-719D6ACE02", "TB4-DATASET-C30B75A1A0", "TB4-DATASET-D8425C51CC"],
+      "contracts": ["AT-DATASET", "AT-SEARCH", "AT-BACKUP"],
+      "scope": "Compare three pinned NIST CSF 2.0 exports. Check each original element and projection, distinguish withdrawn entries from active outcomes and retain the original citations after restore.",
+      "implementation": "v4/scripts/rehearse-csf-publisher.py",
+      "evidence": ["v4/evidence/csf/4.0.0-beta.4.dev.10/publisher.json"]
+    },
+    {
+      "case": "attributed-framework-mappings",
+      "requirements": ["TB4-DATASET-D2FA0A67A5", "TB4-DATASET-719D6ACE02", "TB4-DATASET-F32780A49F"],
+      "contracts": ["AT-DATASET", "AT-INTEL", "AT-SEARCH", "AT-BACKUP"],
+      "scope": "Resolve directed mapping claims against two pinned catalogs. Reject version drift, show missing endpoints, return unknown for absent claims and replay the lookup through restored read-only MCP. Include one synthetic analyst selection between public ASVS and CSF editions.",
+      "implementation": "v4/scripts/rehearse-csf.py",
+      "evidence": ["v4/evidence/csf/4.0.0-beta.4.dev.10/review.json", "v4/evidence/csf/4.0.0-beta.4.dev.10/publisher.json"]
+    },
+    {
       "case": "source-backed-security-knowledge",
       "requirements": ["TB4-ANALYSIS-00B05C6E03", "TB4-DATASET-F32780A49F"],
       "contracts": ["AT-DATASET", "AT-INTEL"],

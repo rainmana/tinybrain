@@ -35,7 +35,7 @@
 | --- | --- | --- |
 | **[Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3)** · v4 prerelease | The HelixDB evidence notebook, local CLI and stdio MCP server. | [Six native downloads](#try-the-v4-beta) · [Beta 3 guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md) |
 | **[v3.0.1](https://github.com/rainmana/tinybrain/releases/tag/v3.0.1)** · stable | The Go and SQLite application with its dashboard, HTTP API and MCP tools. | [Run v3](#run-stable-v3) · [v3 guide](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md) |
-| **Current source** · after Beta 3 | Search NVD, CISA KEV, MITRE CWE, MITRE ATT&CK, STIX 2.1, RSS 2.0, OWASP ASVS 5.0.0 and your own reference data. Compare editions offline. | [Build from source](v4/README.md#build) · [Offline reference data](#offline-reference-data-in-source-builds) |
+| **Current source** · after Beta 3 | Search NVD, CISA KEV, MITRE CWE, MITRE ATT&CK, STIX 2.1, RSS 2.0, NIST CSF 2.0, OWASP ASVS 5.0.0 and your own reference data. Compare editions offline. | [Build from source](v4/README.md#build) · [Offline reference data](#offline-reference-data-in-source-builds) |
 
 > [!IMPORTANT]
 > **Upgrading?** Keep the original notebook and executable. Make and verify a backup with your current version, then [restore a working copy with Beta 3](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/RELEASE.md#restore-a-working-copy).
@@ -203,6 +203,8 @@ In the mixed test, median read time rose from 49.7 ms to 77.6 ms. Compression st
 
 **What did that CWE mean in the edition I used?** [Import a MITRE CWE catalog](v4/README.md#check-an-id-against-a-cwe-edition) and add `--cwe-snapshot-id cwe-5.1` to the lookup. Each cited ID gets its definition, status and mapping guidance when available. A retired ID keeps its original entry. A missing ID stays unresolved.
 
+**Who linked this control to a framework outcome?** [Check a mapping](v4/README.md#check-a-control-against-nist-csf) to read the original control, the NIST CSF outcome and the reviewer's explanation together. Each has its own citation. Missing IDs stay visible, and updating the framework leaves earlier answers reproducible.
+
 **Did the publisher change that notice?** [Compare two RSS snapshots](docs/v4/REFERENCE_DATA.md#compare-two-local-feeds). The example follows a maintenance notice through a change of date, headline and URL. Search by category or publication time and check the exact XML behind either version. Older items stay available even after they fall off the feed.
 
 **What changed in a feed?** [Compare two ATT&CK editions](docs/v4/REFERENCE_DATA.md#check-a-published-edition) or [try a custom STIX bundle](docs/v4/REFERENCE_DATA.md#try-a-custom-bundle). In the ICS 20.0 snapshot, `--unresolved-only` finds 12 records pointing to four missing objects. In 20.1, all 12 resolve. TinyBrain keeps both editions so you can see what was available when a decision was made.
@@ -217,6 +219,8 @@ Try the [three-record sample](v4/tests/kev/README.md) from the 2026.12.18 editio
 
 **Can I bring my own standard?** [Import a checklist or a JSON catalog](v4/README.md#import-custom-reference-data) with your own record IDs, types and named links. For example, find every requirement that references one internal policy. A new edition gets a separate snapshot. `datasets diff` shows which records changed, including across KEV editions.
 
+- [x] [Import NIST CSF 2.0](docs/v4/REFERENCE_DATA.md#import-nist-csf-20) and follow the hierarchy, implementation examples and withdrawal history.
+- [x] [Bring your own control mappings](docs/v4/REFERENCE_DATA.md#prepare-a-mapping-csv) in CSV or JSON. Search explicit claims from either end in the CLI and read-only MCP.
 - [x] [Convert OWASP ASVS 5.0.0](docs/v4/REFERENCE_DATA.md#convert-owasp-asvs-500) from its English CSV and look up requirements by level or section. [Load a plain-text collection](docs/v4/REFERENCE_DATA.md#import-a-literal-text-collection) with the Big List of Naughty Strings example.
 - [x] Preview an import without opening a notebook. List, search and compare snapshots from the CLI or a read-only MCP client.
 - [x] Resume NVD or [custom JSON Lines](docs/v4/REFERENCE_DATA.md#define-a-local-catalog) imports from verified checkpoints, even after restoring a backup.

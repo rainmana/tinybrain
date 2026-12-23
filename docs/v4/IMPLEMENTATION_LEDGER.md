@@ -652,3 +652,26 @@ The optional [scale run](../../v4/scripts/rehearse-rss.py) checked all 10,000 sy
 A separate manual check retrieved the [RSS Advisory Board example](https://www.rssboard.org/files/sample-rss-2.xml) over HTTPS through an explicitly selected HTTP CONNECT proxy. The first response contained 4,206 bytes with SHA-256 `2e1e38968ee2da072fb0d08ade2654a1f18a274b6f43f13934a52bcfa993f605`. The next request returned HTTP 304. Offline imports reused one snapshot. All five IDs, UTC dates and item byte ranges matched an independent XML read. The previous Linux x64 build from [#70](https://github.com/rainmana/tinybrain/pull/70) could list the acquisition and retrieve the original. Reading the projected notices requires the RSS reader. The public sample is outside the repository and can change.
 
 A temporary loopback HTTPS server verified invalid certificates, redirect refusal, a truncated body, invalid XML, inconsistent validators, an unchanged edition and a changed chunked response. The helper never followed an article URL. The tests do not cover authentication, Atom, RDF, delivery rules or acknowledgment state.
+
+## NIST CSF 2.0 and framework mappings
+
+Development build `4.0.0-beta.4.dev.10` adds [local CSF imports](REFERENCE_DATA.md#import-nist-csf-20) and [attributed control mappings](REFERENCE_DATA.md#map-internal-controls). Each mapping edition pins its source and target by namespace, edition and SHA-256. A lookup preserves the claim and cites each available endpoint. A resolved pair establishes that the IDs exist. It says nothing about equivalence or compliance.
+
+The Linux x64 [synthetic rehearsal](../../v4/evidence/csf/4.0.0-beta.4.dev.10/review.json) ran with Internet sockets denied. The [package check](../../v4/scripts/rehearse-csf.py) verified 33 citations, two missing endpoints, a pair without a claim and refusal of a mismatched pin. Changing a framework pin marked all three claims changed even though their text stayed identical. The CSV helper left the notebook untouched. Backup and restore reproduced the originals and the CLI results through read-only MCP. The previous Linux x64 package from [#71](https://github.com/rainmana/tinybrain/pull/71) listed all six snapshots from the guide and retrieved all seven originals, including the CSV.
+
+The optional scale run verified all 10,000 claim citations across 100 pages, with 5,000 resolved claims and 5,000 unresolved. The CLI rejected 10,001 claims before writing.
+
+### Checking the publisher exports
+
+For the [publisher rehearsal](../../v4/scripts/rehearse-csf-publisher.py), we ran the NIST Reference Tool's unmodified filter and JSON export functions offline against saved NIST service responses. We selected Active, All and Withdrawn separately, with no informative references. This checks local files from the same edition. It does not test the browser interface. The repository includes [134 current Core IDs](../../v4/src/datasets/csf-2.0-ids.txt) and synthetic examples. The original inputs stay outside the repository.
+
+| Input | SHA-256 |
+| --- | --- |
+| [Core elements](https://csrc.nist.gov/extensions/nudp/services/json/csf/elements) | `ac6af89f9d9d553698462d66d58f79e18b6abbed6d7d913d74f2dfb112b5ddfb` |
+| [Framework metadata](https://csrc.nist.gov/extensions/nudp/services/json/nudp/metadata) | `3c45e896fe3b0f733b9d94cbfe64b4314f78400a12dac92bda25b1a175036997` |
+| [Reference Tool](https://csrc.nist.gov/extensions/csfpublic/main.js) | `5e932fb2afdeec244d553450257c9a7e7ee3a2cc650298fa7104e5a9626e26a3` |
+| [CSWP 29, Appendix A](https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf) | `3c31f46fee98cac0c4323453e5109291a213b4de7fef8c058af9bf67f717433c` |
+
+All 134 current IDs, titles and descriptions agreed with Appendix A after normalizing whitespace, quotation marks and dashes. The [Linux x64 receipt](../../v4/evidence/csf/4.0.0-beta.4.dev.10/publisher.json) covers 1,190 rows and 3,495 byte citations across the three exports. The **All** selection retained the 497 Active rows unchanged and added 91 withdrawn entries. Restricting the selection to **Withdrawn** kept 14 current ancestors and omitted 134 withdrawal references. This changed the citations for 86 entries. Reversing and then separately shuffling each export's elements and relationships without modifying the objects produced zero changed rows in all six comparisons.
+
+A separate check paired the 442-record OWASP ASVS 5.0.0 catalog with the Active export. One synthetic analyst claim linked `V8.1.1` to `PR.AA-05` for joint review. The claim and both endpoints matched their cited bytes. `V8.1.2` remained unknown. Neither publisher supplied the claim.

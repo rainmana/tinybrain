@@ -15,6 +15,8 @@ const MAX_RECORD_BYTES: usize = 8192;
 
 pub(super) struct Catalog {
     pub meta: Metadata,
+    pub csf: Option<super::csf::Details>,
+    pub mapping: Option<super::mapping::Details>,
     pub stix: Option<super::stix::Details>,
     pub rss: Option<super::rss::Details>,
     pub cwe: Option<super::cwe::Details>,
@@ -62,7 +64,7 @@ struct Link {
 // arrays. Require a map at every level, including each individual link.
 #[derive(Serialize)]
 #[serde(transparent)]
-struct Object<T>(T);
+pub(super) struct Object<T>(pub(super) T);
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for Object<T> {
     fn deserialize<D: de::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
@@ -121,6 +123,10 @@ pub(super) fn json_line(bytes: &[u8]) -> Result<Value> {
 
 impl Catalog {
     pub fn json(bytes: &[u8]) -> Result<Self> {
+        Self::read_json(bytes, false)
+    }
+
+    pub(super) fn read_json(bytes: &[u8], cite: bool) -> Result<Self> {
         ensure!(bytes.len() as u64 <= MAX_BYTES, "catalog exceeds 4 MiB");
         let Object(input): Object<Edition> =
             serde_json::from_slice(bytes).map_err(|e| super::json_error("catalog JSON", e))?;
@@ -133,8 +139,19 @@ impl Catalog {
             input.records.len() <= MAX_RECORDS,
             "more than 10000 records"
         );
-        for Object(record) in input.records {
-            result.insert(record)?;
+        let slices = if cite {
+            let raw = super::object_slices(bytes, &["records"])?;
+            ensure!(
+                raw.len() == input.records.len(),
+                "catalog citation count mismatch"
+            );
+            Some(raw)
+        } else {
+            None
+        };
+        for (index, Object(record)) in input.records.into_iter().enumerate() {
+            let raw = slices.as_ref().map(|all| all[index]);
+            result.insert(record, raw.map(|raw| (bytes, raw)))?;
         }
         Ok(result)
     }
@@ -162,12 +179,15 @@ impl Catalog {
             ensure!(result.meta.count < MAX_RECORDS, "more than 10000 records");
             let n = occurrences.entry(text).or_insert(0usize);
             *n += 1;
-            result.insert(Record {
-                id: format!("{}.{n}", store::sha256_hex(text.as_bytes())),
-                kind: kind.into(),
-                text: text.into(),
-                links: Vec::new(),
-            })?;
+            result.insert(
+                Record {
+                    id: format!("{}.{n}", store::sha256_hex(text.as_bytes())),
+                    kind: kind.into(),
+                    text: text.into(),
+                    links: Vec::new(),
+                },
+                None,
+            )?;
         }
         Ok(result)
     }
@@ -195,6 +215,8 @@ impl Catalog {
                 kind,
                 count: 0,
             },
+            mapping: None,
+            csf: None,
             stix: None,
             rss: None,
             cwe: None,
@@ -202,12 +224,15 @@ impl Catalog {
         })
     }
 
-    fn insert(&mut self, record: Record) -> Result<()> {
+    fn insert(&mut self, record: Record, origin: Option<(&[u8], &[u8])>) -> Result<()> {
         let index = self.meta.count + 1;
         record
             .validate()
             .with_context(|| format!("invalid catalog record {index}"))?;
-        let value = serde_json::to_value(&record)?;
+        let mut value = serde_json::to_value(&record)?;
+        if let Some((bytes, raw)) = origin {
+            value["citation"] = super::citation(bytes, raw, &record.id);
+        }
         ensure!(
             self.records.insert(record.id, value).is_none(),
             "duplicate ID at record {index}"

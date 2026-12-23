@@ -38,6 +38,9 @@ pub(crate) struct Search {
     #[arg(long)]
     #[serde(default)]
     unresolved_only: bool,
+    /// Match an active or withdrawn NIST CSF definition.
+    #[arg(long)]
+    csf_status: Option<String>,
     /// Match an RSS item category exactly, including case.
     #[arg(long, allow_hyphen_values = true)]
     category: Option<String>,
@@ -79,7 +82,7 @@ pub(crate) struct Diff {
     limit: Option<u32>,
 }
 
-fn validate_page(after: Option<&str>, limit: Option<u32>) -> Result<()> {
+pub(super) fn validate_page(after: Option<&str>, limit: Option<u32>) -> Result<()> {
     ensure!(
         limit.is_none_or(|n| (1..=100).contains(&n)),
         "limit must be 1 to 100"
@@ -110,7 +113,7 @@ impl List {
     }
 }
 
-fn page<'a>(
+pub(super) fn page<'a>(
     mut items: impl Iterator<Item = &'a str>,
     mut get: impl FnMut(&str) -> Result<Option<Value>>,
     scope: Value,
@@ -145,7 +148,7 @@ fn page<'a>(
     Ok((result, None))
 }
 
-fn publication_time(value: &str) -> Result<OffsetDateTime> {
+pub(super) fn publication_time(value: &str) -> Result<OffsetDateTime> {
     // The time parser allows arbitrary date/time separators and truncates
     // extra fractional digits. Neither is safe for exact query boundaries.
     ensure!(
@@ -156,9 +159,9 @@ fn publication_time(value: &str) -> Result<OffsetDateTime> {
                 .take_while(u8::is_ascii_digit)
                 .count()
                 <= 9),
-        "invalid RSS publication time"
+        "invalid RFC 3339 timestamp"
     );
-    OffsetDateTime::parse(value, &Rfc3339).context("expected RFC 3339 publication time")
+    OffsetDateTime::parse(value, &Rfc3339).context("expected RFC 3339 timestamp")
 }
 
 impl Search {
@@ -211,6 +214,13 @@ impl Search {
     pub(super) fn validate(&self) -> Result<()> {
         store::validate_id(&self.snapshot_id)?;
         self.publication_bounds()?;
+        ensure!(
+            matches!(
+                self.csf_status.as_deref(),
+                None | Some("active" | "withdrawn")
+            ),
+            "expected active or withdrawn CSF status"
+        );
         ensure!(
             self.category
                 .as_ref()
@@ -327,6 +337,11 @@ impl Search {
                 self.unresolved_only
             ]);
         }
+        let csf = snapshot["parser"] == super::csf::PARSER;
+        if let Some(status) = &self.csf_status {
+            ensure!(csf, "CSF status requires a CSF snapshot");
+            scope = json!([scope, status]);
+        }
         if self.category.is_some()
             || self.published_since.is_some()
             || self.published_before.is_some()
@@ -349,16 +364,22 @@ impl Search {
                 return Ok(None);
             }
             let row = get(id)?;
-            let matched = self.kind.as_ref().is_none_or(|kind| row["kind"] == *kind)
+            let matched = self.csf_status.as_ref().is_none_or(|v| row["status"] == *v)
+                && self.kind.as_ref().is_none_or(|kind| row["kind"] == *kind)
                 && self.external_id.as_ref().is_none_or(|key| {
                     row["external_references"]
                         .as_array()
                         .is_some_and(|refs| refs.iter().any(|r| r["external_id"] == *key))
                 })
                 && text.as_ref().is_none_or(|q| {
-                    row["text"]
-                        .as_str()
-                        .is_some_and(|s| s.to_ascii_lowercase().contains(q))
+                    let contains = |value: &Value| {
+                        value
+                            .as_str()
+                            .is_some_and(|s| s.to_ascii_lowercase().contains(q))
+                    };
+                    contains(&row["text"])
+                        || (csf
+                            && (contains(&row["title"]) || contains(&row["withdrawal"]["text"])))
                 })
                 && self.matches_links(&row);
             Ok(matched.then(|| row.into_owned()))
@@ -395,7 +416,11 @@ impl Diff {
                 .chain(row["previous_versions"].as_array().into_iter().flatten())
                 .map(|v| &v["citation"]["sha256"])
         }
+        let mappings = before.snapshot["parser"] == super::mapping::PARSER;
+        let repinned = mappings && before.snapshot["mapping"] != after.snapshot["mapping"];
         let changed_record = |a: &Value, b: &Value| match before.snapshot["parser"].as_str() {
+            Some(super::csf::PARSER) => super::csf::changed(a, b),
+            Some(super::mapping::PARSER) => repinned || digests(a).ne(digests(b)),
             Some(super::cwe::PARSER | super::stix::PARSER | super::rss::PARSER) => {
                 digests(a).ne(digests(b))
             }
@@ -434,9 +459,13 @@ impl Diff {
             self.after.as_deref(),
             self.limit,
         )?;
-        Ok(json!({"before":before.snapshot,"after":after.snapshot,
+        let mut result = json!({"before":before.snapshot,"after":after.snapshot,
             "counts":{"added":added,"removed":removed,"changed":changed,"unchanged":unchanged},
-            "changes":records,"next_after":next}))
+            "changes":records,"next_after":next});
+        if mappings {
+            result["mapping_pins_changed"] = json!(repinned);
+        }
+        Ok(result)
     }
 }
 

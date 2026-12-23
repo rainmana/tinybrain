@@ -1,6 +1,11 @@
 //! Versioned local references. Snapshots share the engagement's native original
 //! storage. All records and link claims are derived from verified input bytes.
 mod catalog;
+mod citations;
+use citations::{citation, object_slices};
+mod csf;
+mod mapping;
+pub(crate) use mapping::Lookup as MappingLookup;
 mod cve;
 mod cwe;
 pub(crate) use cve::CveLookup;
@@ -42,6 +47,16 @@ const LINES: &str = "tinybrain.lines.v1";
 pub(crate) enum Command {
     /// Publish an immutable NVD selection after validating each new snapshot.
     PinNvd(NvdPin),
+    /// Import a NIST CSF 2.0 Reference Tool JSON export without informative references.
+    ImportCsf {
+        #[command(flatten)]
+        input: Import,
+        /// The filters you selected in the Reference Tool (for example, "Active only").
+        #[arg(long)]
+        filters: String,
+    },
+    /// Preserve separately attributed claims between two pinned framework editions.
+    ImportMapping(Import),
     /// Preserve a local RSS 2.0 feed as attributed notifications (up to 4 MiB).
     ImportRss {
         #[command(flatten)]
@@ -137,6 +152,8 @@ pub(crate) enum Read {
     PreviewNvd(NvdPreview),
     /// Show the currently pinned NVD files or a prior set by digest.
     NvdStatus(NvdStatus),
+    /// Resolve explicit claims against the two exact editions named in a mapping.
+    LookupMapping(MappingLookup),
     /// Compare local NVD and KEV claims and optionally resolve cited IDs in a CWE edition.
     LookupCve(CveLookup),
     /// Find a CVE in the selected annual and rolling NVD files.
@@ -147,7 +164,7 @@ pub(crate) enum Read {
     List(List),
     /// Recheck an original and return the verified edition manifest.
     Verify { snapshot_id: String },
-    /// Search an NVD, RSS, STIX, CWE, JSON Lines, catalog or literal list edition. Use kev search for KEV records.
+    /// Search a CSF, mapping, NVD, RSS, STIX, CWE, JSON Lines, catalog or literal list edition. Use kev search for KEV records.
     Search(Search),
     /// Compare two editions of one dataset by record ID, including KEV.
     Diff(Diff),
@@ -158,6 +175,14 @@ impl Command {
         let result = match self {
             Self::PinNvd(pin) => return store::execute(path, store::Action::PinNvd(pin)).await,
             Self::Read(read) => return store::execute(path, store::Action::Datasets(read)).await,
+            Self::ImportCsf { input, filters } => {
+                input
+                    .import(path, csf::PARSER, |bytes| csf::parse(bytes, filters))
+                    .await?
+            }
+            Self::ImportMapping(input) => {
+                input.import(path, mapping::PARSER, mapping::parse).await?
+            }
             Self::ImportRss {
                 input,
                 namespace,
@@ -296,6 +321,14 @@ fn metadata(receipt: &Value) -> Result<Metadata> {
 // Older readers strictly decode the cached metadata to list all datasets.
 // Add publisher-specific details only after parsing the original.
 fn with_details(mut snapshot: Value, catalog: &Catalog) -> Value {
+    if let Some(details) = &catalog.csf {
+        snapshot["kind"] = Value::Null;
+        snapshot["filters"] = json!(catalog.meta.kind);
+        snapshot["csf"] = json!(details);
+    }
+    if let Some(details) = &catalog.mapping {
+        snapshot["mapping"] = json!(details);
+    }
     if let Some(details) = &catalog.rss {
         snapshot["rss"] = json!(details);
     }
@@ -322,7 +355,12 @@ fn summary(receipt: &Value) -> Result<Value> {
         snapshot["namespace"] = json!(meta.namespace);
         snapshot["edition"] = json!(meta.edition);
         snapshot["license"] = json!(meta.license);
-        snapshot["kind"] = json!(meta.kind);
+        if receipt["dataset_parser"] == csf::PARSER {
+            snapshot["kind"] = Value::Null;
+            snapshot["filters"] = json!(meta.kind);
+        } else {
+            snapshot["kind"] = json!(meta.kind);
+        }
         snapshot["count"] = json!(meta.count);
     }
     Ok(snapshot)
@@ -370,7 +408,19 @@ fn inline_limit(parser: &str) -> u64 {
     }
 }
 
+fn framework(root: &Path, receipt: &Value) -> Result<Edition> {
+    ensure!(
+        matches!(receipt["dataset_parser"].as_str(), Some(JSON | csf::PARSER)),
+        "expected a catalog or CSF snapshot"
+    );
+    read_inline(root, receipt, true)
+}
+
 fn inline(root: &Path, receipt: &Value) -> Result<Edition> {
+    read_inline(root, receipt, false)
+}
+
+fn read_inline(root: &Path, receipt: &Value, cite_catalog: bool) -> Result<Edition> {
     let parser = receipt["dataset_parser"]
         .as_str()
         .context("expected a dataset")?;
@@ -384,6 +434,8 @@ fn inline(root: &Path, receipt: &Value) -> Result<Edition> {
             cwe::PARSER,
             stix::PARSER,
             rss::PARSER,
+            csf::PARSER,
+            mapping::PARSER,
         ],
         inline_limit(parser),
     )?;
@@ -392,7 +444,11 @@ fn inline(root: &Path, receipt: &Value) -> Result<Edition> {
         return Ok(Edition { snapshot, records });
     }
     let meta = metadata(receipt)?;
-    let catalog = if parser == stix::PARSER {
+    let catalog = if parser == csf::PARSER {
+        csf::parse(&bytes, meta.kind.clone().context("missing CSF filters")?)?
+    } else if parser == mapping::PARSER {
+        mapping::parse(&bytes)?
+    } else if parser == stix::PARSER {
         stix::parse(&bytes, meta.kind.is_none().then(|| meta.clone()))?
     } else if parser == rss::PARSER {
         rss::parse(&bytes, meta.clone())?
@@ -407,7 +463,7 @@ fn inline(root: &Path, receipt: &Value) -> Result<Edition> {
             meta.kind.as_deref().context("missing line kind")?,
         )?
     } else {
-        Catalog::json(&bytes)?
+        Catalog::read_json(&bytes, cite_catalog)?
     };
     ensure!(catalog.meta == meta, "dataset metadata mismatch");
     Ok(Edition {
@@ -421,6 +477,7 @@ impl Read {
         match self {
             Self::PreviewNvd(preview) => preview.validate(),
             Self::NvdStatus(status) => status.validate(),
+            Self::LookupMapping(lookup) => lookup.validate(),
             Self::LookupCve(lookup) => lookup.validate(),
             Self::LookupNvd(lookup) => lookup.validate(),
             Self::List(list) => list.validate(),
@@ -436,6 +493,7 @@ impl Read {
         let result = match self {
             Self::PreviewNvd(preview) => preview.apply(root, client, owner).await?,
             Self::NvdStatus(status) => status.apply(client, owner).await?,
+            Self::LookupMapping(lookup) => lookup.apply(root, client, owner).await?,
             Self::LookupCve(lookup) => lookup.apply(root, client, owner).await?,
             Self::LookupNvd(lookup) => lookup.apply(root, client, owner).await?,
             Self::Status { snapshot_id } => feed::status(client, owner, &snapshot_id).await?,

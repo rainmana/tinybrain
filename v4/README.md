@@ -228,6 +228,40 @@ Try the small offline example from `v4/` in the source checkout. It interrupts a
 python3 scripts/rehearse-taxii.py --binary "$TB"
 ```
 
+## Check a control against NIST CSF
+
+Which part of a control register supports an outcome, and who made that
+connection? Use [three local snapshots](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#map-internal-controls)
+to keep the original control, framework and mapping independently reviewable.
+The example below uses fictional text from the source checkout. Start in
+`v4/` with an initialized notebook and `TB` and `D` from [Local CLI](#local-cli).
+
+```sh
+"$TB" --data-dir "$D" datasets import controls.1 --file tests/csf/controls.json \
+  --source 'Demo kiosk register' \
+  --sha256 8fd982ef9ac5b0ffa0a75188b78e278375b44ff2543350b9848330f1f2499a37
+"$TB" --data-dir "$D" datasets import-csf csf.1 --file tests/csf/core-1.json \
+  --source 'Synthetic Core example' --filters 'Active only' \
+  --sha256 062811e158f3fa31cf7f3896a106f02b802ed89def96904f9b57162f0012c277
+"$TB" --data-dir "$D" datasets import-mapping mapping.1 --file tests/csf/mapping.json \
+  --source 'Demo review' \
+  --sha256 acfc32d96338f2d279520d5abb6f607a43c0408e3c4b107abe9c5ed910183a12
+"$TB" --data-dir "$D" datasets lookup-mapping mapping.1 \
+  --from-snapshot controls.1 --to-snapshot csf.1 --source AC.1
+```
+
+One claim resolves to PR.AA-01. The other cites PR.AA-99, absent from this
+edition. Add `--unresolved-only` to inspect just the gap. A query with no
+matching assertion returns `unknown`. A resolved claim confirms the IDs
+exist. It leaves the compliance decision to the reviewer.
+
+For your own data, [export the NIST CSF 2.0 Core](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#import-nist-csf-20)
+without informative references. Use `datasets import-csf --help` and preview
+with `--dry-run`. The optional [CSV helper](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#prepare-a-mapping-csv)
+reads the two verified editions and writes a mapping file for review.
+It needs Python 3.11+ and the source checkout. The native CLI and read-only
+MCP tools need only the notebook after import.
+
 ## Import custom reference data
 
 Source builds after [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) accept **your** vocabulary. No reference records are preloaded. For a quick example, start in an empty working directory with `TB` and a disposable notebook `D` from [Local CLI](#local-cli). Back up before importing into an existing notebook.
@@ -285,7 +319,7 @@ JSON
   --relation reviewed_by --target groups:operations
 ```
 
-Both queries return B.1. A relation and target must match the **same** supplied link. Targets are literal IDs. TinyBrain does not resolve them, enforce a shared ontology or infer compliance. Give your mappings stable IDs and document who maintains them. See [publisher formats and the OWASP ASVS example](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md) for other sources.
+Both queries return B.1. A relation and target must match the **same** supplied link. These links have literal targets. To resolve references across specific editions, [import an attributed mapping](#check-a-control-against-nist-csf). Give your mappings stable IDs and document who maintains them. See [publisher formats and the OWASP ASVS example](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md) for other sources.
 
 ### Verify and update
 
@@ -610,10 +644,11 @@ The read-only server can disclose any pinned source range in the selected engage
 | `preview_nvd` | `base` and either `annual` (list of `YEAR=ID`) or `modified` with `modified_at`. Optional `annual_at`, `rebase`, `base_set_id`, `expected_engagement`, `after`, `limit` | Changes to the latest records, source citations, totals and a review ID. Use `rebase: true` to model replacing active modified feeds. |
 | `nvd_status` | Optional `set_id` | Pinned years, modified files, revision, prior set ID and update times. |
 | `lookup_nvd` | `cve`, optional `set_id` | Exact CVE across [pinned feeds](#import-resumable-feeds), with byte citations, status, conflicting claims and coverage. |
+| `lookup_mapping` | `mapping_id`, `from_snapshot`, `to_snapshot`, optional `source`, `relation`, `target`, `unresolved_only`, `after`, `limit` | [Directed control mappings](#check-a-control-against-nist-csf) with attribution, effective time, citations, and both pinned endpoint records where present. |
 | `lookup_cve` | `cve`, optional `set_id`, `kev_snapshot_id` and `cwe_snapshot_id`, or `cve` and `pin` | [NVD and KEV evidence](#compare-a-cve-across-sources), cited CWE references and a reusable source selection. |
 | `list_datasets` | Optional `after`, `limit` | Snapshot metadata for [local reference data](#import-custom-reference-data), including KEV. |
-| `search_dataset` | `snapshot_id`, optional `id` or `text`, `kind`, `relation`, `target`, `after`, `limit` | Catalog, list, STIX, CWE, NVD or JSON Lines records with snapshot metadata. STIX also accepts `external_id`, `source_ref` and `unresolved_only`. STIX and CWE results cite the original bytes. |
-| `diff_datasets` | `before_id`, `after_id`, optional `after`, `limit` | Edition manifests, totals and changed IDs, including KEV. STIX, CWE, NVD and JSON Lines comparisons include formatting changes. |
+| `search_dataset` | `snapshot_id`, optional `id` or `text`, `kind`, `relation`, `target`, `after`, `limit` | Verified records and snapshot metadata. STIX accepts `external_id`, `source_ref` and `unresolved_only`. RSS accepts `category`, `published_since` and `published_before`. CSF accepts `csf_status`. Search a mapping file directly for its original claims. |
+| `diff_datasets` | `before_id`, `after_id`, optional `after`, `limit` | Edition manifests, totals and changed IDs, including KEV. STIX, CWE, RSS, CSF, mapping, NVD and JSON Lines comparisons include formatting changes. Changing a mapping pin changes all shared claims. |
 | `create_session` | `name`, `task_type` and optional metadata and retry key | Session and stable ID. Requires `mcp --allow-write` |
 | `get_session` | `session_id` | Native or imported session with its engagement ID |
 | `list_sessions` | Optional `task_type`, `status`, `limit`, `offset` | Filtered page of sessions and next offset |

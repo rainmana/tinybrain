@@ -1,0 +1,10 @@
+{
+  "format": "tinybrain.catalog.v1",
+  "namespace": "demo.controls",
+  "edition": "1",
+  "license": "MIT",
+  "records": [
+    {"id":"AC.1","kind":"control","text":"Record the owner of each café kiosk account.","links":[]},
+    {"id":"AC.3","kind":"control","text":"Review kiosk badge issuers.","links":[{"relation":"references","target":"PR.AA-02"}]}
+  ]
+}
