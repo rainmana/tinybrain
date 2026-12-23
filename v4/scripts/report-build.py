@@ -38,7 +38,8 @@ report.update({
     'build_profile': profile, 'target': platform.machine() + '-' + platform.system(),
     'kernel': platform.release(), 'rust': subprocess.check_output(['rustc','--version'], text=True).strip(),
     'app_source_sha256': {str(p): hashlib.sha256(p.read_bytes()).hexdigest()
-                          for p in [Path('Cargo.toml'), *sorted(Path('src').rglob('*.rs'))]},
+                          for p in [Path('Cargo.toml'), Path('src/datasets/csf-2.0-ids.txt'),
+                                    *sorted(Path('src').rglob('*.rs'))]},
     'acceptance_fixture_sha256': hashlib.sha256(Path('scripts/test-local.py').read_bytes()).hexdigest(),
     'mcp_test_client_sha256': hashlib.sha256(Path('scripts/mcp_test_client.py').read_bytes()).hexdigest(),
     'upgrade_packages_sha256': hashlib.sha256(Path('scripts/upgrade_packages.py').read_bytes()).hexdigest(),

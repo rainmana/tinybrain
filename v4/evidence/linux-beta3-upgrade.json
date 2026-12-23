@@ -1,0 +1,26 @@
+{
+  "format": "tinybrain.beta3-upgrade.v1",
+  "target": "x86_64-unknown-linux-gnu",
+  "baseline": "4.0.0-beta.3",
+  "version": "4.0.0-beta.4",
+  "previous_zip_sha256": "c7a28f4423751c379ca96bb534830063f252d39aff638c062f783a4ca766d7a5",
+  "candidate_binary_sha256": "3016eb26bd3d6edb21a1d205be79354ffd88b2e59652c07a61c31a5804f2ef6e",
+  "candidate_zip_sha256": null,
+  "scenario_sha256": {
+    "test-beta3-upgrade.py": "3ccd78b4ad0ec145b6910070685b03ffafffe5f0dff4b2193d33ed2b0852a480",
+    "mcp_test_client.py": "1d8a241909a28558d3163b1b7c971144bb4173af3c40e3bae981b869dab2c64c",
+    "upgrade_packages.py": "1bdcffc67cceaab0a4d76ffc6879fe3937508a7137d06079694cbe021b94ccab",
+    "upgrade_evidence.py": "6eca6e11cae90fa305523be579b671f1dc0a09f1bbc8ed45d6a0ece751926ad2",
+    "upgrade_notebook.py": "216bfb236c706d254768244ac4b1204aed02345f7b53b9f4c9c1d6a4055e9d7d",
+    "tests/kev/sample.json": "1f498becbab4b429715b60eaa9e5ef5b2ed17f6fe474c35932956e23e463dd25",
+    "handoff.json": "8f6e4b5e0f550298c5fc95d65a308f6183f87d75e242aebbcb45c18753d93952"
+  },
+  "backup_format": "tinybrain.backup.v3",
+  "batch_originals": 2,
+  "dataset_sha256": "1f498becbab4b429715b60eaa9e5ef5b2ed17f6fe474c35932956e23e463dd25",
+  "report_and_text_reproduced": true,
+  "read_files_unchanged": true,
+  "backup_unchanged": true,
+  "restored_mcp_matches_cli": true,
+  "rollback_verified": true
+}

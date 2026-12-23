@@ -9,7 +9,7 @@ import tomllib
 import zipfile
 
 from engine_sources import HELIX, SLATEDB
-from upgrade_evidence import check_beta1_upgrade, check_beta2_upgrade
+from upgrade_evidence import check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade
 from writer_evidence import check_writer
 
 TARGETS = {f'{arch}-{system}' for arch in ('x86_64', 'aarch64') for system in
@@ -79,6 +79,7 @@ def verify(directory, target, commit, version):
         require(report['binary_sha256'] == binary_hash, 'Executable digest mismatch')
         check_beta1_upgrade(directory / 'beta1-upgrade.json', target, version, binary_hash, checksum)
         check_beta2_upgrade(directory / 'beta2-upgrade.json', target, version, binary_hash, checksum)
+        check_beta3_upgrade(directory / 'beta3-upgrade.json', target, version, binary_hash, checksum)
         props = {p['name']: p['value'] for p in bom['metadata']['properties']}
         root = bom['metadata']['component']
         require(bom['bomFormat'] == 'CycloneDX' and props['tinybrain:target'] == target
