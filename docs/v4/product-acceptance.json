@@ -209,6 +209,22 @@
       "evidence": ["v4/evidence/csf/4.0.0-beta.4.dev.10/review.json", "v4/evidence/csf/4.0.0-beta.4.dev.10/publisher.json"]
     },
     {
+      "case": "owasp-top10-2025",
+      "requirements": ["TB4-DATASET-804430082D", "TB4-DATASET-03AD206607", "TB4-DATASET-FFC22C0AD8"],
+      "contracts": ["AT-DATASET", "AT-SEARCH", "AT-BACKUP"],
+      "scope": "Import ten English category pages together, cite the original bytes, reject truncated lists before publication, compare revisions and replay a pinned control mapping after restore.",
+      "implementation": "v4/scripts/rehearse-top10.py",
+      "evidence": ["v4/evidence/top10/4.0.0-beta.4.dev.11/review.json"]
+    },
+    {
+      "case": "owasp-top10-cwe-links",
+      "requirements": ["TB4-DATASET-804430082D", "TB4-DATASET-9763737136", "TB4-DATASET-0B418CBF24"],
+      "contracts": ["AT-DATASET", "AT-INTEL", "AT-SEARCH", "AT-BACKUP"],
+      "scope": "Check every explicit mapped ID and its citation against a pinned OWASP revision. Verify the referenced definitions independently against CWE XML, preserve different labels and exclude mentions outside the mapped lists. Repeat the paginated query through restored read-only MCP.",
+      "implementation": "v4/scripts/rehearse-top10-publisher.py",
+      "evidence": ["v4/evidence/top10/4.0.0-beta.4.dev.11/publisher.json"]
+    },
+    {
       "case": "source-backed-security-knowledge",
       "requirements": ["TB4-ANALYSIS-00B05C6E03", "TB4-DATASET-F32780A49F"],
       "contracts": ["AT-DATASET", "AT-INTEL"],

@@ -1,0 +1,27 @@
+{
+  "absent": "unknown",
+  "analyst_mapping_sha256": "03a723e8578dbe7ef306a213358bf4e4a8f583e9705ab86368849d7ba4acabe1",
+  "binary_sha256": "2ce2be7810f3abbc73b4a5b981aee750043806a72ce6506b7838a3260e90af26",
+  "category_citations": 20,
+  "cwe_sha256": "4b9b38dacfba424b2e0d5f6615aac0cb520c17aecc45845d2c76a8e337af19c1",
+  "definition_citations": 10,
+  "diff": {
+    "added": 0,
+    "changed": 1,
+    "removed": 0,
+    "unchanged": 9
+  },
+  "mapping_citations": 22,
+  "original_sha256": "36a4de5e0c3cd3ba83aa02775d7cc5a5b3a7b8e28e58d1e87fe63ae1004bb325",
+  "rehearsal_sha256": "a22968ca8d9136bc65d7ba0ff16d634fa035f314dfab7d3e4eeb90193d485683",
+  "rejected_inputs_preserved_files": true,
+  "resolved": 10,
+  "restored_mcp_matches_cli": true,
+  "restored_originals_match": true,
+  "revision_mismatch_rejected": true,
+  "revision_sha256": "cdf8f06bfa44a6f61ea09fb49b697b62ddd01a9fd7ef3eaaa315f50061ff2ea5",
+  "synthetic": true,
+  "top10_parser_sha256": "2664320dbcae4ad45528c52773a88110ecfce6d42145965f981ef0147bc0c5ed",
+  "unresolved": 1,
+  "version": "4.0.0-beta.4.dev.11"
+}

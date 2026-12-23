@@ -123,10 +123,10 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Catalog> {
 pub(crate) struct Lookup {
     /// Snapshot of the mapping claims.
     mapping_id: String,
-    /// Catalog or CSF snapshot pinned by the mapping's from field.
+    /// Catalog, CSF or Top 10 snapshot pinned by the mapping's from field.
     #[arg(long, allow_hyphen_values = true)]
     from_snapshot: String,
-    /// Catalog or CSF snapshot pinned by the mapping's to field.
+    /// Catalog, CSF or Top 10 snapshot pinned by the mapping's to field.
     #[arg(long, allow_hyphen_values = true)]
     to_snapshot: String,
     /// Exact source record ID.

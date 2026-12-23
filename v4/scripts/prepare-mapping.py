@@ -47,8 +47,9 @@ def native(args, directory, *command):
 
 def pin(args, snapshot_id):
     snapshot = native(args, args.data_dir, 'verify', '--', snapshot_id)['snapshot']
-    check(snapshot['snapshot_id'] == snapshot_id and snapshot['parser'] in ('tinybrain.catalog.v1', 'tinybrain.csf.v1'),
-          'expected a verified JSON catalog or CSF snapshot')
+    check(snapshot['snapshot_id'] == snapshot_id and snapshot['parser'] in
+          ('tinybrain.catalog.v1', 'tinybrain.csf.v1', 'tinybrain.owasp-top10.v1'),
+          'expected a verified JSON catalog, CSF or Top 10 snapshot')
     return snapshot['engagement_id'], {key: snapshot[key] for key in ('namespace', 'edition', 'sha256')}
 
 

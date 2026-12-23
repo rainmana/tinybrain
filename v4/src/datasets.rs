@@ -17,6 +17,8 @@ pub(crate) use nvd_sets::{
 mod query;
 mod rss;
 mod stix;
+mod top10;
+pub(crate) use top10::Lookup as Top10Lookup;
 mod unique;
 
 use crate::{artifacts, kev, migration::files::is_digest, platform, store};
@@ -47,6 +49,8 @@ const LINES: &str = "tinybrain.lines.v1";
 pub(crate) enum Command {
     /// Publish an immutable NVD selection after validating each new snapshot.
     PinNvd(NvdPin),
+    /// Preserve all ten OWASP Top 10 2025 English category pages as one snapshot.
+    ImportTop10(top10::Input),
     /// Import a NIST CSF 2.0 Reference Tool JSON export without informative references.
     ImportCsf {
         #[command(flatten)]
@@ -130,11 +134,17 @@ pub(crate) enum Command {
 
 #[derive(clap::Args)]
 pub(crate) struct Import {
-    /// A new native acquisition ID for this edition.
-    snapshot_id: String,
+    #[command(flatten)]
+    publication: Publication,
     /// Local regular file. STIX accepts 64 MiB, CWE XML 32 MiB, other inline catalogs 4 MiB.
     #[arg(long)]
     file: PathBuf,
+}
+
+#[derive(clap::Args)]
+struct Publication {
+    /// A new native acquisition ID for this edition.
+    snapshot_id: String,
     /// Origin and attribution, recorded verbatim. No URL is fetched.
     #[arg(long)]
     source: String,
@@ -152,6 +162,8 @@ pub(crate) enum Read {
     PreviewNvd(NvdPreview),
     /// Show the currently pinned NVD files or a prior set by digest.
     NvdStatus(NvdStatus),
+    /// Look up OWASP category links in an explicitly selected MITRE CWE XML edition.
+    LookupTop10(Top10Lookup),
     /// Resolve explicit claims against the two exact editions named in a mapping.
     LookupMapping(MappingLookup),
     /// Compare local NVD and KEV claims and optionally resolve cited IDs in a CWE edition.
@@ -164,7 +176,7 @@ pub(crate) enum Read {
     List(List),
     /// Recheck an original and return the verified edition manifest.
     Verify { snapshot_id: String },
-    /// Search a CSF, mapping, NVD, RSS, STIX, CWE, JSON Lines, catalog or literal list edition. Use kev search for KEV records.
+    /// Search an OWASP Top 10, CSF, mapping, NVD, RSS, STIX, CWE, JSON Lines, catalog or literal list edition. Use kev search for KEV records.
     Search(Search),
     /// Compare two editions of one dataset by record ID, including KEV.
     Diff(Diff),
@@ -175,6 +187,7 @@ impl Command {
         let result = match self {
             Self::PinNvd(pin) => return store::execute(path, store::Action::PinNvd(pin)).await,
             Self::Read(read) => return store::execute(path, store::Action::Datasets(read)).await,
+            Self::ImportTop10(input) => input.import(path).await?,
             Self::ImportCsf { input, filters } => {
                 input
                     .import(path, csf::PARSER, |bytes| csf::parse(bytes, filters))
@@ -253,10 +266,37 @@ impl Command {
 }
 
 impl Import {
-    async fn import(
+    fn import(
         self,
         path: &Path,
         parser: &'static str,
+        parse: impl FnOnce(&[u8]) -> Result<Catalog>,
+    ) -> impl Future<Output = Result<Value>> {
+        self.publication
+            .publish(path, parser, move || read_file(&self.file, parser), parse)
+    }
+}
+
+fn read_file(file: &Path, parser: &str) -> Result<Vec<u8>> {
+    let limit = inline_limit(parser);
+    let mut bytes = Vec::new();
+    platform::regular(file)?
+        .take(limit + 1)
+        .read_to_end(&mut bytes)?;
+    ensure!(
+        bytes.len() as u64 <= limit,
+        "catalog exceeds {} MiB",
+        limit >> 20
+    );
+    Ok(bytes)
+}
+
+impl Publication {
+    async fn publish(
+        self,
+        path: &Path,
+        parser: &'static str,
+        load: impl FnOnce() -> Result<Vec<u8>>,
         parse: impl FnOnce(&[u8]) -> Result<Catalog>,
     ) -> Result<Value> {
         store::validate_id(&self.snapshot_id)?;
@@ -269,16 +309,7 @@ impl Import {
             self.sha256.as_deref().is_none_or(is_digest),
             "invalid expected SHA-256"
         );
-        let limit = inline_limit(parser);
-        let mut bytes = Vec::new();
-        platform::regular(&self.file)?
-            .take(limit + 1)
-            .read_to_end(&mut bytes)?;
-        ensure!(
-            bytes.len() as u64 <= limit,
-            "catalog exceeds {} MiB",
-            limit >> 20
-        );
+        let bytes = load()?;
         let digest = store::sha256_hex(&bytes);
         ensure!(
             self.sha256.is_none_or(|expected| expected == digest),
@@ -321,6 +352,9 @@ fn metadata(receipt: &Value) -> Result<Metadata> {
 // Older readers strictly decode the cached metadata to list all datasets.
 // Add publisher-specific details only after parsing the original.
 fn with_details(mut snapshot: Value, catalog: &Catalog) -> Value {
+    if let Some(details) = &catalog.top10 {
+        snapshot["top10"] = json!(details);
+    }
     if let Some(details) = &catalog.csf {
         snapshot["kind"] = Value::Null;
         snapshot["filters"] = json!(catalog.meta.kind);
@@ -410,8 +444,11 @@ fn inline_limit(parser: &str) -> u64 {
 
 fn framework(root: &Path, receipt: &Value) -> Result<Edition> {
     ensure!(
-        matches!(receipt["dataset_parser"].as_str(), Some(JSON | csf::PARSER)),
-        "expected a catalog or CSF snapshot"
+        matches!(
+            receipt["dataset_parser"].as_str(),
+            Some(JSON | csf::PARSER | top10::PARSER)
+        ),
+        "expected a catalog, CSF or Top 10 snapshot"
     );
     read_inline(root, receipt, true)
 }
@@ -436,6 +473,7 @@ fn read_inline(root: &Path, receipt: &Value, cite_catalog: bool) -> Result<Editi
             rss::PARSER,
             csf::PARSER,
             mapping::PARSER,
+            top10::PARSER,
         ],
         inline_limit(parser),
     )?;
@@ -444,7 +482,9 @@ fn read_inline(root: &Path, receipt: &Value, cite_catalog: bool) -> Result<Editi
         return Ok(Edition { snapshot, records });
     }
     let meta = metadata(receipt)?;
-    let catalog = if parser == csf::PARSER {
+    let catalog = if parser == top10::PARSER {
+        top10::parse(&bytes)?
+    } else if parser == csf::PARSER {
         csf::parse(&bytes, meta.kind.clone().context("missing CSF filters")?)?
     } else if parser == mapping::PARSER {
         mapping::parse(&bytes)?
@@ -477,6 +517,7 @@ impl Read {
         match self {
             Self::PreviewNvd(preview) => preview.validate(),
             Self::NvdStatus(status) => status.validate(),
+            Self::LookupTop10(lookup) => lookup.validate(),
             Self::LookupMapping(lookup) => lookup.validate(),
             Self::LookupCve(lookup) => lookup.validate(),
             Self::LookupNvd(lookup) => lookup.validate(),
@@ -493,6 +534,7 @@ impl Read {
         let result = match self {
             Self::PreviewNvd(preview) => preview.apply(root, client, owner).await?,
             Self::NvdStatus(status) => status.apply(client, owner).await?,
+            Self::LookupTop10(lookup) => lookup.apply(root, client, owner).await?,
             Self::LookupMapping(lookup) => lookup.apply(root, client, owner).await?,
             Self::LookupCve(lookup) => lookup.apply(root, client, owner).await?,
             Self::LookupNvd(lookup) => lookup.apply(root, client, owner).await?,

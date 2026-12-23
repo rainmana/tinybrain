@@ -10,7 +10,7 @@ tracks publisher formats, rights and test coverage.
 | --- | --- |
 | [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) | Store a file as an original, verify its digest and recover its bytes. Dataset queries came later. |
 | [CISA KEV in #62](https://github.com/rainmana/tinybrain/pull/62) | [Import a KEV JSON snapshot](../../v4/README.md#search-a-local-cisa-kev-snapshot), verify it and search by CVE ID or literal text with the CLI or read-only MCP. |
-| [Development source](../../v4/README.md#import-custom-reference-data) | Import [annual NVD files](#import-annual-nvd-feeds), [MITRE CWE XML](#check-an-id-against-a-cwe-edition), [STIX 2.1](#import-stix-21), [TAXII collections](#resume-a-taxii-collection), [RSS 2.0](#import-rss-20), [NIST CSF 2.0](#import-nist-csf-20), [control mappings](#map-internal-controls), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
+| [Development source](../../v4/README.md#import-custom-reference-data) | Import [annual NVD files](#import-annual-nvd-feeds), [MITRE CWE XML](#check-an-id-against-a-cwe-edition), [OWASP Top 10 2025](#import-owasp-top-10-2025), [STIX 2.1](#import-stix-21), [TAXII collections](#resume-a-taxii-collection), [RSS 2.0](#import-rss-20), [NIST CSF 2.0](#import-nist-csf-20), [control mappings](#map-internal-controls), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
 
 ## Compare NVD and KEV
 
@@ -267,6 +267,155 @@ and custom entities.
 No external resource is resolved. Limits include 32 MiB, 10,000 entries,
 64 nested elements, 16 KiB per captured text field, 512 links per entry and
 50,000 total links. External bibliography items remain in the original.
+
+## Import OWASP Top 10 2025
+
+Use the **English Markdown** from the OWASP Top 10 project. An OWASP
+category can cite several CWE IDs. The reverse lookup can also return
+multiple categories. The relationship comes from the final **List of
+Mapped CWEs** on each category page. A mention in the article, an ASVS
+requirement and a local control mapping each have their own meaning.
+
+### Preview and save the ten pages
+
+From `v4/`, set `TB` and `D` as in [Local CLI](../../v4/README.md#local-cli).
+Use a source build after Beta 3. Back up your notebook before writing.
+Download and unpack the [pinned repository ZIP](https://github.com/OWASP/Top10/archive/3a31f35346c3f4e90f350395124382fa53af2afe.zip)
+outside the notebook or use the same revision of a local checkout.
+Preserve the bytes and line endings. Adjust `PAGES` to point directly to
+[the English directory](https://github.com/OWASP/Top10/tree/3a31f35346c3f4e90f350395124382fa53af2afe/2025/docs/en).
+
+```sh
+REV=3a31f35346c3f4e90f350395124382fa53af2afe
+PAGES="$HOME/Downloads/Top10-$REV/2025/docs/en"
+SOURCE="https://github.com/OWASP/Top10/tree/$REV/2025/docs/en"
+save_pages() {
+  "$TB" --data-dir "$D" datasets import-top10 top-2025 \
+    --directory "$PAGES" --commit "$REV" --source "$SOURCE" "$@"
+}
+save_pages --dry-run
+```
+
+The dry run needs no initialized notebook. Check `metadata.top10.files`
+against the [observed file digests](../../v4/evidence/top10/4.0.0-beta.4.dev.11/publisher.json).
+Expect ten categories, 249 explicit links and 249 distinct CWEs. The
+108,372-byte bundle has its own SHA-256. The commit is your assertion
+about provenance. TinyBrain neither contacts GitHub nor authenticates it.
+
+```sh
+PIN=64d9d7c0f637d5f6f34cf3ec67e6101262b67093584777f360e1458bf635f6bf
+save_pages --sha256 "$PIN"
+"$TB" --data-dir "$D" datasets verify top-2025
+"$TB" --data-dir "$D" datasets search top-2025 --id A03:2025
+"$TB" --data-dir "$D" datasets search top-2025 --relation maps_to_cwe --target CWE-1357
+```
+
+Both searches return A03. The first returns its six explicit links.
+The second selects every category that lists CWE-1357 and returns its
+complete record. Use `--text` to search category titles. The CLI never
+opens a link from Markdown.
+
+### Compare OWASP labels and MITRE definitions
+
+[Import a local CWE XML file](../../v4/README.md#check-an-id-against-a-cwe-edition)
+as `cwe-5.1`. A lookup reads and verifies both selected snapshots. No NVD,
+KEV or other dataset is required.
+
+```sh
+compare_top10() {
+  "$TB" --data-dir "$D" datasets lookup-top10 top-2025 \
+    --cwe-snapshot-id cwe-5.1 "$@"
+}
+compare_top10 --category A03:2025 --cwe CWE-447
+compare_top10 --cwe CWE-477
+compare_top10 --cwe CWE-1357
+compare_top10 --unresolved-only
+```
+
+| Query | Result in the tested editions |
+| --- | --- |
+| A03 and CWE-447 | The OWASP link and its URL both say 447. Its label matches MITRE's name for **477**. Read the original label and the independently cited 447 definition together. |
+| CWE-477 | `unknown`. The [A03 overview](https://github.com/OWASP/Top10/blob/3a31f35346c3f4e90f350395124382fa53af2afe/2025/docs/en/A03_2025-Software_Supply_Chain_Failures.md#L6) mentions 477, but no final list maps it. |
+| CWE-1357 | `matched`. [A03 explicitly lists this ID](https://github.com/OWASP/Top10/blob/3a31f35346c3f4e90f350395124382fa53af2afe/2025/docs/en/A03_2025-Software_Supply_Chain_Failures.md#L172). |
+| Unresolved only | No rows. All 249 IDs exist in the selected XML, including three groupings. |
+
+Read `category.citation` for the Markdown file and `link.citation` for
+the bullet excluding its line ending. Both byte offsets refer to the
+OWASP bundle. `definition.citation` refers to the original MITRE XML.
+`resolved` establishes only that the ID exists. Check `kind`, `status`
+and `mapping_usage` before using a definition. For a listed ID absent
+from the XML, the row remains `unresolved` with `definition: null`.
+`unknown` means no claim matched the entire selection.
+
+Read-only MCP provides the same query through `lookup_top10`.
+
+```json
+{"snapshot_id":"top-2025","cwe_snapshot_id":"cwe-5.1","category":"A03:2025","cwe":"CWE-447"}
+```
+
+Omit both optional ID filters to browse the pairs in lexicographic order
+by category and CWE ID. Use `limit` from 1 to 100 and pass `next_after` as
+`after` with the same snapshots and filters. Use `search_dataset` with a
+`target` to check the OWASP list alone. You can also [map an internal
+control](#map-internal-controls) to `A03:2025` in a separate mapping file.
+That claim never changes the published list.
+
+### Check the cited bullet yourself
+
+This example reads the stored bytes even if the original download has
+moved. It verifies the exact A03 bullet before displaying it with control
+characters escaped.
+
+```sh
+python3 - "$TB" "$D" <<'PY'
+import hashlib, json, subprocess, sys
+
+def tb(*args):
+    return subprocess.check_output([sys.argv[1], "--data-dir", sys.argv[2], *args])
+
+result = json.loads(tb("datasets", "lookup-top10", "top-2025",
+                       "--cwe-snapshot-id", "cwe-5.1", "--cwe", "CWE-447",
+                       "--category", "A03:2025"))
+row, = result["records"]
+cite = row["link"]["citation"]
+data = tb("artifact", "get", "top-2025")
+start = cite["offset"]
+bullet = data[start:start + cite["bytes"]]
+if hashlib.sha256(bullet).hexdigest() != cite["sha256"]:
+    raise SystemExit("Citation mismatch")
+print(json.dumps(bullet.decode("utf-8")))
+PY
+```
+
+### Preserve and update the sources
+
+- `tinybrain.owasp-top10.v1` reads ten fixed filenames, up to 256 KiB
+  each. The English 2025 layout requires a matching first heading, the
+  score table's first column and a final list of 1–256 distinct IDs per
+  category. Each bullet must use the same numeric ID in its label and
+  MITRE URL. Incomplete files, unexpected list syntax and count mismatches
+  stop the import. Translations, other years, spreadsheets and rendered
+  HTML require separate readers.
+- `artifact get top-2025` writes the original bundle to stdout. Its first
+  line is `tinybrain.owasp-top10.v1 COMMIT`. Each page in rank order has
+  one header line `BYTE_COUNT FILENAME` followed by exactly that many
+  bytes. Headers use LF. A page needs no final newline. To replay a saved
+  bundle, use `--file PATH` in place of `--directory` and `--commit`.
+- For a new revision, repeat the preview with the new commit and
+  directory. Review its digests before importing under a new snapshot ID.
+  Use `datasets diff top-2025 NEW_ID` to find changed files. Moving byte
+  offsets alone does not change the results. Keep earlier mapping files
+  pinned to their original snapshots.
+- Follow the [repository's CC BY-SA 4.0 license](https://github.com/OWASP/Top10/blob/3a31f35346c3f4e90f350395124382fa53af2afe/LICENSE)
+  and [MITRE terms](https://cwe.mitre.org/about/termsofuse.html). Review
+  [attribution and redistribution](DATASET_CATALOG.md#owasp-top-10-2025)
+  before sharing a notebook or a joined result.
+
+For a local test, run `python3 scripts/rehearse-top10.py --binary "$TB"`.
+To reproduce the [publisher checks](IMPLEMENTATION_LEDGER.md#owasp-top-10-2025-and-cwe-links)
+with the pinned pages and uncompressed XML, run
+`python3 scripts/rehearse-top10-publisher.py --binary "$TB" --directory "$PAGES" --cwe-xml "$CWE"`.
+Both commands use temporary notebooks.
 
 ## Import STIX 2.1
 
@@ -1292,7 +1441,8 @@ You can author [mapping JSON](../../v4/tests/csf/mapping.json) directly.
 The `tinybrain.mapping.v1` envelope has its own namespace, edition,
 license, `from` and `to` pins and a `records` array. Each endpoint can be
 a `tinybrain.catalog.v1` JSON snapshot, including a [converted ASVS
-edition](#convert-owasp-asvs-500), or a `tinybrain.csf.v1` snapshot.
+edition](#convert-owasp-asvs-500), a `tinybrain.csf.v1` snapshot or an
+[OWASP Top 10 category snapshot](#import-owasp-top-10-2025).
 JSON Lines feeds and ordinary catalog links stay separate. Both CSV
 and mapping JSON have a 4 MiB limit and allow up to 10,000 claims.
 Attribution is limited to 512 bytes and text to 8 KiB per claim.
@@ -1436,7 +1586,6 @@ schema or download updates.
 
 | Source | Import and update plan |
 | --- | --- |
-| [OWASP Top 10](https://top10.owasp.org/2025/) | Pin the edition, language and Markdown revision. Keep risk categories distinct from ASVS requirements. Check the specific artifact before sharing. The 2025 site lists CC BY 3.0 and the [repository](https://github.com/OWASP/Top10/blob/master/LICENSE) lists CC BY-SA 4.0. |
 | [SOC 2](https://www.aicpa-cima.com/resources/download/2017-trust-services-criteria-with-revised-points-of-focus-2022) | Start with local references to AICPA's 2017 Trust Services Criteria and 2022 revised points of focus. Include copyrighted text only with permission. |
 | [HIPAA Security Rule](https://www.hhs.gov/hipaa/for-professionals/security/index.html) | Pin the applicable [regulatory text](https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C) by date, section and paragraph. Track effective dates separately from proposed changes. |
 
