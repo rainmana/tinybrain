@@ -675,3 +675,23 @@ For the [publisher rehearsal](../../v4/scripts/rehearse-csf-publisher.py), we ra
 All 134 current IDs, titles and descriptions agreed with Appendix A after normalizing whitespace, quotation marks and dashes. The [Linux x64 receipt](../../v4/evidence/csf/4.0.0-beta.4.dev.10/publisher.json) covers 1,190 rows and 3,495 byte citations across the three exports. The **All** selection retained the 497 Active rows unchanged and added 91 withdrawn entries. Restricting the selection to **Withdrawn** kept 14 current ancestors and omitted 134 withdrawal references. This changed the citations for 86 entries. Reversing and then separately shuffling each export's elements and relationships without modifying the objects produced zero changed rows in all six comparisons.
 
 A separate check paired the 442-record OWASP ASVS 5.0.0 catalog with the Active export. One synthetic analyst claim linked `V8.1.1` to `PR.AA-05` for joint review. The claim and both endpoints matched their cited bytes. `V8.1.2` remained unknown. Neither publisher supplied the claim.
+
+## OWASP Top 10 2025 and CWE links
+
+Development build `4.0.0-beta.4.dev.11` adds [local English Top 10 imports](REFERENCE_DATA.md#import-owasp-top-10-2025). The [native reader](../../v4/src/datasets/top10.rs) checks all ten articles and each declared count before publishing one snapshot. Each file retains its own path, digest and byte range. Each mapping cites its own bullet. The optional [CSV converter](../../v4/scripts/prepare-mapping.py) accepts the resulting categories as endpoints for separately attributed control mappings.
+
+The [synthetic check](../../v4/scripts/rehearse-top10.py) verified a shared ID, a missing definition, an ID mentioned only in the article, a truncated list, a mismatched destination, a CSV control mapping and a changed target edition. One article changed and nine stayed identical as later byte offsets moved. The Linux x64 [receipt](../../v4/evidence/top10/4.0.0-beta.4.dev.11/review.json) covers 20 category citations, 22 link citations and ten XML definition citations. Rejected imports left the notebook unchanged. The read-only MCP server reproduced the CLI results after restore.
+
+### Comparing the publisher files
+
+The [publisher rehearsal](../../v4/scripts/rehearse-top10-publisher.py) ran with Internet sockets denied. It checked the [English Markdown at revision 3a31f35](https://github.com/OWASP/Top10/tree/3a31f35346c3f4e90f350395124382fa53af2afe/2025/docs/en) against the local [MITRE 5.1 XML](REFERENCE_DATA.md#check-an-id-against-a-cwe-edition). The [receipt](../../v4/evidence/top10/4.0.0-beta.4.dev.11/publisher.json) records the commit, ten file digests and bundle digest. An independent reader verified every link and compared the resulting XML definitions with Expat. All three pages matched after restore.
+
+| Category | A01 | A02 | A03 | A04 | A05 | A06 | A07 | A08 | A09 | A10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Explicit CWEs | 40 | 16 | 6 | 32 | 37 | 39 | 36 | 14 | 5 | 24 |
+
+All 249 distinct IDs were present. CWE 5.1 classified 246 as weaknesses and three as groupings. Three entries were deprecated and two obsolete. MITRE set mapping usage to `Discouraged` for 20 and `Prohibited` for seven. A direct ID match says nothing about suitability for classifying an observation.
+
+In 55 cases the OWASP label differed from the MITRE name. [A03](https://github.com/OWASP/Top10/blob/3a31f35346c3f4e90f350395124382fa53af2afe/2025/docs/en/A03_2025-Software_Supply_Chain_Failures.md) mentions CWE-477 in its overview and lists CWE-447 with text matching MITRE's name for CWE-477. The declared list includes CWE-1357. The lookup retains 447 and 1357 and returns `unknown` for 477. [MITRE view 1450](https://cwe.mitre.org/data/definitions/1450.html) describes the first release candidate. The reader keeps that view separate from OWASP's list.
+
+A second local comparison with [revision 5e9a5a6](https://github.com/OWASP/Top10/tree/5e9a5a6e220f0280e866913617bb6e594dec6a60/2025/docs/en) found changes in A06 and A10. The earlier bundle's SHA-256 was `9f278807a36c078c28891ed5c007b61cb9cace1ea4041e604b016feeab396b10`. All 249 pairs and labels stayed identical. Separate CLI checks reproduced all pairs and XML byte citations with CWE 4.21, 5.0 and 5.1. The previous Linux x64 binary from [#72](https://github.com/rainmana/tinybrain/pull/72) listed both datasets and retrieved the complete Markdown bundle. Reimporting it with the new reader verified all ten files.

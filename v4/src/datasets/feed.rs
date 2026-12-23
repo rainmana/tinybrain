@@ -46,10 +46,10 @@ pub(crate) struct Input {
 
 impl Input {
     pub(super) async fn import(self, path: &Path, custom: Option<Metadata>) -> Result<Value> {
-        let input = self.input;
+        let input = self.input.publication;
         store::validate_id(&input.snapshot_id)?;
         store::validate_source(&input.source)?;
-        let mut file = platform::regular(&input.file)?;
+        let mut file = platform::regular(&self.input.file)?;
         ensure!(file.metadata()?.len() <= MAX_BYTES, "feed exceeds 4 GiB");
         let (bytes, digest) = copy_and_hash(file.try_clone()?, io::sink())?;
         ensure!(

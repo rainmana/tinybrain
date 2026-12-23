@@ -421,9 +421,12 @@ impl Diff {
         let changed_record = |a: &Value, b: &Value| match before.snapshot["parser"].as_str() {
             Some(super::csf::PARSER) => super::csf::changed(a, b),
             Some(super::mapping::PARSER) => repinned || digests(a).ne(digests(b)),
-            Some(super::cwe::PARSER | super::stix::PARSER | super::rss::PARSER) => {
-                digests(a).ne(digests(b))
-            }
+            Some(
+                super::top10::PARSER
+                | super::cwe::PARSER
+                | super::stix::PARSER
+                | super::rss::PARSER,
+            ) => digests(a).ne(digests(b)),
             _ => a != b,
         };
         let ids: BTreeSet<_> = before.records.keys().chain(after.records.keys()).collect();

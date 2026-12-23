@@ -15,6 +15,7 @@ const MAX_RECORD_BYTES: usize = 8192;
 
 pub(super) struct Catalog {
     pub meta: Metadata,
+    pub top10: Option<super::top10::Details>,
     pub csf: Option<super::csf::Details>,
     pub mapping: Option<super::mapping::Details>,
     pub stix: Option<super::stix::Details>,
@@ -216,6 +217,7 @@ impl Catalog {
                 count: 0,
             },
             mapping: None,
+            top10: None,
             csf: None,
             stix: None,
             rss: None,

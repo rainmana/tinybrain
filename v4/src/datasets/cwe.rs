@@ -41,7 +41,7 @@ fn required<'a>(fields: &'a Fields, name: &str) -> Result<&'a str> {
         .with_context(|| format!("missing CWE {name}"))
 }
 
-fn identifier(number: &str) -> Result<String> {
+pub(super) fn identifier(number: &str) -> Result<String> {
     ensure!(
         (1..=10).contains(&number.len())
             && !number.starts_with('0')
@@ -78,6 +78,7 @@ fn header(ns: &str, attrs: &Fields) -> Result<Catalog> {
             count: 0,
         },
         records: BTreeMap::new(),
+        top10: None,
         csf: None,
         mapping: None,
         stix: None,

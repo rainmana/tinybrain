@@ -184,6 +184,46 @@ SOURCE="https://cwe.mitre.org/data/xml/cwec_v5.1.xml.zip"
 
 With NVD or KEV present, add `--cwe-snapshot-id cwe-5.1` to [a CVE lookup](#compare-a-cve-across-sources). Read `cwe_links[].resolution` for each cited ID. A result of `found` can be a grouping or view. Check the record’s `kind`, `status` and `mapping_usage` before interpreting it. A deprecated entry stays visible. An unknown ID has no record in this edition. Save the returned `pin` to reproduce the source choices. Without this option, existing lookups and pins keep their previous behavior.
 
+## Check OWASP Top 10 mappings
+
+Use a source build after Beta 3. Save and unpack the [OWASP Top 10 repository
+ZIP at the tested revision](https://github.com/OWASP/Top10/archive/3a31f35346c3f4e90f350395124382fa53af2afe.zip)
+outside the notebook. Set `PAGES` to its English Markdown directory. The CLI
+reads ten fixed filenames and makes no network requests.
+
+```sh
+REV=3a31f35346c3f4e90f350395124382fa53af2afe
+PAGES="$HOME/Downloads/Top10-$REV/2025/docs/en"
+import_top10() {
+  "$TB" --data-dir "$D" datasets import-top10 top-2025 \
+    --directory "$PAGES" --commit "$REV" \
+    --source "https://github.com/OWASP/Top10/tree/$REV/2025/docs/en" "$@"
+}
+import_top10 --dry-run
+```
+
+Check the ten file digests and 249 links against the
+[verified inputs](https://github.com/rainmana/tinybrain/blob/main/v4/evidence/top10/4.0.0-beta.4.dev.11/publisher.json).
+The digest below covers the commit, filenames and exact Markdown bytes.
+An edited file or line ending conversion will change it.
+
+```sh
+import_top10 --sha256 64d9d7c0f637d5f6f34cf3ec67e6101262b67093584777f360e1458bf635f6bf
+"$TB" --data-dir "$D" datasets search top-2025 --target CWE-1357
+```
+
+The result is `A03:2025`. To read a cited definition alongside the OWASP
+label, [import CWE 5.1](#check-an-id-against-a-cwe-edition) and run
+
+```sh
+"$TB" --data-dir "$D" datasets lookup-top10 top-2025 --cwe-snapshot-id cwe-5.1 --cwe CWE-447
+```
+
+Compare `link.label` with `definition.name`. These publishers use different
+names for this ID. [Read the source and review the mapping](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#import-owasp-top-10-2025)
+before drawing conclusions. You can also use a category as either endpoint
+of an [attributed control mapping](#check-a-control-against-nist-csf).
+
 ## Import a STIX bundle
 
 With a development build and a backup of your notebook, choose the [STIX 2.1 JSON file for one ATT&CK domain](https://github.com/mitre-attack/attack-stix-data/tree/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7). Save the uncompressed file separately. This example looks up a mitigation by its external ID in ICS 20.1. Verify the file and source independently before writing.
@@ -644,11 +684,12 @@ The read-only server can disclose any pinned source range in the selected engage
 | `preview_nvd` | `base` and either `annual` (list of `YEAR=ID`) or `modified` with `modified_at`. Optional `annual_at`, `rebase`, `base_set_id`, `expected_engagement`, `after`, `limit` | Changes to the latest records, source citations, totals and a review ID. Use `rebase: true` to model replacing active modified feeds. |
 | `nvd_status` | Optional `set_id` | Pinned years, modified files, revision, prior set ID and update times. |
 | `lookup_nvd` | `cve`, optional `set_id` | Exact CVE across [pinned feeds](#import-resumable-feeds), with byte citations, status, conflicting claims and coverage. |
+| `lookup_top10` | `snapshot_id`, `cwe_snapshot_id`, optional `category`, `cwe`, `unresolved_only`, `after`, `limit` | [OWASP Top 10 relationships](#check-owasp-top-10-mappings) with separate citations for category, explicit link and available CWE definition. |
 | `lookup_mapping` | `mapping_id`, `from_snapshot`, `to_snapshot`, optional `source`, `relation`, `target`, `unresolved_only`, `after`, `limit` | [Directed control mappings](#check-a-control-against-nist-csf) with attribution, effective time, citations, and both pinned endpoint records where present. |
 | `lookup_cve` | `cve`, optional `set_id`, `kev_snapshot_id` and `cwe_snapshot_id`, or `cve` and `pin` | [NVD and KEV evidence](#compare-a-cve-across-sources), cited CWE references and a reusable source selection. |
 | `list_datasets` | Optional `after`, `limit` | Snapshot metadata for [local reference data](#import-custom-reference-data), including KEV. |
 | `search_dataset` | `snapshot_id`, optional `id` or `text`, `kind`, `relation`, `target`, `after`, `limit` | Verified records and snapshot metadata. STIX accepts `external_id`, `source_ref` and `unresolved_only`. RSS accepts `category`, `published_since` and `published_before`. CSF accepts `csf_status`. Search a mapping file directly for its original claims. |
-| `diff_datasets` | `before_id`, `after_id`, optional `after`, `limit` | Edition manifests, totals and changed IDs, including KEV. STIX, CWE, RSS, CSF, mapping, NVD and JSON Lines comparisons include formatting changes. Changing a mapping pin changes all shared claims. |
+| `diff_datasets` | `before_id`, `after_id`, optional `after`, `limit` | Edition manifests, totals and changed IDs, including KEV. STIX, CWE, RSS, CSF, Top 10, mapping, NVD and JSON Lines comparisons include formatting changes. Changing a mapping pin changes all shared claims. |
 | `create_session` | `name`, `task_type` and optional metadata and retry key | Session and stable ID. Requires `mcp --allow-write` |
 | `get_session` | `session_id` | Native or imported session with its engagement ID |
 | `list_sessions` | Optional `task_type`, `status`, `limit`, `offset` | Filtered page of sessions and next offset |
