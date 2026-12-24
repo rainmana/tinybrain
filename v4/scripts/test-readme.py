@@ -70,9 +70,10 @@ def check_catalogs(binary, home):
     code = ('TB="$PWD/tinybrain"\ncd "$HOME"\nD="$HOME/notebook"\n'
             '"$TB" --data-dir "$D" init > /dev/null\n'
             + example('catalog-list', document=guide) + example('catalog-json', document=guide)
-            + example('across', document=guide))
+            + example('across', document=guide) + example('saved', document=guide))
     lines = run_example(binary, home, code)
-    jan, first, feb, second, inventory, verified, diff, hits, policy, saved, exact, by_link, across, endpoint = map(json.loads, lines)
+    jan, first, feb, second, inventory, verified, diff, hits, policy, saved, exact, by_link, across, endpoint = map(json.loads, lines[:-3])
+    definition, changes, original = map(json.loads, lines[-3:])
     for preview, receipt in [(jan, first), (feb, second), (policy, saved)]:
         assert preview['dry_run'] and receipt['created']
         assert preview['sha256'] == receipt['snapshot']['sha256']
@@ -84,6 +85,11 @@ def check_catalogs(binary, home):
     assert diff['changes'] == [dict(id=record['id'], change='added')]
     assert across['total_matches'] == 3
     assert [r['snapshot_id'] for r in across['records']] == ['jan', 'feb', 'policy-jan']
+    assert definition['created'] and definition['pin'] == original['pin'] == changes['before']['pin']
+    assert changes['counts'] == dict(added=1, changed=0, removed=0, unchanged=1)
+    assert changes['changes'][0]['after']['preview'] == 'Record the reviewer'
+    assert original['total_matches'] == 1 and original['records'][0]['preview'] == 'Review backups'
+    assert original['saved']['history'] == [dict(pin=changes['pin'], counts=changes['counts'])]
     match, = endpoint['records']
     assert match['snapshot_id'] == 'policy-jan' and match['id'] == 'B.1' and match['matched_by'] == 'target'
     assert exact['records'] == by_link['records'] and [r['id'] for r in by_link['records']] == ['B.1']

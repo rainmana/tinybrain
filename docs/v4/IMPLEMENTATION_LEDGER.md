@@ -762,3 +762,23 @@ We used the [same six saved editions](#search-after-restoring-a-beta-4-backup) a
 | NIST CSF 2.0 and ATT&CK ICS 20.1 | 0 | 0 |
 
 We independently enumerated the mapped bullets, XML relationships and JSON references and checked every returned byte range. Starting from one KEV entry whose only link referenced this CWE reached the same 243 links in two hops. Both queries agreed across CLI and MCP, including order and page boundaries. The test also verified separate citations for a CSF withdrawal reason and projection, matched a saved search pin and continuation from the [previous build](https://github.com/rainmana/tinybrain/pull/75), and checked that notebook file hashes stayed unchanged.
+
+## Save and compare local dataset queries
+
+Development build `4.0.0-beta.5.dev.3` adds [named searches and traces](REFERENCE_DATA.md#compare-a-saved-search). A save verifies the original replay pin and stores a query under its engagement in Helix. List, replay and comparison work through the CLI and read-only MCP. Save, explicit retention and guarded deletion are CLI operations. Reusing a deleted name creates a new saved ID. Optional history holds at most 20 comparison pins and counts, including the trace start status when applicable. This covers dataset queries under [#8](https://github.com/rainmana/tinybrain/issues/8). Other notebook searches still have no automatic history.
+
+The [offline rehearsal](../../v4/scripts/rehearse-saved.py) compares each page with the independent original search or trace and checks cited byte ranges. It exercises identical IDs in separate editions, shifted offsets, a newly resolved target, a missing start, historical STIX versions and separate CSF projection evidence. It checks for unchanged notebook files after reads, rejects mismatched pins, corrupt originals and cross-engagement replay, and verifies deletion and bounded retention after reopening. The [native workflow](../../.github/workflows/v4.yml) runs it against each packaged executable.
+
+The [Linux x64 rehearsal](../../v4/evidence/saved/4.0.0-beta.5.dev.3/linux-release.json) found two added records, one removed, one changed and two unchanged. The trace found one added edge, one removed, two changed and one unchanged. The removed record still existed in the later catalog but stopped matching the query. A second test changed only a prior STIX version and the formatting of a CSF projection. Both results kept identical primary citation digests and showed the differing secondary byte ranges.
+
+### Replaying saved queries over publisher data
+
+A separate offline Linux x64 check restored the [six-edition backup](#search-after-restoring-a-beta-4-backup). Both the original `CWE-20` search and one-hop trace reproduced the [previous build’s](https://github.com/rainmana/tinybrain/pull/76) pins and continued from its cursors. Substituting ATT&CK ICS 20.0 for 20.1 left all 235 matching records and 243 edges unchanged.
+
+We then compared ICS 20.0 with 20.1 for a course of action whose modification time changed. The exact-ID search showed one changed record and ten unchanged references. The one-hop trace showed 13 changed edges because each cited the updated endpoint. No edge entered or left the walk. This distinction matters when reviewing a connected record. The count of changed edges includes changes to the evidence behind an endpoint. We verified returned record slices against both bundles and replayed the comparisons through read-only MCP after another backup and restore.
+
+### Large comparison limits
+
+A separate offline Linux x64 test used synthetic JSON Lines. The first trace compared one self-loop with 15,625 records containing 32 links each to the same start. It reported one changed edge and 499,999 additions. The first two pages had 200 distinct keys in order.
+
+For the record test, three slots each held 166,666 matching records with identical IDs across slots. A fourth changed from one match to two. The comparison counted 499,998 unchanged, one changed and one added. A replacement with three matches in that fourth slot raised the total to 500,001. The comparison failed with an explicit limit error and no partial output. Both tests left notebook file hashes unchanged. Comparisons near the record limit took minutes on the shared test host while other suites ran.

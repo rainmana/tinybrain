@@ -1,8 +1,8 @@
-# Tinybrain 4.0.0-beta.5.dev.2
+# Tinybrain 4.0.0-beta.5.dev.3
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
-**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta4) first. Keep the original and a verified backup. Use this development build on a restored copy. [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) is the published preview. [Cross-dataset search](#search-across-editions) and [relationship tracing](#trace-dataset-relationships) require this newer build.
+**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta4) first. Keep the original and a verified backup. Use this development build on a restored copy. [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) is the published preview. [Cross-dataset search](#search-across-editions), [relationship tracing](#trace-dataset-relationships) and [saved searches](#save-a-search-and-check-for-changes) require this newer build.
 
 **Starting with the ZIP?** [Create a disposable notebook](#local-cli) and [compare two editions of a checklist](#import-custom-reference-data) with the CLI and a POSIX shell. Every ZIP includes the offline readers. You can [compare a CVE across sources](#compare-a-cve-across-sources), [check OWASP’s links to CWE](#check-owasp-top-10-mappings), [inspect a control mapping](#check-a-control-against-nist-csf) or search [STIX](#import-a-stix-bundle) and [RSS](#import-an-rss-feed) after importing your own files.
 
@@ -411,6 +411,36 @@ the policy link from B.1. In MCP use `search_datasets` with
 Save the returned `pin` and pass it back as arguments to check the same
 inputs after restore. [Matching, pagination and limits](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#search-across-selected-snapshots)
 
+### Save a search and check for changes
+
+Use the January and February [checklists above](#compare-two-editions-of-a-list).
+Save the January query once. Check what February adds to the review, then
+run the original again.
+
+<!-- quickstart-saved -->
+```sh
+"$TB" --data-dir "$D" datasets save-search --name reviews --history-limit 3 \
+  search-across --snapshot-id jan --text review
+"$TB" --data-dir "$D" datasets diff-search reviews --replace jan=feb --remember
+"$TB" --data-dir "$D" datasets run-search reviews
+```
+
+February adds “Record the reviewer”. “Review backups” moved but its bytes
+stayed the same, so it counts as unchanged. The final command still returns
+just the January match. Check `saved.history` for the comparison pin and
+counts. Without `--history-limit` and an explicit `--remember`, comparisons
+leave no history.
+
+Use `datasets list-searches` to see the names, query terms and replay pins in
+this notebook. To save a walk, put `trace` and its selection and traversal
+flags after `save-search --name NAME`. Use a new name to keep a new baseline.
+Delete a definition and its history with
+`datasets delete-search NAME --expect-saved-id SHA256` using the current
+`saved_id` from the list. Old backups can still contain them. Authorize MCP
+clients for the entire notebook, including saved terms and history.
+
+[How to read changes, replay a comparison and manage history](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#compare-a-saved-search)
+
 ### Verify and update
 
 - **Before import**, check the source and rights. `--dry-run` validates the file and reports its SHA-256 without opening the notebook. A write requires the expected lowercase digest. The examples use known bytes. For third-party data, check a trusted digest independently. Treat all text as untrusted, including anything sent to an MCP client.
@@ -739,6 +769,9 @@ The read-only server can disclose any pinned source range in the selected engage
 | `lookup_cve` | `cve`, optional `set_id`, `kev_snapshot_id` and `cwe_snapshot_id`, or `cve` and `pin` | [NVD and KEV evidence](#compare-a-cve-across-sources), cited CWE references and a reusable source selection. |
 | `list_datasets` | Optional `after`, `limit` | Snapshot metadata for [local reference data](#import-custom-reference-data), including KEV. |
 | `search_datasets` | `snapshot_ids` (1–8), exactly one of `id` or `text`, optional `expect_search_id`, `after`, `limit` | Search selected editions, count matching records per source and return citations and a replay pin. |
+| `list_saved_searches` | Optional `after` (last name), `limit` | List this notebook’s saved queries and their terms. |
+| `run_saved_search` | `name`, optional `expect_saved_id`, `after`, `limit` | [Replay the original search or trace](#save-a-search-and-check-for-changes) and read retained comparison pins. |
+| `diff_saved_search` | `name`, `replace` (array of `OLD=NEW`), optional `expect_saved_id`, `expect_diff_id`, `after`, `limit` | Compare the original results against selected local replacements. No history write. |
 | `trace_datasets` | `snapshot_ids` (1–8), `start_snapshot`, `id`, optional `direction`, `depth`, `expect_trace_id`, `after`, `limit` | [Follow explicit relationships](#trace-dataset-relationships) from a selected record, with citations, missing endpoints and a replay pin. |
 | `search_dataset` | `snapshot_id`, optional `id` or `text`, `kind`, `relation`, `target`, `after`, `limit` | Verified records and snapshot metadata. STIX accepts `external_id`, `source_ref` and `unresolved_only`. RSS accepts `category`, `published_since` and `published_before`. CSF accepts `csf_status`. Search a mapping file directly for its original claims. |
 | `diff_datasets` | `before_id`, `after_id`, optional `after`, `limit` | Edition manifests, totals and changed IDs, including KEV. STIX, CWE, RSS, CSF, Top 10, mapping, NVD and JSON Lines comparisons include formatting changes. Changing a mapping pin changes all shared claims. |

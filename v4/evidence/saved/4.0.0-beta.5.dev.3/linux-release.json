@@ -1,0 +1,38 @@
+{
+  "binary_sha256": "4b08ca024bba9d3b112d378dc44e4c7ee14b4320c47fc7473390cba7b9f9e6ee",
+  "cross_engagement_rejected": true,
+  "damaged_source_rejected": true,
+  "guarded_delete_and_recreate": true,
+  "history_limit": 2,
+  "isolated_start_retained": true,
+  "missing_trace_start_checked": true,
+  "reads_preserved_files": true,
+  "record_changes": {
+    "added": 2,
+    "changed": 1,
+    "removed": 1,
+    "unchanged": 2
+  },
+  "rehearsal_sha256": "cf266b01bde3a952c39ac2366bf84d0ac13ef2c74de3a12e0cc36b6d53d1834b",
+  "restored_mcp_matches_cli": true,
+  "secondary_citations_checked": true,
+  "sources": {
+    "base": "682ac52accd1c99d70e69047356d64cce444d7521cdc12611eaab75e3051efd6",
+    "bundle": "f3a9dc247d9ac4ae06e503a0a1fda21e5ad6e4293d7aa5cee12da41973c944b2",
+    "csf": "062811e158f3fa31cf7f3896a106f02b802ed89def96904f9b57162f0012c277",
+    "foreign": "162be7dc305b3491412b328df4786406bdcc2da461511b4ae9e2ac289c2821af",
+    "gone": "092b6708dcfe6c3d70ecd0fbdf5386d31c84faab58897d325a1742ef5be1d8fb",
+    "next": "7a1098f62ecd6458c0f124cfb5101cc86d63d21f3d8ae9a124ebb05feed35d2b",
+    "revised": "613572903aec4dca4cce2949bacc9db7d2298bb9f0b87202734fa75412f8cffa",
+    "side": "d9e6890c9cb45aa95d0dc65c155df8951cf6ffd496d9d2008205a4981d463d02",
+    "update": "495f5b3243390eac70878cfb7bffbf4c85355fa6188c4abf2076b5af47173b47"
+  },
+  "synthetic": true,
+  "trace_changes": {
+    "added": 1,
+    "changed": 2,
+    "removed": 1,
+    "unchanged": 1
+  },
+  "version": "4.0.0-beta.5.dev.3"
+}

@@ -1,21 +1,24 @@
 //! Search a caller-selected sequence of immutable editions in one engagement.
 //! Never coalesce equal identifiers or turn a substring into a relationship.
-use super::{csf, mapping, query, selection, stix};
+use super::{changes, csf, mapping, query, selection, stix};
 use crate::{kev, store};
 use anyhow::{Context, Result, ensure};
 use helix_db::Client;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::path::Path;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
-#[derive(clap::Args, Deserialize, JsonSchema)]
+#[derive(Clone, clap::Args, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SearchAcross {
     /// Repeat for each edition, in search order. Select 1–8 distinct snapshots.
     #[arg(long = "snapshot-id", required = true, allow_hyphen_values = true)]
     #[schemars(length(min = 1, max = 8))]
-    snapshot_ids: Vec<String>,
+    pub(super) snapshot_ids: Vec<String>,
     /// Exact record ID, STIX external ID or explicit link endpoint.
     #[arg(long, allow_hyphen_values = true)]
     id: Option<String>,
@@ -24,13 +27,13 @@ pub(crate) struct SearchAcross {
     text: Option<String>,
     /// Refuse a replay if the engagement, source receipts, order or filter changed.
     #[arg(long)]
-    expect_search_id: Option<String>,
+    pub(super) expect_search_id: Option<String>,
     /// Repeat the original selection and filters with next_after.
     #[arg(long, allow_hyphen_values = true)]
-    after: Option<String>,
+    pub(super) after: Option<String>,
     #[arg(long)]
     #[schemars(range(min = 1, max = 100))]
-    limit: Option<u32>,
+    pub(super) limit: Option<u32>,
 }
 
 impl SearchAcross {
@@ -54,7 +57,7 @@ impl SearchAcross {
         query::validate_page(self.after.as_deref(), self.limit)
     }
 
-    pub(super) async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Value> {
+    async fn prepare(self, client: &Client, owner: &str) -> Result<Prepared> {
         let receipts = selection::receipts(client, owner, &self.snapshot_ids).await?;
         let scope = store::sha256_hex(&serde_json::to_vec(&(
             "search-across.v1",
@@ -73,42 +76,49 @@ impl SearchAcross {
         } else {
             pin["text"] = json!(self.text);
         }
-        let start = selection::offset(&scope, self.after.as_deref())?;
-        let mut page = Page {
-            start,
-            limit: self.limit.unwrap_or(20) as usize,
-            total: 0,
-            hits: Vec::new(),
+        Ok(Prepared {
+            receipts,
+            scope,
+            pin,
             id: self.id,
             text: self.text.map(|s| s.to_ascii_lowercase()),
-        };
-        // Scan every selected edition, even after filling the page. A missing
-        // or corrupt source must never look like an edition with zero matches.
-        let mut snapshots = Vec::new();
-        for receipt in receipts {
-            let before = page.total;
-            let snapshot =
-                selection::scan(root, client, &receipt, None, |row| page.consider(row)).await?;
-            snapshots.push(json!({"snapshot":snapshot, "matches":page.total-before}));
-        }
+        })
+    }
+
+    pub(super) async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Value> {
+        let limit = self.limit.unwrap_or(20) as usize;
+        let after = self.after.clone();
+        let query = self.prepare(client, owner).await?;
+        let start = selection::offset(&query.scope, after.as_deref())?;
+        let mut hits = Vec::new();
+        let mut result = query
+            .scan(root, client, |_, n, row, hit| {
+                if n >= start && hits.len() < limit {
+                    hits.push(query.render(&row, hit)?);
+                }
+                Ok(())
+            })
+            .await?;
+        let total = result["total_matches"]
+            .as_u64()
+            .context("missing match count")? as usize;
         ensure!(
-            start == 0 || start < page.total,
+            start == 0 || start < total,
             "search cursor beyond last match"
         );
-        let end = start + page.hits.len();
-        let next = (end < page.total).then(|| selection::token(&scope, end));
-        Ok(
-            json!({"engagement_id":owner,"pin":pin,"snapshots":snapshots,"total_matches":page.total,
-                  "records":page.hits,"next_after":next}),
-        )
+        let end = start + hits.len();
+        let next = (end < total).then(|| selection::token(&query.scope, end));
+        result["engagement_id"] = json!(owner);
+        result["records"] = Value::Array(hits);
+        result["next_after"] = json!(next);
+        Ok(result)
     }
 }
 
-struct Page {
-    start: usize,
-    limit: usize,
-    total: usize,
-    hits: Vec<Value>,
+struct Prepared {
+    receipts: Vec<Value>,
+    scope: String,
+    pin: Value,
     id: Option<String>,
     text: Option<String>,
 }
@@ -197,22 +207,50 @@ impl<'a> Hit<'a> {
     }
 }
 
-impl Page {
-    fn consider(&mut self, record: selection::Row<'_>) -> Result<()> {
+type Key = (usize, String);
+type Index = BTreeMap<Key, [u8; 32]>;
+
+impl Prepared {
+    fn hit<'a>(&self, record: &selection::Row<'a>) -> Result<Option<Hit<'a>>> {
         let parser = record.parser()?;
-        let id = record.id;
-        let row = record.data;
-        let hit = match self.id.as_deref() {
-            Some(key) => Hit::identifier(parser, id, row, key),
-            None => Hit::literal(parser, row, self.text.as_deref().context("missing text")?),
-        };
-        let Some(hit) = hit else {
-            return Ok(());
-        };
-        self.total += 1;
-        if self.total <= self.start || self.hits.len() >= self.limit {
-            return Ok(());
+        Ok(match self.id.as_deref() {
+            Some(key) => Hit::identifier(parser, record.id, record.data, key),
+            None => Hit::literal(
+                parser,
+                record.data,
+                self.text.as_deref().context("missing text")?,
+            ),
+        })
+    }
+
+    // A missing or corrupt source must never look like an edition with zero
+    // matches. Verify every edition even after filling the requested page.
+    async fn scan(
+        &self,
+        root: &Path,
+        client: &Client,
+        mut visit: impl FnMut(usize, usize, selection::Row<'_>, Hit<'_>) -> Result<()>,
+    ) -> Result<Value> {
+        let mut snapshots = Vec::new();
+        let mut total = 0usize;
+        for (slot, receipt) in self.receipts.iter().enumerate() {
+            let before = total;
+            let snapshot = selection::scan(root, client, receipt, None, |row| {
+                if let Some(hit) = self.hit(&row)? {
+                    visit(slot, total, row, hit)?;
+                    total += 1;
+                }
+                Ok(())
+            })
+            .await?;
+            snapshots.push(json!({"snapshot":snapshot,"matches":total-before}));
         }
+        Ok(json!({"pin":self.pin,"snapshots":snapshots,"total_matches":total}))
+    }
+
+    fn render(&self, record: &selection::Row<'_>, hit: Hit<'_>) -> Result<Value> {
+        let parser = record.parser()?;
+        let row = record.data;
         let mut result = record.evidence()?;
         result["matched_by"] = json!(hit.field);
         if let Some(preview) = hit.preview {
@@ -251,9 +289,80 @@ impl Page {
             result["relation"] = json!("references_cwe");
             result["target"] = json!(self.id);
         }
-        self.hits.push(result);
-        Ok(())
+        Ok(result)
     }
+
+    async fn index(&self, root: &Path, client: &Client) -> Result<(Value, Index)> {
+        let mut index = Index::new();
+        let summary = self
+            .scan(root, client, |slot, n, row, _| {
+                ensure!(n < 500_000, "comparison exceeds 500000 matches");
+                index.insert((slot, row.id.to_owned()), row.fingerprint()?);
+                Ok(())
+            })
+            .await?;
+        Ok((summary, index))
+    }
+
+    async fn evidence(
+        &self,
+        root: &Path,
+        client: &Client,
+        index: &Index,
+        keys: &[(Key, &str)],
+    ) -> Result<BTreeMap<Key, Value>> {
+        let mut evidence = BTreeMap::new();
+        for (slot, receipt) in self.receipts.iter().enumerate() {
+            let wanted: BTreeSet<_> = keys
+                .iter()
+                .filter(|(key, _)| key.0 == slot && index.contains_key(key))
+                .map(|(key, _)| key.1.as_str())
+                .collect();
+            if wanted.is_empty() {
+                continue;
+            }
+            selection::scan(root, client, receipt, Some(&wanted), |row| {
+                let hit = self.hit(&row)?.context("missing comparison match")?;
+                let key = (slot, row.id.to_owned());
+                let mut evidence_row = self.render(&row, hit)?;
+                row.comparison_details(&mut evidence_row)?;
+                evidence_row["slot"] = json!(slot);
+                evidence.insert(key, evidence_row);
+                Ok(())
+            })
+            .await?;
+        }
+        Ok(evidence)
+    }
+}
+
+pub(super) async fn diff(
+    root: &Path,
+    client: &Client,
+    owner: &str,
+    before: SearchAcross,
+    after: SearchAcross,
+    offset: usize,
+    limit: usize,
+) -> Result<Value> {
+    let left = before.prepare(client, owner).await?;
+    let right = after.prepare(client, owner).await?;
+    let (before, old) = left.index(root, client).await?;
+    let (after, new) = right.index(root, client).await?;
+    let (counts, keys) = changes::page(&old, &new, offset, limit)?;
+    let mut a = left.evidence(root, client, &old, &keys).await?;
+    let mut b = right.evidence(root, client, &new, &keys).await?;
+    let mut changes = Vec::new();
+    for (key, change) in keys {
+        let before = a.remove(&key);
+        let after = b.remove(&key);
+        ensure!(
+            before.is_some() == old.contains_key(&key) && after.is_some() == new.contains_key(&key),
+            "missing comparison evidence"
+        );
+        changes.push(json!({"change":change,"before":before,"after":after}));
+    }
+    Ok(json!({"before":before,"after":after,"counts":counts,"changes":changes}))
 }
 
 #[cfg(test)]

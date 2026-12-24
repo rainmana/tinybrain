@@ -1,5 +1,8 @@
 //! Bounded breadth-first walks over explicit claims in verified local editions.
 //! An endpoint is always scoped to a snapshot, never just an ID string.
+mod changes;
+pub(super) use changes::diff;
+
 use super::{JSON, catalog, csf, cwe, feed, mapping, query, selection, stix, top10};
 use crate::{kev, store};
 use anyhow::{Context, Result, ensure};
@@ -24,16 +27,16 @@ enum Direction {
     Incoming,
 }
 
-#[derive(clap::Args, Deserialize, JsonSchema)]
+#[derive(Clone, clap::Args, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Trace {
     /// Repeat for 1–8 distinct editions, including the start and any pinned mapping endpoints.
     #[arg(long = "snapshot-id", required = true, allow_hyphen_values = true)]
     #[schemars(length(min = 1, max = 8))]
-    snapshot_ids: Vec<String>,
+    pub(super) snapshot_ids: Vec<String>,
     /// Selected snapshot containing the starting record.
     #[arg(long, allow_hyphen_values = true)]
-    start_snapshot: String,
+    pub(super) start_snapshot: String,
     /// Exact record ID in the starting edition.
     #[arg(long, allow_hyphen_values = true)]
     id: String,
@@ -48,17 +51,27 @@ pub(crate) struct Trace {
     depth: u8,
     /// Refuse a replay if the engagement, editions or traversal changed.
     #[arg(long)]
-    expect_trace_id: Option<String>,
+    pub(super) expect_trace_id: Option<String>,
     /// Repeat the selection and traversal with next_after from the previous page.
     #[arg(long, allow_hyphen_values = true)]
-    after: Option<String>,
+    pub(super) after: Option<String>,
     #[arg(long)]
     #[schemars(range(min = 1, max = 100))]
-    limit: Option<u32>,
+    pub(super) limit: Option<u32>,
 }
 
 fn one() -> u8 {
     1
+}
+
+struct Prepared {
+    receipts: Vec<Value>,
+    snapshots: Vec<Value>,
+    pin: Value,
+    scope: String,
+    offset: usize,
+    index: Index,
+    routes: Vec<Route>,
 }
 
 impl Trace {
@@ -77,7 +90,23 @@ impl Trace {
         query::validate_page(self.after.as_deref(), self.limit)
     }
 
-    pub(super) async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Value> {
+    fn start(&self) -> Node<'_> {
+        Node {
+            edition: self
+                .snapshot_ids
+                .iter()
+                .position(|s| s == &self.start_snapshot),
+            id: &self.id,
+        }
+    }
+
+    async fn prepare(
+        &self,
+        root: &Path,
+        client: &Client,
+        owner: &str,
+        compare: bool,
+    ) -> Result<Prepared> {
         let receipts = selection::receipts(client, owner, &self.snapshot_ids).await?;
         let mut pin = json!({"snapshot_ids":self.snapshot_ids,"start_snapshot":self.start_snapshot,
                              "id":self.id,"direction":self.direction,"depth":self.depth});
@@ -94,7 +123,13 @@ impl Trace {
         for receipt in &receipts {
             let mut rows = BTreeMap::new();
             let snapshot = selection::scan(root, client, receipt, None, |row| {
-                rows.insert(row.id.to_owned(), index.project(row.parser()?, row.data)?);
+                let links = index.project(row.parser()?, row.data)?;
+                let comparison = if compare {
+                    Some(Box::new(changes::Comparison::new(&row, &links)?))
+                } else {
+                    None
+                };
+                rows.insert(row.id.to_owned(), Projection { links, comparison });
                 Ok(())
             })
             .await?;
@@ -102,25 +137,40 @@ impl Trace {
             index.editions.push(rows);
         }
         let routes = routes(&snapshots)?;
-        let start = Node {
-            edition: self
-                .snapshot_ids
-                .iter()
-                .position(|s| s == &self.start_snapshot),
-            id: &self.id,
-        };
+        Ok(Prepared {
+            receipts,
+            snapshots,
+            pin,
+            scope,
+            offset,
+            index,
+            routes,
+        })
+    }
+
+    pub(super) async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Value> {
+        let Prepared {
+            receipts,
+            snapshots,
+            pin,
+            scope,
+            offset,
+            index,
+            routes,
+        } = self.prepare(root, client, owner, false).await?;
+        let start = self.start();
         ensure!(
             index.present(start),
             "starting record not found in selected edition"
         );
-        let (total, steps) = index.walk(&routes, start, &self, offset);
+        let (total, steps) = index.walk(&routes, start, &self, offset)?;
         ensure!(
             offset == 0 || offset < total,
             "trace cursor beyond last edge"
         );
         let end = offset + steps.len();
         let next = (end < total).then(|| selection::token(&scope, end));
-        let evidence = Evidence::load(root, client, &receipts, start, &steps).await?;
+        let evidence = Evidence::load(root, client, &receipts, start, &steps, false).await?;
         let edges = steps
             .iter()
             .map(|step| evidence.edge(&snapshots, step))
@@ -227,9 +277,14 @@ struct Endpoints {
     target: String,
 }
 
+struct Projection {
+    links: Vec<Endpoints>,
+    comparison: Option<Box<changes::Comparison>>,
+}
+
 #[derive(Default)]
 struct Index {
-    editions: Vec<BTreeMap<String, Vec<Endpoints>>>,
+    editions: Vec<BTreeMap<String, Projection>>,
     records: usize,
     links: usize,
 }
@@ -286,21 +341,38 @@ impl Index {
         start: Node<'a>,
         query: &Trace,
         offset: usize,
-    ) -> (usize, Vec<Step<'a>>) {
-        let mut frontier = BTreeSet::from([start]);
-        let mut visited = BTreeSet::new();
+    ) -> Result<(usize, Vec<Step<'a>>)> {
         let mut page = Vec::new();
         let mut total = 0;
+        self.visit(routes, start, query, |step| {
+            total += 1;
+            if total > offset && page.len() < query.limit.unwrap_or(20) as usize {
+                page.push(step);
+            }
+            Ok(())
+        })?;
+        Ok((total, page))
+    }
+
+    fn visit<'a>(
+        &'a self,
+        routes: &[Route],
+        start: Node<'a>,
+        query: &Trace,
+        mut emit: impl FnMut(Step<'a>) -> Result<()>,
+    ) -> Result<()> {
+        let mut frontier = BTreeSet::from([start]);
+        let mut visited = BTreeSet::new();
         for depth in 1..=query.depth {
             let mut next = BTreeSet::new();
             for (i, rows) in self.editions.iter().enumerate() {
                 let route = &routes[i];
-                for (id, links) in rows {
+                for (id, row) in rows {
                     let claim = Node {
                         edition: Some(i),
                         id,
                     };
-                    for (link_index, link) in links.iter().enumerate() {
+                    for (link_index, link) in row.links.iter().enumerate() {
                         let source = Node {
                             edition: Some(route.source),
                             id: link.source.as_deref().unwrap_or(id),
@@ -314,17 +386,14 @@ impl Index {
                         else {
                             continue;
                         };
-                        total += 1;
-                        if total > offset && page.len() < query.limit.unwrap_or(20) as usize {
-                            page.push(Step {
-                                depth,
-                                via,
-                                source,
-                                target,
-                                claim,
-                                link_index,
-                            });
-                        }
+                        emit(Step {
+                            depth,
+                            via,
+                            source,
+                            target,
+                            claim,
+                            link_index,
+                        })?;
                         if depth < query.depth
                             && !visited.contains(&other)
                             && !frontier.contains(&other)
@@ -341,7 +410,7 @@ impl Index {
             visited.append(&mut frontier);
             frontier = next;
         }
-        (total, page)
+        Ok(())
     }
 }
 
@@ -360,6 +429,7 @@ impl Evidence {
         receipts: &[Value],
         start: Node<'_>,
         steps: &[Step<'_>],
+        compare: bool,
     ) -> Result<Self> {
         let mut wanted = vec![BTreeSet::new(); receipts.len()];
         for node in
@@ -382,7 +452,11 @@ impl Evidence {
                     {
                         details["mapping_usage"] = usage.clone();
                     }
-                    if parser == csf::PARSER && let Some(reason) = row.data.get("withdrawal") {
+                    if compare {
+                        row.comparison_details(&mut details)?;
+                    } else if parser == csf::PARSER
+                        && let Some(reason) = row.data.get("withdrawal")
+                    {
                         details["withdrawal"] = json!({"id":reason["id"],"citation":reason["citation"],
                                                       "projection":reason["projection"]});
                     }
@@ -439,7 +513,13 @@ mod tests {
                 .chars()
                 .map(|target| json!({"target":target}))
                 .collect();
-            rows.insert(id.into(), index.project(JSON, &json!({"links":links}))?);
+            rows.insert(
+                id.into(),
+                Projection {
+                    links: index.project(JSON, &json!({"links":links}))?,
+                    comparison: None,
+                },
+            );
         }
         index.editions.push(rows);
         let routes = routes(&[json!({"parser":JSON})])?;
@@ -451,7 +531,7 @@ mod tests {
             json!({"snapshot_ids":["s"],"start_snapshot":"s","id":"a","depth":3}),
         )?;
         let walk = |query: &Trace, offset| {
-            let (total, steps) = index.walk(&routes, start, query, offset);
+            let (total, steps) = index.walk(&routes, start, query, offset).unwrap();
             assert_eq!(total, 7);
             steps
                 .iter()

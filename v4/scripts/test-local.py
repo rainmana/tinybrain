@@ -26,12 +26,13 @@ from writer_evidence import WRITES
 
 
 def verify_mcp(binary, a, b, root, env, evidence):
-    def call(request, name, **arguments):
-        return request('tools/call', {'name':name, 'arguments':arguments})
+    def call(request, tool, **arguments):
+        return request('tools/call', {'name':tool, 'arguments':arguments})
 
     with mcp_client(binary, a, env) as request:
         tools = {t['name']:t for t in request('tools/list')['result']['tools']}
         assert set(tools) == {'get_observation','read_artifact','read_artifacts','search_observations','list_observations',
+                              'list_saved_searches','run_saved_search','diff_saved_search',
                               'search_kev','list_datasets','search_dataset','search_datasets','trace_datasets','diff_datasets',
                               'lookup_top10','lookup_mapping','lookup_cve','lookup_nvd','nvd_status','preview_nvd',
                               'list_annotations','get_annotation_history','get_context_snapshot','get_task_progress',
@@ -118,6 +119,8 @@ def verify_mcp(binary, a, b, root, env, evidence):
                                ('list_datasets', {}), ('search_dataset', {'snapshot_id':'sample'}),
                                ('search_datasets', {'snapshot_ids':['sample'], 'text':'review'}),
                                ('trace_datasets', {'snapshot_ids':['sample'], 'start_snapshot':'sample', 'id':'AC.1'}),
+                               ('list_saved_searches', {}), ('run_saved_search', {'name':'saved'}),
+                               ('diff_saved_search', {'name':'saved','replace':['sample=updated']}),
                                ('diff_datasets', {'before_id':'sample','after_id':'updated'}),
                                ('list_finding_repositories', {}), ('read_finding_source', {'subject_id':'app'}),
                                ('list_report_templates', {}), ('get_report_template', {'template_id':'brief','revision':1}),
