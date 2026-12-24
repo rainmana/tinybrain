@@ -55,7 +55,7 @@ For handoff testing, [pin a template revision](../../v4/README.md#edit-and-pin-a
 
 ## Compare editions in a blind review
 
-This extra exercise uses a [source build after Beta 3](../../v4/README.md#import-custom-reference-data).
+This extra exercise uses the [Beta 4 candidate](../../v4/README.md#import-custom-reference-data).
 Run the list and JSON examples in a fresh notebook. Give each reviewer a fresh
 session with only the read-only `list_datasets`, `search_dataset` and
 `diff_datasets` tools. Use the same notebook for every run. For a baseline,

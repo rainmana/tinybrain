@@ -7,18 +7,22 @@ from upgrade_packages import FIXTURES, ROOT, digest
 
 BETA1 = '4.0.0-beta.1'
 BETA2 = '4.0.0-beta.2'
+BETA3 = '4.0.0-beta.3'
 
 
 def scenario_hashes(baseline):
     # Windows can check out the Python sources with CRLF. Hash the same code
     # on the native runner and the Linux collector, normalizing newlines only.
-    driver = {BETA1: 'test-beta1-upgrade.py', BETA2: 'test-beta2-storage.py'}[baseline]
+    driver = {BETA1: 'test-beta1-upgrade.py', BETA2: 'test-beta2-storage.py',
+              BETA3: 'test-beta3-upgrade.py'}[baseline]
     scripts = (driver, 'mcp_test_client.py', 'upgrade_packages.py', 'upgrade_evidence.py', 'upgrade_notebook.py')
     hashes = {name: hashlib.sha256((ROOT / 'scripts' / name).read_text(encoding='utf-8').encode()).hexdigest()
               for name in scripts}
     if baseline == BETA1:
         fixture = 'ff724f1-pb022-entry-files.zip'
         hashes[fixture] = digest(FIXTURES / fixture)
+    if baseline == BETA3:
+        hashes['tests/kev/sample.json'] = digest(ROOT / 'tests/kev/sample.json')
     hashes['handoff.json'] = digest(ROOT / 'templates/handoff.json')
     return hashes
 
@@ -27,7 +31,8 @@ def checked_report(receipt, baseline, target, version, binary_hash, zip_hash):
     report = json.loads(receipt.read_bytes())
     published = (FIXTURES / f'v{baseline}-SHA256SUMS').read_text().splitlines()
     pairs = {name: checksum for checksum, name in (line.split() for line in published)}
-    formats = {BETA1: 'tinybrain.beta1-upgrade.v1', BETA2: 'tinybrain.beta2-upgrade.v1'}
+    formats = {BETA1: 'tinybrain.beta1-upgrade.v1', BETA2: 'tinybrain.beta2-upgrade.v1',
+               BETA3: 'tinybrain.beta3-upgrade.v1'}
     expected = dict(format=formats[baseline], target=target, baseline=baseline, version=version,
                     previous_zip_sha256=pairs[f'tinybrain-{target}.zip'], candidate_binary_sha256=binary_hash,
                     candidate_zip_sha256=zip_hash, scenario_sha256=scenario_hashes(baseline))
@@ -57,3 +62,13 @@ def check_beta2_upgrade(receipt, target, version, binary_hash, zip_hash):
             or report.get('backup_unchanged') is not True or report.get('read_files_unchanged') is not True
             or report.get('rollback_verified') is not True):
         raise ValueError('Incomplete Beta 2 upgrade checks')
+
+
+def check_beta3_upgrade(receipt, target, version, binary_hash, zip_hash):
+    report = checked_report(receipt, BETA3, target, version, binary_hash, zip_hash)
+    checks = ('report_and_text_reproduced', 'read_files_unchanged', 'backup_unchanged',
+              'restored_mcp_matches_cli', 'rollback_verified')
+    if (report.get('backup_format') != 'tinybrain.backup.v3' or report.get('batch_originals') != 2
+            or report.get('dataset_sha256') != digest(ROOT / 'tests/kev/sample.json')
+            or not all(report.get(key) is True for key in checks)):
+        raise ValueError('Incomplete Beta 3 upgrade checks')

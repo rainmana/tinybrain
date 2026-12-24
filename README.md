@@ -17,7 +17,7 @@
   <a href="#try-the-v4-beta"><img alt="Try v4 beta.3" src="https://img.shields.io/badge/v4_preview-beta.3-394979?style=for-the-badge"></a>
 </p>
 
-<p align="center"><a href="#try-the-v4-beta">Download Beta 3</a> · <a href="#project-checklist">Features</a> · <a href="#connect-an-ai-client">Codex &amp; Claude Code</a> · <a href="#new-in-beta-3">New in Beta 3</a> · <a href="#in-development">In development</a> · <a href="#star-history">Star history</a></p>
+<p align="center"><a href="#try-the-v4-beta">Download Beta 3</a> · <a href="#project-checklist">Features</a> · <a href="#connect-an-ai-client">Codex &amp; Claude Code</a> · <a href="#new-in-beta-3">New in Beta 3</a> · <a href="#beta-4-candidate">Beta 4 candidate</a> · <a href="#star-history">Star history</a></p>
 
 **What did we see, who checked it, and did the fix hold?** TinyBrain keeps the original bytes alongside the notes, decisions and retests that refer to them. Work from a terminal or connect an AI client over [MCP](#connect-an-ai-client). The v4 notebook runs locally with embedded HelixDB. No account, model or separate database server is required.
 
@@ -35,12 +35,12 @@
 | --- | --- | --- |
 | **[Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3)** · v4 prerelease | The HelixDB evidence notebook, local CLI and stdio MCP server. | [Six native downloads](#try-the-v4-beta) · [Beta 3 guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/README.md) |
 | **[v3.0.1](https://github.com/rainmana/tinybrain/releases/tag/v3.0.1)** · stable | The Go and SQLite application with its dashboard, HTTP API and MCP tools. | [Run v3](#run-stable-v3) · [v3 guide](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md) |
-| **Current source** · after Beta 3 | Search NVD, CISA KEV, MITRE CWE, MITRE ATT&CK, STIX 2.1, RSS 2.0, NIST CSF 2.0, OWASP Top 10 2025, OWASP ASVS 5.0.0 and your own reference data. Compare editions offline. | [Build from source](v4/README.md#build) · [Offline reference data](#offline-reference-data-in-source-builds) |
+| **Beta 4 candidate** · source | Search NVD, CISA KEV, MITRE CWE, MITRE ATT&CK, STIX 2.1, RSS 2.0, NIST CSF 2.0, OWASP Top 10 2025, OWASP ASVS 5.0.0 and your own reference data. Compare editions offline. | [Build from source](v4/README.md#build) · [Offline reference data](#beta-4-candidate) |
 
 > [!IMPORTANT]
 > **Upgrading?** Keep the original notebook and executable. Make and verify a backup with your current version, then [restore a working copy with Beta 3](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/RELEASE.md#restore-a-working-copy).
 >
-> [Beta 2](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/RELEASE.md#upgrade-from-beta2) and Beta 3 share the same schema and backup formats. Leave compression off for the first comparison. Coming from [Beta 1](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/RELEASE.md#upgrade-from-beta1)? The first successful `artifact put` upgrades that copy to schema 2, which Beta 1 cannot open.
+> [Beta 2](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/RELEASE.md#upgrade-from-beta2) and Beta 3 share the same schema and backup formats. Leave compression off for the first comparison. Coming from [Beta 1](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.3/v4/RELEASE.md#upgrade-from-beta1)? Saving the first native original upgrades that copy to schema 2, which Beta 1 cannot open. In Beta 4 a dataset import can trigger this change before indexing finishes.
 
 ## Try the v4 beta
 
@@ -189,11 +189,15 @@ In the mixed test, median read time rose from 49.7 ms to 77.6 ms. Compression st
 
 </details>
 
-## In development
+## Beta 4 candidate
 
-### Offline reference data in source builds
+**Keep the edition behind a decision.** Import a reference file, cite the exact record you used and compare it with a later edition. The [Beta 4 candidate](v4/RELEASE.md#new-in-beta-4) adds these commands to the CLI and read-only MCP queries. The published Beta 3 ZIPs predate them.
 
-**The catalog tools require a [source build](v4/README.md#build) after Beta 3.** The Beta 3 ZIPs contain no catalogs or catalog tools. A new notebook starts empty. The CLI and MCP server work offline. Separate Python helpers can fetch NVD files, a TAXII collection or an RSS feed on request.
+[Build from source](v4/README.md#build) and [compare two versions of a checklist](v4/README.md#compare-two-editions-of-a-list) in a fresh notebook. To try an existing notebook, [restore a working copy](v4/RELEASE.md#restore-a-working-copy) first. Keep the previous executable and its verified backup together for rollback. Use only Beta 4 on the copy after adding datasets.
+
+### Offline reference data
+
+A new notebook starts empty. You supply the source files. The CLI and MCP server work offline. Separate [Python helpers](docs/v4/REFERENCE_DATA.md) in the source tree can fetch NVD files, a TAXII collection or an RSS feed on request.
 
 **Can I import the whole CVE history?** [Load NVD CVE JSON 2.0 by year](v4/README.md#import-resumable-feeds). If an import stops, completed years remain searchable. Every result points to the original bytes and keeps the publisher’s status, available CVSS scores and explicit CWE links. The [Linux rehearsal](docs/v4/REFERENCE_DATA.md#check-a-complete-import) imported 450,194 records from 25 annual files. Counts change as NIST revises the files.
 

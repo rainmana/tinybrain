@@ -695,3 +695,23 @@ All 249 distinct IDs were present. CWE 5.1 classified 246 as weaknesses and thre
 In 55 cases the OWASP label differed from the MITRE name. [A03](https://github.com/OWASP/Top10/blob/3a31f35346c3f4e90f350395124382fa53af2afe/2025/docs/en/A03_2025-Software_Supply_Chain_Failures.md) mentions CWE-477 in its overview and lists CWE-447 with text matching MITRE's name for CWE-477. The declared list includes CWE-1357. The lookup retains 447 and 1357 and returns `unknown` for 477. [MITRE view 1450](https://cwe.mitre.org/data/definitions/1450.html) describes the first release candidate. The reader keeps that view separate from OWASP's list.
 
 A second local comparison with [revision 5e9a5a6](https://github.com/OWASP/Top10/tree/5e9a5a6e220f0280e866913617bb6e594dec6a60/2025/docs/en) found changes in A06 and A10. The earlier bundle's SHA-256 was `9f278807a36c078c28891ed5c007b61cb9cace1ea4041e604b016feeab396b10`. All 249 pairs and labels stayed identical. Separate CLI checks reproduced all pairs and XML byte citations with CWE 4.21, 5.0 and 5.1. The previous Linux x64 binary from [#72](https://github.com/rainmana/tinybrain/pull/72) listed both datasets and retrieved the complete Markdown bundle. Reimporting it with the new reader verified all ten files.
+
+## Beta 4 candidate
+
+Version `4.0.0-beta.4` packages the [offline reference readers and MCP queries](../../v4/RELEASE.md#new-in-beta-4) for one trusted local account. Start with your own files. The optional Python fetchers and CSV converters need the matching source checkout. Dependency versions, storage defaults and backup formats match Beta 3. The [RustSec scan](../../v4/evidence/rustsec.json) found zero vulnerability matches, five unmaintained crates and one open memory-safety warning in `lru`.
+
+### Rehearsing the upgrade
+
+The published Beta 3 program created a notebook with a native original, revisions, a pinned report and a batch of text and binary observations. The [rehearsal](../../v4/scripts/test-beta3-upgrade.py) took the source offline, restored its backup with Beta 4 and checked the report, history and original bytes. It then imported a three-record KEV sample on the copy, removed the input file and restored a second backup. The CLI and read-only MCP server returned the same records. The original notebook and backup stayed byte-identical.
+
+For [rollback](../../v4/RELEASE.md#restore-a-working-copy), Beta 3 restored its own retained backup. Later edits stay on the Beta 4 copy. The first native acquisition, including a dataset import, can advance a schema 1 copy to schema 2 before indexing finishes. Beta 1 cannot reopen that copy.
+
+The Linux x64 [Beta 1](../../v4/evidence/linux-beta1-upgrade.json), [Beta 2](../../v4/evidence/linux-beta2-upgrade.json) and [Beta 3](../../v4/evidence/linux-beta3-upgrade.json) checks use the [optimized binary](../../v4/evidence/linux-release.json). The [native workflow](../../.github/workflows/v4.yml) repeats each upgrade with the matching published ZIP and the packaged candidate. [Release assembly](../../v4/scripts/assemble-release.py) checks the target, both archive digests, executable, test code, fixtures and outcomes for all three upgrades on all six platforms.
+
+### Rechecking publisher files offline
+
+The Linux x64 candidate reproduced all [249 OWASP Top 10 links and CWE 5.1 definitions](../../v4/evidence/top10/4.0.0-beta.4/publisher.json) and the [three NIST CSF export comparisons](../../v4/evidence/csf/4.0.0-beta.4/publisher.json) above. The [debug](../../v4/evidence/linux-debug.json) and [optimized](../../v4/evidence/linux-release.json) build records now include the digest of the compiled CSF Core ID list alongside the Rust source digests.
+
+We also [reopened the earlier NVD notebook](../../v4/evidence/nvd/4.0.0-beta.4-release.json) without reimporting it. All 25 annual snapshot checks passed for the same 450,194 records and 3,080,099,054 original bytes. The CLI and MCP agreed on the first ten citations per year, 250 total. We verified the decompressed feeds against the saved digests. Notebook file paths, sizes and modification times stayed unchanged. These counts describe the [saved editions](REFERENCE_DATA.md#check-a-complete-import).
+
+Reimporting [ATT&CK Enterprise, Mobile and ICS](#local-stix-21-and-mitre-attck) 20.0 and 20.1 reproduced the six earlier results, including 63,915 object citations and the three edition comparisons. The only differences in the rehearsal records were the version and binary digest. Four objects added in ICS 20.1 resolved the 12 references that lacked targets in ICS 20.0.

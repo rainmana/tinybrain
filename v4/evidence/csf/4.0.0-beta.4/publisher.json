@@ -1,0 +1,94 @@
+{
+  "active_to_all": {
+    "added": 91,
+    "changed": 0,
+    "removed": 0,
+    "unchanged": 497
+  },
+  "all_to_withdrawn": {
+    "added": 0,
+    "changed": 86,
+    "removed": 483,
+    "unchanged": 19
+  },
+  "asvs": {
+    "absent": "unknown",
+    "catalog_sha256": "adf215fcd83afa8de3d08f54d8e12b589a78d54c400d004cf1a338c237b18772",
+    "checked_citations": 3,
+    "converter_sha256": "edf482428bff5762d17206224262d18a7172801d53bf8b04a1f9b99382a04589",
+    "csv_sha256": "b07c3ac344abe9531cccd474a16736b0138a04de8db834f37643768c11815991",
+    "helper_sha256": "0a1e11d317b49cf1c57870829ff90e9ec1a7bc746f5e5e84103f8dea238786ba",
+    "mapping_sha256": "975f1a56ac8df03f72c90bda0c41b35839b6fd5f05926ff8cea14d71ab5c8acf",
+    "records": 442,
+    "source_sha256": "98c8fe911b9edb403af8ee05d3ce8201ecac2659e313b053890a62847cdcf680",
+    "synthetic_analyst_claim": true
+  },
+  "binary_sha256": "3016eb26bd3d6edb21a1d205be79354ffd88b2e59652c07a61c31a5804f2ef6e",
+  "core_ids_sha256": "6f9a4fadbba7a732935e56f9b610909f41e66ac11e7350f78e857b0e73bbed5c",
+  "csf_parser_sha256": "f243a3b87ca24539c74ab521c185990561d99ebf49c565fda7019103b280a237",
+  "document": "CSF_2_0_0",
+  "exports": {
+    "active": {
+      "bytes": 277639,
+      "checked_elements": 622,
+      "checked_projections": 616,
+      "checked_rows": 497,
+      "counts": {
+        "categories": 22,
+        "functions": 6,
+        "implementation_examples": 363,
+        "missing_references": 0,
+        "party_links": 125,
+        "projections": 616,
+        "subcategories": 106,
+        "withdrawal_references": 0,
+        "withdrawn": 0
+      },
+      "filters": "Active only",
+      "sha256": "4b36aa35df19197084b2d4e743de3cd4de08325820a6a9dbd6e45f494bc996c3"
+    },
+    "all": {
+      "bytes": 394314,
+      "checked_elements": 938,
+      "checked_projections": 932,
+      "checked_rows": 588,
+      "counts": {
+        "categories": 34,
+        "functions": 6,
+        "implementation_examples": 363,
+        "missing_references": 0,
+        "party_links": 125,
+        "projections": 932,
+        "subcategories": 185,
+        "withdrawal_references": 134,
+        "withdrawn": 91
+      },
+      "filters": "All",
+      "sha256": "05d501102c04929022b480f02cb71bae743a369d49987ef4263eb57f2ed91a2a"
+    },
+    "withdrawn": {
+      "bytes": 77588,
+      "checked_elements": 196,
+      "checked_projections": 191,
+      "checked_rows": 105,
+      "counts": {
+        "categories": 21,
+        "functions": 5,
+        "implementation_examples": 0,
+        "missing_references": 0,
+        "party_links": 0,
+        "projections": 191,
+        "subcategories": 79,
+        "withdrawal_references": 0,
+        "withdrawn": 91
+      },
+      "filters": "Withdrawn only",
+      "sha256": "6d51375b7334cb35e35c91c8002da8c430e0b8443782fed30b0f79b1d2cb2111"
+    }
+  },
+  "rehearsal_sha256": "edcd398445407c677918398457a6f52d900c211de3ca24f1eb0d76e21b797f40",
+  "restored_mcp_matches_cli": true,
+  "restored_originals_match": true,
+  "source": "https://csrc.nist.gov/Projects/cybersecurity-framework/Filters#/csf/filters",
+  "version": "4.0.0-beta.4"
+}

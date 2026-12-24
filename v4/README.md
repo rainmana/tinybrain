@@ -1,19 +1,23 @@
-# Tinybrain v4 local development build
+# Tinybrain 4.0.0-beta.4
 
-HelixDB replaces PocketBase as the v4 storage engine. Tinybrain stores a security observation, its source, its ingestion time, and its original bytes in an isolated local Helix database. The CLI and MCP server can retrieve those bytes and verify their SHA-256 digest. The native build matrix covers Linux, macOS and Windows on x64 and ARM64. Each passing CI job runs the evidence, MCP and backup checks on its own release executable.
+Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
-This notebook is the evidence foundation for security engineering, incident response, intelligence analysis and research. Humans, agents and deterministic programs can verify originals independently of a model. Beta 3 adds batch retrieval, backup storage reports and optional compression to the evidence, review and reporting workflows in Beta 2. [Upgrade and rollback guide](RELEASE.md#upgrade-from-beta2) Newer source builds add [resumable NVD imports](#import-resumable-feeds), [local STIX 2.1 bundles](#import-a-stix-bundle), [RSS 2.0 feeds](#import-an-rss-feed) and [custom reference data](#import-custom-reference-data) with explicit links. [Product scope](https://github.com/rainmana/tinybrain/blob/main/docs/v4/SECURITY_ROADMAP.md)
+**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta3) first. Keep the original and a verified backup. Use Beta 4 on a restored copy.
+
+**Starting with the ZIP?** [Create a disposable notebook](#local-cli) and [compare two editions of a checklist](#import-custom-reference-data) with the CLI and a POSIX shell. Every ZIP includes the offline readers. You can [compare a CVE across sources](#compare-a-cve-across-sources), [check OWASP’s links to CWE](#check-owasp-top-10-mappings), [inspect a control mapping](#check-a-control-against-nist-csf) or search [STIX](#import-a-stix-bundle) and [RSS](#import-an-rss-feed) after importing your own files.
+
+**Using the examples with scripts or sample files?** Paths under `scripts/`, `tests/` and `examples/` are relative to `v4/` in the source checkout. Use the commit in the ZIP’s `build.json` and set `TB` to the executable’s absolute path before changing directories. The ZIP omits the test files and [optional feed helpers and CSV converters](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md). Those scripts require Python 3.11+. [Product scope](https://github.com/rainmana/tinybrain/blob/main/docs/v4/SECURITY_ROADMAP.md)
 
 ## Build
 
-Install Git, Python 3, the Rust toolchain specified in `rust-toolchain.toml`, a native C/C++ build toolchain and CMake. On Windows use the MSVC build tools. From this directory run
+To build from source, install Git, Python 3, the Rust toolchain specified in `rust-toolchain.toml`, a native C/C++ build toolchain and CMake. On Windows use the MSVC build tools. From the repository’s `v4/` directory run
 
 ```sh
 python3 scripts/prepare-helix.py
 cargo build --release --locked
 ```
 
-The preparation script fetches the [pinned Helix and SlateDB commits](scripts/engine_sources.py). It applies both patches and verifies the resulting Git trees. The Helix patch disables query telemetry, exposes an embedded client constructor and passes the configured retry limit to readers. The SlateDB patch lets the local writer resume interrupted compactions and reuse tables saved by the previous writer.
+The preparation script fetches the [pinned Helix and SlateDB commits](https://github.com/rainmana/tinybrain/blob/main/v4/scripts/engine_sources.py). It applies both patches and verifies the resulting Git trees. The Helix patch disables query telemetry, exposes an embedded client constructor and passes the configured retry limit to readers. The SlateDB patch lets the local writer resume interrupted compactions and reuse tables saved by the previous writer.
 
 For local clones, set `HELIX_GIT_SOURCE` and `SLATEDB_GIT_SOURCE` to their respective paths. Each clone must contain the pinned commit. Cargo fetches build dependencies on first use. After the initial build, you can run the preparation script again and use `cargo build --release --locked --offline`.
 
@@ -23,11 +27,11 @@ On Windows use `python scripts/prepare-helix.py` and `target\release\tinybrain.e
 
 ## GitHub Actions builds
 
-Open **v4 native builds** for the commit you want. Each runner checks the architecture and runs the CLI and MCP acceptance suite against the executable extracted from its native ZIP. Linux also denies Internet sockets and traces network calls. The final job checks all six ZIPs against the same commit and package version, then stages them with a single `SHA256SUMS` in the **v4-release-assets** artifact. On Linux, use `sha256sum -c SHA256SUMS` in the extracted artifact directory. The ZIP includes the CLI guide, release notes, licenses and notices, CycloneDX SBOM, advisory receipt and build results. V4 tags must match the package version. Publication is a separate release action. [Workflow runs](https://github.com/rainmana/tinybrain/actions/workflows/v4.yml)
+Open **v4 native builds** for the commit you want. The matrix covers Linux, macOS and Windows on x64 and ARM64. Each runner checks the architecture and runs the CLI and MCP acceptance suite against the executable extracted from its native ZIP. Linux also denies Internet sockets and traces network calls. The final job checks all six ZIPs against the same commit and package version, then stages them with a single `SHA256SUMS` in the **v4-release-assets** artifact. On Linux, use `sha256sum -c SHA256SUMS` in the extracted artifact directory. The ZIP includes the CLI guide, release notes, licenses and notices, CycloneDX SBOM, advisory receipt and build results. V4 tags must match the package version. Publication is a separate release action. [Workflow runs](https://github.com/rainmana/tinybrain/actions/workflows/v4.yml)
 
 Each native runner updates a task in a live import and a restored backup produced by the published alpha.4 binary, then reopens its original row and revision history. Each runner also checks the four snapshot and task MCP tools against live imports and restored backups made with the published alpha.3 binary. Both v3 SQLite and v2 PocketBase inputs are covered. Each runner also upgrades a live engagement and a backup made by the published alpha.2. It checks original tasks, context snapshots, memory entries and PocketBase files for the two supported source layouts. Pull requests from `release/v4.*` branches and builds of v4 tags also check upgrades from the published alpha.1 on each platform. Both an existing engagement and a restored alpha.1 backup must import the original entries, attachment bytes and directed relationships.
 
-Each native job rehearses upgrades from [Beta 2](#rehearse-the-beta-2-upgrade) and [Beta 1](#rehearse-the-beta-1-upgrade) using the published packages. Release assembly checks both receipts against the candidate ZIP, its executable, the baseline ZIP hashes and the test inputs.
+Each native job rehearses upgrades from [Beta 3](#rehearse-the-beta-3-upgrade), [Beta 2](#rehearse-the-beta-2-upgrade) and [Beta 1](#rehearse-the-beta-1-upgrade) using the published packages. Release assembly checks all three receipts against the candidate ZIP, its executable, the baseline ZIP hashes and the test inputs.
 
 ## Local CLI
 
@@ -90,13 +94,13 @@ The first item contains `AP8=` and the second contains `UXVhcnR6Cg==`. The [read
 - A missing, duplicate or invalid ID, an integrity failure or excess data fails the whole request. No partial evidence is returned. The engagement lock lasts for one request, so a later request can see another process's newly committed observation.
 - For raw bytes use `observation get ID`. Use `artifact get ID` for a file stored with `artifact put`. On Beta 2, use individual reads or `read_artifact`.
 
-In Beta 3, single and grouped reads keep the engine’s checkpoint metadata in memory. Searches, file checks and backup inspection use the same approach. Each request opens a fresh snapshot and releases the notebook lock before the next request. [Measure file changes](#compare-individual-and-batched-reads)
+Since Beta 3, single and grouped reads keep the engine’s checkpoint metadata in memory. Searches, file checks and backup inspection use the same approach. Each request opens a fresh snapshot and releases the notebook lock before the next request. [Measure file changes](#compare-individual-and-batched-reads)
 
 Use TinyBrain for all access to a live notebook. The directory lock keeps writers and their garbage collectors out while a reader needs its snapshot. An independent engine or cleanup tool can bypass the lock. Earlier TinyBrain versions, including Beta 2, can still add metadata files when reading. Existing engine files remain in place. Never delete them by hand.
 
 ## Store a native original file
 
-Choose an engagement-local acquisition ID and identify the source. For example, an incident responder can preserve a supplied log export and later verify it independently of their analysis. Back up the engagement before its **first** native artifact write. That write advances the engagement to schema 2. Use Beta 2 to reopen the resulting engagement or restore its v3 portable backup. [Upgrade and rollback](RELEASE.md#upgrade-from-beta1) The pre-write backup can still be restored with the beta.1 or alpha executable that produced it.
+Choose an engagement-local acquisition ID and identify the source. For example, an incident responder can preserve a supplied log export and later verify it independently of their analysis. Back up the engagement before its **first** native artifact write. That write advances an older engagement to schema 2. A KEV or dataset import can also store a native original, even before indexing finishes. Use Beta 4 to reopen the updated notebook or restore its v3 portable backup. To [roll back](RELEASE.md#restore-a-working-copy), use the previous executable with the untouched original or the pre-upgrade backup.
 
 ```sh
 "$TB" --data-dir "$D" artifact put log-01 --source "Provided by the incident owner" --file incident.log
@@ -111,9 +115,9 @@ Reconciliation is read-only. A `clean: false` report identifies an interrupted s
 
 ## Search a local CISA KEV snapshot
 
-Available in source builds after Beta 3. Use this to answer **what did this particular catalog say when I reviewed it?** Supply a local copy of CISA’s Known Exploited Vulnerabilities (KEV) JSON, a source label and a trusted lowercase SHA-256. TinyBrain makes no network requests. A matching hash confirms the bytes you chose. You remain responsible for authenticating their origin.
+**What did this catalog say when I reviewed it?** Supply a local copy of CISA’s Known Exploited Vulnerabilities (KEV) JSON, a source label and a trusted lowercase SHA-256. TinyBrain makes no network requests. A matching hash confirms the bytes you chose. You remain responsible for authenticating their origin.
 
-Back up your notebook before its first [native original](#store-a-native-original-file). From the source checkout’s `v4` directory, use the [three-record test sample](tests/kev/README.md) and the `TB` and `D` variables from [Local CLI](#local-cli).
+Back up your notebook before its first [native original](#store-a-native-original-file). From the source checkout’s `v4` directory, use the [three-record test sample](https://github.com/rainmana/tinybrain/blob/main/v4/tests/kev/README.md) and the `TB` and `D` variables from [Local CLI](#local-cli).
 
 ```sh
 "$TB" --data-dir "$D" kev import sample-kev --file tests/kev/sample.json \
@@ -138,7 +142,9 @@ The read-only MCP tool `search_kev` accepts `{"snapshot_id":"sample-kev","text":
 
 ## Import resumable feeds
 
-From the `v4/` source directory, set `TB` and initialize `D` as in [Local CLI](#local-cli). Back up an existing notebook first. For a full NVD CVE JSON 2.0 import, choose a new private folder outside the notebook. Allow space for both the staged JSON and the notebook originals plus the index. Our 25-year test used about 6 GiB in total before backups.
+Use `datasets import-nvd` or `datasets import-jsonl` in the native CLI for local files. Back up an existing notebook first.
+
+The following example downloads annual files from NIST with the optional source helper. From the checkout’s `v4/` directory, set `TB` and initialize `D` as in [Local CLI](#local-cli). For a full NVD CVE JSON 2.0 import, choose a new private folder outside the notebook. Allow space for both the staged JSON and the notebook originals plus the index. Our 25-year test used about 6 GiB in total before backups.
 
 ```sh
 FEEDS="$HOME/nvd-cve"
@@ -159,7 +165,7 @@ Direct `datasets import-nvd` and [`datasets import-jsonl`](https://github.com/ra
 
 ## Compare a CVE across sources
 
-With the [KEV sample](#search-a-local-cisa-kev-snapshot) and a [pinned NVD set](#import-resumable-feeds) in the same notebook, run the following from the source build.
+With the [KEV sample](#search-a-local-cisa-kev-snapshot) and a [pinned NVD set](#import-resumable-feeds) in the same notebook, run the following commands.
 
 ```sh
 "$TB" --data-dir "$D" datasets lookup-cve CVE-2026-152070 --kev-snapshot-id sample-kev
@@ -171,7 +177,7 @@ Select an earlier NVD set with `--set-id ID`. With one KEV snapshot you can omit
 
 ## Check an ID against a CWE edition
 
-With a source build after Beta 3, use a local, uncompressed [MITRE CWE XML catalog](https://cwe.mitre.org/data/downloads.html). The following example uses the [5.1 XML file and observed digest](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#check-an-id-against-a-cwe-edition). Set `TB` and `D` as in [Local CLI](#local-cli). Back up before importing.
+Use a local, uncompressed [MITRE CWE XML catalog](https://cwe.mitre.org/data/downloads.html). The following example uses the [5.1 XML file and observed digest](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#check-an-id-against-a-cwe-edition). Set `TB` and `D` as in [Local CLI](#local-cli). Back up before importing.
 
 ```sh
 CWE="$HOME/Downloads/cwec_v5.1.xml"
@@ -186,7 +192,7 @@ With NVD or KEV present, add `--cwe-snapshot-id cwe-5.1` to [a CVE lookup](#comp
 
 ## Check OWASP Top 10 mappings
 
-Use a source build after Beta 3. Save and unpack the [OWASP Top 10 repository
+Back up your notebook. Save and unpack the [OWASP Top 10 repository
 ZIP at the tested revision](https://github.com/OWASP/Top10/archive/3a31f35346c3f4e90f350395124382fa53af2afe.zip)
 outside the notebook. Set `PAGES` to its English Markdown directory. The CLI
 reads ten fixed filenames and makes no network requests.
@@ -226,7 +232,7 @@ of an [attributed control mapping](#check-a-control-against-nist-csf).
 
 ## Import a STIX bundle
 
-With a development build and a backup of your notebook, choose the [STIX 2.1 JSON file for one ATT&CK domain](https://github.com/mitre-attack/attack-stix-data/tree/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7). Save the uncompressed file separately. This example looks up a mitigation by its external ID in ICS 20.1. Verify the file and source independently before writing.
+Back up your notebook. Choose the [STIX 2.1 JSON file for one ATT&CK domain](https://github.com/mitre-attack/attack-stix-data/tree/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7). Save the uncompressed file separately. This example looks up a mitigation by its external ID in ICS 20.1. Verify the file and source independently before writing.
 
 ```sh
 STIX="$HOME/Downloads/ics-attack-20.1.json"
@@ -304,7 +310,7 @@ MCP tools need only the notebook after import.
 
 ## Import custom reference data
 
-Source builds after [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) accept **your** vocabulary. No reference records are preloaded. For a quick example, start in an empty working directory with `TB` and a disposable notebook `D` from [Local CLI](#local-cli). Back up before importing into an existing notebook.
+These examples create their own input files. Use `TB` and a disposable notebook `D` from [Local CLI](#local-cli). Make sure `checklist.txt` and `policy.json` are unused names in the current directory. Back up before importing into an existing notebook.
 
 ### Compare two editions of a list
 
@@ -680,7 +686,7 @@ The read-only server can disclose any pinned source range in the selected engage
 
 | Tool | Input | Result |
 |---|---|---|
-| `search_kev` | `snapshot_id`, optional `cve` or `text`, `after`, `limit` | Verified [KEV edition](#search-a-local-cisa-kev-snapshot), full matching records and a continuation token. Source builds after Beta 3. |
+| `search_kev` | `snapshot_id`, optional `cve` or `text`, `after`, `limit` | Verified [KEV edition](#search-a-local-cisa-kev-snapshot), full matching records and a continuation token. |
 | `preview_nvd` | `base` and either `annual` (list of `YEAR=ID`) or `modified` with `modified_at`. Optional `annual_at`, `rebase`, `base_set_id`, `expected_engagement`, `after`, `limit` | Changes to the latest records, source citations, totals and a review ID. Use `rebase: true` to model replacing active modified feeds. |
 | `nvd_status` | Optional `set_id` | Pinned years, modified files, revision, prior set ID and update times. |
 | `lookup_nvd` | `cve`, optional `set_id` | Exact CVE across [pinned feeds](#import-resumable-feeds), with byte citations, status, conflicting claims and coverage. |
@@ -719,7 +725,7 @@ The read-only server can disclose any pinned source range in the selected engage
 | `append_finding_assessment` | `finding_id`, `revision`, `base`, `author`, `role`, `stance`, `confidence`, `evidence`, `note` | Acquisition-linked assessment and retry receipt. Requires `mcp --allow-write` |
 | `get_observation` | `id` | Source, ingestion time, original size and verified digest |
 | `read_artifact` | `id` | Metadata plus original `content_base64` |
-| `read_artifacts` | `ids` with 1–32 distinct observation IDs | Ordered, verified inline originals up to 1 MiB combined. New in Beta 3. |
+| `read_artifacts` | `ids` with 1–32 distinct observation IDs | Ordered, verified inline originals up to 1 MiB combined. |
 | `search_observations` | `query`, optional `limit` | Matching IDs and attribution from the engagement's full-text index |
 | `list_observations` | Optional `source`, `sha256`, `after`, `limit` | Observation IDs, sources and ingestion times in ID order, with the engagement ID and next cursor |
 | `list_annotations` | `observation_id`, optional `after`, `limit` | Named annotations and their latest revision numbers |
@@ -931,7 +937,7 @@ Backup and restore each use four workers to sync copied files to storage. Each w
 
 ## Measure backup storage and try compression
 
-Beta 3 can report storage use for a verified backup, including one made by [Beta 2](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2).
+Use `verify-backup PATH --storage` to report storage use for a verified backup, including one made by [Beta 2](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2).
 
 ```sh
 "$TB" verify-backup "$PWD/assessment-backup" --storage
@@ -953,6 +959,21 @@ For a client that launches MCP, set `TINYBRAIN_SST_COMPRESSION` to `zstd` in tha
 
 Decompressing entire blocks can increase latency and peak memory, particularly during large index operations or simultaneous reads. The default stays uncompressed. Use [the notebook exercise](#measure-a-local-notebook) to compare space and timing on disposable data before enabling it on a large notebook. Keep a verified backup from before the change.
 
+## Rehearse the Beta 3 upgrade
+
+For your own notebook, follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta3). To try the process on disposable data, download the [published Beta 3 ZIP](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) and use a trusted candidate ZIP for the same platform. Keep them in separate directories. Run this Linux x64 example from the matching checkout’s `v4/` directory with Python 3.11+ and libseccomp.
+
+```sh
+TARGET=x86_64-unknown-linux-gnu
+python3 ../docs/v4/tools/deny_network.py python3 scripts/test-beta3-upgrade.py \
+  "$TARGET" "$HOME/beta3/tinybrain-$TARGET.zip" "$HOME/candidate/tinybrain-$TARGET.zip" \
+  --receipt beta3-upgrade.json
+```
+
+On macOS or Windows, run `scripts/test-beta3-upgrade.py` directly with Python and the native target. To test a local build, replace the second ZIP with the executable and add `--built-binary`. Release assembly requires a receipt from the packaged executable.
+
+The script verifies the Beta 3 ZIP against its pinned checksum and creates a notebook with a pinned report, a frozen task revision, original files and a batch of observations. With the original offline, the candidate restores the backup, checks those records and imports a three-record KEV sample into the working copy. It creates and restores a second backup, compares CLI and read-only MCP results and checks the original KEV bytes. Finally, Beta 3 restores the untouched first backup into a separate directory for rollback.
+
 ## Rehearse the Beta 2 upgrade
 
 For your own notebook, follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta2). For a disposable test, download the [published Beta 2 ZIP](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.2) and the candidate ZIP for the same platform. Keep them in separate directories. Run this Linux x64 example from `v4/` with Python 3.11+ and libseccomp.
@@ -966,7 +987,7 @@ python3 ../docs/v4/tools/deny_network.py python3 scripts/test-beta2-storage.py \
 
 On macOS or Windows, run `scripts/test-beta2-storage.py` directly with Python and use the native target. For a local build, replace the second ZIP with the executable and add `--built-binary`. Release assembly requires a run against the packaged binary.
 
-The test checks the Beta 2 ZIP against its pinned checksum. Beta 2 creates a notebook with a frozen task revision, annotations, original files and a report pinned to a template. With the source offline, Beta 3 verifies and restores the backup and reproduces the report JSON and text. The test checks every restored file hash before and after reading, writes a new observation with compression enabled and reads it alongside the original. Beta 2 then restores the unchanged backup to a separate directory. A second exercise checks both versions against a mix of compressed and uncompressed tables.
+The test checks the Beta 2 ZIP against its pinned checksum. Beta 2 creates a notebook with a frozen task revision, annotations, original files and a report pinned to a template. With the source offline, the candidate verifies and restores the backup and reproduces the report JSON and text. The test checks every restored file hash before and after reading, writes a new observation with compression enabled and reads it alongside the original. Beta 2 then restores the unchanged backup to a separate directory. A second exercise checks both versions against a mix of compressed and uncompressed tables.
 
 ## Rehearse the Beta 1 upgrade
 
@@ -1026,9 +1047,9 @@ Check `backup_inventory` for the number of files copied and the size of each bac
 
 ### Measure backup headroom during ingestion
 
-Use [the ingestion rehearsal](scripts/rehearse-ingestion.py) to see how much room remains under the backup limits while a notebook grows. It runs one MCP writer against a disposable notebook, pauses between batches for each backup and moves the source offline before restoring. Each native build runs a short check at 65 and 131 records, including partial batches. The workflow saves a `paced-ingestion-<target>` JSON artifact separately from the product ZIP.
+Use [the ingestion rehearsal](https://github.com/rainmana/tinybrain/blob/main/v4/scripts/rehearse-ingestion.py) to see how much room remains under the backup limits while a notebook grows. It runs one MCP writer against a disposable notebook, pauses between batches for each backup and moves the source offline before restoring. Each native build runs a short check at 65 and 131 records, including partial batches. The workflow saves a `paced-ingestion-<target>` JSON artifact separately from the product ZIP.
 
-For a longer run, use Python 3.11+, a trusted candidate ZIP built from this checkout and the published Beta 2 ZIP for the same target. Build the [manifest reader](examples/active_tables.rs) from `v4/` after [preparing the engine sources](#build). This Linux x64 example needs libseccomp. Allow space for all snapshots, the original notebook and one restored copy.
+For a longer run, use Python 3.11+, a trusted candidate ZIP built from this checkout and the published Beta 2 ZIP for the same target. Build the [manifest reader](https://github.com/rainmana/tinybrain/blob/main/v4/examples/active_tables.rs) from `v4/` after [preparing the engine sources](#build). This Linux x64 example needs libseccomp. Allow space for all snapshots, the original notebook and one restored copy.
 
 ```sh
 target=x86_64-unknown-linux-gnu
@@ -1041,7 +1062,7 @@ python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-ingestion.py \
 
 Repeat with `--records-per-second 8` and another output path. The rate limits the number of records, including the first batch. A slow reply delays the next request without triggering catch-up batches. The writer uses uncompressed tables and the same 256-byte originals for both runs. For the achieved rate, use `writes.records * 1_000_000_000 / writes.elapsed_ns` for each interval. This includes pacing and response time. The write and read request percentiles exclude pacing. Backup and restore times include starting the CLI.
 
-Each snapshot records `remaining_files` and `remaining_manifest_bytes` from `verify-backup --storage`. The [manifest reader](examples/active_tables.rs) decodes the latest engine manifest and the distinct manifests its checkpoints reference. It counts each physical table once across level zero, compacted runs and all segments.
+Each snapshot records `remaining_files` and `remaining_manifest_bytes` from `verify-backup --storage`. The [manifest reader](https://github.com/rainmana/tinybrain/blob/main/v4/examples/active_tables.rs) decodes the latest engine manifest and the distinct manifests its checkpoints reference. It counts each physical table once across level zero, compacted runs and all segments.
 
 | Field | What the backup contains |
 | --- | --- |
@@ -1051,7 +1072,7 @@ Each snapshot records `remaining_files` and `remaining_manifest_bytes` from `ver
 
 Never remove individual engine files. `added` and `disappeared` compare names between snapshots and cannot capture every change in between.
 
-The test reads back every restored original in groups of up to 32 and checks the source, length, digest and exact bytes. The candidate must leave all restored files unchanged. Beta 2 verifies every backup and restores the final one. It may add reader manifests but must preserve all original files. [Linux x64 results at both rates](../docs/v4/IMPLEMENTATION_LEDGER.md#paced-ingestion-and-backup-headroom)
+The test reads back every restored original in groups of up to 32 and checks the source, length, digest and exact bytes. The candidate must leave all restored files unchanged. Beta 2 verifies every backup and restores the final one. It may add reader manifests but must preserve all original files. [Linux x64 results at both rates](https://github.com/rainmana/tinybrain/blob/main/docs/v4/IMPLEMENTATION_LEDGER.md#paced-ingestion-and-backup-headroom)
 
 ### Compare individual and batched reads
 
@@ -1088,7 +1109,7 @@ The script verifies the archive against the pinned checksums before running Beta
 
 ### Resume an interrupted write
 
-Compaction combines smaller tables into larger ones. After a process stops during compaction, Beta 2 can wait about 30 seconds for the previous worker’s lease to expire. In Beta 3, the next local writer can return that job to the queue when it gets the exclusive notebook lock. A live writer keeps its lock even when a slow disk delays its work. A read or an identical retry can leave the job pending until the next fresh write.
+Compaction combines smaller tables into larger ones. After a process stops during compaction, Beta 2 can wait about 30 seconds for the previous worker’s lease to expire. Since Beta 3, the next local writer can return that job to the queue when it gets the exclusive notebook lock. A live writer keeps its lock even when a slow disk delays its work. A read or an identical retry can leave the job pending until the next fresh write.
 
 The worker also saves the tables it has finished and reported when the writer closes normally. Previously, a short write could end before the worker recorded any progress. The next writer would then create another copy of the same table. TinyBrain now checks that the job is still valid before reusing the saved tables. A sudden stop can still lose unreported progress. Existing backups and files stay intact.
 
@@ -1098,7 +1119,7 @@ If you lose a reply, retry with the same ID, source and exact bytes. If the note
 
 ### Check a write after a query deadline
 
-A write can reach the notebook before HelixDB finishes waiting for confirmation that the data is on disk. If that wait expires, the command can return an error even when the change is visible. In Beta 3, the CLI and MCP explain what to check for the operation that timed out. These checks also apply to earlier builds that only report `Query execution deadline exceeded`.
+A write can reach the notebook before HelixDB finishes waiting for confirmation that the data is on disk. If that wait expires, the command can return an error even when the change is visible. Since Beta 3, the CLI and MCP explain what to check for the operation that timed out. These checks also apply to earlier builds that only report `Query execution deadline exceeded`.
 
 An index can also time out during setup. For a new session, task or snapshot, `Index build timed out` means this request stopped before creating the record. A migration may already have completed earlier steps. Check its destination and resume with the original inputs. If initialization fails before publishing the notebook, TinyBrain discards the private stage.
 
@@ -1116,7 +1137,7 @@ For example, an update based on revision 0 times out. If revision 1 contains tha
 
 ### Recover from a storage error
 
-In Beta 3, TinyBrain stops retrying a failed local write inside the storage driver. A local read can retry twice after a temporary I/O error. These limits apply after the operating system returns an error. A slow disk can still take time to answer.
+The storage driver does not retry a failed local write. A local read can retry twice after a temporary I/O error. These limits apply after the operating system returns an error. A slow disk can still take time to answer.
 
 **A failed write can already be visible.** For example, the filesystem can publish a new table and then fail to sync its directory. A failed request gives you no confirmation that the change will survive a restart.
 
@@ -1125,7 +1146,7 @@ In Beta 3, TinyBrain stops retrying a failed local write inside the storage driv
 3. For an immutable observation, resend the exact ID, source and bytes. A matching record returns `created: false`. For a revision or other mutable change, check its history and current revision before deciding whether to resubmit.
 4. Make a new backup on healthy storage, verify it and test a restore. Compare the original bytes. Never remove or edit engine files to force a retry.
 
-The [Linux fault test](scripts/test-storage-errors.py) runs only on temporary notebooks. It requires `strace` with fault injection and `--kill-on-exit`, plus the Linux offline test prerequisites. Run it from `v4` using a trusted binary built from this checkout.
+The [Linux fault test](https://github.com/rainmana/tinybrain/blob/main/v4/scripts/test-storage-errors.py) runs only on temporary notebooks. It requires `strace` with fault injection and `--kill-on-exit`, plus the Linux offline test prerequisites. Run it from `v4` using a trusted binary built from this checkout.
 
 ```sh
 python3 ../docs/v4/tools/deny_network.py python3 scripts/test-storage-errors.py "$TB"
@@ -1137,7 +1158,7 @@ The test forces a manifest read error, file and directory sync errors and a full
 
 ### Race writers and restore a live backup
 
-Each native job runs [four rounds](scripts/test-storage-contention.py) in a disposable notebook. Two MCP writers submit identical eight-record batches and competing task edits with the same base revision. One uses uncompressed tables and the other uses Zstandard. Each batch must have one creator. Each edit pair must produce one new revision and one conflict. A third client reads earlier records during the run. Only a busy response is retried.
+Each native job runs [four rounds](https://github.com/rainmana/tinybrain/blob/main/v4/scripts/test-storage-contention.py) in a disposable notebook. Two MCP writers submit identical eight-record batches and competing task edits with the same base revision. One uses uncompressed tables and the other uses Zstandard. Each batch must have one creator. Each edit pair must produce one new revision and one conflict. A third client reads earlier records during the run. Only a busy response is retried.
 
 A backup taken while a batch is submitted may contain all eight new records or none of them. After the last replies, the test kills both writers, takes another backup and moves the original notebook offline. Beta 2 restores both backups. The test checks every original byte, the task revisions and their evidence against the live history. It checks file hashes separately because Beta 2 can add manifests during reads.
 
@@ -1156,6 +1177,8 @@ Add `--receipt run.json` to save the results to a new file after both restores p
 Use at least two rounds. Increasing the count adds eight originals and one task revision per round. This exercise checks process interruption after acknowledged writes. Physical power loss requires a separate test.
 
 ## Verification and scope
+
+Each native job runs offline checks against the packaged executable for TAXII resume and updates, RSS editions, NIST CSF mappings and OWASP Top 10 links to CWE. The [Beta 3 upgrade](#rehearse-the-beta-3-upgrade) also checks that KEV results and earlier evidence survive a backup and restore. These checks exercise controlled inputs. Verify the origin and terms of any files you import separately.
 
 Each native job uses the pinned Beta 2 ZIP to open mixed compressed and uncompressed tables, append a record and restore a new backup. Both executables check original bytes, digests and text search. The backup size tests independently sum the files in all three supported formats and reject corruption and links.
 

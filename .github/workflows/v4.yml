@@ -164,6 +164,18 @@ jobs:
           else
             "${command[@]}"
           fi
+      - name: Verify Beta 3 backup upgrade, restored dataset queries and rollback
+        run: |
+          previous="$RUNNER_TEMP/tinybrain-beta3.zip"
+          curl --fail --location --silent --show-error --retry 3 --output "$previous" \
+            "https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.3/tinybrain-$TARGET.zip"
+          command=(python scripts/test-beta3-upgrade.py "$TARGET" "$previous"
+                   "dist/tinybrain-$TARGET.zip" --receipt dist/beta3-upgrade.json)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python ../docs/v4/tools/deny_network.py "${command[@]}"
+          else
+            "${command[@]}"
+          fi
       - name: Race MCP writers and restore concurrent backups with Beta 2
         run: |
           command=(python scripts/test-storage-contention.py "$TARGET" "$RUNNER_TEMP/tinybrain-beta2.zip"
@@ -193,9 +205,9 @@ jobs:
           name: paced-ingestion-${{ matrix.target }}
           path: ${{ runner.temp }}/ingestion.json
           if-no-files-found: error
-      - name: Run the README quickstart and the Beta 2 upgrade instructions
+      - name: Run the README quickstart and the Beta 3 upgrade instructions
         run: |
-          command=(python scripts/test-readme.py "$TARGET" "$RUNNER_TEMP/tinybrain-beta2.zip" "dist/tinybrain-$TARGET.zip")
+          command=(python scripts/test-readme.py "$TARGET" "$RUNNER_TEMP/tinybrain-beta3.zip" "dist/tinybrain-$TARGET.zip")
           if [[ "$RUNNER_OS" == Linux ]]; then
             python ../docs/v4/tools/deny_network.py "${command[@]}"
           else

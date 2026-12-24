@@ -10,7 +10,7 @@ import subprocess
 from mcp_test_client import VERSION
 from upgrade_packages import ROOT, package_workspace, run, unpack
 
-BASELINE = '4.0.0-beta.2'
+BASELINE = '4.0.0-beta.3'
 README = (ROOT.parent / 'README.md').read_text(encoding='utf-8')
 
 
@@ -86,8 +86,8 @@ def check_catalogs(binary, home):
 
 def check_upgrade(old, new, home, notebook):
     path, owner, original = notebook
-    (home / 'beta2').mkdir(parents=True)
-    shutil.copy2(old, home / 'beta2' / old.name)
+    (home / 'beta3').mkdir(parents=True)
+    shutil.copy2(old, home / 'beta3' / old.name)
     path.rename(home / 'field-notes')
     guide = (ROOT / 'RELEASE.md').read_text(encoding='utf-8')
     code = (example('upgrade-windows', 'powershell', guide) if os.name == 'nt'
@@ -97,7 +97,7 @@ def check_upgrade(old, new, home, notebook):
     assert saved == verified == inspected == restored
     assert health['engagement_id'] == saved['engagement_id'] == owner
     assert len(sessions['sessions']) == (0 if os.name == 'nt' else 1)
-    assert run(new, '--data-dir', home / 'field-notes-beta3', 'observation', 'get', 'export-1') == original
+    assert run(new, '--data-dir', home / 'field-notes-beta4', 'observation', 'get', 'export-1') == original
 
 
 if __name__ == '__main__':

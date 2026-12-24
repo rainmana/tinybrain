@@ -1,0 +1,64 @@
+{
+  "binary_sha256": "3016eb26bd3d6edb21a1d205be79354ffd88b2e59652c07a61c31a5804f2ef6e",
+  "bytes": 108372,
+  "checked_categories": 10,
+  "checked_definitions": 249,
+  "checked_pairs": 249,
+  "commit": "3a31f35346c3f4e90f350395124382fa53af2afe",
+  "cwe_1357": "resolved",
+  "cwe_477": "unknown",
+  "cwe_edition": "5.1",
+  "cwe_reader_sha256": "36ba3798eee0e541a6595dbcc854780a48b393921e40e71c93afbc7bf70dcd54",
+  "cwe_sha256": "80a5cc6afa1a8921a914cd7a36b46cdea8581f56ee634a948b20e9fa7ee84d8e",
+  "differing_labels": 55,
+  "files": {
+    "A01_2025-Broken_Access_Control.md": "d6ebc4e65422ff4fa32c310dec3c20ed6e804edfd2d06c7e5b8a802645f556ec",
+    "A02_2025-Security_Misconfiguration.md": "0df66f6c3e23ee8234567b20de786bf579dac1561632dd532d64130bb2aa2d75",
+    "A03_2025-Software_Supply_Chain_Failures.md": "d4108c04991ef2f5ab1d8ef301b51cfeef0fea35c550665c3dcfba7aa346758e",
+    "A04_2025-Cryptographic_Failures.md": "43d7da6637dc9d7ad7d9f7a017afc36123beb96c13d4e35d986f89bca341eaad",
+    "A05_2025-Injection.md": "d617676bd8d03ab656a481d97a3e8abd2a6241f22ea10326ad05120ba07494ec",
+    "A06_2025-Insecure_Design.md": "e2b2f572b43ed5a4a82d2b1207c067687c321ecc683893f6bd4c2d2d467e22e4",
+    "A07_2025-Authentication_Failures.md": "9f98e0c8f055b0c87b67078ae9af4799a9f8caf0736a3fdcd66b1b092b1c60da",
+    "A08_2025-Software_or_Data_Integrity_Failures.md": "3739748e2cb72c3935dbab9236ac5cb5061da39a1891362369af0c27102a26ca",
+    "A09_2025-Security_Logging_and_Alerting_Failures.md": "87121126d307ea09dbf073b090609c861c9ded6dc654f73c5ea6436b9522e9c8",
+    "A10_2025-Mishandling_of_Exceptional_Conditions.md": "1e05837530582feb3e96d84160cd2286d5ba93348fedca2d8f8fb35eecc27ac4"
+  },
+  "kinds": {
+    "grouping": 3,
+    "weakness": 246
+  },
+  "mapping_usage": {
+    "Allowed": 181,
+    "Allowed-with-Review": 41,
+    "Discouraged": 20,
+    "Prohibited": 7
+  },
+  "pages": 3,
+  "per_category": {
+    "A01:2025": 40,
+    "A02:2025": 16,
+    "A03:2025": 6,
+    "A04:2025": 32,
+    "A05:2025": 37,
+    "A06:2025": 39,
+    "A07:2025": 36,
+    "A08:2025": 14,
+    "A09:2025": 5,
+    "A10:2025": 24
+  },
+  "rehearsal_sha256": "9eba0a849fa4e3885f5de563c3d2ac792ac75486fcdadc83cd917b18a1ca5f0e",
+  "restored_mcp_matches_cli": true,
+  "restored_originals_match": true,
+  "sha256": "64d9d7c0f637d5f6f34cf3ec67e6101262b67093584777f360e1458bf635f6bf",
+  "source": "https://github.com/OWASP/Top10/tree/3a31f35346c3f4e90f350395124382fa53af2afe/2025/docs/en",
+  "statuses": {
+    "Deprecated": 3,
+    "Draft": 144,
+    "Incomplete": 91,
+    "Obsolete": 2,
+    "Stable": 9
+  },
+  "top10_parser_sha256": "2664320dbcae4ad45528c52773a88110ecfce6d42145965f981ef0147bc0c5ed",
+  "unresolved": 0,
+  "version": "4.0.0-beta.4"
+}

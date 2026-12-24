@@ -5,7 +5,7 @@ import tomllib
 from pathlib import Path
 
 from engine_sources import HELIX, SLATEDB
-from upgrade_evidence import check_beta1_upgrade, check_beta2_upgrade
+from upgrade_evidence import check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade
 from writer_evidence import check_writer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -79,7 +79,8 @@ for profile in ('debug', 'release'):
         'native_snapshot_capture_and_restore': True,
         'legacy_schema_sha256': digest(ROOT.parent / 'internal/database/schema.sql'),
         'app_source_sha256': {str(p.relative_to(ROOT)): digest(p) for p in
-                              [ROOT / 'Cargo.toml', *sorted((ROOT / 'src').rglob('*.rs'))]},
+                              [ROOT / 'Cargo.toml', ROOT / 'src/datasets/csf-2.0-ids.txt',
+                               *sorted((ROOT / 'src').rglob('*.rs'))]},
         'acceptance_fixture_sha256': digest(ROOT / 'scripts/test-local.py'),
         'mcp_test_client_sha256': digest(ROOT / 'scripts/mcp_test_client.py'),
         'upgrade_packages_sha256': digest(ROOT / 'scripts/upgrade_packages.py'),
@@ -93,6 +94,8 @@ for profile in ('debug', 'release'):
 check_beta1_upgrade(EVIDENCE / 'linux-beta1-upgrade.json', 'x86_64-unknown-linux-gnu', version,
                     read('linux-release.json')['binary_sha256'], None)
 check_beta2_upgrade(EVIDENCE / 'linux-beta2-upgrade.json', 'x86_64-unknown-linux-gnu', version,
+                    read('linux-release.json')['binary_sha256'], None)
+check_beta3_upgrade(EVIDENCE / 'linux-beta3-upgrade.json', 'x86_64-unknown-linux-gnu', version,
                     read('linux-release.json')['binary_sha256'], None)
 
 recovery = read('linux-recovery-rehearsal.json')
@@ -129,4 +132,4 @@ for run in engine['runs']:
         results = read(f'engine/helix-{label}.log')
         require(all(results.get(key) is True for key in ('disk_graph', 'filter', 'text', 'vector',
                                                          'rollback', 'read_only')), f'failed engine assertions in {label}')
-print('Linux debug, optimized, Beta 1 and 2 upgrades, engine replay and RustSec receipts match their recorded inputs.')
+print('Linux debug, optimized, Beta 1, 2 and 3 upgrades, engine replay and RustSec receipts match their recorded inputs.')
