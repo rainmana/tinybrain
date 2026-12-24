@@ -69,9 +69,10 @@ def check_catalogs(binary, home):
     guide = (ROOT / 'README.md').read_text(encoding='utf-8')
     code = ('TB="$PWD/tinybrain"\ncd "$HOME"\nD="$HOME/notebook"\n'
             '"$TB" --data-dir "$D" init > /dev/null\n'
-            + example('catalog-list', document=guide) + example('catalog-json', document=guide))
+            + example('catalog-list', document=guide) + example('catalog-json', document=guide)
+            + example('across', document=guide))
     lines = run_example(binary, home, code)
-    jan, first, feb, second, inventory, verified, diff, hits, policy, saved, exact, by_link = map(json.loads, lines)
+    jan, first, feb, second, inventory, verified, diff, hits, policy, saved, exact, by_link, across, endpoint = map(json.loads, lines)
     for preview, receipt in [(jan, first), (feb, second), (policy, saved)]:
         assert preview['dry_run'] and receipt['created']
         assert preview['sha256'] == receipt['snapshot']['sha256']
@@ -81,6 +82,10 @@ def check_catalogs(binary, home):
     record, = hits['records']
     assert record['text'] == 'Record the reviewer'
     assert diff['changes'] == [dict(id=record['id'], change='added')]
+    assert across['total_matches'] == 3
+    assert [r['snapshot_id'] for r in across['records']] == ['jan', 'feb', 'policy-jan']
+    match, = endpoint['records']
+    assert match['snapshot_id'] == 'policy-jan' and match['id'] == 'B.1' and match['matched_by'] == 'target'
     assert exact['records'] == by_link['records'] and [r['id'] for r in by_link['records']] == ['B.1']
 
 
@@ -97,7 +102,7 @@ def check_upgrade(old, new, home, notebook):
     assert saved == verified == inspected == restored
     assert health['engagement_id'] == saved['engagement_id'] == owner
     assert len(sessions['sessions']) == (0 if os.name == 'nt' else 1)
-    assert run(new, '--data-dir', home / 'field-notes-beta4', 'observation', 'get', 'export-1') == original
+    assert run(new, '--data-dir', home / 'field-notes-dev', 'observation', 'get', 'export-1') == original
 
 
 if __name__ == '__main__':

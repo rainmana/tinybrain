@@ -140,6 +140,14 @@ jobs:
           else
             "${command[@]}"
           fi
+      - name: Verify search across datasets, byte citations and replay after restore
+        run: |
+          command=(python scripts/rehearse-across.py "$TARGET" "dist/tinybrain-$TARGET.zip")
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python ../docs/v4/tools/deny_network.py "${command[@]}"
+          else
+            "${command[@]}"
+          fi
       - name: Upgrade the published beta.1 notebook and verify rollback
         run: |
           previous="$RUNNER_TEMP/tinybrain-beta1.zip"

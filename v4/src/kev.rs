@@ -104,14 +104,16 @@ impl Command {
 pub(crate) fn edition(
     bytes: &[u8],
     receipt: &Value,
-) -> Result<(Value, std::collections::BTreeMap<String, Value>)> {
+) -> Result<(
+    Value,
+    impl ExactSizeIterator<Item = (String, Value)> + use<>,
+)> {
     let catalog = Catalog::parse(bytes)?;
     let snapshot = manifest(&catalog, receipt);
     let rows = catalog
         .rows
         .into_iter()
-        .map(|row| (row.id().to_owned(), row.0))
-        .collect();
+        .map(|row| (row.id().to_owned(), row.0));
     Ok((snapshot, rows))
 }
 

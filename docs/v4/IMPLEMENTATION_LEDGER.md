@@ -715,3 +715,28 @@ The Linux x64 candidate reproduced all [249 OWASP Top 10 links and CWE 5.1 defin
 We also [reopened the earlier NVD notebook](../../v4/evidence/nvd/4.0.0-beta.4-release.json) without reimporting it. All 25 annual snapshot checks passed for the same 450,194 records and 3,080,099,054 original bytes. The CLI and MCP agreed on the first ten citations per year, 250 total. We verified the decompressed feeds against the saved digests. Notebook file paths, sizes and modification times stayed unchanged. These counts describe the [saved editions](REFERENCE_DATA.md#check-a-complete-import).
 
 Reimporting [ATT&CK Enterprise, Mobile and ICS](#local-stix-21-and-mitre-attck) 20.0 and 20.1 reproduced the six earlier results, including 63,915 object citations and the three edition comparisons. The only differences in the rehearsal records were the version and binary digest. Four objects added in ICS 20.1 resolved the 12 references that lacked targets in ICS 20.0.
+
+## Beta 4 release and cross-dataset search
+
+[Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) packages the local reference readers through [#74](https://github.com/rainmana/tinybrain/pull/74). The [tagged workflow](https://github.com/rainmana/tinybrain/actions/runs/51495354055) built six native ZIPs from `8cf8c12`. The Linux x64 ZIP reproduced the candidate's NVD, OWASP Top 10 and NIST CSF checks. The [tagged guides](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.4/v4/README.md) describe the commands available in those downloads.
+
+Development build `4.0.0-beta.5.dev.1` adds [search across explicitly selected editions](REFERENCE_DATA.md#search-across-selected-snapshots). Each query runs inside one engagement read. It scans at most eight snapshots and 1 GiB of input. It counts records by source before returning the requested page. Repeating a search rechecks the original files, including any edition that contributed zero hits. No search history or new on-disk index is created.
+
+The [synthetic rehearsal](../../v4/scripts/rehearse-across.py) checks KEV, NVD, STIX, a custom JSON catalog, JSON Lines and a UTF-8 list. It independently derives record spans from the input bytes, including repeated literals and CRLF boundaries. The [Linux x64 result](../../v4/evidence/across/4.0.0-beta.5.dev.1/linux-release.json) covers five exact matches, seven literal matches, nine distinct citations, restored MCP replay and refusal of a changed query, a foreign cursor and a damaged final source. The native workflow runs this check on each packaged executable.
+
+### Search after restoring a Beta 4 backup
+
+The tagged Linux x64 binary imported six saved publisher files and created a verified backup. With the original notebook offline, the development build restored it and searched for the exact ID `CWE-20`. The CLI and read-only MCP returned the same 235 records in three pages of up to 80. All record and match citation ranges reproduced their digests. The notebook retained identical file hashes.
+
+| Selected snapshot | Exact ID or link endpoint | Literal text `integrity` |
+| --- | ---: | ---: |
+| OWASP Top 10 2025, revision 3a31f35 | 1 | 1 |
+| MITRE CWE 5.1 | 63 | 18 |
+| CISA KEV, 1,861 entries | 122 | 41 |
+| NVD annual file for 2002, 6,771 entries | 49 | 7 |
+| NIST CSF 2.0, All | 0 | 22 |
+| ATT&CK ICS 20.1 | 0 | 50 |
+
+We checked the exact results against the KEV and NVD JSON directly and compared the other four with Beta 4's individual ID and target searches. Equal IDs in different editions retained separate citations. These are counts for the selected files. The NVD input covers only one year. Selecting three larger annual files totaling 1,277,327,500 bytes exceeded the input budget and returned an error without partial results.
+
+During testing the debug MCP worker ran out of stack space in the existing NVD preview exercise. The scoped reader now dispatches dataset queries directly after validating the engagement ID. This avoids nesting the generic and dataset dispatch frames. The same preview and set checks passed again with the default Tokio worker stack.

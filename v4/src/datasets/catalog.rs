@@ -164,6 +164,17 @@ impl Catalog {
         license: &str,
         kind: &str,
     ) -> Result<Self> {
+        Self::read_lines(bytes, namespace, edition, license, kind, false)
+    }
+
+    pub(super) fn read_lines(
+        bytes: &[u8],
+        namespace: &str,
+        edition: &str,
+        license: &str,
+        kind: &str,
+        cite: bool,
+    ) -> Result<Self> {
         ensure!(bytes.len() as u64 <= MAX_BYTES, "catalog exceeds 4 MiB");
         let input = std::str::from_utf8(bytes).context("expected UTF-8 lines")?;
         store::validate_id(kind).context("invalid line kind")?;
@@ -187,7 +198,7 @@ impl Catalog {
                     text: text.into(),
                     links: Vec::new(),
                 },
-                None,
+                cite.then_some((bytes, text.as_bytes())),
             )?;
         }
         Ok(result)

@@ -439,9 +439,13 @@ pub(crate) async fn execute_scoped(
         })
         .await
     } else {
-        let result = match header {
-            Ok(engagement_id) => Box::pin(run_action(&root, &reader, &engagement_id, action)).await,
-            Err(error) => Err(error),
+        // Dataset reads already have their own large dispatch future. Poll
+        // it directly after the same identity check so a deep NVD preview
+        // never nests both dispatch frames on the MCP worker stack.
+        let result = match (header, action) {
+            (Ok(id), Action::Datasets(read)) => Box::pin(read.apply(&root, &reader, &id)).await,
+            (Ok(id), action) => Box::pin(run_action(&root, &reader, &id, action)).await,
+            (Err(error), _) => Err(error),
         };
         close_after(reader, result).await
     }
@@ -510,7 +514,7 @@ async fn run_action(
         Action::PinNvd(pin) => Ok(serde_json::to_vec(
             &pin.apply(root, client, engagement_id).await?,
         )?),
-        Action::Datasets(read) => read.apply(root, client, engagement_id).await,
+        Action::Datasets(_) => anyhow::bail!("dataset queries require the scoped reader"),
         Action::Kev(read) => read.apply(root, client, engagement_id).await,
         Action::Template(command) => command.apply(client, engagement_id).await,
         Action::Report(command) => command.apply(root, client, engagement_id).await,
