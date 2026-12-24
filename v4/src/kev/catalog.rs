@@ -12,7 +12,7 @@ use time::{
 pub(super) const MAX_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_ROWS: usize = 10_000;
 const MAX_ROW_BYTES: usize = 8192;
-const TEXT: [&str; 5] = [
+pub(crate) const TEXT: [&str; 5] = [
     "vendorProject",
     "product",
     "vulnerabilityName",

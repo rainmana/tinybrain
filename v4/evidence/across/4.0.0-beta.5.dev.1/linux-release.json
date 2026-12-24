@@ -1,0 +1,23 @@
+{
+  "binary_sha256": "db82c61c5d46b98fa7f21f2d16b39f8e663ebd7fe41fb1d1808d9282d3145fdb",
+  "changed_query_rejected": true,
+  "citations_checked": 9,
+  "cross_engagement_cursor_rejected": true,
+  "damaged_feed_rejected": true,
+  "id_hits": 5,
+  "reads_preserved_files": true,
+  "rehearsal_sha256": "52ff76658d5c19be324dad471fb54d7e4dea8c8df1472f89f248218a61d483fa",
+  "restored_mcp_matches_cli": true,
+  "restored_pin_replayed": true,
+  "sources": {
+    "bundle": "678387e78a61d21cd49d960c0b0f137daabdae463d391aee05877b77f1e9927e",
+    "feed": "c473ecdbef7d056a5fbc7795099ad6c3231b46cf7b6410d20321f480b4e4cbf8",
+    "nvd": "bdd75b5e4b5b91f94b00a3d58060d3a900bf5dabb91c8860e0ae200323a0d1e5",
+    "policy": "7923076ba9be0ae4ae2fb2d23ce39e044e299d93edc6b129a1e2d7d77307d8d0",
+    "terms": "31630c5a848764c6da85da06e8766e688d316cf9064f000c1e899525fbb3ee2b",
+    "z.kev": "28c6f4c9d2c796d13b6c7b2ed43ef940e543cabab96e9506bcb88b2e9cbf5f31"
+  },
+  "synthetic": true,
+  "text_hits": 7,
+  "version": "4.0.0-beta.5.dev.1"
+}

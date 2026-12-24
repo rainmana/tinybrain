@@ -6,8 +6,8 @@ tracks publisher formats, rights and test coverage.
 
 ## Choose an import path
 
-[Build the Beta 4 candidate](../../v4/README.md#build) and use a fresh notebook
-or [restore a working copy](../../v4/RELEASE.md#restore-a-working-copy).
+[Download Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) and use a fresh notebook
+or [restore a working copy](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.4/v4/RELEASE.md#restore-a-working-copy).
 The native executable handles local imports. Examples that call Python scripts
 also need the matching source checkout and Python 3.11 or later.
 
@@ -15,7 +15,56 @@ also need the matching source checkout and Python 3.11 or later.
 | --- | --- |
 | [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) | Store a file as an original, verify its digest and recover its bytes. Dataset queries came later. |
 | [CISA KEV in #62](https://github.com/rainmana/tinybrain/pull/62) | [Import a KEV JSON snapshot](../../v4/README.md#search-a-local-cisa-kev-snapshot), verify it and search by CVE ID or literal text with the CLI or read-only MCP. |
-| [Beta 4 candidate](../../v4/RELEASE.md#new-in-beta-4) | Import [annual NVD files](#import-annual-nvd-feeds), [MITRE CWE XML](#check-an-id-against-a-cwe-edition), [OWASP Top 10 2025](#import-owasp-top-10-2025), [STIX 2.1](#import-stix-21), [TAXII collections](#resume-a-taxii-collection), [RSS 2.0](#import-rss-20), [NIST CSF 2.0](#import-nist-csf-20), [control mappings](#map-internal-controls), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
+| [Beta 4](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.4/v4/RELEASE.md#new-in-beta-4) | Import [annual NVD files](#import-annual-nvd-feeds), [MITRE CWE XML](#check-an-id-against-a-cwe-edition), [OWASP Top 10 2025](#import-owasp-top-10-2025), [STIX 2.1](#import-stix-21), [TAXII collections](#resume-a-taxii-collection), [RSS 2.0](#import-rss-20), [NIST CSF 2.0](#import-nist-csf-20), [control mappings](#map-internal-controls), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
+| [Current source](../../v4/README.md#build) | [Search across selected snapshots](#search-across-selected-snapshots) with counts and citations. |
+
+## Search across selected snapshots
+
+Use the development CLI or read-only MCP server from the same checkout. The
+[checklist example](../../v4/README.md#search-across-editions) works on a
+disposable notebook. For a reference notebook, use `datasets list` to choose
+one to eight distinct snapshot IDs. A selected NVD file represents one
+snapshot. Use [CVE lookup](#compare-nvd-and-kev) to resolve a full pinned set.
+
+For example, given three snapshots named `top-2025`, `cwe-5.1` and `controls`,
+look up an exact ID, then separately check where that string occurs in text.
+
+```sh
+"$TB" --data-dir "$D" datasets search-across \
+  --snapshot-id top-2025 --snapshot-id cwe-5.1 --snapshot-id controls --id CWE-20
+"$TB" --data-dir "$D" datasets search-across \
+  --snapshot-id top-2025 --snapshot-id cwe-5.1 --snapshot-id controls --text CWE-20
+```
+
+- **Exact ID** matches a record ID, STIX external ID, explicit source or
+  explicit target, in that priority order. This includes KEV and NVD CWE
+  lists. Each record appears once. For multiple links, the first matching
+  link supplies relationship details. Inspect all claims with the individual
+  reader. A matching string alone establishes neither equivalence nor a
+  verified mapping between namespaces.
+- **Text** searches the same projected text as the individual readers,
+  including CSF titles and withdrawal text and the five KEV search fields.
+  It uses literal substrings, folding ASCII case only. Neither mode searches
+  historical STIX object versions or arbitrary publisher extensions.
+- **Results** follow selection order and then ascending record ID, including
+  RSS. `snapshots` includes each edition and its full match count, even zero.
+  `total_matches` counts records across all pages. Check `matched_by`,
+  `snapshot_id` and the record `citation` (offset, length in `bytes` and
+  SHA-256). A separate `match_citation` can identify a specific relationship,
+  bullet or withdrawal. A preview can be truncated. Inspect the original
+  before relying on any match. Apply STIX sharing restrictions before
+  sending results to another system.
+- **Replay** the returned `pin` as the entire MCP argument object for
+  `search_datasets`. In the CLI repeat the ordered IDs and original filter
+  with `--expect-search-id` set to `pin.expect_search_id`. The check covers
+  engagement identity, acquisition receipts and the exact query. To continue,
+  add `after` or `--after` with the last `next_after`. Only the page size
+  may change. A null continuation means the search is complete.
+- **Limits** are 1 GiB of original files combined, 1–256 UTF-8 bytes of
+  nonblank input and 1–100 hits per page (default 20). Each page verifies
+  and scans the entire selection, one edition at a time. Start small with
+  large feeds. A missing, incomplete or damaged edition fails the request,
+  even when earlier editions already filled the page.
 
 ## Compare NVD and KEV
 

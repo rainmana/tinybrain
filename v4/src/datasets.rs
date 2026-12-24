@@ -1,5 +1,7 @@
 //! Versioned local references. Snapshots share the engagement's native original
 //! storage. All records and link claims are derived from verified input bytes.
+mod across;
+pub(crate) use across::SearchAcross;
 mod catalog;
 mod citations;
 use citations::{citation, object_slices};
@@ -178,6 +180,8 @@ pub(crate) enum Read {
     Verify { snapshot_id: String },
     /// Search an OWASP Top 10, CSF, mapping, NVD, RSS, STIX, CWE, JSON Lines, catalog or literal list edition. Use kev search for KEV records.
     Search(Search),
+    /// Search selected editions by exact identifier or literal text, with citations.
+    SearchAcross(SearchAcross),
     /// Compare two editions of one dataset by record ID, including KEV.
     Diff(Diff),
 }
@@ -478,7 +482,21 @@ fn read_inline(root: &Path, receipt: &Value, cite_catalog: bool) -> Result<Editi
         inline_limit(parser),
     )?;
     if parser == kev::PARSER {
-        let (snapshot, records) = kev::edition(&bytes, receipt)?;
+        let (snapshot, rows) = kev::edition(&bytes, receipt)?;
+        let records = if cite_catalog {
+            // Pair the validated rows with their original slices before sorting.
+            // A KEV extension named "citation" is never authoritative.
+            let slices = object_slices(&bytes, &["vulnerabilities"])?;
+            ensure!(rows.len() == slices.len(), "KEV citation count mismatch");
+            rows.zip(slices)
+                .map(|((id, mut row), raw)| {
+                    row["citation"] = citation(&bytes, raw, &id);
+                    (id, row)
+                })
+                .collect()
+        } else {
+            rows.collect()
+        };
         return Ok(Edition { snapshot, records });
     }
     let meta = metadata(receipt)?;
@@ -495,12 +513,13 @@ fn read_inline(root: &Path, receipt: &Value, cite_catalog: bool) -> Result<Editi
     } else if parser == cwe::PARSER {
         cwe::parse(&bytes)?
     } else if receipt["dataset_parser"] == LINES {
-        Catalog::lines(
+        Catalog::read_lines(
             &bytes,
             &meta.namespace,
             &meta.edition,
             &meta.license,
             meta.kind.as_deref().context("missing line kind")?,
+            cite_catalog,
         )?
     } else {
         Catalog::read_json(&bytes, cite_catalog)?
@@ -526,6 +545,7 @@ impl Read {
                 store::validate_id(snapshot_id)
             }
             Self::Search(query) => query.validate(),
+            Self::SearchAcross(query) => query.validate(),
             Self::Diff(query) => query.validate(),
         }
     }
@@ -533,6 +553,7 @@ impl Read {
     pub async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Vec<u8>> {
         let result = match self {
             Self::PreviewNvd(preview) => preview.apply(root, client, owner).await?,
+            Self::SearchAcross(query) => query.apply(root, client, owner).await?,
             Self::NvdStatus(status) => status.apply(client, owner).await?,
             Self::LookupTop10(lookup) => lookup.apply(root, client, owner).await?,
             Self::LookupMapping(lookup) => lookup.apply(root, client, owner).await?,

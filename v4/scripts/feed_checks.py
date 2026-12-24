@@ -76,11 +76,12 @@ def verify_feeds(binary, root, env, call, parsed):
     assert call(db, 'artifact', 'get', 'feed') == original
     assert not parsed(db, 'datasets', 'list')['snapshots']
     call(db, *search, failure='')
+    call(db, 'datasets', 'search-across', '--snapshot-id', 'feed', '--text', 'review', failure='')
     call(db, 'datasets', 'preview-nvd', '--base', '0', '--annual', '2099=feed', failure='')
     with mcp_client(binary, db, env, allow_write=True) as request:
         tools = request('tools/list')['result']['tools']
         names = {t['name'] for t in tools if 'dataset' in t['name'] or 'nvd' in t['name'] or t['name'] == 'lookup_cve'}
-        assert names == {'search_dataset', 'list_datasets', 'diff_datasets', 'lookup_nvd', 'nvd_status',
+        assert names == {'search_dataset', 'search_datasets', 'list_datasets', 'diff_datasets', 'lookup_nvd', 'nvd_status',
                          'lookup_cve', 'preview_nvd'}
         assert all(t['annotations']['readOnlyHint'] for t in tools if t['name'] in names)
         reply = request('tools/call', dict(name='search_dataset', arguments=dict(snapshot_id='feed')))
