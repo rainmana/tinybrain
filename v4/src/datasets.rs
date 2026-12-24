@@ -3,6 +3,10 @@
 mod across;
 pub(crate) use across::SearchAcross;
 mod catalog;
+mod changes;
+mod saved;
+mod searches;
+pub(crate) use searches::{DiffSearch, RunSearch, Write as SearchWrite};
 mod citations;
 use citations::{citation, object_slices};
 mod csf;
@@ -52,6 +56,19 @@ const LINES: &str = "tinybrain.lines.v1";
 
 #[derive(clap::Subcommand)]
 pub(crate) enum Command {
+    /// Verify and save a complete query under a new engagement-local name.
+    SaveSearch(searches::Save),
+    /// Delete a saved query and its retained comparisons by saved ID.
+    DeleteSearch(searches::Delete),
+    /// Compare a saved query with explicitly substituted local editions.
+    #[command(name = "diff-search")]
+    CompareSearch {
+        #[command(flatten)]
+        input: DiffSearch,
+        /// Keep this comparison pin and counts within the saved history limit.
+        #[arg(long)]
+        remember: bool,
+    },
     /// Publish an immutable NVD selection after validating each new snapshot.
     PinNvd(NvdPin),
     /// Preserve all ten OWASP Top 10 2025 English category pages as one snapshot.
@@ -163,6 +180,12 @@ struct Publication {
 
 #[derive(clap::Subcommand)]
 pub(crate) enum Read {
+    /// List saved search pins by name. Use the last name with --after.
+    ListSearches(List),
+    /// Rerun the original verified search or trace.
+    RunSearch(RunSearch),
+    #[command(skip)]
+    DiffSearch(DiffSearch),
     /// Preview a proposed NVD selection without publishing it. Uses already imported snapshots.
     PreviewNvd(NvdPreview),
     /// Show the currently pinned NVD files or a prior set by digest.
@@ -194,6 +217,22 @@ pub(crate) enum Read {
 impl Command {
     pub async fn execute(self, path: &Path) -> Result<Vec<u8>> {
         let result = match self {
+            Self::SaveSearch(save) => {
+                return store::execute(path, store::Action::SearchWrite(SearchWrite::Save(save)))
+                    .await;
+            }
+            Self::DeleteSearch(del) => {
+                return store::execute(path, store::Action::SearchWrite(SearchWrite::Delete(del)))
+                    .await;
+            }
+            Self::CompareSearch { input, remember } => {
+                let action = if remember {
+                    store::Action::SearchWrite(SearchWrite::Remember(input))
+                } else {
+                    store::Action::Datasets(Read::DiffSearch(input))
+                };
+                return store::execute(path, action).await;
+            }
             Self::PinNvd(pin) => return store::execute(path, store::Action::PinNvd(pin)).await,
             Self::Read(read) => return store::execute(path, store::Action::Datasets(read)).await,
             Self::ImportTop10(input) => input.import(path).await?,
@@ -545,7 +584,9 @@ impl Read {
             Self::LookupMapping(lookup) => lookup.validate(),
             Self::LookupCve(lookup) => lookup.validate(),
             Self::LookupNvd(lookup) => lookup.validate(),
-            Self::List(list) => list.validate(),
+            Self::List(list) | Self::ListSearches(list) => list.validate(),
+            Self::RunSearch(input) => input.validate(),
+            Self::DiffSearch(input) => input.validate(),
             Self::Status { snapshot_id } | Self::Verify { snapshot_id } => {
                 store::validate_id(snapshot_id)
             }
@@ -568,6 +609,17 @@ impl Read {
             Self::LookupNvd(lookup) => lookup.apply(root, client, owner).await?,
             Self::Status { snapshot_id } => feed::status(client, owner, &snapshot_id).await?,
             Self::List(list) => list.apply(client, owner).await?,
+            Self::ListSearches(list) => {
+                saved::list(
+                    client,
+                    owner,
+                    list.after.as_deref(),
+                    list.limit.unwrap_or(20),
+                )
+                .await?
+            }
+            Self::RunSearch(input) => Box::pin(input.apply(root, client, owner)).await?,
+            Self::DiffSearch(input) => Box::pin(input.apply(root, client, owner, false)).await?,
             Self::Verify { snapshot_id } => {
                 let edition = load(root, client, owner, &snapshot_id).await?;
                 json!({"snapshot":edition.snapshot})

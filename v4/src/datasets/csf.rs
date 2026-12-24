@@ -439,30 +439,31 @@ pub(super) fn parse(bytes: &[u8], filters: String) -> Result<Catalog> {
     index.finish(filters)
 }
 
+pub(super) fn hashes(row: &Value) -> impl Iterator<Item = &Value> {
+    let withdrawal = &row["withdrawal"];
+    [
+        &row["citation"]["sha256"],
+        &withdrawal["citation"]["sha256"],
+        &withdrawal["projection"]["sha256"],
+    ]
+    .into_iter()
+    .chain(
+        row["links"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|link| {
+                [
+                    &link["citation"]["sha256"],
+                    &link["element_citation"]["sha256"],
+                ]
+            }),
+    )
+}
+
 // A projection can change without touching the element. Compare the bytes
 // behind each claim, ignoring moves within the file and local resolution.
 pub(super) fn changed(a: &Value, b: &Value) -> bool {
-    fn hashes(row: &Value) -> impl Iterator<Item = &Value> {
-        let withdrawal = &row["withdrawal"];
-        [
-            &row["citation"]["sha256"],
-            &withdrawal["citation"]["sha256"],
-            &withdrawal["projection"]["sha256"],
-        ]
-        .into_iter()
-        .chain(
-            row["links"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .flat_map(|link| {
-                    [
-                        &link["citation"]["sha256"],
-                        &link["element_citation"]["sha256"],
-                    ]
-                }),
-        )
-    }
     hashes(a).ne(hashes(b))
 }
 

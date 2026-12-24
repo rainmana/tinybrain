@@ -16,7 +16,7 @@ also need the matching source checkout and Python 3.11 or later.
 | [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) | Store a file as an original, verify its digest and recover its bytes. Dataset queries came later. |
 | [CISA KEV in #62](https://github.com/rainmana/tinybrain/pull/62) | [Import a KEV JSON snapshot](../../v4/README.md#search-a-local-cisa-kev-snapshot), verify it and search by CVE ID or literal text with the CLI or read-only MCP. |
 | [Beta 4](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.4/v4/RELEASE.md#new-in-beta-4) | Import [annual NVD files](#import-annual-nvd-feeds), [MITRE CWE XML](#check-an-id-against-a-cwe-edition), [OWASP Top 10 2025](#import-owasp-top-10-2025), [STIX 2.1](#import-stix-21), [TAXII collections](#resume-a-taxii-collection), [RSS 2.0](#import-rss-20), [NIST CSF 2.0](#import-nist-csf-20), [control mappings](#map-internal-controls), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
-| [Current source](../../v4/README.md#build) | [Search across selected snapshots](#search-across-selected-snapshots) with counts and citations, then [trace explicit relationships](#trace-dataset-relationships) from a record. |
+| [Current source](../../v4/README.md#build) | [Search across selected snapshots](#search-across-selected-snapshots) with counts and citations, then [trace explicit relationships](#trace-dataset-relationships) from a record. [Save a query and compare results](#compare-a-saved-search) across refreshes. |
 
 ## Search across selected snapshots
 
@@ -145,6 +145,107 @@ In the CLI, repeat the query in the same snapshot order and supply
 for 1–100 links per page (default 20). Each page verifies and scans the
 whole selection, up to 1 GiB of originals, 250,000 records and 500,000
 links combined. Narrow the selection to stay within those limits.
+
+## Compare a saved search
+
+Use the [development build](../../v4/README.md#build) on a restored working
+copy. A saved search belongs to one engagement. It keeps the complete
+`search-across` or `trace` query and the pin for the original selection.
+It stores no copies of the matching records. A new import never changes
+the saved selection. TinyBrain checks local data when you ask, without
+polling a feed or contacting a publisher.
+
+### Save the question once
+
+Try the [two checklists](../../v4/README.md#save-a-search-and-check-for-changes)
+for a text query. For a walk, start with the
+[synthetic kiosk snapshots](../../v4/README.md#check-a-control-against-nist-csf).
+Import a second copy of the controls under another acquisition ID to check
+that moving to identical evidence produces zero changes.
+
+```sh
+"$TB" --data-dir "$D" datasets save-search --name kiosk --history-limit 4 trace \
+  --snapshot-id controls.1 --snapshot-id mapping.1 --snapshot-id csf.1 \
+  --start-snapshot controls.1 --id AC.1 --direction outgoing --depth 2
+"$TB" --data-dir "$D" datasets import controls.copy --file tests/csf/controls.json \
+  --source 'Demo kiosk register, second acquisition' \
+  --sha256 8fd982ef9ac5b0ffa0a75188b78e278375b44ff2543350b9848330f1f2499a37
+"$TB" --data-dir "$D" datasets diff-search kiosk --replace controls.1=controls.copy --remember
+"$TB" --data-dir "$D" datasets run-search kiosk
+```
+
+The comparison reports four unchanged edges, including the party marker. The replay starts from
+`controls.1` again. Use `save-search --name NAME search-across` followed
+by the original search arguments for records. If you already have a pin,
+include `--expect-search-id` or `--expect-trace-id` when saving to check
+it. Omit `--limit` and `--after` when saving. A retry with the same name,
+pin and history limit returns `created: false`. Choose a new name when you
+want to keep a different baseline.
+
+### Read the evidence
+
+- Repeat `--replace OLD=NEW` once for each selection that should change.
+  Replacements apply together to the original slots. Other editions stay
+  fixed. Each pair needs the same parser, namespace and list kind. Check
+  the source and filters yourself. For example, a filtered CSF export
+  can omit a record without withdrawing it. When an endpoint's edition
+  or digest changes, replace its pinned mapping too.
+- `before` and `after` give the two replay pins, verified manifests and
+  totals. `counts` covers both complete result sets. Each item in
+  `changes` includes the available evidence from both sides. A null side
+  means the record or edge was absent from that result. It may still
+  exist outside the filter or the reachable part of the graph.
+- Records pair by zero-based selection slot and exact record ID. Moving
+  an unchanged byte range leaves it unchanged. A change to cited bytes,
+  even formatting within the range, counts as a change. Also check mapping
+  endpoint pins, CSF projections and withdrawal evidence, STIX previous
+  versions, and local reference resolution in CSF and STIX.
+- Edges pair by the claim and both endpoints (each with its selection
+  slot and ID), relation, CWE view and occurrence among duplicates. A new
+  relation gives a removal and an addition. A changed claim or endpoint,
+  a newly resolved endpoint, a different hop or a different traversal
+  direction can change an existing edge. An edit to one record can
+  therefore affect several edges. Check `start_change` separately even
+  for a record with no links. If the start disappears, the new walk has
+  zero edges and `after.start.present` is false. A missing or damaged
+  original fails the comparison.
+- Pages contain 1–100 changes (default 20). Repeat with `--after` set
+  to `next_after` until it is null. Each page rechecks both selections.
+  The [search](#search-across-selected-snapshots) and
+  [trace](#trace-dataset-relationships) limits apply separately to each
+  side. Record comparisons allow at most 500,000 matches per side.
+  A [local test near the limit](IMPLEMENTATION_LEDGER.md#large-comparison-limits)
+  took minutes. Narrow the selection or filter to reduce work. A smaller
+  page reduces the evidence returned but still checks all selected editions.
+
+### Replay and retention
+
+Use `datasets list-searches` to read the names and definitions in name
+order. Pass its `next_after` as `--after` for the next page. Pass the
+current `saved_id` as `--expect-saved-id` when running or comparing a
+specific definition. Supply `--expect-diff-id` from the comparison pin
+to verify the replacement editions too.
+
+Read-only MCP clients can call `list_saved_searches` with `{}`,
+`run_saved_search` with `{"name":"kiosk"}` and `diff_saved_search` with
+`{"name":"kiosk","replace":["controls.1=controls.copy"]}`. Pass a comparison
+`pin` back to `diff_saved_search` as its arguments for exact replay.
+Add `after` or `limit` for pagination. Treat data as untrusted. Check
+object and granular markings before sharing STIX material.
+
+History is off by default. At save time, choose `--history-limit 1` through
+`20` to allow a bounded list. Only a successful CLI comparison with
+`--remember` adds its replay pin, counts and any `start_change` to
+`saved.history`. Consecutive identical entries collapse into one.
+The oldest drops off first. Reads never log terms or append history.
+All authorized MCP clients can read saved terms and retained comparisons.
+Only the CLI can save, remember or delete, even with MCP writes enabled.
+
+Use `datasets delete-search NAME --expect-saved-id SHA256` with the ID
+you checked. This removes the definition and its history from the live
+notebook. A later save under that name gets a new ID. Protect plaintext
+storage, backups and shell history. Deletion does not securely erase old
+storage files or change existing backups.
 
 ## Compare NVD and KEV
 

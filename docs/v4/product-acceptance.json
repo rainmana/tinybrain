@@ -233,6 +233,14 @@
       "evidence": ["v4/evidence/across/4.0.0-beta.5.dev.2/linux-release.json"]
     },
     {
+      "case": "saved-dataset-searches",
+      "requirements": ["TB4-SAVED-9B577D6F57", "TB4-SAVED-A3A5ED3424", "TB4-SAVED-56A79496DD", "TB4-SEARCH-BE76B36FC2"],
+      "contracts": ["AT-SAVED", "AT-SEARCH", "AT-INTEL", "AT-DATASET", "AT-BACKUP"],
+      "scope": "Save and reopen an engagement's dataset searches and traces. Verify retained comparison history, isolated reads, new and missing matches, changed relationships, secondary citations, CLI and read-only MCP replay after restore, and guarded deletion. History covers explicitly retained dataset comparisons only.",
+      "implementation": "v4/scripts/rehearse-saved.py",
+      "evidence": ["v4/evidence/saved/4.0.0-beta.5.dev.3/linux-release.json"]
+    },
+    {
       "case": "source-backed-security-knowledge",
       "requirements": ["TB4-ANALYSIS-00B05C6E03", "TB4-DATASET-F32780A49F"],
       "contracts": ["AT-DATASET", "AT-INTEL"],

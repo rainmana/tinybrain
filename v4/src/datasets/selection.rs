@@ -1,9 +1,10 @@
 //! Shared selection, replay and verification for multi-edition reads.
-use super::{feed, mapping, read_inline};
+use super::{csf, feed, mapping, read_inline, stix};
 use crate::{artifacts, kev, store};
 use anyhow::{Context, Result, ensure};
 use helix_db::Client;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, path::Path};
 
 pub(super) fn validate(ids: &[String]) -> Result<()> {
@@ -65,6 +66,82 @@ impl Row<'_> {
         self.snapshot["parser"]
             .as_str()
             .context("expected a dataset parser")
+    }
+
+    // Compare publisher bytes and secondary evidence, never positions within
+    // the file or local acquisition IDs. Only trusted parsers get extra fields.
+    pub fn fingerprint(&self) -> Result<[u8; 32]> {
+        let parser = self.parser()?;
+        let mut hash = Sha256::new();
+        let digest = match self.entry {
+            Some((_, _, digest)) => digest.as_str(),
+            None => self.data["citation"]["sha256"]
+                .as_str()
+                .context("missing record digest")?,
+        };
+        hash.update(digest);
+        match parser {
+            mapping::PARSER => hash.update(serde_json::to_vec(&self.snapshot["mapping"])?),
+            csf::PARSER => {
+                for part in csf::hashes(self.data).skip(1) {
+                    hash.update(serde_json::to_vec(part)?);
+                }
+            }
+            stix::PARSER => {
+                for version in self.data["previous_versions"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                {
+                    hash.update(
+                        version["citation"]["sha256"]
+                            .as_str()
+                            .context("missing version digest")?,
+                    );
+                }
+            }
+            _ => {}
+        }
+        if matches!(parser, stix::PARSER | csf::PARSER) {
+            for link in self.data["links"].as_array().into_iter().flatten() {
+                hash.update(serde_json::to_vec(&(
+                    &link["source_present"],
+                    &link["target_present"],
+                ))?);
+            }
+        }
+        Ok(hash.finalize().into())
+    }
+
+    /// Surface evidence outside the primary record that can change its
+    /// fingerprint. Never copy arbitrary publisher extensions into a result.
+    pub fn comparison_details(&self, result: &mut Value) -> Result<()> {
+        match self.parser()? {
+            csf::PARSER => {
+                if let Some(reason) = self.data.get("withdrawal") {
+                    result["withdrawal"] = json!({"id":reason["id"],"citation":reason["citation"],
+                                                  "projection":reason["projection"]});
+                }
+                result["projections"] = self.data["links"].clone();
+            }
+            stix::PARSER => {
+                result["references"] = self.data["links"].clone();
+                if let Some(prior) = self.data["previous_versions"].as_array() {
+                    result["previous_versions"] = Value::Array(
+                        prior
+                            .iter()
+                            .map(|v| {
+                                json!({"citation":v["citation"],"modified":v["modified"],
+                            "object_marking_refs":v["object_marking_refs"],
+                            "granular_markings":v["granular_markings"]})
+                            })
+                            .collect(),
+                    );
+                }
+            }
+            _ => {}
+        }
+        Ok(())
     }
 
     /// Construct evidence only for records on the page. Feed byte ranges come

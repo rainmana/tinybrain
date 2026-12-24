@@ -1,7 +1,8 @@
-# Tinybrain 4.0.0-beta.5.dev.2
+# Tinybrain 4.0.0-beta.5.dev.3
 
-**Development build after [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4).** This build adds two read-only queries. Both return citations and a pin for replay. The storage format is unchanged. Keep the previous executable and test on a separate restored copy under one trusted OS account.
+**Development build after [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4).** This build adds saved dataset queries and comparisons with citations for both editions. Saving a query writes a new engagement-owned record. Opening a notebook requires no schema conversion. Keep the previous executable and test on a separate restored copy under one trusted OS account.
 
+- [Save a search or trace](README.md#save-a-search-and-check-for-changes) once, then compare it with a new local edition using `datasets diff-search`. The CLI controls saving, retention and deletion. MCP can list saved queries, run them and compare results in read-only mode.
 - [Search across selected datasets](README.md#search-across-editions) with `datasets search-across` or MCP `search_datasets`. Check per-edition counts for an exact ID or text query.
 - [Trace explicit relationships](README.md#trace-dataset-relationships) with `datasets trace` or MCP `trace_datasets`. Follow up to three steps from one record and inspect who supplied each link, including claims with a missing endpoint.
 
@@ -40,7 +41,7 @@ Allow extra disk space for database maintenance and verified backup copies. Stor
 
 Keep [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) and use it to create and verify a backup. Follow the [working copy procedure](#restore-a-working-copy) with your Beta 4 executable in place of Beta 3. The development build can search and trace the datasets in that restored copy without reimporting them.
 
-Compare a known lookup on the two copies. Use `datasets list` to select the same snapshots and check their SHA-256 digests. Then try [tracing a control mapping](README.md#trace-dataset-relationships) on the new copy. Retain the original and its verified backup for rollback.
+Compare a known lookup on the two copies. Use `datasets list` to select the same snapshots and check their SHA-256 digests. Then try [tracing a control mapping](README.md#trace-dataset-relationships) on the new copy. Beta 4 cannot display or manage saved queries. Keep new writes on the development copy and retain the original and its verified backup for rollback.
 
 ## Upgrade from beta.3
 
@@ -58,7 +59,7 @@ Use the [working copy procedure](#restore-a-working-copy) with the Beta 2 execut
 
 ## Restore a working copy
 
-1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.5.dev.2`. The examples assume a Beta 3 original. For Beta 4, substitute your Beta 4 executable path.
+1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.5.dev.3`. The examples assume a Beta 3 original. For Beta 4, substitute your Beta 4 executable path.
 2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
 3. Set the old executable path and original notebook path in the commands below. Use the original executable to create and verify the backup. Verify it with this build, then restore it into the new directory. Stop on any failure.
 
