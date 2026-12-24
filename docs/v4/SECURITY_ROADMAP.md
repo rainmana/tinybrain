@@ -7,7 +7,7 @@ The intended audience includes individuals and enterprise security teams. Penetr
 ## What can I use today?
 
 - [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) is the published v4 preview for one trusted local account. [Import reference data offline](../../README.md#new-in-beta-4), compare editions, inspect explicit mappings and repeat pinned CVE lookups. Separate Python helpers can fetch NVD, TAXII and RSS updates on request. [Test upgrades on a working copy](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.4/v4/RELEASE.md#restore-a-working-copy).
-- The [current source build](REFERENCE_DATA.md#search-across-selected-snapshots) adds one read-only query across selected editions. It preserves independent matches, source counts and exact byte citations. A replay checks the engagement, inputs and query.
+- The current source build can [search selected editions](REFERENCE_DATA.md#search-across-selected-snapshots) and [trace explicit links](REFERENCE_DATA.md#trace-dataset-relationships) from a specific record. Both read-only queries return byte citations and check the engagement, inputs and query on replay.
 - [Stable v3.0.1](../../README.md#run-stable-v3) still provides the local dashboard and HTTP API. The v4 dashboard and HTTP services are [planned](https://github.com/rainmana/tinybrain/issues/13).
 
 Original files, backups and reports can contain plaintext. Keep irreplaceable originals separately and test restoration on a copy.

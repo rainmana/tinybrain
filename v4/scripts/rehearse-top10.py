@@ -206,6 +206,17 @@ def exercise(binary, work):
     assert rest['records'] == expected[1:] and rest['next_after'] is None
     review = analyst_mapping(binary, book, work, cli, reject, rows[0])
 
+    # The two publishers and the reviewer each supply distinct evidence.
+    trace = cli('datasets', 'trace', '--snapshot-id', 'controls', '--snapshot-id', 'review',
+                '--snapshot-id', 'top.1', '--snapshot-id', 'xml', '--start-snapshot', 'controls',
+                '--id', 'AC.1', '--depth', '2', '--direction', 'outgoing')
+    assertion, resolved, gap = trace['edges']
+    assert assertion['claim']['citation'] == review['records'][0]['claim']['citation']
+    assert assertion['target']['citation'] == resolved['claim']['citation'] == rows[0]['citation']
+    assert [resolved['link'], gap['link']] == rows[0]['links']
+    assert resolved['target']['citation'] == expected_definitions['CWE-20']
+    assert gap['target'] == dict(id='CWE-99', snapshot_id='xml', present=False)
+
     backup, restored = work / 'backup', work / 'restored'
     saved = cli('backup', '--into', backup)
     assert read(binary, '--data-dir', restored, 'restore', '--from', backup) == saved
@@ -218,6 +229,7 @@ def exercise(binary, work):
             assert not result.get('isError'), result
             return result['structuredContent']
 
+        assert ask('trace_datasets', **trace['pin']) == trace
         assert ask('diff_datasets', before_id='top.1', after_id='top.2') == diff
         assert ask('search_dataset', snapshot_id='top.1', relation='maps_to_cwe', target='CWE-20') == reverse
         pins = dict(snapshot_id='top.1', cwe_snapshot_id='xml')

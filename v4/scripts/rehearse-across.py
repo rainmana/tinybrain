@@ -1,5 +1,6 @@
-"""Check a pinned search across synthetic local datasets, then replay it after restore."""
+"""Search and trace synthetic local datasets, then replay both queries after restore."""
 import argparse
+from functools import partial
 import hashlib
 import json
 import os
@@ -7,7 +8,7 @@ from pathlib import Path
 import subprocess
 
 from mcp_test_client import VERSION, mcp_client
-from upgrade_packages import ROOT, digest, extract_binary, file_hashes, package_workspace, read
+from upgrade_packages import ROOT, digest, extract_binary, file_hashes, package_workspace, published_binary, read
 
 
 def sha(data):
@@ -65,17 +66,111 @@ def fixtures():
     return sources, expected, latest, link
 
 
-def exercise(binary, work):
+def trace_checks(trace, other, owner, sources, citations, review, link):
+    ids = ['controls', 'mapping', 'csf']
+    query = dict(snapshot_ids=ids, start_snapshot='controls', id='AC.1', direction='outgoing', depth=3)
+    result = trace(**query)
+    assert result['engagement_id'] == owner
+    assert [(s['snapshot_id'], s['sha256']) for s in result['snapshots']] == [(k, sha(sources[k][1])) for k in ids]
+    pin = result['pin']
+    digest = pin['expect_trace_id']
+    assert len(digest) == 64 and pin == dict(query, expect_trace_id=digest)
+    assert result['total_edges'] == 5 and result['next_after'] is None
+    edges = result['edges']
+    assert [(e['depth'], e['via'], e['claim']['id'], e['link']['relation'], e['target']['id']) for e in edges] == [
+        (1, 'outgoing', 'm.1', 'supports', 'PR.AA-01'),
+        (1, 'outgoing', 'm.2', 'supports', 'PR.AA-99'),
+        (2, 'outgoing', 'PR.AA-01', 'parent', 'PR.AA'),
+        (2, 'outgoing', 'PR.AA-01', 'party', 'first'),
+        (3, 'outgoing', 'PR.AA', 'parent', 'PR'),
+    ]
+    direct, missing, category, party, function = edges
+    assert direct['claim']['basis'] == 'analyst' and direct['claim']['attribution'] == 'Sample reviewer'
+    assert direct['source']['id'] == 'AC.1' and direct['source']['citation'] == result['start']['citation']
+    assert missing['target']['snapshot_id'] == 'csf' and missing['target']['present'] is False
+    assert direct['target']['citation'] == category['source']['citation']
+    assert category['target']['citation'] == function['source']['citation']
+
+    # Check the exact original bytes for the control, claim, definition and
+    # projection independently. The CSF party marker occurs twice in this file.
+    def cited(snapshot, ref):
+        raw = sources[snapshot][1]
+        start = ref['offset']
+        block = raw[start:start + ref['bytes']]
+        assert sha(block) == ref['sha256'] and raw.index(block) == start
+        return json.loads(block)
+
+    assert cited('controls', result['start']['citation'])['id'] == 'AC.1'
+    assert cited('mapping', direct['claim']['citation'])['id'] == 'm.1'
+    assert cited('csf', direct['target']['citation'])['element_identifier'] == 'PR.AA-01'
+    assert cited('csf', category['link']['citation'])['source_element_identifier'] == 'PR.AA'
+    assert cited('csf', party['link']['element_citation'])['element_identifier'] == 'first'
+    reverse = trace(snapshot_ids=ids, start_snapshot='csf', id='PR.AA-01', direction='incoming')
+    assert [(e['via'], e['claim']['id'], e['source']['present']) for e in reverse['edges']] == [
+        ('incoming', 'm.1', True), ('incoming', 'm.3', False), ('incoming', 'PR.AA-01.001', True)]
+    # A control's ordinary local link cannot stand in for a mapping.
+    local, = trace(**dict(query, id='AC.3'))['edges']
+    assert local['target']['snapshot_id'] == 'controls' and not local['target']['present']
+
+    page = trace(**query, limit=2)
+    cursor = page['next_after']
+    assert cursor and page == dict(result, edges=edges[:2], next_after=cursor)
+    for changes in [dict(depth=0), dict(depth=4), dict(id='absent'), dict(start_snapshot='policy'),
+                    dict(snapshot_ids=ids[:2]), dict(snapshot_ids=[*ids[:2], 'revised']),
+                    dict(snapshot_ids=ids + ['alias']), dict(snapshot_ids=ids + ['paused']),
+                    dict(after=cursor, direction='both'), dict(after=cursor, depth=2),
+                    dict(after=cursor, snapshot_ids=ids[::-1]), dict(after=cursor + 'x'),
+                    dict(expect_trace_id=digest, id='AC.3')]:
+        trace(reject=True, **dict(query, **changes))
+
+    # The self-loop and inbound reference are each visited once, even with
+    # repeated IDs in other catalogs and a byte-identical copy of this one.
+    seed = dict(start_snapshot='policy', id='CWE-20', depth=3)
+    loop = trace(snapshot_ids=['policy', 'copy1', 'feed', 'nvd', 'z.kev'], **seed)
+    assert [(e['via'], e['claim']['snapshot_id'], e['claim']['id']) for e in loop['edges']] == [
+        ('outgoing', 'policy', 'CWE-20'), ('incoming', 'policy', 'M.7')]
+    single = trace(snapshot_ids=['policy'], **seed, limit=1)
+    assert single['next_after']
+    trace(other, snapshot_ids=['policy'], **seed, after=single['next_after'], reject=True)
+    trace(other, **single['pin'], reject=True)
+    prose = trace(start_snapshot='feed', id='A.1')
+    assert prose['total_edges'] == 0 and not prose['edges'] and prose['next_after'] is None
+    streamed, = trace(start_snapshot='feed', id='M.7')['edges']
+    assert streamed['claim']['citation'] == citations['feed', 'M.7']
+    assert streamed['target']['snapshot_id'] == 'feed' and not streamed['target']['present']
+    for key in ('z.kev', 'nvd'):
+        cve = 'CVE-2000-0001'
+        edge, = trace(snapshot_ids=[key, 'policy'], start_snapshot=key, id=cve)['edges']
+        assert edge['claim']['citation'] == citations[key, cve] and edge['target']['id'] == 'CWE-20'
+        assert edge['target']['snapshot_id'] is None and not edge['target']['present']
+    stix = trace(snapshot_ids=['bundle'], start_snapshot='bundle', id=review['id'])
+    relationship, marking = stix['edges']
+    assert relationship['claim']['citation'] == citations['bundle', link['id']]
+    assert relationship['source']['id'] == link['source_ref'] and relationship['source']['revoked']
+    assert relationship['target']['id'] == link['target_ref'] and not relationship['target']['present']
+    assert marking['link']['path'] == '/object_marking_refs/0'
+    assert marking['target']['id'] == review['object_marking_refs'][0] and marking['target']['present']
+    trace(snapshot_ids=['bundle'], start_snapshot='bundle', id='REVIEW-7', reject=True)
+    return result, cursor, reverse, loop, stix
+
+
+def exercise(binary, work, previous=None):
     sources, citations, review, link = fixtures()
     book, other, path = work / 'live', work / 'other', work / 'input copy'
     keys = list(sources)
+    csf = ROOT / 'tests/csf'
+    core = ('datasets', 'import-csf', '--filters', 'Active only')
+    sources.update(controls=(('datasets', 'import'), (csf / 'controls.json').read_bytes()),
+                   mapping=(('datasets', 'import-mapping'), (csf / 'mapping.json').read_bytes()),
+                   csf=(core, (csf / 'core-1.json').read_bytes()),
+                   revised=(core, (csf / 'core-2.json').read_bytes()))
 
     def cli(root, *args):
         return read(binary, '--data-dir', root, *args)
 
-    def search(root=book, ids=keys, *, reject=False, **filters):
-        args = ['datasets', 'search-across']
-        for key in ids:
+    def query(command, root=book, snapshot_ids=keys, *, reject=False, **filters):
+        args = ['datasets', command]
+        for key in snapshot_ids:
             args.extend(['--snapshot-id', key])
         for key, value in filters.items():
             args.extend(['--' + key.replace('_', '-'), str(value)])
@@ -84,15 +179,34 @@ def exercise(binary, work):
         failed = subprocess.run([binary, '--data-dir', root, *args], capture_output=True, timeout=60)
         assert failed.returncode > 0 and not failed.stdout, filters
 
-    def load(root, key, args, raw):
+    search = partial(query, 'search-across')
+    trace = partial(query, 'trace')
+
+    def load(root, key, args, raw, writer=binary):
         path.write_bytes(raw)
-        result = cli(root, *args, key, '--file', path, '--source', 'Synthetic', '--sha256', sha(raw))
+        result = read(writer, '--data-dir', root, *args, key, '--file', path,
+                      '--source', 'Synthetic', '--sha256', sha(raw))
         path.unlink()
         return result
 
-    owner = cli(book, 'init')['engagement_id']
+    writer = previous or binary
+    source = work / 'beta4' if previous else book
+    owner = read(writer, '--data-dir', source, 'init')['engagement_id']
     for key, (args, raw) in sources.items():
-        assert load(book, key, args, raw)['created']
+        assert load(source, key, args, raw, writer)['created']
+    if previous:
+        # Work only on a restored copy. Check the old reader's answer before
+        # adding any candidate-only data, and again on an independent rollback.
+        lookup = ('datasets', 'lookup-mapping', 'mapping', '--from-snapshot', 'controls', '--to-snapshot', 'csf')
+        baseline = read(previous, '--data-dir', source, *lookup)
+        original = file_hashes(source)
+        saved_beta4 = work / 'beta4-backup'
+        receipt_beta4 = read(previous, '--data-dir', source, 'backup', '--into', saved_beta4)
+        saved_files = file_hashes(saved_beta4)
+        offline = source.rename(work / 'beta4-offline')
+        assert cli(book, 'restore', '--from', saved_beta4) == receipt_beta4
+        assert cli(book, *lookup) == baseline and file_hashes(book) == original
+    load(book, 'alias', *sources['controls'])
     extras = ['copy1', 'copy2', 'copy3']
     for key in extras:
         load(book, key, *sources['policy'])
@@ -150,18 +264,19 @@ def exercise(binary, work):
     assert page['pin'] == whole['pin']
     tail = search(id='CWE-20', after=token, limit=3, expect_search_id=search_id)
     assert tail == dict(whole, records=whole['records'][2:])
-    assert search(ids=keys + extras[:2], id='CWE-20')['total_matches'] == 9
+    assert search(snapshot_ids=keys + extras[:2], id='CWE-20')['total_matches'] == 9
     for args in [{}, dict(id=' '), dict(text='é' * 129), dict(id='x', text='y'), dict(text='x', limit=0),
                  dict(id='CWE-20', limit=101), dict(id='CWE-20', after=token + 'x'), dict(text='CWE-20', after=token),
                  dict(id='CWE-20', expect_search_id='0' * 64), dict(text='CWE-20', expect_search_id=search_id),
-                 dict(id='CWE-20', after=token, ids=keys[::-1]), dict(id='CWE-20', ids=keys + extras),
-                 dict(id='CWE-20', ids=['policy'] * 2), dict(id='CWE-20', ids=['policy', 'missing']),
-                 dict(id='CWE-20', ids=['policy', 'paused'], limit=1)]:
+                 dict(id='CWE-20', after=token, snapshot_ids=keys[::-1]), dict(id='CWE-20', snapshot_ids=keys + extras),
+                 dict(id='CWE-20', snapshot_ids=['policy'] * 2), dict(id='CWE-20', snapshot_ids=['policy', 'missing']),
+                 dict(id='CWE-20', snapshot_ids=['policy', 'paused'], limit=1)]:
         search(reject=True, **args)
-    single = search(ids=['policy'], id='CWE-20', limit=1)
+    single = search(snapshot_ids=['policy'], id='CWE-20', limit=1)
     assert single['next_after']
     search(other, ['policy'], reject=True, id='CWE-20', after=single['next_after'])
     search(other, ['policy'], reject=True, id='CWE-20', expect_search_id=single['pin']['expect_search_id'])
+    traced, cursor, reverse, loop, stix = trace_checks(trace, other, owner, sources, citations, review, link)
     assert file_hashes(book) == before
 
     backup, restored = work / 'backup', work / 'restored'
@@ -170,6 +285,8 @@ def exercise(binary, work):
     assert cli(restored, 'restore', '--from', backup) == saved
     before = file_hashes(restored)
     assert search(restored, id='CWE-20', after=token, limit=3, expect_search_id=search_id) == tail
+    final = dict(traced, edges=traced['edges'][2:])
+    assert trace(restored, **traced['pin'], after=cursor, limit=3) == final
     with mcp_client(binary, restored, dict(os.environ)) as request:
         def ask(**args):
             return request('tools/call', dict(name='search_datasets', arguments=args))
@@ -181,15 +298,35 @@ def exercise(binary, work):
                         dict(id='CWE-21'), dict(expect_search_id='f' * 64)]:
             response = ask(**dict(whole['pin'], **changes))
             assert 'error' in response or response['result']['isError']
+
+        def follow(**args):
+            return request('tools/call', dict(name='trace_datasets', arguments=args))
+
+        for expected in [traced, reverse, loop, stix]:
+            assert follow(**expected['pin'])['result']['structuredContent'] == expected
+        assert follow(**traced['pin'], after=cursor)['result']['structuredContent'] == final
+        for changes in [dict(data_dir=str(other)), dict(depth=2), dict(direction='both'), dict(after=token)]:
+            response = follow(**dict(traced['pin'], **changes))
+            assert 'error' in response or response['result']['isError']
     assert file_hashes(restored) == before
 
     # The first page is already full before the last snapshot. Verify its bytes anyway.
     raw = sources['feed'][1]
     (restored / 'originals-v1' / sha(raw)).write_bytes(raw.replace(b'prose', b'other'))
     search(restored, reject=True, id='CWE-20', limit=1)
-    return dict(version=VERSION, synthetic=True, binary_sha256=digest(binary), rehearsal_sha256=digest(Path(__file__)),
+    trace(restored, reject=True, start_snapshot='policy', id='CWE-20', limit=1)
+    if previous:
+        rollback = work / 'rollback'
+        assert read(previous, '--data-dir', rollback, 'restore', '--from', saved_beta4) == receipt_beta4
+        assert read(previous, '--data-dir', rollback, *lookup) == baseline
+        assert file_hashes(rollback) == file_hashes(offline) == original
+        assert file_hashes(saved_beta4) == saved_files
+
+    return dict(version=VERSION, synthetic=True, beta4_upgrade_and_rollback=bool(previous),
+                binary_sha256=digest(binary), rehearsal_sha256=digest(Path(__file__)),
                 sources={key: sha(raw) for key, (_, raw) in sources.items()}, citations_checked=len(citations),
                 id_hits=whole['total_matches'], text_hits=text['total_matches'], restored_mcp_matches_cli=True,
+                trace_depth=traced['pin']['depth'], trace_edges=traced['total_edges'], trace_cursor_replayed=True,
                 restored_pin_replayed=True, changed_query_rejected=True, cross_engagement_cursor_rejected=True,
                 damaged_feed_rejected=True, reads_preserved_files=True)
 
@@ -199,18 +336,25 @@ def main():
     parser.add_argument('target', nargs='?')
     parser.add_argument('archive', nargs='?', type=Path)
     parser.add_argument('--binary', type=Path)
+    parser.add_argument('--beta4', type=Path, help='seed with the published Beta 4 ZIP and verify rollback')
     parser.add_argument('--receipt', type=Path)
     args = parser.parse_args()
     if (args.binary and (args.target or args.archive)) or not (args.binary or (args.target and args.archive)):
         parser.error('provide TARGET ARCHIVE or --binary PATH')
+    if args.beta4 and not args.target:
+        parser.error('--beta4 requires TARGET ARCHIVE')
     with package_workspace('tinybrain-across-') as work:
         binary = args.binary.absolute() if args.binary else extract_binary(args.archive, work / 'bin', args.target, VERSION)
-        report = exercise(binary, work)
+        old = published_binary(args.target, args.beta4, work, '4.0.0-beta.4') if args.beta4 else None
+        report = exercise(binary, work, old)
+        if old:
+            report['beta4_zip_sha256'] = digest(args.beta4)
+            print('Passed Beta 4 dataset upgrade and independent rollback.')
     if args.receipt:
         with args.receipt.open('x', encoding='utf-8') as stream:
             json.dump(report, stream, indent=2, sort_keys=True)
             stream.write('\n')
-    print('Passed cross-dataset citations, pagination, integrity checks and restored MCP searches.')
+    print('Passed cross-dataset search, traversal, citations, pagination, integrity checks and restored MCP replay.')
 
 
 if __name__ == '__main__':

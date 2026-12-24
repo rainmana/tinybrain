@@ -740,3 +740,25 @@ The tagged Linux x64 binary imported six saved publisher files and created a ver
 We checked the exact results against the KEV and NVD JSON directly and compared the other four with Beta 4's individual ID and target searches. Equal IDs in different editions retained separate citations. These are counts for the selected files. The NVD input covers only one year. Selecting three larger annual files totaling 1,277,327,500 bytes exceeded the input budget and returned an error without partial results.
 
 During testing the debug MCP worker ran out of stack space in the existing NVD preview exercise. The scoped reader now dispatches dataset queries directly after validating the engagement ID. This avoids nesting the generic and dataset dispatch frames. The same preview and set checks passed again with the default Tokio worker stack.
+
+## Trace relationships across selected datasets
+
+Development build `4.0.0-beta.5.dev.2` adds [relationship tracing](REFERENCE_DATA.md#trace-dataset-relationships) to the CLI and read-only MCP server. A walk starts from an exact record in an explicitly selected edition. It follows incoming, outgoing or both kinds of links for one to three hops. Each result identifies the claim, its original direction and both endpoints. A missing record remains visible and ends that branch. Endpoints with identical strings in other catalogs stay separate.
+
+The [offline rehearsal](../../v4/scripts/rehearse-across.py) uses the [published Beta 4 ZIP](../../v4/tests/fixtures/v4.0.0-beta.4-SHA256SUMS) to seed a notebook. The candidate restores a copy, checks the original mapping lookup and traces a fictional kiosk control into NIST CSF. The [Linux x64 receipt](../../v4/evidence/across/4.0.0-beta.5.dev.2/linux-release.json) records five links across three hops, a replay after a second restore and an independent rollback from the retained backup. The [OWASP rehearsal](../../v4/scripts/rehearse-top10.py) checks a separate path through a reviewer mapping, a category page, its exact bullet and a CWE definition. All six [native jobs](../../.github/workflows/v4.yml) exercise the packaged binary.
+
+A separate offline Linux x64 boundary check used 15,625 JSON Lines records with 32 links each, including self-loops. The first and second pages matched the expected order, with 500,000 total links. Two editions of 125,000 isolated records each returned zero links. An extra one-record snapshot put each test over its respective limit. Both queries failed before returning any results. Notebook file hashes stayed unchanged.
+
+### Relationship counts after restoring a Beta 4 backup
+
+We used the [same six saved editions](#search-after-restoring-a-beta-4-backup) as the search test. A one-hop trace in both directions from MITRE CWE 5.1 record `CWE-20` returned 243 links across three pages. Search counts matching records. A trace counts explicit links, including multiple views within one CWE record.
+
+| Claim source | Incoming | Outgoing |
+| --- | ---: | ---: |
+| OWASP Top 10 2025 | 1 | 0 |
+| MITRE CWE 5.1 | 63 | 8 |
+| CISA KEV | 122 | 0 |
+| NVD 2002 | 49 | 0 |
+| NIST CSF 2.0 and ATT&CK ICS 20.1 | 0 | 0 |
+
+We independently enumerated the mapped bullets, XML relationships and JSON references and checked every returned byte range. Starting from one KEV entry whose only link referenced this CWE reached the same 243 links in two hops. Both queries agreed across CLI and MCP, including order and page boundaries. The test also verified separate citations for a CSF withdrawal reason and projection, matched a saved search pin and continuation from the [previous build](https://github.com/rainmana/tinybrain/pull/75), and checked that notebook file hashes stayed unchanged.

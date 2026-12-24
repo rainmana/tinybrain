@@ -254,7 +254,11 @@ From the Beta 4 source tree, try the [three-record sample](https://github.com/ra
 
 ## In development
 
-**Which editions mention the same control?** The [source build](v4/README.md#search-across-editions) can search up to eight selected snapshots in one request. Try `datasets search-across` or the read-only MCP tool `search_datasets`. Search exact IDs and explicit links separately from text mentions. Keep a citation for each record and replay the same selection after a restore. The published Beta 4 ZIPs support individual dataset searches and the dedicated comparison commands above.
+These read-only queries require the [current source build](v4/README.md#build). The published Beta 4 ZIPs support individual dataset searches and the dedicated comparison commands above.
+
+**Which editions mention the same control?** [Search up to eight snapshots](v4/README.md#search-across-editions) with `datasets search-across` or MCP `search_datasets`. Search exact IDs and explicit links separately from text mentions. Keep a citation for each record and replay the same selection after a restore.
+
+**Where does that control lead?** [Follow a reviewer's mapping](v4/README.md#trace-dataset-relationships) from an internal control to a NIST CSF outcome and on to its parent category. Use `datasets trace` or MCP `trace_datasets` to follow up to three links in either direction. Each step cites the claim and shows which records were missing from the selected editions.
 
 ## Still planned
 

@@ -32,7 +32,8 @@ def verify_mcp(binary, a, b, root, env, evidence):
     with mcp_client(binary, a, env) as request:
         tools = {t['name']:t for t in request('tools/list')['result']['tools']}
         assert set(tools) == {'get_observation','read_artifact','read_artifacts','search_observations','list_observations',
-                              'search_kev','list_datasets','search_dataset','search_datasets','diff_datasets','lookup_top10','lookup_mapping','lookup_cve','lookup_nvd','nvd_status','preview_nvd',
+                              'search_kev','list_datasets','search_dataset','search_datasets','trace_datasets','diff_datasets',
+                              'lookup_top10','lookup_mapping','lookup_cve','lookup_nvd','nvd_status','preview_nvd',
                               'list_annotations','get_annotation_history','get_context_snapshot','get_task_progress',
                               'list_context_snapshots','list_task_progress','get_task_progress_history',
                               'get_session','list_sessions','resume_session','get_finding_history','list_finding_assessments',
@@ -116,6 +117,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
                                ('nvd_status', {}), ('lookup_nvd', {'cve':'CVE-2025-1000'}),
                                ('list_datasets', {}), ('search_dataset', {'snapshot_id':'sample'}),
                                ('search_datasets', {'snapshot_ids':['sample'], 'text':'review'}),
+                               ('trace_datasets', {'snapshot_ids':['sample'], 'start_snapshot':'sample', 'id':'AC.1'}),
                                ('diff_datasets', {'before_id':'sample','after_id':'updated'}),
                                ('list_finding_repositories', {}), ('read_finding_source', {'subject_id':'app'}),
                                ('list_report_templates', {}), ('get_report_template', {'template_id':'brief','revision':1}),

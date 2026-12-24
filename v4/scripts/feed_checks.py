@@ -77,12 +77,13 @@ def verify_feeds(binary, root, env, call, parsed):
     assert not parsed(db, 'datasets', 'list')['snapshots']
     call(db, *search, failure='')
     call(db, 'datasets', 'search-across', '--snapshot-id', 'feed', '--text', 'review', failure='')
+    call(db, 'datasets', 'trace', '--snapshot-id', 'feed', '--start-snapshot', 'feed', '--id', ids[-1], failure='')
     call(db, 'datasets', 'preview-nvd', '--base', '0', '--annual', '2099=feed', failure='')
     with mcp_client(binary, db, env, allow_write=True) as request:
         tools = request('tools/list')['result']['tools']
         names = {t['name'] for t in tools if 'dataset' in t['name'] or 'nvd' in t['name'] or t['name'] == 'lookup_cve'}
-        assert names == {'search_dataset', 'search_datasets', 'list_datasets', 'diff_datasets', 'lookup_nvd', 'nvd_status',
-                         'lookup_cve', 'preview_nvd'}
+        assert names == {'search_dataset', 'search_datasets', 'trace_datasets', 'list_datasets', 'diff_datasets',
+                         'lookup_nvd', 'nvd_status', 'lookup_cve', 'preview_nvd'}
         assert all(t['annotations']['readOnlyHint'] for t in tools if t['name'] in names)
         reply = request('tools/call', dict(name='search_dataset', arguments=dict(snapshot_id='feed')))
         assert reply['result']['isError']
@@ -723,6 +724,25 @@ def verify_cwe_editions(binary, root, env, call, parsed, db, branch, joined):
     call(branch, *query, *replay, failure='')
     call(db, *query, *replay, '--cwe-snapshot-id', 'cwe.2', failure='')
 
+    # The shared CVE string cannot join these editions directly. Only the
+    # explicit references to the selected CWE record connect them at hop two.
+    trace = ('datasets', 'trace', '--snapshot-id', 'first', '--snapshot-id', 'kev.1', '--snapshot-id', 'cwe.1',
+             '--start-snapshot', 'first', '--id', joined['cve'], '--depth', '2')
+    traced = parsed(db, *trace)
+    assert [(e['depth'], e['via'], e['claim']['snapshot_id'], e['link_index'], e['target']['id'])
+            for e in traced['edges']] == [
+        (1, 'outgoing', 'first', 0, 'CWE-20'),
+        (2, 'incoming', 'kev.1', 1, 'CWE-20'),
+        (2, 'incoming', 'kev.1', 2, 'CWE-20'),
+        (2, 'outgoing', 'cwe.1', 0, 'CWE-999'),
+    ]
+    first, kev1, kev2, parent = traced['edges']
+    assert first['claim']['citation'] == joined['nvd']['matches'][1]['citation']
+    assert kev1['claim']['citation'] == kev2['claim']['citation'] == joined['kev']['citation']
+    assert all(e['target']['citation'] == row['citation'] for e in (first, kev1, kev2))
+    assert parent['link'] == link and parent['source']['citation'] == row['citation']
+    call(db, *trace, '--snapshot-id', 'cwe.2', failure='')
+
     backup, restored = root/'cwe-backup', root/'cwe-restored'
     receipt = parsed(db, 'backup', '--into', backup)
     assert parsed(restored, 'restore', '--from', backup) == receipt
@@ -733,6 +753,7 @@ def verify_cwe_editions(binary, root, env, call, parsed, db, branch, joined):
             return request('tools/call', dict(name=name, arguments=kwargs))['result']['structuredContent']
 
         assert read('search_dataset', snapshot_id='cwe.1', relation='ChildOf', target='CWE-999') == matches
+        assert read('trace_datasets', **traced['pin']) == traced
         assert read('diff_datasets', before_id='cwe.1', after_id='cwe.2') == diff
         assert read('lookup_cve', cve=joined['cve'], set_id=joined['nvd']['set_id'],
                     kev_snapshot_id='kev.1', cwe_snapshot_id='cwe.1') == answer

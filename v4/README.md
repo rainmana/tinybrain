@@ -1,8 +1,8 @@
-# Tinybrain 4.0.0-beta.5.dev.1
+# Tinybrain 4.0.0-beta.5.dev.2
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
-**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta3) first. Keep the original and a verified backup. Use this development build on a restored copy. [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) is the published preview. [Cross-dataset search](#search-across-editions) requires this newer build.
+**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta4) first. Keep the original and a verified backup. Use this development build on a restored copy. [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) is the published preview. [Cross-dataset search](#search-across-editions) and [relationship tracing](#trace-dataset-relationships) require this newer build.
 
 **Starting with the ZIP?** [Create a disposable notebook](#local-cli) and [compare two editions of a checklist](#import-custom-reference-data) with the CLI and a POSIX shell. Every ZIP includes the offline readers. You can [compare a CVE across sources](#compare-a-cve-across-sources), [check OWASP’s links to CWE](#check-owasp-top-10-mappings), [inspect a control mapping](#check-a-control-against-nist-csf) or search [STIX](#import-a-stix-bundle) and [RSS](#import-an-rss-feed) after importing your own files.
 
@@ -307,6 +307,30 @@ with `--dry-run`. The optional [CSV helper](https://github.com/rainmana/tinybrai
 reads the two verified editions and writes a mapping file for review.
 It needs Python 3.11+ and the source checkout. The native CLI and read-only
 MCP tools need only the notebook after import.
+
+## Trace dataset relationships
+
+With the [three kiosk snapshots above](#check-a-control-against-nist-csf),
+follow the reviewer's links from control `AC.1` and see where the framework
+places the outcome. Use the development build.
+
+```sh
+"$TB" --data-dir "$D" datasets trace \
+  --snapshot-id controls.1 --snapshot-id mapping.1 --snapshot-id csf.1 \
+  --start-snapshot controls.1 --id AC.1 --direction outgoing --depth 2
+```
+
+At depth 1, claim `m.1` points to `PR.AA-01`. Claim `m.2` points to
+`PR.AA-99`, which is missing from this export. That branch stops. At depth
+2, follow the `parent` link from `PR.AA-01` to `PR.AA`. Check `claim.citation`
+for the record behind each step and `link.citation` for the separate CSF
+projection. The reviewer supplied the mapping. The framework supplied the
+hierarchy.
+
+Try the same query with read-only MCP `trace_datasets` using
+`{"snapshot_ids":["controls.1","mapping.1","csf.1"],"start_snapshot":"controls.1","id":"AC.1","direction":"outgoing","depth":2}`.
+Pass the returned `pin` back as the arguments to repeat it after restore.
+[Direction, resolution rules and limits](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#trace-dataset-relationships)
 
 ## Import custom reference data
 
@@ -715,6 +739,7 @@ The read-only server can disclose any pinned source range in the selected engage
 | `lookup_cve` | `cve`, optional `set_id`, `kev_snapshot_id` and `cwe_snapshot_id`, or `cve` and `pin` | [NVD and KEV evidence](#compare-a-cve-across-sources), cited CWE references and a reusable source selection. |
 | `list_datasets` | Optional `after`, `limit` | Snapshot metadata for [local reference data](#import-custom-reference-data), including KEV. |
 | `search_datasets` | `snapshot_ids` (1–8), exactly one of `id` or `text`, optional `expect_search_id`, `after`, `limit` | Search selected editions, count matching records per source and return citations and a replay pin. |
+| `trace_datasets` | `snapshot_ids` (1–8), `start_snapshot`, `id`, optional `direction`, `depth`, `expect_trace_id`, `after`, `limit` | [Follow explicit relationships](#trace-dataset-relationships) from a selected record, with citations, missing endpoints and a replay pin. |
 | `search_dataset` | `snapshot_id`, optional `id` or `text`, `kind`, `relation`, `target`, `after`, `limit` | Verified records and snapshot metadata. STIX accepts `external_id`, `source_ref` and `unresolved_only`. RSS accepts `category`, `published_since` and `published_before`. CSF accepts `csf_status`. Search a mapping file directly for its original claims. |
 | `diff_datasets` | `before_id`, `after_id`, optional `after`, `limit` | Edition manifests, totals and changed IDs, including KEV. STIX, CWE, RSS, CSF, Top 10, mapping, NVD and JSON Lines comparisons include formatting changes. Changing a mapping pin changes all shared claims. |
 | `create_session` | `name`, `task_type` and optional metadata and retry key | Session and stable ID. Requires `mcp --allow-write` |

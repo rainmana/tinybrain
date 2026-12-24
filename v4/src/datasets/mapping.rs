@@ -150,6 +150,12 @@ pub(crate) struct Lookup {
     limit: Option<u32>,
 }
 
+pub(super) fn matches_pin(pin: &Value, snapshot: &Value) -> bool {
+    ["namespace", "edition", "sha256"]
+        .iter()
+        .all(|key| pin[*key] == snapshot[*key])
+}
+
 impl Lookup {
     pub(super) fn validate(&self) -> Result<()> {
         for id in [&self.mapping_id, &self.from_snapshot, &self.to_snapshot] {
@@ -182,9 +188,7 @@ impl Lookup {
         for (side, edition) in [("from", from), ("to", to)] {
             let pin = &mapping.snapshot["mapping"][side];
             ensure!(
-                ["namespace", "edition", "sha256"]
-                    .iter()
-                    .all(|key| pin[*key] == edition.snapshot[*key]),
+                matches_pin(pin, &edition.snapshot),
                 "{side} snapshot does not match mapping pin"
             );
         }

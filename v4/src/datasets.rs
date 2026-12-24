@@ -18,6 +18,9 @@ pub(crate) use nvd_sets::{
 };
 mod query;
 mod rss;
+mod selection;
+mod trace;
+pub(crate) use trace::Trace;
 mod stix;
 mod top10;
 pub(crate) use top10::Lookup as Top10Lookup;
@@ -182,6 +185,8 @@ pub(crate) enum Read {
     Search(Search),
     /// Search selected editions by exact identifier or literal text, with citations.
     SearchAcross(SearchAcross),
+    /// Follow cited relationships from a record across selected local editions.
+    Trace(Trace),
     /// Compare two editions of one dataset by record ID, including KEV.
     Diff(Diff),
 }
@@ -546,6 +551,7 @@ impl Read {
             }
             Self::Search(query) => query.validate(),
             Self::SearchAcross(query) => query.validate(),
+            Self::Trace(query) => query.validate(),
             Self::Diff(query) => query.validate(),
         }
     }
@@ -554,6 +560,7 @@ impl Read {
         let result = match self {
             Self::PreviewNvd(preview) => preview.apply(root, client, owner).await?,
             Self::SearchAcross(query) => query.apply(root, client, owner).await?,
+            Self::Trace(query) => query.apply(root, client, owner).await?,
             Self::NvdStatus(status) => status.apply(client, owner).await?,
             Self::LookupTop10(lookup) => lookup.apply(root, client, owner).await?,
             Self::LookupMapping(lookup) => lookup.apply(root, client, owner).await?,

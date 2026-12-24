@@ -1,15 +1,13 @@
 //! Search a caller-selected sequence of immutable editions in one engagement.
 //! Never coalesce equal identifiers or turn a substring into a relationship.
-use super::{csf, feed, mapping, query, read_inline, stix};
-use crate::{artifacts, kev, store};
+use super::{csf, mapping, query, selection, stix};
+use crate::{kev, store};
 use anyhow::{Context, Result, ensure};
 use helix_db::Client;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::{collections::BTreeSet, path::Path};
-
-const MAX_BYTES: u64 = 1024 * 1024 * 1024;
+use std::path::Path;
 
 #[derive(clap::Args, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -37,15 +35,7 @@ pub(crate) struct SearchAcross {
 
 impl SearchAcross {
     pub(super) fn validate(&self) -> Result<()> {
-        ensure!(
-            (1..=8).contains(&self.snapshot_ids.len()),
-            "select 1 to 8 snapshots"
-        );
-        let mut seen = BTreeSet::new();
-        for id in &self.snapshot_ids {
-            store::validate_id(id)?;
-            ensure!(seen.insert(id), "duplicate snapshot ID");
-        }
+        selection::validate(&self.snapshot_ids)?;
         let term = self
             .id
             .as_ref()
@@ -65,20 +55,7 @@ impl SearchAcross {
     }
 
     pub(super) async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Value> {
-        let mut receipts = Vec::new();
-        let mut remaining = MAX_BYTES;
-        for id in &self.snapshot_ids {
-            let receipt = artifacts::record(client, owner, id)
-                .await?
-                .context("snapshot not found")?;
-            remaining = remaining
-                .checked_sub(receipt["bytes"].as_u64().context("missing size")?)
-                .context("selected snapshots exceed 1 GiB")?;
-            receipts.push(receipt);
-        }
-
-        // Offsets are stable because the ordered inputs, parser versions and
-        // term are pinned. A cursor is a consistency check, never a permission.
+        let receipts = selection::receipts(client, owner, &self.snapshot_ids).await?;
         let scope = store::sha256_hex(&serde_json::to_vec(&(
             "search-across.v1",
             owner,
@@ -96,23 +73,7 @@ impl SearchAcross {
         } else {
             pin["text"] = json!(self.text);
         }
-        let token = |n: usize| {
-            format!(
-                "{n}.{}",
-                store::sha256_hex(format!("{scope}.{n}").as_bytes())
-            )
-        };
-        let mut start = 0;
-        if let Some(cursor) = &self.after {
-            start = cursor
-                .split_once('.')
-                .and_then(|(n, _)| n.parse().ok())
-                .context("invalid search cursor")?;
-            ensure!(
-                start > 0 && token(start) == *cursor,
-                "cursor does not match this search"
-            );
-        }
+        let start = selection::offset(&scope, self.after.as_deref())?;
         let mut page = Page {
             start,
             limit: self.limit.unwrap_or(20) as usize,
@@ -126,23 +87,8 @@ impl SearchAcross {
         let mut snapshots = Vec::new();
         for receipt in receipts {
             let before = page.total;
-            let snapshot = if receipt.get("feed_plan").is_some() {
-                let mut data = feed::open(root, client, &receipt, true).await?;
-                for (id, entry) in &data.entries {
-                    let row = data.reader.read(id, entry)?;
-                    page.consider(&data.snapshot, id, &row, || {
-                        let (offset, bytes, sha256) = entry;
-                        json!({"id":id,"offset":offset,"bytes":bytes,"sha256":sha256})
-                    })?;
-                }
-                data.snapshot
-            } else {
-                let edition = read_inline(root, &receipt, true)?;
-                for (id, row) in &edition.records {
-                    page.consider(&edition.snapshot, id, row, || row["citation"].clone())?;
-                }
-                edition.snapshot
-            };
+            let snapshot =
+                selection::scan(root, client, &receipt, None, |row| page.consider(row)).await?;
             snapshots.push(json!({"snapshot":snapshot, "matches":page.total-before}));
         }
         ensure!(
@@ -150,7 +96,7 @@ impl SearchAcross {
             "search cursor beyond last match"
         );
         let end = start + page.hits.len();
-        let next = (end < page.total).then(|| token(end));
+        let next = (end < page.total).then(|| selection::token(&scope, end));
         Ok(
             json!({"engagement_id":owner,"pin":pin,"snapshots":snapshots,"total_matches":page.total,
                   "records":page.hits,"next_after":next}),
@@ -252,16 +198,10 @@ impl<'a> Hit<'a> {
 }
 
 impl Page {
-    fn consider(
-        &mut self,
-        snapshot: &Value,
-        id: &str,
-        row: &Value,
-        cite: impl FnOnce() -> Value,
-    ) -> Result<()> {
-        let parser = snapshot["parser"]
-            .as_str()
-            .context("expected a dataset parser")?;
+    fn consider(&mut self, record: selection::Row<'_>) -> Result<()> {
+        let parser = record.parser()?;
+        let id = record.id;
+        let row = record.data;
         let hit = match self.id.as_deref() {
             Some(key) => Hit::identifier(parser, id, row, key),
             None => Hit::literal(parser, row, self.text.as_deref().context("missing text")?),
@@ -273,13 +213,8 @@ impl Page {
         if self.total <= self.start || self.hits.len() >= self.limit {
             return Ok(());
         }
-        let citation = cite();
-        ensure!(
-            citation["id"] == id,
-            "missing or inconsistent search citation"
-        );
-        let mut result = json!({"snapshot_id":snapshot["snapshot_id"], "id":id, "matched_by":hit.field,
-            "citation":citation});
+        let mut result = record.evidence()?;
+        result["matched_by"] = json!(hit.field);
         if let Some(preview) = hit.preview {
             result["preview"] = Value::String(preview);
         } else {
@@ -315,34 +250,6 @@ impl Page {
         if parser == kev::PARSER && hit.field == "target" {
             result["relation"] = json!("references_cwe");
             result["target"] = json!(self.id);
-        }
-        if parser == mapping::PARSER {
-            for key in [
-                "source",
-                "target",
-                "relation",
-                "basis",
-                "attribution",
-                "effective_from",
-            ] {
-                result[key] = row[key].clone();
-            }
-        }
-        if parser != kev::PARSER {
-            for field in [
-                "kind",
-                "vuln_status",
-                "status",
-                "revoked",
-                "x_mitre_deprecated",
-                "modified",
-                "object_marking_refs",
-                "granular_markings",
-            ] {
-                if let Some(value) = row.get(field) {
-                    result[field] = value.clone();
-                }
-            }
         }
         self.hits.push(result);
         Ok(())
