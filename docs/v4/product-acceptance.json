@@ -225,6 +225,14 @@
       "evidence": ["v4/evidence/top10/4.0.0-beta.4.dev.11/publisher.json"]
     },
     {
+      "case": "trace-selected-dataset-relationships",
+      "requirements": ["TB4-DATASET-3040872DA4", "TB4-DATASET-D2FA0A67A5", "TB4-SEARCH-BE76B36FC2"],
+      "contracts": ["AT-DATASET", "AT-INTEL", "AT-SEARCH", "AT-BACKUP"],
+      "scope": "Restore a Beta 4 reference notebook. Search six local formats, trace attributed control mappings into NIST CSF, verify record and link citations, preserve missing endpoints and replay the same pages through read-only MCP. Reject changed pins, unrelated editions, ambiguous mappings and damaged inputs. Restore the retained backup independently with Beta 4.",
+      "implementation": "v4/scripts/rehearse-across.py",
+      "evidence": ["v4/evidence/across/4.0.0-beta.5.dev.2/linux-release.json"]
+    },
+    {
       "case": "source-backed-security-knowledge",
       "requirements": ["TB4-ANALYSIS-00B05C6E03", "TB4-DATASET-F32780A49F"],
       "contracts": ["AT-DATASET", "AT-INTEL"],

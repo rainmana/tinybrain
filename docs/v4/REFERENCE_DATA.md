@@ -16,7 +16,7 @@ also need the matching source checkout and Python 3.11 or later.
 | [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) | Store a file as an original, verify its digest and recover its bytes. Dataset queries came later. |
 | [CISA KEV in #62](https://github.com/rainmana/tinybrain/pull/62) | [Import a KEV JSON snapshot](../../v4/README.md#search-a-local-cisa-kev-snapshot), verify it and search by CVE ID or literal text with the CLI or read-only MCP. |
 | [Beta 4](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.4/v4/RELEASE.md#new-in-beta-4) | Import [annual NVD files](#import-annual-nvd-feeds), [MITRE CWE XML](#check-an-id-against-a-cwe-edition), [OWASP Top 10 2025](#import-owasp-top-10-2025), [STIX 2.1](#import-stix-21), [TAXII collections](#resume-a-taxii-collection), [RSS 2.0](#import-rss-20), [NIST CSF 2.0](#import-nist-csf-20), [control mappings](#map-internal-controls), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
-| [Current source](../../v4/README.md#build) | [Search across selected snapshots](#search-across-selected-snapshots) with counts and citations. |
+| [Current source](../../v4/README.md#build) | [Search across selected snapshots](#search-across-selected-snapshots) with counts and citations, then [trace explicit relationships](#trace-dataset-relationships) from a record. |
 
 ## Search across selected snapshots
 
@@ -65,6 +65,86 @@ look up an exact ID, then separately check where that string occurs in text.
   and scans the entire selection, one edition at a time. Start small with
   large feeds. A missing, incomplete or damaged edition fails the request,
   even when earlier editions already filled the page.
+
+## Trace dataset relationships
+
+Which controls did a reviewer link to outcomes under a given category?
+With the development build, [import the three kiosk files](#map-internal-controls).
+Start at category `PR.AA` in the fictional CSF export and follow incoming
+links for two steps.
+
+```sh
+"$TB" --data-dir "$D" datasets trace \
+  --snapshot-id controls.1 --snapshot-id mapping.1 --snapshot-id csf.1 \
+  --start-snapshot csf.1 --id PR.AA --direction incoming --depth 2
+```
+
+1. At depth 1, two outcomes name `PR.AA` as their parent. An incoming step
+   keeps the original direction in the result. For example, `source.id` is
+   `PR.AA-01`, `link.relation` is `parent` and `target.id` is `PR.AA`.
+2. At depth 2, look for claims from `mapping.1`. Claim `m.1` links `AC.1`
+   to `PR.AA-01`. Claim `m.3` names `AC.2`, which is missing from this
+   register. The generic link on `AC.3` stays inside `controls.1`, even
+   though its target string matches the other outcome's ID.
+
+[Try the opposite direction](../../v4/README.md#trace-dataset-relationships)
+starting from `AC.1`. The read-only MCP tool `trace_datasets` accepts the
+same inputs. To reproduce the incoming query, send
+
+```json
+{"snapshot_ids":["controls.1","mapping.1","csf.1"],"start_snapshot":"csf.1","id":"PR.AA","direction":"incoming","depth":2}
+```
+
+### How links resolve
+
+- **Start from a record.** Select 1–8 distinct snapshots. Give the exact
+  record ID and its snapshot in that selection. A text mention, an external
+  STIX ID or a matching ID in another edition cannot substitute for the
+  starting record. Use [search](#search-across-selected-snapshots) to find it.
+- **Mappings** require exactly one selected edition matching each endpoint
+  pin by namespace, edition and SHA-256. Include the mapping file and
+  both pinned frameworks. A missing or ambiguous edition fails the request.
+  A missing record within an edition leaves the claim visible with
+  `present: false`. The trace stops at that endpoint.
+- **OWASP Top 10, NVD and KEV** can point to the same MITRE CWE record.
+  Select at most one CWE XML snapshot. Without it, explicit CWE targets
+  have `snapshot_id: null`. With it, start at a CWE record and use
+  `--direction incoming` to see which selected sources cite it.
+- **Other links** resolve within their own snapshot. A STIX relationship
+  connects its stated endpoints and cites the relationship object.
+  Review markings and revocation status before using the data. Enforce
+  sharing restrictions yourself.
+
+### Read and replay a trace
+
+Choose `--direction incoming`, `outgoing` or `both` (default) and
+`--depth` 1–3 (default 1). The `edges` array lists each reached link once,
+ordered by depth, selected snapshot, claim ID and zero-based `link_index`.
+`via` tells you which way the trace followed the link. `total_edges`
+counts links across all pages. Two steps through a shared record do not
+establish a direct relationship between the records at either end.
+
+Check the `claim`, `source` and `target` citations against the corresponding
+original in `snapshots`. Some links carry additional evidence in
+`link.citation`, such as a specific OWASP bullet or CSF projection.
+Each citation gives the byte offset, length in `bytes` and SHA-256.
+For withdrawn CSF outcomes, `withdrawal.citation` and `withdrawal.projection`
+identify the reason and its connection to the outcome. A CSF party marker
+has an `element_citation` on the link but no standalone record, so its
+endpoint has `present: false`.
+
+`link_index` counts links in the parser's output. NVD lists each explicit
+CWE target once in sorted order. Inspect the record's `weaknesses` with
+`datasets search` for the individual attributions. KEV preserves each
+occurrence in the original `cwes` array.
+
+Save the `pin` and pass it as the arguments to `trace_datasets` to replay.
+In the CLI, repeat the query in the same snapshot order and supply
+`--expect-trace-id` with `pin.expect_trace_id`. To continue, pass
+`next_after` as `--after` or MCP `after` until it is null. Use `--limit`
+for 1–100 links per page (default 20). Each page verifies and scans the
+whole selection, up to 1 GiB of originals, 250,000 records and 500,000
+links combined. Narrow the selection to stay within those limits.
 
 ## Compare NVD and KEV
 
