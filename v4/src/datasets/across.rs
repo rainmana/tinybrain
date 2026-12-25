@@ -347,14 +347,15 @@ pub(super) async fn diff(
     owner: &str,
     before: SearchAcross,
     after: SearchAcross,
-    offset: usize,
-    limit: usize,
+    window: changes::Page<'_, '_>,
 ) -> Result<Value> {
     let left = before.prepare(client, owner).await?;
     let right = after.prepare(client, owner).await?;
     let (before, old) = left.index(root, client).await?;
     let (after, new) = right.index(root, client).await?;
-    let (counts, keys) = changes::page(&old, &new, offset, limit)?;
+    let (counts, keys) = changes::page(&old, &new, window, |keys, key, change, ordinal| {
+        keys.record(&("record", key), "record", &key.1, change, ordinal)
+    })?;
     let mut a = left.evidence(root, client, &old, &keys).await?;
     let mut b = right.evidence(root, client, &new, &keys).await?;
     let mut changes = Vec::new();

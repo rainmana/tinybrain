@@ -7,6 +7,7 @@ mod storage;
 use super::{
     List,
     across::MAX_COMPARISON_MATCHES,
+    changes::Page,
     is_digest, query, saved,
     searches::{Query, finish_page},
     selection,
@@ -267,7 +268,7 @@ impl State {
         let mut target = query.ids().to_vec();
         target[slot] = to.to_owned();
         let report = query
-            .compare(root, client, owner, target, page.0, page.1)
+            .compare(root, client, owner, target, Page::new(page.0, page.1))
             .await?;
         let (before, old) = Origin::identify(&report["before"], slot, &from.snapshot_id)?;
         let (after, new) = Origin::identify(&report["after"], slot, to)?;

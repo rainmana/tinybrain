@@ -13,7 +13,10 @@ use anyhow::{Context, Result, ensure};
 use helix_db::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::BTreeSet, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 const MAX_REVIEWS: usize = 32;
 
@@ -90,6 +93,29 @@ impl Item {
                 .as_ref()
                 .is_some_and(|pin| &pin.record == record)
         })
+    }
+
+    /// Preserve attribution by position in the verified review history.
+    /// Do not duplicate private notes or count repeated links as new leads.
+    pub(super) fn research_links(&self) -> Vec<Value> {
+        let mut groups = BTreeMap::new();
+        for (i, decision) in self.reviews.iter().enumerate() {
+            if let Some(pin) = &decision.research {
+                groups
+                    .entry((&pin.record, &pin.sha256))
+                    .or_insert_with(Vec::new)
+                    .push(i + 1);
+            }
+        }
+        groups
+            .into_iter()
+            .map(|((record, sha256), numbers)| {
+                let mut link = json!(record);
+                link["sha256"] = json!(sha256);
+                link["review_numbers"] = json!(numbers);
+                link
+            })
+            .collect()
     }
 
     fn closed(&self) -> bool {

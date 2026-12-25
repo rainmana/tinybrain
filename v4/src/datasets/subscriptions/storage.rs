@@ -315,6 +315,32 @@ pub(super) async fn get_item(client: &Client, owner: &str, id: &str) -> Result<I
         .context("inbox item not found")
 }
 
+pub(super) async fn earlier_reviews(
+    client: &Client,
+    owner: &str,
+    search: &str,
+    before: &str,
+    limit: usize,
+) -> Result<Vec<Item>> {
+    let nodes = items(owner)
+        .has("search", search)
+        .where_(Predicate::neq("status", "new"))
+        .where_(Predicate::lt("key", before))
+        .order_by("key", Order::Desc)
+        .limit(limit);
+    let rows = read_items(client, owner, nodes).await?;
+    let mut previous = before.to_owned();
+    for item in &rows {
+        let key = item.key();
+        ensure!(
+            item.search() == search && item.status() != "new" && key < previous,
+            "inconsistent earlier inbox review"
+        );
+        previous = key;
+    }
+    Ok(rows)
+}
+
 pub(super) async fn list_items(
     client: &Client,
     owner: &str,

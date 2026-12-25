@@ -1,0 +1,130 @@
+//! A research link applies to an entire review. Shared changes identify
+//! decisions worth inspecting, never the reason for a decision or its validity.
+use super::{Item, Page, query, storage, validate_id};
+use crate::{datasets::changes::Identities, store};
+use anyhow::{Context, Result, ensure};
+use helix_db::Client;
+use schemars::JsonSchema;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::path::Path;
+
+#[derive(clap::Args, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Impact {
+    /// Retained change to check against earlier reviews.
+    item_id: String,
+    /// Continue even after a page without matches, until next_after is null.
+    #[arg(long)]
+    after: Option<String>,
+    /// Earlier reviewed items to scan, newest first (1–8, default 4).
+    #[arg(long)]
+    #[schemars(range(min = 1, max = 8))]
+    limit: Option<u32>,
+}
+
+impl Impact {
+    pub(in crate::datasets) fn validate(&self) -> Result<()> {
+        validate_id(&self.item_id)?;
+        ensure!(
+            self.limit.is_none_or(|n| (1..=8).contains(&n)),
+            "impact limit must be 1 to 8"
+        );
+        query::validate_page(self.after.as_deref(), self.limit)?;
+        self.cursor()?;
+        Ok(())
+    }
+
+    // Keyset pagination over live reviews. The anchor can be deleted between
+    // reads. A cursor for another item or a regular diff must never carry over.
+    fn token(&self, key: &str) -> String {
+        let digest =
+            store::sha256_hex(format!("inbox-impact.v1.{}.{key}", self.item_id).as_bytes());
+        format!("{key}.{digest}")
+    }
+
+    fn cursor(&self) -> Result<Option<&str>> {
+        self.after
+            .as_deref()
+            .map(|token| {
+                let (key, _) = token
+                    .split_once('.')
+                    .context("invalid impact continuation")?;
+                ensure!(
+                    super::valid_key(key) && token == self.token(key),
+                    "impact cursor does not match this item"
+                );
+                Ok(key)
+            })
+            .transpose()
+    }
+
+    pub(in crate::datasets) async fn apply(
+        self,
+        root: &Path,
+        client: &Client,
+        owner: &str,
+    ) -> Result<Value> {
+        let item = storage::get_item(client, owner, &self.item_id).await?;
+        // Never order simultaneous refreshes by hash and call one earlier.
+        let cutoff = format!("{:019}", item.change.checked_unix_ms);
+        let bound = self.cursor()?.unwrap_or(&cutoff);
+        ensure!(
+            bound <= cutoff.as_str(),
+            "impact cursor beyond current change"
+        );
+        let limit = self.limit.unwrap_or(4) as usize;
+        let mut rows =
+            storage::earlier_reviews(client, owner, item.search(), bound, limit + 1).await?;
+        let next = (rows.len() > limit).then(|| self.token(&rows[limit - 1].key()));
+        rows.truncate(limit);
+
+        let mut current = Identities::default();
+        item.verify_links(root, client).await?;
+        item.compare(root, client, Page::collect(&mut current))
+            .await?;
+        let mut matches = Vec::new();
+        let mut compared = 0;
+        for earlier in &rows {
+            if !item.aligned(earlier)? {
+                continue;
+            }
+            let research = earlier.research_links();
+            if research.is_empty() {
+                continue;
+            }
+            let mut shared = current.intersect();
+            earlier.verify_links(root, client).await?;
+            earlier
+                .compare(root, client, Page::collect(&mut shared))
+                .await?;
+            compared += 1;
+            if shared.overlap_count != 0 {
+                let mut entry = earlier.summary()?;
+                entry["research"] = Value::Array(research);
+                entry["overlap_count"] = json!(shared.overlap_count);
+                entry["examples"] = Value::Array(shared.examples(earlier.id(), item.id()));
+                matches.push(entry);
+            }
+        }
+        let mut result = item.summary()?;
+        result["publisher_authenticated"] = json!(false);
+        result["scanned"] = json!(rows.len());
+        result["compared"] = json!(compared);
+        result["matches"] = Value::Array(matches);
+        result["next_after"] = json!(next);
+        Ok(result)
+    }
+}
+
+impl Item {
+    fn aligned(&self, earlier: &Item) -> Result<bool> {
+        // Different subscriptions may monitor different slots in the same
+        // saved query. A recreated search with identical terms gets a new ID.
+        let a = &self.change;
+        let b = &earlier.change;
+        Ok(a.result.saved_id == b.result.saved_id
+            && a.origin == b.origin
+            && a.query()?.1 == b.query()?.1)
+    }
+}

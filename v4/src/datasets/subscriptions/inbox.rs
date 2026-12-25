@@ -1,9 +1,11 @@
 //! One immutable comparison per changed query, plus an independent review history.
 //! Replay uses the captured before pin, never a live subscription or saved name.
+mod impact;
+pub(crate) use impact::Impact;
 mod reviews;
 
 use super::{
-    Edition, Origin, Query, State, Summary, Watch, finish_page, is_digest, query, selection,
+    Edition, Origin, Page, Query, State, Summary, Watch, finish_page, is_digest, query, selection,
     storage,
 };
 use crate::store;
@@ -183,14 +185,22 @@ impl Item {
         after: Option<&str>,
         limit: usize,
     ) -> Result<Value> {
+        // Bound to this change, independent of subsequent review decisions.
+        let offset = selection::offset(self.id(), after)?;
+        let mut report = self.compare(root, client, Page::new(offset, limit)).await?;
+        finish_page(&mut report, self.id(), offset)?;
+        report["engagement_id"] = json!(self.change.engagement_id);
+        report["pin"] = json!({"item_id": self.item_id});
+        Ok(report)
+    }
+
+    async fn compare(&self, root: &Path, client: &Client, page: Page<'_, '_>) -> Result<Value> {
         let c = &self.change;
         let (query, slot) = c.query()?;
         let mut target = query.ids().to_vec();
         target[slot] = c.to.snapshot_id.clone();
-        // Bound to this change, independent of subsequent review decisions.
-        let offset = selection::offset(self.id(), after)?;
-        let mut report = query
-            .compare(root, client, &c.engagement_id, target, offset, limit)
+        let report = query
+            .compare(root, client, &c.engagement_id, target, page)
             .await?;
         let (before, from) = Origin::identify(&report["before"], slot, &c.from.snapshot_id)?;
         let (after, to) = Origin::identify(&report["after"], slot, &c.to.snapshot_id)?;
@@ -206,9 +216,6 @@ impl Item {
                 && Summary::new(&watch, &report)? == c.result,
             "inbox comparison changed"
         );
-        finish_page(&mut report, self.id(), offset)?;
-        report["engagement_id"] = json!(c.engagement_id);
-        report["pin"] = json!({"item_id": self.item_id});
         Ok(report)
     }
 }
@@ -262,6 +269,12 @@ pub(crate) struct List {
     limit: Option<u32>,
 }
 
+fn valid_key(key: &str) -> bool {
+    key.split_once('-').is_some_and(|(ms, id)| {
+        ms.len() == 19 && ms.bytes().all(|b| b.is_ascii_digit()) && is_digest(id)
+    })
+}
+
 impl List {
     pub(in crate::datasets) fn validate(&self) -> Result<()> {
         self.research.request()?;
@@ -269,12 +282,7 @@ impl List {
             store::validate_id(name)?;
         }
         if let Some(key) = &self.after {
-            ensure!(
-                key.split_once('-').is_some_and(|(ms, id)| ms.len() == 19
-                    && ms.bytes().all(|b| b.is_ascii_digit())
-                    && is_digest(id)),
-                "invalid inbox continuation"
-            );
+            ensure!(valid_key(key), "invalid inbox continuation");
         }
         query::validate_page(self.after.as_deref(), self.limit)
     }
