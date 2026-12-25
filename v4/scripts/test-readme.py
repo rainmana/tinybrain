@@ -72,8 +72,11 @@ def check_catalogs(binary, home):
             + example('catalog-list', document=guide) + example('catalog-json', document=guide)
             + example('across', document=guide) + example('saved', document=guide)
             + example('subscriptions', document=guide) + example('inbox', document=guide)
-            + example('research', document=guide) + example('impact', document=guide))
+            + example('research', document=guide) + example('impact', document=guide)
+            + example('cross-query', document=guide))
     lines = run_example(binary, home, code)
+    signoff, refreshed_signoff, cross = map(json.loads, lines[-3:])
+    lines = lines[:-3]
     mar, third, updated, impact = map(json.loads, lines[-4:])
     assert mar['dry_run'] and third['created'] and mar['sha256'] == third['snapshot']['sha256']
     assert updated['applied'] and updated['current']['snapshot_id'] == 'mar'
@@ -133,6 +136,30 @@ def check_catalogs(binary, home):
     match, = endpoint['records']
     assert match['snapshot_id'] == 'policy-jan' and match['id'] == 'B.1' and match['matched_by'] == 'target'
     assert exact['records'] == by_link['records'] and [r['id'] for r in by_link['records']] == ['B.1']
+
+    other = json.loads(run(binary, '--data-dir', home / 'notebook', 'datasets', 'inbox-impact',
+                           impact['item_id'], '--across-queries'))
+    assert other['scanned'] == 0 and not other['matches']
+    assert signoff['created'] and refreshed_signoff['changed_searches'] == ['signoff']
+    assert cross['across_queries'] and cross['state_id'] == refreshed_signoff['state_id']
+    assert cross['search'] == 'signoff' and cross['item_id'] != impact['item_id']
+    earlier, = cross['matches']
+    assert earlier['search'] == 'reviews' and earlier['item_id'] == linked['item_id']
+    assert earlier['research'] == prior['research'] and earlier['overlap_count'] == 1
+    shared, = earlier['examples']
+    assert shared['kind'] == 'shared_record' and shared['snapshot_id'] == 'feb' and shared['id'] == record['id']
+    for link, side, change, item_id in [('earlier', 'after', 'added', linked['item_id']),
+                                        ('current', 'before', 'removed', cross['item_id'])]:
+        witness = shared[link]
+        assert witness['role'] == 'record' and witness['side'] == side and witness['direct']
+        pin = witness['pin']
+        assert pin == dict(item_id=item_id, limit=1)
+        result = json.loads(run(binary, '--data-dir', home / 'notebook', 'datasets', 'diff-inbox-item',
+                                pin['item_id'], '--limit', str(pin['limit'])))
+        row, = result['changes']
+        assert row['change'] == witness['change'] == change
+        assert row[side]['snapshot_id'] == 'feb' and row[side]['id'] == record['id']
+        assert row[side]['citation'] == replay['changes'][0]['after']['citation']
 
 
 def check_upgrade(old, new, home, notebook):

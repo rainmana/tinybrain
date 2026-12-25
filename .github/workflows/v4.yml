@@ -164,6 +164,14 @@ jobs:
           else
             "${command[@]}"
           fi
+      - name: Verify cross-query review matches and both source citations
+        run: |
+          command=(python scripts/rehearse-cross-query.py "$TARGET" "dist/tinybrain-$TARGET.zip")
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python ../docs/v4/tools/deny_network.py "${command[@]}"
+          else
+            "${command[@]}"
+          fi
       - name: Verify intelligence inbox triage, retained citations and restored MCP reads
         run: |
           command=(python scripts/rehearse-inbox.py "$TARGET" "dist/tinybrain-$TARGET.zip")

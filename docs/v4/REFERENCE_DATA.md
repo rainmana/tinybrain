@@ -559,6 +559,49 @@ same item until it is null, even when `matches` is empty. Reviews and
 deletions can change results between pages. Restart the lookup for an
 updated list.
 
+### Check other saved searches
+
+A control changed last month. Today a separate mapping changed how it
+describes that control. Did someone already review the control and cite
+a finding? Use the development build to check [other saved searches](../../v4/README.md#check-other-saved-searches)
+in this engagement.
+
+```sh
+"$TB" --data-dir "$D" datasets inbox-impact "$item" --across-queries --limit 2
+```
+
+For read-only MCP, call `inbox_impact` with
+`{"item_id":"…","across_queries":true,"limit":2}`. The option scans only
+earlier reviewed items with a **different search name**. Omit it to
+check the original saved query. Use each cursor with the same item and
+mode. The page size, time ordering and evidence checks above still apply.
+`scanned` includes reviews without a research link and those with disjoint
+snapshot selections. Tinybrain skips these before replaying earlier
+comparisons.
+
+Every `shared_record` example identifies the same `snapshot_id` and
+record `id` on both replays. The snapshot can occupy different positions
+in the two searches. Matching text, an unresolved reference or the same
+ID from another import cannot establish a match. Each comparison must
+cite the record in a change. At least one must show a change to the
+record itself or its search result (`direct: true`). Two changes that
+only reference a common unchanged endpoint do not qualify. A change in
+the path to a relationship alone does not qualify either.
+
+Pass each example’s `earlier.pin` and `current.pin` to `diff_inbox_item`.
+Read the indicated `side` (`before` or `after`) on each replay.
+
+| `role` | Where to verify the citation |
+| --- | --- |
+| `record` | The indicated side of the returned search change |
+| `start` | The comparison’s `start_change` and the indicated side’s `start` |
+| `claim`, `source`, `target` | That field on the indicated side of the returned relationship change |
+
+`overlap_count` counts distinct snapshot and record pairs. A control
+referenced by several edges in the same snapshot counts once. Up to
+three pairs include replay pins. Review the full context before acting.
+The linked research belongs to the whole earlier review.
+
 ### Retention and access
 
 The CLI and authorized MCP clients can read all items in this notebook.

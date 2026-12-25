@@ -2,9 +2,14 @@
 //! only page keys so the caller can load just that page's cited evidence.
 use super::selection;
 use anyhow::{Result, ensure};
+use serde::Serialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{borrow::Cow, cmp::Ordering, collections::BTreeMap};
+use std::{
+    borrow::Cow,
+    cmp::Ordering,
+    collections::{BTreeMap, BTreeSet},
+};
 
 /// Usually only the returned page needs evidence. Impact analysis also
 /// visits all changed keys, without rendering any of their rows or edges.
@@ -32,10 +37,36 @@ impl<'a, 'index> Page<'a, 'index> {
     }
 }
 
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum Side {
+    Before,
+    After,
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum Role {
+    Record,
+    Start,
+    Claim,
+    Source,
+    Target,
+}
+
+/// Where to find a verified record when replaying the cited change.
+#[derive(Clone, Copy)]
+pub(super) struct Witness {
+    pub side: Side,
+    pub role: Role,
+    pub direct: bool,
+}
+
 #[derive(Clone, Copy)]
 struct Position {
     change: &'static str,
     ordinal: usize,
+    witness: Option<Witness>,
 }
 
 impl Position {
@@ -44,30 +75,48 @@ impl Position {
         if self.ordinal > 0 {
             pin["after"] = json!(selection::token(item, self.ordinal));
         }
-        json!({"change":self.change, "pin":pin})
+        let mut result = json!({"change":self.change, "pin":pin});
+        if let Some(w) = self.witness {
+            result["side"] = json!(w.side);
+            result["role"] = json!(w.role);
+            result["direct"] = json!(w.direct);
+        }
+        result
     }
 }
 
 struct Example {
     kind: &'static str,
     id: String,
+    snapshot_id: Option<String>,
     earlier: Position,
     current: Position,
 }
 
 /// Retain one compact index of the current changes. Each older comparison
-/// borrows it and accumulates only a count and the first three replay pairs.
+/// borrows it and keeps three replay pairs. Cross-query comparisons also
+/// track matched digests because one record can occur on many trace edges.
 #[derive(Default)]
 pub(super) struct Identities<'a> {
     index: Cow<'a, BTreeMap<[u8; 32], Position>>,
+    pub(super) across_queries: bool,
+    matched: BTreeSet<[u8; 32]>,
     pub(super) overlap_count: usize,
     examples: Vec<Example>,
 }
 
 impl Identities<'_> {
+    pub(super) fn new(across_queries: bool) -> Self {
+        Self {
+            across_queries,
+            ..Default::default()
+        }
+    }
+
     pub(super) fn intersect(&self) -> Identities<'_> {
         Identities {
             index: Cow::Borrowed(&self.index),
+            across_queries: self.across_queries,
             ..Default::default()
         }
     }
@@ -80,9 +129,58 @@ impl Identities<'_> {
         change: &'static str,
         ordinal: usize,
     ) -> Result<()> {
+        self.remember(
+            key,
+            kind,
+            id,
+            None,
+            Position {
+                change,
+                ordinal,
+                witness: None,
+            },
+        )
+    }
+
+    /// A local acquisition and exact row ID identify the same evidence
+    /// regardless of the query's slot order or how a trace reached it.
+    pub(super) fn shared(
+        &mut self,
+        snapshot: &str,
+        id: &str,
+        change: &'static str,
+        ordinal: usize,
+        witness: Witness,
+    ) -> Result<()> {
+        self.remember(
+            &("snapshot-record", snapshot, id),
+            "shared_record",
+            id,
+            Some(snapshot),
+            Position {
+                change,
+                ordinal,
+                witness: Some(witness),
+            },
+        )
+    }
+
+    fn remember(
+        &mut self,
+        key: &impl Serialize,
+        kind: &'static str,
+        id: &str,
+        snapshot: Option<&str>,
+        position: Position,
+    ) -> Result<()> {
         let digest: [u8; 32] = Sha256::digest(serde_json::to_vec(key)?).into();
-        let position = Position { change, ordinal };
         match &mut self.index {
+            Cow::Owned(index) if self.across_queries => {
+                // Within one query the same snapshot has a single slot.
+                // Its row fingerprint comparison is identical on every
+                // incident edge. Keep the start or first edge in diff order.
+                index.entry(digest).or_insert(position);
+            }
             Cow::Owned(index) => {
                 ensure!(
                     index.insert(digest, position).is_none(),
@@ -90,16 +188,25 @@ impl Identities<'_> {
                 );
             }
             Cow::Borrowed(index) => {
-                if let Some(&current) = index.get(&digest) {
-                    self.overlap_count += 1;
-                    if self.examples.len() < 3 {
-                        self.examples.push(Example {
-                            kind,
-                            id: id.to_owned(),
-                            earlier: position,
-                            current,
-                        });
+                let Some(&current) = index.get(&digest) else {
+                    return Ok(());
+                };
+                if let (Some(a), Some(b)) = (position.witness, current.witness) {
+                    // Two changes merely pointing at a common, unchanged
+                    // endpoint are insufficient to suggest a review.
+                    if !(a.direct || b.direct) || !self.matched.insert(digest) {
+                        return Ok(());
                     }
+                }
+                self.overlap_count += 1;
+                if self.examples.len() < 3 {
+                    self.examples.push(Example {
+                        kind,
+                        id: id.to_owned(),
+                        snapshot_id: snapshot.map(str::to_owned),
+                        earlier: position,
+                        current,
+                    });
                 }
             }
         }
@@ -110,10 +217,14 @@ impl Identities<'_> {
         self.examples
             .iter()
             .map(|e| {
-                json!({
+                let mut result = json!({
                     "kind":e.kind, "id":e.id,
                     "earlier":e.earlier.replay(earlier), "current":e.current.replay(current)
-                })
+                });
+                if let Some(snapshot) = &e.snapshot_id {
+                    result["snapshot_id"] = json!(snapshot);
+                }
+                result
             })
             .collect()
     }

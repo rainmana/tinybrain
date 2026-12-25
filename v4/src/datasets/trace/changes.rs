@@ -2,7 +2,7 @@
 //! while counting changes and reload full evidence only for the returned page.
 use super::{Direction, Endpoints, Evidence, Index, Node, Prepared, Step, Trace, links, selection};
 use crate::{
-    datasets::changes::{Identities, Page, page},
+    datasets::changes::{Identities, Page, Role, Side, Witness, page},
     kev,
 };
 use anyhow::{Context, Result, ensure};
@@ -69,6 +69,16 @@ struct Edge<'a> {
     label: &'a Label,
 }
 
+impl<'a> Edge<'a> {
+    fn members(self) -> [(Node<'a>, Role); 3] {
+        [
+            (self.claim, Role::Claim),
+            (self.source, Role::Source),
+            (self.target, Role::Target),
+        ]
+    }
+}
+
 // Keep the identity exactly aligned with the walk's comparison key. An
 // occurrence belongs to the claim, while its position and path can change.
 fn record_edge(
@@ -84,6 +94,53 @@ fn record_edge(
         change,
         ordinal,
     )
+}
+
+// Check the underlying editions even if one walk did not reach an edge.
+// A change of path alone must never connect unrelated research.
+fn shared_members<const N: usize>(
+    keys: &mut Identities<'_>,
+    members: [(Node<'_>, Role); N],
+    change: &'static str,
+    ordinal: usize,
+    (before, old): (&Trace, &Index),
+    (after, new): (&Trace, &Index),
+) -> Result<()> {
+    let fingerprints = members.map(|(node, _)| [old.fingerprint(node), new.fingerprint(node)]);
+    let direct = fingerprints.map(|[a, b]| a != b);
+    if !direct.contains(&true) {
+        return Ok(());
+    }
+    // A replay pin must show the resolved member on the cited side.
+    for (i, (query, side, present)) in [
+        (before, Side::Before, change != "added"),
+        (after, Side::After, change != "removed"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if !present {
+            continue;
+        }
+        for (j, (node, role)) in members.into_iter().enumerate() {
+            if let Some(slot) = node.edition
+                && fingerprints[j][i].is_some()
+            {
+                keys.shared(
+                    &query.snapshot_ids[slot],
+                    node.id,
+                    change,
+                    ordinal,
+                    Witness {
+                        side,
+                        role,
+                        direct: direct[j],
+                    },
+                )?;
+            }
+        }
+    }
+    Ok(())
 }
 
 struct Observation<'a> {
@@ -215,18 +272,42 @@ pub(in crate::datasets) async fn diff(
     if start_change != "unchanged"
         && let Some(keys) = window.identities.as_deref_mut()
     {
-        keys.record(
-            &("trace-start", before.start()),
-            "start",
-            &before.id,
-            start_change,
-            0,
-        )?;
+        if keys.across_queries {
+            shared_members(
+                keys,
+                [(before.start(), Role::Start)],
+                start_change,
+                0,
+                (&before, &old.index),
+                (&after, &new.index),
+            )?;
+        } else {
+            keys.record(
+                &("trace-start", before.start()),
+                "start",
+                &before.id,
+                start_change,
+                0,
+            )?;
+        }
     }
     let left = old.observe(&before)?;
     let right = new.observe(&after)?;
     let impact = window.identities.is_some();
-    let (counts, keys) = page(&left, &right, window, record_edge)?;
+    let (counts, keys) = page(&left, &right, window, |keys, edge, change, ordinal| {
+        if keys.across_queries {
+            shared_members(
+                keys,
+                edge.members(),
+                change,
+                ordinal,
+                (&before, &old.index),
+                (&after, &new.index),
+            )
+        } else {
+            record_edge(keys, edge, change, ordinal)
+        }
+    })?;
     if impact {
         // Preparation already verified all originals. Reopening the start
         // edition is only necessary when returning cited evidence.
@@ -337,6 +418,49 @@ mod tests {
             record_edge,
         )?;
         assert_eq!(earlier.overlap_count, 2);
+        Ok(())
+    }
+
+    #[test]
+    fn shared_records_require_resolved_members_and_a_real_change() -> Result<()> {
+        let before: Trace = serde_json::from_value(
+            json!({"snapshot_ids":["old","c"], "start_snapshot":"old", "id":"A"}),
+        )?;
+        let after: Trace = serde_json::from_value(
+            json!({"snapshot_ids":["new","c"], "start_snapshot":"new", "id":"A"}),
+        )?;
+        let old = fixture(&["CWE-1", "CWE-2"], 1, true)?;
+        let new = fixture(&["CWE-1", "CWE-2"], 2, true)?;
+        let mut current = Identities::new(true);
+        for id in ["CWE-1", "CWE-2"] {
+            current.shared(
+                "c",
+                id,
+                "removed",
+                0,
+                Witness {
+                    side: Side::Before,
+                    role: Role::Start,
+                    direct: true,
+                },
+            )?;
+        }
+        // A newly reachable edge alone provides no connection. When the
+        // claim itself changed, only its resolved target can be cited.
+        for (index, expected) in [(&old.index, 0), (&new.index, 1)] {
+            let mut earlier = current.intersect();
+            for (ordinal, edge) in old.observe(&before)?.keys().enumerate() {
+                shared_members(
+                    &mut earlier,
+                    edge.members(),
+                    "added",
+                    ordinal,
+                    (&before, &old.index),
+                    (&after, index),
+                )?;
+            }
+            assert_eq!(earlier.overlap_count, expected);
+        }
         Ok(())
     }
 
