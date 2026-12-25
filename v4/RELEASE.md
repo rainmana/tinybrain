@@ -1,7 +1,8 @@
-# Tinybrain 4.0.0-beta.5.dev.3
+# Tinybrain 4.0.0-beta.5.dev.4
 
-**Development build after [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4).** This build adds saved dataset queries and comparisons with citations for both editions. Saving a query writes a new engagement-owned record. Opening a notebook requires no schema conversion. Keep the previous executable and test on a separate restored copy under one trusted OS account.
+**Development build after [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4).** This build adds intelligence subscriptions and local refresh monitoring. Subscriptions and saved queries belong to one engagement. Opening a notebook requires no schema conversion. Keep the previous executable and test on a separate restored copy under one trusted OS account.
 
+- [Monitor one source](README.md#monitor-a-source) with up to eight saved queries. See when a check is due, accept a verified local edition and replay the latest update through the CLI or read-only MCP. Only the CLI advances a subscription. The optional [RSS and TAXII helpers](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#refresh-from-rss-or-taxii) live in the source tree. Network requests require an explicit fetch.
 - [Save a search or trace](README.md#save-a-search-and-check-for-changes) once, then compare it with a new local edition using `datasets diff-search`. The CLI controls saving, retention and deletion. MCP can list saved queries, run them and compare results in read-only mode.
 - [Search across selected datasets](README.md#search-across-editions) with `datasets search-across` or MCP `search_datasets`. Check per-edition counts for an exact ID or text query.
 - [Trace explicit relationships](README.md#trace-dataset-relationships) with `datasets trace` or MCP `trace_datasets`. Follow up to three steps from one record and inspect who supplied each link, including claims with a missing endpoint.
@@ -41,7 +42,7 @@ Allow extra disk space for database maintenance and verified backup copies. Stor
 
 Keep [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) and use it to create and verify a backup. Follow the [working copy procedure](#restore-a-working-copy) with your Beta 4 executable in place of Beta 3. The development build can search and trace the datasets in that restored copy without reimporting them.
 
-Compare a known lookup on the two copies. Use `datasets list` to select the same snapshots and check their SHA-256 digests. Then try [tracing a control mapping](README.md#trace-dataset-relationships) on the new copy. Beta 4 cannot display or manage saved queries. Keep new writes on the development copy and retain the original and its verified backup for rollback.
+Compare a known lookup on the two copies. Use `datasets list` to select the same snapshots and check their SHA-256 digests. Then try [tracing a control mapping](README.md#trace-dataset-relationships) on the new copy. Beta 4 cannot display or manage saved queries or subscriptions. Keep new writes on the development copy and retain the original and its verified backup for rollback.
 
 ## Upgrade from beta.3
 
@@ -59,7 +60,7 @@ Use the [working copy procedure](#restore-a-working-copy) with the Beta 2 execut
 
 ## Restore a working copy
 
-1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.5.dev.3`. The examples assume a Beta 3 original. For Beta 4, substitute your Beta 4 executable path.
+1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.5.dev.4`. The examples assume a Beta 3 original. For Beta 4, substitute your Beta 4 executable path.
 2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
 3. Set the old executable path and original notebook path in the commands below. Use the original executable to create and verify the backup. Verify it with this build, then restore it into the new directory. Stop on any failure.
 
@@ -176,7 +177,7 @@ Each native job exercises the root README quickstart against the published Beta 
 
 Each runner rehearses [the Beta 3 upgrade](README.md#rehearse-the-beta-3-upgrade) with original files, batched observations and a pinned report. It takes the source offline, restores the backup, imports a KEV sample and restores a second backup. The CLI and read-only MCP server must agree on the recovered data. Beta 3 then restores the untouched backup separately.
 
-Each runner [checks the published Beta 4 ZIP](https://github.com/rainmana/tinybrain/blob/main/v4/tests/fixtures/v4.0.0-beta.4-SHA256SUMS) before using it to create a backup. The [upgrade rehearsal](https://github.com/rainmana/tinybrain/blob/main/v4/scripts/rehearse-across.py) uses the packaged executable to restore a working copy, reproduce the original control lookup, search six local formats and trace relationships through a mapping into NIST CSF. The checks include replay after a second restore, rejection of a damaged feed and independent rollback with Beta 4. Each runner also rehearses TAXII updates, RSS imports, NIST CSF mappings and OWASP Top 10 relationships offline. These use controlled inputs. Live publisher availability and client sharing policies are outside their scope.
+Each runner [checks the published Beta 4 ZIP](https://github.com/rainmana/tinybrain/blob/main/v4/tests/fixtures/v4.0.0-beta.4-SHA256SUMS) before using it to create a backup. The [upgrade rehearsal](https://github.com/rainmana/tinybrain/blob/main/v4/scripts/rehearse-across.py) uses the packaged executable to restore a working copy, reproduce the original control lookup, search six local formats and trace relationships through a mapping into NIST CSF. The checks include replay after a second restore, rejection of a damaged feed and independent rollback with Beta 4. Each runner also rehearses guarded subscription refreshes, interrupted TAXII updates, conditional RSS imports, NIST CSF mappings and OWASP Top 10 relationships offline. These use controlled inputs. Live publisher availability and client sharing policies are outside their scope.
 
 The [Beta 2 upgrade](README.md#rehearse-the-beta-2-upgrade) starts with a backup created by the published executable. Each runner takes the source offline, verifies a native file, frozen task, annotations and a pinned report in the restored copy, checks that reads leave files unchanged and writes new data with compression enabled. It then restores the original backup with Beta 2. Separate checks cover mixed compression, simultaneous writers and paced ingestion.
 

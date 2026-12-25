@@ -13,7 +13,7 @@ use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 #[derive(clap::Args, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct List {
-    /// Last snapshot ID or saved search name from the previous page.
+    /// Last snapshot ID, saved search or subscription name from the previous page.
     #[arg(long, allow_hyphen_values = true)]
     pub(super) after: Option<String>,
     #[arg(long)]

@@ -6,7 +6,11 @@ mod catalog;
 mod changes;
 mod saved;
 mod searches;
+mod subscriptions;
 pub(crate) use searches::{DiffSearch, RunSearch, Write as SearchWrite};
+pub(crate) use subscriptions::{
+    Diff as SubscriptionDiff, Status as SubscriptionStatus, Write as SubscriptionWrite,
+};
 mod citations;
 use citations::{citation, object_slices};
 mod csf;
@@ -56,6 +60,8 @@ const LINES: &str = "tinybrain.lines.v1";
 
 #[derive(clap::Subcommand)]
 pub(crate) enum Command {
+    #[command(flatten)]
+    Subscription(SubscriptionWrite),
     /// Verify and save a complete query under a new engagement-local name.
     SaveSearch(searches::Save),
     /// Delete a saved query and its retained comparisons by saved ID.
@@ -165,6 +171,9 @@ pub(crate) struct Import {
 
 #[derive(clap::Args)]
 struct Publication {
+    /// Reject a change of notebook between approval and import.
+    #[arg(long, conflicts_with = "dry_run")]
+    expected_engagement: Option<String>,
     /// A new native acquisition ID for this edition.
     snapshot_id: String,
     /// Origin and attribution, recorded verbatim. No URL is fetched.
@@ -180,6 +189,12 @@ struct Publication {
 
 #[derive(clap::Subcommand)]
 pub(crate) enum Read {
+    /// List subscriptions, local check times and whether the next check is due.
+    ListSubscriptions(List),
+    /// Show the last accepted local edition and comparison summaries without fetching.
+    SubscriptionStatus(SubscriptionStatus),
+    /// Replay one saved query's last subscription update with cited changes.
+    DiffSubscription(SubscriptionDiff),
     /// List saved search pins by name. Use the last name with --after.
     ListSearches(List),
     /// Rerun the original verified search or trace.
@@ -217,6 +232,9 @@ pub(crate) enum Read {
 impl Command {
     pub async fn execute(self, path: &Path) -> Result<Vec<u8>> {
         let result = match self {
+            Self::Subscription(input) => {
+                return store::execute(path, store::Action::Subscription(input)).await;
+            }
             Self::SaveSearch(save) => {
                 return store::execute(path, store::Action::SearchWrite(SearchWrite::Save(save)))
                     .await;
@@ -340,6 +358,17 @@ fn read_file(file: &Path, parser: &str) -> Result<Vec<u8>> {
 }
 
 impl Publication {
+    async fn check_owner(&self, root: &Path) -> Result<()> {
+        if let Some(expected) = &self.expected_engagement {
+            store::inspect(root, async |_, owner| {
+                ensure!(owner == expected.as_str(), "engagement identity changed");
+                Ok(())
+            })
+            .await?;
+        }
+        Ok(())
+    }
+
     async fn publish(
         self,
         path: &Path,
@@ -360,7 +389,9 @@ impl Publication {
         let bytes = load()?;
         let digest = store::sha256_hex(&bytes);
         ensure!(
-            self.sha256.is_none_or(|expected| expected == digest),
+            self.sha256
+                .as_ref()
+                .is_none_or(|expected| expected == &digest),
             "catalog SHA-256 mismatch"
         );
         let mut catalog = parse(&bytes)?;
@@ -382,6 +413,7 @@ impl Publication {
         };
         let guard = platform::lock_engagement(path, true)?;
         let root = platform::locked_root(&guard)?;
+        self.check_owner(&root).await?;
         let receipt =
             artifacts::put(&root, &self.snapshot_id, &self.source, input, Some(&digest)).await?;
         Ok(
@@ -584,7 +616,11 @@ impl Read {
             Self::LookupMapping(lookup) => lookup.validate(),
             Self::LookupCve(lookup) => lookup.validate(),
             Self::LookupNvd(lookup) => lookup.validate(),
-            Self::List(list) | Self::ListSearches(list) => list.validate(),
+            Self::List(list) | Self::ListSearches(list) | Self::ListSubscriptions(list) => {
+                list.validate()
+            }
+            Self::SubscriptionStatus(input) => input.validate(),
+            Self::DiffSubscription(input) => input.validate(),
             Self::RunSearch(input) => input.validate(),
             Self::DiffSearch(input) => input.validate(),
             Self::Status { snapshot_id } | Self::Verify { snapshot_id } => {
@@ -609,6 +645,9 @@ impl Read {
             Self::LookupNvd(lookup) => lookup.apply(root, client, owner).await?,
             Self::Status { snapshot_id } => feed::status(client, owner, &snapshot_id).await?,
             Self::List(list) => list.apply(client, owner).await?,
+            Self::ListSubscriptions(list) => subscriptions::list(client, owner, list).await?,
+            Self::SubscriptionStatus(input) => input.apply(client, owner).await?,
+            Self::DiffSubscription(input) => Box::pin(input.apply(root, client, owner)).await?,
             Self::ListSearches(list) => {
                 saved::list(
                     client,

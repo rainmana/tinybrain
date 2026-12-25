@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::Path};
 
 #[derive(clap::Subcommand)]
-enum Query {
+pub(super) enum Query {
     /// Save a record query across selected editions.
     SearchAcross(SearchAcross),
     /// Save a relationship walk from a selected record.
@@ -18,7 +18,7 @@ enum Query {
 }
 
 impl Query {
-    fn from_saved(data: &Value) -> Result<Self> {
+    pub(super) fn from_saved(data: &Value) -> Result<Self> {
         let pin = data["pin"].clone();
         Ok(match data["kind"].as_str() {
             Some("search-across") => Self::SearchAcross(serde_json::from_value(pin)?),
@@ -27,14 +27,87 @@ impl Query {
         })
     }
 
-    fn ids(&self) -> &[String] {
+    pub(super) fn ids(&self) -> &[String] {
         match self {
             Self::SearchAcross(q) => &q.snapshot_ids,
             Self::Trace(q) => &q.snapshot_ids,
         }
     }
 
-    async fn run(
+    /// Move exactly one slot in a working copy. The original query and its
+    /// receipt pin stay intact. A subscription checks each subsequent pin
+    /// against the previous accepted result.
+    pub(super) fn substitute(&mut self, slot: usize, snapshot_id: &str) -> Result<()> {
+        if self.ids()[slot] == snapshot_id {
+            return Ok(());
+        }
+        match self {
+            Self::SearchAcross(q) => {
+                q.snapshot_ids[slot] = snapshot_id.to_owned();
+                q.expect_search_id = None;
+                q.validate()
+            }
+            Self::Trace(q) => {
+                if q.start_snapshot == q.snapshot_ids[slot] {
+                    q.start_snapshot = snapshot_id.to_owned();
+                }
+                q.snapshot_ids[slot] = snapshot_id.to_owned();
+                q.expect_trace_id = None;
+                q.validate()
+            }
+        }
+    }
+
+    pub(super) async fn compare(
+        self,
+        root: &Path,
+        client: &Client,
+        owner: &str,
+        ids: Vec<String>,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Value> {
+        ensure!(ids.len() == self.ids().len(), "selection size changed");
+        selection::validate(&ids)?;
+        let report = match self {
+            Query::SearchAcross(old) => {
+                let mut new = old.clone();
+                new.snapshot_ids = ids;
+                new.expect_search_id = None;
+                across::diff(root, client, owner, old, new, offset, limit).await?
+            }
+            Query::Trace(old) => {
+                let mut new = old.clone();
+                let start = old
+                    .snapshot_ids
+                    .iter()
+                    .position(|id| *id == old.start_snapshot)
+                    .context("missing trace start slot")?;
+                new.start_snapshot = ids[start].clone();
+                new.snapshot_ids = ids;
+                new.expect_trace_id = None;
+                trace::diff(root, client, owner, old, new, offset, limit).await?
+            }
+        };
+        let snapshots = |side: &str| {
+            report[side]["snapshots"]
+                .as_array()
+                .context("missing comparison snapshots")
+        };
+        for (old, new) in snapshots("before")?.iter().zip(snapshots("after")?) {
+            let a = old.get("snapshot").unwrap_or(old);
+            let b = new.get("snapshot").unwrap_or(new);
+            ensure!(
+                ["parser", "namespace", "kind"]
+                    .iter()
+                    .all(|key| a[*key] == b[*key]),
+                "incompatible dataset editions"
+            );
+        }
+        Ok(report)
+    }
+
+    pub(super) async fn run(
         self,
         root: &Path,
         client: &Client,
@@ -265,46 +338,10 @@ impl DiffSearch {
         );
         let offset = selection::offset(&scope, self.after.as_deref())?;
         let limit = self.limit.unwrap_or(20) as usize;
-        let mut report = match before {
-            Query::SearchAcross(old) => {
-                let mut new = old.clone();
-                new.snapshot_ids = ids;
-                new.expect_search_id = None;
-                across::diff(root, client, owner, old, new, offset, limit).await?
-            }
-            Query::Trace(old) => {
-                let mut new = old.clone();
-                new.start_snapshot = replace(&old.start_snapshot);
-                new.snapshot_ids = ids;
-                new.expect_trace_id = None;
-                trace::diff(root, client, owner, old, new, offset, limit).await?
-            }
-        };
-        let snapshots = |side: &str| {
-            report[side]["snapshots"]
-                .as_array()
-                .context("missing comparison snapshots")
-        };
-        for (old, new) in snapshots("before")?.iter().zip(snapshots("after")?) {
-            let a = old.get("snapshot").unwrap_or(old);
-            let b = new.get("snapshot").unwrap_or(new);
-            ensure!(
-                ["parser", "namespace", "kind"]
-                    .iter()
-                    .all(|key| a[*key] == b[*key]),
-                "incompatible dataset editions"
-            );
-        }
-        let total = ["added", "removed", "changed"]
-            .iter()
-            .map(|key| report["counts"][*key].as_u64().unwrap_or_default())
-            .sum::<u64>() as usize;
-        let end = offset
-            + report["changes"]
-                .as_array()
-                .context("missing changes")?
-                .len();
-        let next = (end < total).then(|| selection::token(&scope, end));
+        let mut report = before
+            .compare(root, client, owner, ids, offset, limit)
+            .await?;
+        finish_page(&mut report, &scope, offset)?;
         let replacements: Vec<_> = pairs
             .iter()
             .map(|(old, new)| format!("{old}={new}"))
@@ -321,7 +358,21 @@ impl DiffSearch {
         };
         report["engagement_id"] = json!(owner);
         report["pin"] = pin;
-        report["next_after"] = json!(next);
         Ok(report)
     }
+}
+
+pub(super) fn finish_page(report: &mut Value, scope: &str, offset: usize) -> Result<()> {
+    let total = ["added", "removed", "changed"]
+        .iter()
+        .map(|key| report["counts"][*key].as_u64().unwrap_or_default())
+        .sum::<u64>() as usize;
+    let end = offset
+        + report["changes"]
+            .as_array()
+            .context("missing changes")?
+            .len();
+    let next = (end < total).then(|| selection::token(scope, end));
+    report["next_after"] = json!(next);
+    Ok(())
 }

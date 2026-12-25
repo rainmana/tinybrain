@@ -108,7 +108,7 @@ jobs:
             "dist/tinybrain-$TARGET.zip" --target "$TARGET" --deadlines
       - name: Replay three synthetic model reviews with the packaged executable
         run: python scripts/test-model-review.py "$TARGET" "dist/tinybrain-$TARGET.zip"
-      - name: Rehearse TAXII resume, update and restore with the packaged executable
+      - name: Rehearse TAXII resume, subscription refresh and restore with the packaged executable
         run: |
           command=(python scripts/rehearse-taxii.py "$TARGET" "dist/tinybrain-$TARGET.zip")
           if [[ "$RUNNER_OS" == Linux ]]; then
@@ -116,7 +116,7 @@ jobs:
           else
             "${command[@]}"
           fi
-      - name: Verify RSS imports, conditional updates and restored MCP searches
+      - name: Verify RSS subscriptions, conditional updates and restored MCP searches
         run: |
           command=(python scripts/rehearse-rss.py "$TARGET" "dist/tinybrain-$TARGET.zip")
           if [[ "$RUNNER_OS" == Linux ]]; then
@@ -143,6 +143,14 @@ jobs:
       - name: Verify saved searches, cited changes and history retention after restore
         run: |
           command=(python scripts/rehearse-saved.py "$TARGET" "dist/tinybrain-$TARGET.zip")
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python ../docs/v4/tools/deny_network.py "${command[@]}"
+          else
+            "${command[@]}"
+          fi
+      - name: Verify local subscription refreshes, retries and cited changes after restore
+        run: |
+          command=(python scripts/rehearse-subscriptions.py "$TARGET" "dist/tinybrain-$TARGET.zip")
           if [[ "$RUNNER_OS" == Linux ]]; then
             python ../docs/v4/tools/deny_network.py "${command[@]}"
           else

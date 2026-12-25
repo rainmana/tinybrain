@@ -11,6 +11,7 @@ import sys
 import tempfile
 from uuid import NAMESPACE_URL, uuid5
 
+from feed_subscription import preflight
 from taxii_pages import (MAX_BUNDLE_BYTES, MAX_BUNDLE_OBJECTS, MAX_OBJECTS, MAX_PAGE_BYTES,
                          TaxiiError, bundle_objects, parse_page, timestamp)
 from taxii_transport import fetch_page, validate_endpoint
@@ -20,6 +21,7 @@ MAX_TRANSFER = 128 * 1024**2
 MAX_PAGES = 4096
 MAX_META = 16 * 1024
 FORMAT = 'tinybrain.taxii.v1'
+PARSER = 'tinybrain.stix.v1'
 
 
 def digest(data):
@@ -174,7 +176,7 @@ def acquire(args, source, prior, objects):
             check(not sealed and not exists(cache/'bundle.json'), 'missing page from a completed acquisition')
             check(args.fetch, 'incomplete acquisition, resume with --fetch')
             if downloaded == args.max_pages:
-                return dict(complete=False, pages=i - 1, received=len(received), objects=len(objects))
+                return dict(complete=False, pages=i - 1, received=len(received), objects=len(objects)), bool(downloaded)
             check(transferred < MAX_TRANSFER, 'TAXII transfer budget exhausted')
             raw, first, end = fetch_page(args.endpoint, limit=args.limit, added_after=after,
                                          next_token=token, auth_env=args.auth_env, max_bytes=MAX_TRANSFER - transferred)
@@ -205,7 +207,7 @@ def acquire(args, source, prior, objects):
         if not page.more:
             check(i >= len(pages), 'unexpected cached pages after final response')
             return dict(**plan, complete=True, pages=i, pages_sha256=chain, received=len(received),
-                        objects=len(objects), last_added=last, transferred_bytes=transferred)
+                        objects=len(objects), last_added=last, transferred_bytes=transferred), bool(downloaded)
     raise TaxiiError('too many TAXII pages')
 
 
@@ -242,7 +244,7 @@ def assemble(args, receipt, prior, objects):
     dry = native(args, [*command, '--dry-run'], args.directory/'unused')
     expected = dict(namespace=args.namespace, edition=edition, license=args.license)
     meta = dry['metadata']
-    check(dry['dry_run'] is True and dry['parser'] == 'tinybrain.stix.v1' and dry['sha256'] == sha
+    check(dry['dry_run'] is True and dry['parser'] == PARSER and dry['sha256'] == sha
           and dry['bytes'] == len(bundle) and all(meta[k] == v for k, v in expected.items())
           and meta['stix']['objects'] == len(objects) and meta['stix']['bundle_id'] == f'bundle--{uid}',
           'native validation disagrees with staged bundle')
@@ -269,11 +271,22 @@ def run(args):
         if directory and args.data_dir:
             a, b = directory.resolve(), args.data_dir.resolve()
             check(not a.is_relative_to(b) and not b.is_relative_to(a), 'keep cache and notebook separate')
+    subscription = preflight(args, native, check, 'TAXII', PARSER, require_after=True)
     source = digest(encode([args.endpoint, args.namespace, args.license]))
     prior, objects = baseline(args.after, source)
-    receipt = acquire(args, source, prior, objects)
+    if subscription:
+        subscription.check_prior(prior)
+    receipt, fetched = acquire(args, source, prior, objects)
+    if subscription:
+        subscription.check_fetch(fetched)
     if not receipt['complete']:
+        if subscription:
+            receipt.update(fetched=fetched)
         return receipt
+    if subscription and subscription.retry:
+        # A lost confirmation implies a previously sealed traversal. A stale
+        # state ID must never finish staging an unreviewed checkpoint.
+        check(exists(args.directory/'receipt.json'), 'missing review receipt')
     if objects:
         command, meta = assemble(args, receipt, prior, objects)
     receipt['review_id'] = digest(encode(receipt))
@@ -281,14 +294,21 @@ def run(args):
     if args.review_id is not None:
         check(receipt['review_id'] == args.review_id, 'review ID mismatch')
     if args.sync and objects:
+        if subscription:
+            subscription.guard_import(command, receipt)
         imported = native(args, command, args.data_dir)
         snapshot = imported['snapshot']
         check(snapshot['snapshot_id'] == receipt['snapshot_id'] and snapshot['sha256'] == receipt['sha256']
               and snapshot['parser'] == receipt['parser'] and snapshot['source'] == args.endpoint
-              and all(snapshot[k] == v for k, v in meta.items()), 'unexpected STIX import receipt')
+              and all(snapshot[k] == v for k, v in meta.items())
+              and (not subscription or snapshot['engagement_id'] == subscription.owner),
+              'unexpected STIX import receipt')
         verified = native(args, ['verify', receipt['snapshot_id']], args.data_dir)
         check(verified['snapshot'] == snapshot, 'imported snapshot failed verification')
         receipt.update(created=imported['created'], engagement_id=snapshot['engagement_id'])
+        if subscription:
+            receipt.pop('auth_selector_sha256')
+            receipt.update(subscription=subscription.refresh(receipt), fetched=fetched)
     return receipt
 
 
@@ -313,6 +333,8 @@ def main(argv=None):
     parser.add_argument('--sync', action='store_true', help='import the completed bundle into the notebook')
     parser.add_argument('--data-dir', type=Path, help='initialized notebook for --sync')
     parser.add_argument('--review-id', help='require an exact prior review for offline --sync')
+    parser.add_argument('--subscription', help='refresh this TAXII subscription after a verified --sync with --after')
+    parser.add_argument('--expect-state-id', help='require the state ID from datasets subscription-status')
     args = parser.parse_args(argv)
     try:
         result = run(args)

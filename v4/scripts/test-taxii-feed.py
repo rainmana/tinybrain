@@ -28,7 +28,7 @@ def page(*items, date=FIRST, token=None):
     return feed.encode(result), date, date
 
 
-class FeedTests(unittest.TestCase):
+class FeedCase(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -72,6 +72,8 @@ class FeedTests(unittest.TestCase):
         self.assertEqual(err.getvalue(), '')
         return json.loads(out.getvalue())
 
+
+class FeedTests(FeedCase):
     def test_requires_explicit_access_and_separate_directories(self):
         for flags, error in [
             ([], 'cache missing'), (self.auth, 'require --fetch'), (['--sync'], 'supplied together'),
@@ -221,6 +223,126 @@ class FeedTests(unittest.TestCase):
             self.assertNotIn(SECRET, str(exc.exception))
 
     actual_native = staticmethod(feed.native)
+
+
+class SubscriptionTests(FeedCase):
+    def setUp(self):
+        super().setUp()
+        self.state = 'a' * 64
+        self.owner = '20000000-0000-4000-8000-000000000001'
+        self.bind = ['--subscription', 'intel', '--expect-state-id', self.state]
+        self.poll = [*self.sync, *self.after, *self.bind]
+        self.prior = self.call('--fetch', *self.auth, responses=[page(A)])
+        self.status = dict(name='intel', source=URL, namespace='test', license='Internal',
+                           parser=feed.PARSER, engagement_id=self.owner, state_id=self.state,
+                           previous_state_id=None, current=self.prior)
+        self.operations = []
+        self.native.reset_mock()
+        self.native.side_effect = self.respond
+        self.import_owner = self.owner
+        self.verification = {}
+
+    def respond(self, args, command, directory):
+        if command[-1] == '--dry-run':
+            return self.validate(args, command, directory)
+        self.assertEqual(directory, self.root/'notebook')
+        self.operations.append(command[0])
+        if command[0] == 'subscription-status':
+            self.assertEqual(command, ['subscription-status', 'intel'])
+            return self.status
+        if command[0] == 'import-stix':
+            self.assertEqual(command[-2:], ['--expected-engagement', self.owner])
+            dry = self.validate(args, [*command[:-2], '--dry-run'], directory)
+            self.snapshot = dict(**dry['metadata'], bytes=dry['bytes'], parser=dry['parser'],
+                                 snapshot_id=command[1], sha256=dry['sha256'], source=URL,
+                                 engagement_id=self.import_owner)
+            return dict(created=False, snapshot=self.snapshot)
+        if command[0] == 'verify':
+            self.assertEqual(command, ['verify', self.snapshot['snapshot_id']])
+            return dict(snapshot={**self.snapshot, **self.verification})
+        self.assertEqual(command, ['refresh-subscription', 'intel', '--snapshot-id',
+                                   self.snapshot['snapshot_id'], '--expect-state-id', self.state])
+        current = {k: self.snapshot[k] for k in ('snapshot_id', 'sha256')}
+        return dict(name='intel', engagement_id=self.owner, current=current)
+
+    def test_subscription_requires_guarded_incremental_sync(self):
+        for flags in (self.bind, [*self.sync, *self.bind], [*self.sync, *self.after, *self.bind[:2]],
+                      [*self.sync, *self.after, *self.bind[2:]], [*self.poll[:-1], 'bad']):
+            self.call('--fetch', *flags, cache=self.update, error='subscription')
+        self.native.assert_not_called()
+        self.assertFalse(self.update.exists())
+
+    def test_preflight_precedes_staging_or_network(self):
+        for field in ('name', 'source', 'namespace', 'license', 'parser'):
+            with self.subTest(field=field), patch.dict(self.status, {field: SECRET}):
+                self.call('--fetch', *self.auth, *self.poll, cache=self.update, error='source mismatch')
+        for field, value in [('snapshot_id', 'unrelated'), ('sha256', 'e' * 64)]:
+            self.status['current'] = {**self.prior, field: value}
+            self.call('--fetch', *self.auth, *self.poll, cache=self.update, error='prior TAXII cache')
+        self.status.update(state_id='b' * 64, previous_state_id=self.state)
+        self.call('--fetch', *self.auth, *self.poll, cache=self.update, error='state mismatch')
+        self.call(*self.poll[:-1], 'c' * 64, cache=self.update, error='state mismatch')
+        self.assertEqual(set(self.operations), {'subscription-status'})
+        self.assertFalse(self.update.exists())
+
+    def test_only_verified_complete_traversals_advance(self):
+        fetch = ['--fetch', *self.auth, *self.poll]
+        pending = self.call(*fetch, '--max-pages', '1', cache=self.update,
+                            responses=[page(B, date=SECOND, token=TOKEN)])
+        self.assertEqual(pending, dict(complete=False, pages=1, received=1, objects=2, fetched=True))
+        self.call(*self.poll, cache=self.update, error='incomplete')
+        self.call(*fetch, '--auth-env', 'OTHER', cache=self.update, error='credential selector')
+        self.call(*fetch, cache=self.update, responses=[OSError(SECRET)], error='interrupted')
+        self.assertFalse((self.update/'receipt.json').exists())
+        self.assertEqual(set(self.operations), {'subscription-status'})
+
+        result = self.call(*fetch, cache=self.update, responses=[page(C, date=SECOND)])
+        self.assertEqual(self.fetch.call_args.kwargs['next_token'], TOKEN)
+        self.assertEqual(self.fetch.call_args.kwargs['auth_env'], AUTH)
+        self.assertEqual(self.operations[-4:], ['subscription-status', 'import-stix', 'verify', 'refresh-subscription'])
+        self.assertTrue(result['fetched'] and result['complete'])
+        self.assertNotIn('auth_selector_sha256', result)
+        self.assertEqual(result['subscription']['current']['snapshot_id'], result['snapshot_id'])
+        self.operations.clear()
+        self.call(*fetch, cache=self.update, error='use a new cache')
+        self.assertEqual(self.operations, ['subscription-status'])
+        self.assertEqual(self.call(*self.poll, cache=self.update), dict(result, fetched=False))
+        sealed = json.loads((self.update/'receipt.json').read_bytes())
+        self.assertEqual(self.call(*self.after, cache=self.update), sealed)
+        self.assertEqual(sealed['review_id'], result['review_id'])
+        for field in ('subscription', 'fetched', 'engagement_id', 'created'):
+            self.assertNotIn(field, sealed)
+
+    def test_previous_state_only_permits_exact_offline_retry(self):
+        review = self.call('--fetch', *self.auth, *self.after, cache=self.update, responses=[page(B, date=SECOND)])
+        self.status.update(state_id='b' * 64, previous_state_id=self.state, current=review)
+        self.call('--fetch', *self.auth, *self.poll, cache=self.update, error='state mismatch')
+        self.call(*self.poll, '--review-id', '0' * 64, cache=self.update, error='review ID mismatch')
+        for field, value in [('snapshot_id', 'other'), ('sha256', 'f' * 64)]:
+            with patch.dict(review, {field: value}):
+                self.call(*self.poll, cache=self.update, error='retry differs')
+        self.assertEqual(set(self.operations), {'subscription-status'})
+        retry = self.call(*self.poll, '--review-id', review['review_id'], cache=self.update)
+        self.assertFalse(retry['fetched'])
+        self.assertEqual(retry['subscription']['current']['sha256'], review['sha256'])
+        self.operations.clear()
+        (self.update/'receipt.json').unlink()
+        self.call(*self.poll, cache=self.update, error='missing review receipt')
+        self.assertFalse((self.update/'receipt.json').exists())
+        self.assertEqual(self.operations, ['subscription-status'])
+
+    def test_owner_and_verification_must_match_before_refresh(self):
+        self.import_owner = 'other'
+        self.call('--fetch', *self.auth, *self.poll, cache=self.update, responses=[page(date=None)],
+                  error='unexpected STIX import receipt')
+        self.import_owner = self.owner
+        self.verification = dict(sha256='f' * 64)
+        self.call(*self.poll, cache=self.update, error='failed verification')
+        self.assertNotIn('refresh-subscription', self.operations)
+        self.verification.clear()
+        unchanged = self.call(*self.poll, cache=self.update)
+        self.assertFalse(unchanged['fetched'])
+        self.assertEqual(unchanged['snapshot_id'], self.prior['snapshot_id'])
 
 
 if __name__ == '__main__':

@@ -16,7 +16,7 @@ also need the matching source checkout and Python 3.11 or later.
 | [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) | Store a file as an original, verify its digest and recover its bytes. Dataset queries came later. |
 | [CISA KEV in #62](https://github.com/rainmana/tinybrain/pull/62) | [Import a KEV JSON snapshot](../../v4/README.md#search-a-local-cisa-kev-snapshot), verify it and search by CVE ID or literal text with the CLI or read-only MCP. |
 | [Beta 4](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.4/v4/RELEASE.md#new-in-beta-4) | Import [annual NVD files](#import-annual-nvd-feeds), [MITRE CWE XML](#check-an-id-against-a-cwe-edition), [OWASP Top 10 2025](#import-owasp-top-10-2025), [STIX 2.1](#import-stix-21), [TAXII collections](#resume-a-taxii-collection), [RSS 2.0](#import-rss-20), [NIST CSF 2.0](#import-nist-csf-20), [control mappings](#map-internal-controls), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
-| [Current source](../../v4/README.md#build) | [Search across selected snapshots](#search-across-selected-snapshots) with counts and citations, then [trace explicit relationships](#trace-dataset-relationships) from a record. [Save a query and compare results](#compare-a-saved-search) across refreshes. |
+| [Current source](../../v4/README.md#build) | [Search across selected snapshots](#search-across-selected-snapshots) with counts and citations, then [trace explicit relationships](#trace-dataset-relationships) from a record. [Save a query and compare results](#compare-a-saved-search) across refreshes. [Monitor a source](#monitor-a-source) against the last accepted edition. |
 
 ## Search across selected snapshots
 
@@ -246,6 +246,132 @@ you checked. This removes the definition and its history from the live
 notebook. A later save under that name gets a new ID. Protect plaintext
 storage, backups and shell history. Deletion does not securely erase old
 storage files or change existing backups.
+
+## Monitor a source
+
+A subscription asks which of your saved results changed **since the last
+successful check**. For example, after reviewing a new edition of a
+framework, you can see which controls changed and which relationships
+cite those controls. Each comparison retains the query pins and totals.
+Open a diff to verify the claimed change against both originals.
+
+Start with the [working checklist example](../../v4/README.md#monitor-a-source).
+On the [current source build](../../v4/README.md#build), choose one
+snapshot that occurs in each of one to eight saved searches or traces.
+Repeat `--search NAME` for each one. The subscription belongs to this
+engagement. It advances only that snapshot’s position in each query.
+Every other selection stays fixed, including any pinned mapping. Use a
+[manual comparison](#compare-a-saved-search) for a coordinated replacement
+of several editions.
+
+### Review a local update
+
+1. Register with `datasets subscribe NAME --snapshot-id ORIGINAL --search QUERY`.
+   Choose `--interval-hours` from 1 through 8760 (default 24). Identical
+   registration returns the existing state. A different definition needs
+   another name or an explicit unsubscribe.
+2. Run `datasets list-subscriptions` to find checks marked `due`. Use
+   `--after` with `next_after` for more names. Read
+   `datasets subscription-status NAME` and keep its `state_id` **before**
+   acquiring the next edition. A new subscription is due immediately.
+3. Check the publisher and usage terms. [Import](#define-a-local-catalog)
+   a new immutable edition with the same source label, parser, namespace,
+   license, list kind and filters where applicable. Verify any publisher
+   signature or digest independently. A matching label and local SHA-256
+   cannot authenticate a publisher. Keep credentials out of labels and URLs.
+4. Run `datasets refresh-subscription NAME --snapshot-id CANDIDATE --expect-state-id STATE`.
+   TinyBrain verifies the selected originals, checks the saved definitions
+   and compares all watched queries before accepting a single update.
+   [Comparison limits](#read-the-evidence) apply to every query. A damaged
+   file, incompatible edition, duplicate selection or failed query leaves
+   the previous check intact.
+5. Read `changed_searches` for this check. For a changed query run
+   `datasets diff-subscription NAME --search QUERY --expect-state-id NEW_STATE`
+   using the **returned** state ID. Inspect `changes` and `start_change`.
+   A trace can lose or regain its starting record even if it has no edges.
+   Use `--after` with `next_after` and the same state ID for further pages.
+
+A new snapshot ID gives `outcome: updated` even if the query results stayed
+the same. An accepted recheck of the same snapshot gives `unchanged` and
+an empty `changed_searches`. The latest distinct pair stays available in
+`last_update` until another distinct edition replaces it. Passing an older
+edition deliberately compares back to it. Check the proposed direction
+before accepting a change. TinyBrain makes no assumption about version
+ordering or whether a missing record has been withdrawn.
+
+Each accepted check returns a new state ID. If the reply was lost, retry the
+same candidate with the same guard. An exact retry of the immediately
+preceding check returns `applied: false` without advancing the time. Ignore
+that reply for new alerts. For other stale guards, inspect the current state
+before deciding whether the candidate still applies. Recreating a subscription
+under the same name invalidates old guards.
+
+`checked_unix_ms` and `next_check_unix_ms` use the local clock. A check is
+due at or past its deadline or when the clock moves behind the last check.
+The interval is a reminder. Even an offline replay can reset the timer.
+For publisher freshness, check the acquisition receipt separately. Errors
+go to the caller and leave the last successful time unchanged. There is
+no scheduler, delivery service or failure log.
+
+Read-only MCP tools `list_subscriptions`, `subscription_status` and
+`diff_subscription` expose the same information. Pass the returned diff
+`pin` back as arguments while its state ID is current. Status reads use
+stored summaries. Opening a diff verifies the original evidence again.
+Writes are CLI-only, even with MCP writes enabled. Protect the notebook
+and backups, which contain the source label, query text and results metadata.
+
+Run `datasets unsubscribe NAME --expect-state-id STATE` to remove the
+subscription. It leaves imported originals, saved searches and their
+optional history intact. Remove all subscriptions watching a search before
+deleting that search. To retain more than the latest update, keep separate
+backups. Refresh never appends to a saved query’s history.
+
+### Refresh from RSS or TAXII
+
+Use the source tree’s [RSS example](#import-rss-20) or
+[TAXII example](#resume-a-taxii-collection) to sync a first edition.
+Save a search that selects the returned snapshot ID and subscribe to it.
+Before staging another acquisition, record the subscription’s state ID.
+Review the next cache and its `review_id`. For the sync step, use the
+matching command below in the shell where you defined the helper. Replace
+`notices` or `collection` with your subscription name.
+
+```sh
+# RSS, with STATE from before acquisition and REVIEW from the new cache
+notice_feed "$NEXT" --after "$FIRST" --sync --data-dir "$D" --review-id "$REVIEW" \
+  --subscription notices --expect-state-id "$STATE"
+```
+
+```sh
+# TAXII, after all pages have arrived
+review_feed "$NEXT" --after "$BASE" --sync --data-dir "$D" --review-id "$REVIEW" \
+  --subscription collection --expect-state-id "$STATE"
+```
+
+The helper checks the supplied endpoint and terms against the subscription
+before acquisition or sync. Only `--fetch` allows network requests. To
+request an immediate update without a separate review, omit `--review-id`
+and add `--fetch` to the guarded sync using a new cache. The helper refuses
+to present an already completed cache as a new fetch. For offline replay,
+omit `--fetch`. Check `fetched` to distinguish a request in this invocation
+from a cache replay, then read `subscription` for the local result.
+
+- For RSS, `--after` enables conditional requests. A 304 reuses the
+  verified previous bytes. Without a prior cache the request is unconditional.
+- For TAXII, `--after` is required. Keep the same prior directory while
+  resuming a partial traversal. `complete: false` leaves the subscription
+  untouched. Retain the newest completed cache even for an unchanged
+  bundle, since its acquisition cursor can move independently.
+- A supplied prior cache must match the current snapshot and digest on a
+  fresh check. Keep acquisition receipts, validators and credentials private.
+  A notebook backup excludes these external caches.
+- Import and subscription refresh are separate writes. A candidate may
+  already be present if a later check fails. Inspect status and the receipt
+  before retrying. For a lost reply, repeat the same sync offline with
+  the original guard. A new fetch always requires the current guard.
+
+For other sources, use the native check after import. Monitoring a single
+NVD snapshot leaves [NVD set publication](#preview-an-nvd-refresh) separate.
 
 ## Compare NVD and KEV
 
