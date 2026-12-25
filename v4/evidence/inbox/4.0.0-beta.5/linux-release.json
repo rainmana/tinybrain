@@ -1,0 +1,32 @@
+{
+  "binary_sha256": "0f33d7970e3ca44f5e8335f5e9b9f5b2cfae4b4ad3833ebe3a7fb8a166e49ad1",
+  "cross_engagement_rejected": true,
+  "damaged_original_rejected": true,
+  "deleted_retry_stayed_deleted": true,
+  "guarded_deletion": true,
+  "isolated_start_change": "removed",
+  "linked_observation_verified": true,
+  "opt_in_verified": true,
+  "reads_preserved_files": true,
+  "record_changes": {
+    "added": 1,
+    "changed": 1,
+    "removed": 1,
+    "unchanged": 1
+  },
+  "rehearsal_sha256": "b1c0751b36720091d4659f99526286fcf7861b5bdccc1a74ea76b3c7ec0c0491",
+  "repeated_transition_preserved": true,
+  "replay_after_name_reuse": true,
+  "restored_mcp_matches_cli": true,
+  "retained_items": 8,
+  "retry_deduplicated": true,
+  "review_count": 4,
+  "sources": {
+    "feb": "2d3069d1701db872049099a4f2f3cab36832619384b86a904ec4ee2512becbce",
+    "fixed": "674125b7a47fc4bfd3988174331c6c09111c4c65d0e534e437dd36de43233e7d",
+    "jan": "50e15e1125d74ec9692d78d48261e20ef42d92d695f8d1d929ac05dda0ce2f62",
+    "mar": "639186d93f6d38b804edc243ffe580189895e34fa81cd8208c8b7f83984c0478"
+  },
+  "synthetic": true,
+  "version": "4.0.0-beta.5"
+}

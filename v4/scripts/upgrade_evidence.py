@@ -8,14 +8,17 @@ from upgrade_packages import FIXTURES, ROOT, digest
 BETA1 = '4.0.0-beta.1'
 BETA2 = '4.0.0-beta.2'
 BETA3 = '4.0.0-beta.3'
+BETA4 = '4.0.0-beta.4'
 
 
 def scenario_hashes(baseline):
     # Windows can check out the Python sources with CRLF. Hash the same code
     # on the native runner and the Linux collector, normalizing newlines only.
     driver = {BETA1: 'test-beta1-upgrade.py', BETA2: 'test-beta2-storage.py',
-              BETA3: 'test-beta3-upgrade.py'}[baseline]
-    scripts = (driver, 'mcp_test_client.py', 'upgrade_packages.py', 'upgrade_evidence.py', 'upgrade_notebook.py')
+              BETA3: 'test-beta3-upgrade.py', BETA4: 'rehearse-across.py'}[baseline]
+    scripts = (driver, 'mcp_test_client.py', 'upgrade_packages.py', 'upgrade_evidence.py')
+    if baseline != BETA4:
+        scripts += ('upgrade_notebook.py',)
     hashes = {name: hashlib.sha256((ROOT / 'scripts' / name).read_text(encoding='utf-8').encode()).hexdigest()
               for name in scripts}
     if baseline == BETA1:
@@ -23,7 +26,12 @@ def scenario_hashes(baseline):
         hashes[fixture] = digest(FIXTURES / fixture)
     if baseline == BETA3:
         hashes['tests/kev/sample.json'] = digest(ROOT / 'tests/kev/sample.json')
-    hashes['handoff.json'] = digest(ROOT / 'templates/handoff.json')
+    if baseline == BETA4:
+        for fixture in ('stix/review.json', 'csf/controls.json', 'csf/mapping.json',
+                        'csf/core-1.json', 'csf/core-2.json'):
+            hashes[f'tests/{fixture}'] = digest(ROOT / 'tests' / fixture)
+    else:
+        hashes['handoff.json'] = digest(ROOT / 'templates/handoff.json')
     return hashes
 
 
@@ -32,7 +40,7 @@ def checked_report(receipt, baseline, target, version, binary_hash, zip_hash):
     published = (FIXTURES / f'v{baseline}-SHA256SUMS').read_text().splitlines()
     pairs = {name: checksum for checksum, name in (line.split() for line in published)}
     formats = {BETA1: 'tinybrain.beta1-upgrade.v1', BETA2: 'tinybrain.beta2-upgrade.v1',
-               BETA3: 'tinybrain.beta3-upgrade.v1'}
+               BETA3: 'tinybrain.beta3-upgrade.v1', BETA4: 'tinybrain.beta4-upgrade.v1'}
     expected = dict(format=formats[baseline], target=target, baseline=baseline, version=version,
                     previous_zip_sha256=pairs[f'tinybrain-{target}.zip'], candidate_binary_sha256=binary_hash,
                     candidate_zip_sha256=zip_hash, scenario_sha256=scenario_hashes(baseline))
@@ -72,3 +80,14 @@ def check_beta3_upgrade(receipt, target, version, binary_hash, zip_hash):
             or report.get('dataset_sha256') != digest(ROOT / 'tests/kev/sample.json')
             or not all(report.get(key) is True for key in checks)):
         raise ValueError('Incomplete Beta 3 upgrade checks')
+
+
+def check_beta4_upgrade(receipt, target, version, binary_hash, zip_hash):
+    report = checked_report(receipt, BETA4, target, version, binary_hash, zip_hash)
+    checks = ('beta4_upgrade_and_rollback', 'reads_preserved_files', 'restored_mcp_matches_cli',
+              'restored_pin_replayed', 'trace_cursor_replayed', 'changed_query_rejected',
+              'cross_engagement_cursor_rejected', 'damaged_feed_rejected')
+    counts = dict(citations_checked=9, id_hits=5, text_hits=7, trace_depth=3, trace_edges=5)
+    if (not all(report.get(key) is True for key in checks)
+            or any(report.get(key) != value for key, value in counts.items())):
+        raise ValueError('Incomplete Beta 4 upgrade checks')

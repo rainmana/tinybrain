@@ -816,3 +816,19 @@ A separate offline Linux x64 test created a subscription and two saved queries u
 ### Inbox boundaries and concurrent writers
 
 A Linux x64 check alternated two synthetic editions across eight watched queries. Fourteen refreshes produced 112 distinct items in order. The test paged through all items and verified a name filter. One item accepted 32 full-size review notes with its last slot reserved for a closing decision. The open queue then held 111 items. Separately, five pairs of competing refreshes and five pairs of competing decisions each produced one successful writer. Every successful refresh published both changed queries and each reviewed item had one decision.
+
+## Beta 5 release verification
+
+[Beta 5](../../v4/RELEASE.md#new-in-beta-5) brings the features from [cross-dataset search](https://github.com/rainmana/tinybrain/pull/75) through the [review inbox](https://github.com/rainmana/tinybrain/pull/79) into the native ZIPs. Imports remain local. Subscriptions advance when the user explicitly refreshes them. A retained item preserves the query, both edition IDs and the review history for an independent replay.
+
+### Restoring a Beta 4 notebook
+
+The [Linux x64 upgrade](../../v4/evidence/linux-beta4-upgrade.json) used the published Beta 4 executable to import synthetic sources and make a backup. Beta 5 restored the backup in a separate directory, reproduced a control lookup and checked nine record citations. It followed five edges to depth three and replayed a paged trace after another restore. Beta 4 independently restored the initial backup and reproduced its original result. The source notebook and backup hashes stayed unchanged.
+
+The [release collector](../../v4/scripts/assemble-release.py) now checks the [Beta 4 rehearsal](../../v4/scripts/rehearse-across.py) alongside the three earlier beta upgrades. It matches each result to a target, the published ZIP, the candidate ZIP and executable, and the scripts and fixtures used. An executable-only result cannot stand in for a packaged run. [Negative tests](../../v4/scripts/test-upgrade-evidence.py) cover mismatched inputs and missing checks.
+
+### Replaying data and decisions
+
+The Linux x64 release build reopened [25 annual NVD feeds](../../v4/evidence/nvd/4.0.0-beta.5-release.json) without reimporting them. The stored editions contained 450,194 records in 3,080,099,054 original bytes. The rehearsal verified all 25 file digests and sampled 10 records per edition through both the CLI and read-only MCP. It compared each citation, CVSS claim and numeric CWE reference to the original bytes. These totals describe a pinned notebook. The packages contain no NVD feed.
+
+The [saved query](../../v4/evidence/saved/4.0.0-beta.5/linux-release.json), [subscription](../../v4/evidence/subscriptions/4.0.0-beta.5/linux-release.json) and [inbox](../../v4/evidence/inbox/4.0.0-beta.5/linux-release.json) rehearsals covered historical answers, retries, changed trace starts and replay after restore. The [RSS](../../v4/evidence/inbox/4.0.0-beta.5/rss.json) and [TAXII](../../v4/evidence/inbox/4.0.0-beta.5/taxii.json) tests used simulated transport. A separate offline run reproduced the ATT&CK ICS 20.0 to 20.1 results described above.

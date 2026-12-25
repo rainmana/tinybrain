@@ -94,7 +94,7 @@
       "contracts": ["AT-DATASET", "AT-SEARCH"],
       "scope": "Verify each annual NVD CVE 2.0 original against its META digest. Sample CLI and MCP citations, attributed CVSS claims and numeric CWE references against the staged annual files.",
       "implementation": "v4/scripts/rehearse-nvd.py",
-      "evidence": ["v4/evidence/nvd/4.0.0-beta.4.dev.3-release.json"]
+      "evidence": ["v4/evidence/nvd/4.0.0-beta.5-release.json"]
     },
     {
       "case": "pinned-nvd-history",
@@ -230,7 +230,7 @@
       "contracts": ["AT-DATASET", "AT-INTEL", "AT-SEARCH", "AT-BACKUP"],
       "scope": "Restore a Beta 4 reference notebook. Search six local formats, trace attributed control mappings into NIST CSF, verify record and link citations, preserve missing endpoints and replay the same pages through read-only MCP. Reject changed pins, unrelated editions, ambiguous mappings and damaged inputs. Restore the retained backup independently with Beta 4.",
       "implementation": "v4/scripts/rehearse-across.py",
-      "evidence": ["v4/evidence/across/4.0.0-beta.5.dev.2/linux-release.json"]
+      "evidence": ["v4/evidence/linux-beta4-upgrade.json"]
     },
     {
       "case": "saved-dataset-searches",
@@ -238,7 +238,7 @@
       "contracts": ["AT-SAVED", "AT-SEARCH", "AT-INTEL", "AT-DATASET", "AT-BACKUP"],
       "scope": "Save and reopen an engagement's dataset searches and traces. Verify retained comparison history, isolated reads, new and missing matches, changed relationships, secondary citations, CLI and read-only MCP replay after restore, and guarded deletion. History covers explicitly retained dataset comparisons only.",
       "implementation": "v4/scripts/rehearse-saved.py",
-      "evidence": ["v4/evidence/saved/4.0.0-beta.5.dev.3/linux-release.json"]
+      "evidence": ["v4/evidence/saved/4.0.0-beta.5/linux-release.json"]
     },
     {
       "case": "dataset-subscriptions",
@@ -246,7 +246,7 @@
       "contracts": ["AT-SAVED", "AT-SEARCH", "AT-INTEL", "AT-DATASET", "AT-BACKUP"],
       "scope": "Compare an explicitly supplied edition against the last accepted edition across saved searches and traces. Check stale guards, interrupted acquisition, unchanged checks, cited replay, rollback and restored read-only MCP access. RSS and TAXII use simulated transport.",
       "implementation": "v4/scripts/rehearse-subscriptions.py",
-      "evidence": ["v4/evidence/subscriptions/4.0.0-beta.5.dev.4/linux-release.json", "v4/evidence/subscriptions/4.0.0-beta.5.dev.4/rss.json", "v4/evidence/subscriptions/4.0.0-beta.5.dev.4/taxii.json"]
+      "evidence": ["v4/evidence/subscriptions/4.0.0-beta.5/linux-release.json", "v4/evidence/inbox/4.0.0-beta.5/rss.json", "v4/evidence/inbox/4.0.0-beta.5/taxii.json"]
     },
     {
       "case": "intelligence-review-inbox",
@@ -254,7 +254,7 @@
       "contracts": ["AT-SAVED", "AT-HISTORY", "AT-INTEL", "AT-DATASET", "AT-BACKUP"],
       "scope": "Retain changes only for opted-in subscriptions. Replay cited editions independently of live definitions, append attributed decisions with verified observation links, guard stale writes and closed-item deletion, and check restored read-only MCP access. RSS and TAXII tests use simulated transport.",
       "implementation": "v4/scripts/rehearse-inbox.py",
-      "evidence": ["v4/evidence/inbox/4.0.0-beta.5.dev.5/linux-release.json", "v4/evidence/inbox/4.0.0-beta.5.dev.5/rss.json", "v4/evidence/inbox/4.0.0-beta.5.dev.5/taxii.json"]
+      "evidence": ["v4/evidence/inbox/4.0.0-beta.5/linux-release.json", "v4/evidence/inbox/4.0.0-beta.5/rss.json", "v4/evidence/inbox/4.0.0-beta.5/taxii.json"]
     },
     {
       "case": "source-backed-security-knowledge",

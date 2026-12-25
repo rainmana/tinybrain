@@ -6,21 +6,24 @@ tracks publisher formats, rights and test coverage.
 
 ## Choose an import path
 
-[Download Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) and use a fresh notebook
-or [restore a working copy](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.4/v4/RELEASE.md#restore-a-working-copy).
+[Download Beta 5](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.5) and use a fresh notebook
+or [restore a working copy](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.5/v4/RELEASE.md#restore-a-working-copy).
 The native executable handles local imports. Examples that call Python scripts
-also need the matching source checkout and Python 3.11 or later.
+also need the [matching source checkout](https://github.com/rainmana/tinybrain/tree/v4.0.0-beta.5/v4) and Python 3.11 or later.
+
+[Restoring from Beta 4](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.5/v4/RELEASE.md#upgrade-from-beta4) preserves the imported snapshots.
+Check their IDs and digests with `datasets list` before saving a query.
 
 | Build | What you can do locally |
 | --- | --- |
 | [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) | Store a file as an original, verify its digest and recover its bytes. Dataset queries came later. |
 | [CISA KEV in #62](https://github.com/rainmana/tinybrain/pull/62) | [Import a KEV JSON snapshot](../../v4/README.md#search-a-local-cisa-kev-snapshot), verify it and search by CVE ID or literal text with the CLI or read-only MCP. |
 | [Beta 4](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.4/v4/RELEASE.md#new-in-beta-4) | Import [annual NVD files](#import-annual-nvd-feeds), [MITRE CWE XML](#check-an-id-against-a-cwe-edition), [OWASP Top 10 2025](#import-owasp-top-10-2025), [STIX 2.1](#import-stix-21), [TAXII collections](#resume-a-taxii-collection), [RSS 2.0](#import-rss-20), [NIST CSF 2.0](#import-nist-csf-20), [control mappings](#map-internal-controls), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
-| [Current source](../../v4/README.md#build) | [Search across selected snapshots](#search-across-selected-snapshots) with counts and citations, then [trace explicit relationships](#trace-dataset-relationships) from a record. [Save a query and compare results](#compare-a-saved-search) across refreshes. [Monitor a source](#monitor-a-source) against the last accepted edition and [review retained changes](#review-intelligence-changes). |
+| [Beta 5](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.5/v4/RELEASE.md#new-in-beta-5) | [Search across selected snapshots](#search-across-selected-snapshots) with counts and citations, then [trace explicit relationships](#trace-dataset-relationships) from a record. [Save a query and compare results](#compare-a-saved-search) across refreshes. [Monitor a source](#monitor-a-source) against the last accepted edition and [review retained changes](#review-intelligence-changes). |
 
 ## Search across selected snapshots
 
-Use the development CLI or read-only MCP server from the same checkout. The
+Use the CLI or read-only MCP server in the Beta 5 ZIP. The
 [checklist example](../../v4/README.md#search-across-editions) works on a
 disposable notebook. For a reference notebook, use `datasets list` to choose
 one to eight distinct snapshot IDs. A selected NVD file represents one
@@ -69,7 +72,7 @@ look up an exact ID, then separately check where that string occurs in text.
 ## Trace dataset relationships
 
 Which controls did a reviewer link to outcomes under a given category?
-With the development build, [import the three kiosk files](#map-internal-controls).
+In Beta 5, [import the three kiosk files](#map-internal-controls).
 Start at category `PR.AA` in the fictional CSF export and follow incoming
 links for two steps.
 
@@ -148,8 +151,8 @@ links combined. Narrow the selection to stay within those limits.
 
 ## Compare a saved search
 
-Use the [development build](../../v4/README.md#build) on a restored working
-copy. A saved search belongs to one engagement. It keeps the complete
+Use Beta 5 on a fresh notebook or a restored working copy.
+A saved search belongs to one engagement. It keeps the complete
 `search-across` or `trace` query and the pin for the original selection.
 It stores no copies of the matching records. A new import never changes
 the saved selection. TinyBrain checks local data when you ask, without
@@ -256,8 +259,8 @@ cite those controls. Each comparison retains the query pins and totals.
 Open a diff to verify the claimed change against both originals.
 
 Start with the [working checklist example](../../v4/README.md#monitor-a-source).
-On the [current source build](../../v4/README.md#build), choose one
-snapshot that occurs in each of one to eight saved searches or traces.
+In Beta 5, choose one snapshot that occurs in each of one to eight saved
+searches or traces.
 Repeat `--search NAME` for each one. Add `--inbox` to retain changes for
 [review](#review-intelligence-changes). The subscription belongs to this
 engagement. It advances only that snapshot’s position in each query.
@@ -330,7 +333,7 @@ to a saved query’s history.
 
 ### Refresh from RSS or TAXII
 
-Use the source tree’s [RSS example](#import-rss-20) or
+Use the Beta 5 source tree’s [RSS example](#import-rss-20) or
 [TAXII example](#resume-a-taxii-collection) to sync a first edition.
 Save a search that selects the returned snapshot ID and subscribe to it.
 Before staging another acquisition, record the subscription’s state ID.
@@ -473,8 +476,7 @@ and earlier backups remain. Deletion offers no secure erasure guarantee.
 
 ## Compare NVD and KEV
 
-Use Beta 4. In the same
-notebook, [pin an NVD baseline](#pin-a-baseline) and
+In the same notebook, [pin an NVD baseline](#pin-a-baseline) and
 [import a KEV edition](../../v4/README.md#search-a-local-cisa-kev-snapshot).
 The following example uses the three-row test subset named `sample-kev`.
 Set `TB` and `D` as in [Local CLI](../../v4/README.md#local-cli).
@@ -579,8 +581,7 @@ claim.
 
 ### Import local XML
 
-Start with Beta 4 and set
-`TB` and `D` as in [Local CLI](../../v4/README.md#local-cli). Back up the
+Set `TB` and `D` as in [Local CLI](../../v4/README.md#local-cli). Back up the
 notebook before importing. Download an edition from [MITRE](https://cwe.mitre.org/data/downloads.html)
 and extract the XML outside the notebook. The native command accepts the
 uncompressed file. The `--source` label records its origin without making
@@ -738,7 +739,7 @@ requirement and a local control mapping each have their own meaning.
 ### Preview and save the ten pages
 
 From `v4/`, set `TB` and `D` as in [Local CLI](../../v4/README.md#local-cli).
-Use Beta 4. Back up your notebook before writing.
+Back up your notebook before writing.
 Download and unpack the [pinned repository ZIP](https://github.com/OWASP/Top10/archive/3a31f35346c3f4e90f350395124382fa53af2afe.zip)
 outside the notebook or use the same revision of a local checkout.
 Preserve the bytes and line endings. Adjust `PAGES` to point directly to
@@ -878,8 +879,7 @@ Both commands use temporary notebooks.
 
 ## Import STIX 2.1
 
-Use Beta 4 and set `TB` and
-`D` as in [Local CLI](../../v4/README.md#local-cli). Back up your notebook
+Set `TB` and `D` as in [Local CLI](../../v4/README.md#local-cli). Back up your notebook
 before writing. The CLI reads an uncompressed local JSON bundle. A separate
 [opt-in TAXII helper](#resume-a-taxii-collection) can stage that bundle.
 
@@ -1047,7 +1047,6 @@ window change?” even after the publisher rotates older items out of the feed.
 TinyBrain records what the publisher said. It never visits article links,
 downloads enclosures, renders HTML or turns a notice into a finding.
 
-Use Beta 4 with `datasets import-rss`.
 From `v4/`, set `TB` and `D` as in [Local CLI](../../v4/README.md#local-cli).
 Back up your initialized notebook before importing. The native CLI and
 read-only MCP queries work without network access.
@@ -1218,7 +1217,7 @@ takes longer because each query verifies the original file.
 ## Resume a TAXII collection
 
 Use the [Python 3.11+ helper](../../v4/scripts/taxii-feed.py) from the
-source checkout and Beta 4 with `datasets import-stix`.
+Beta 5 source checkout with the matching native CLI.
 It reads [TAXII 2.1 Get Objects](https://docs.oasis-open.org/cti/taxii/v2.1/os/taxii-v2.1-os.html)
 for one collection. Only `--fetch` enables HTTP requests. Only `--sync`
 can write the notebook. The native CLI and MCP server stay offline.
@@ -1366,7 +1365,7 @@ python3 scripts/rehearse-taxii-updates.py --binary "$TB" --publisher "$PUBLISHER
 
 ## Keep an NVD lookup reproducible
 
-Start in `v4/` with Python 3.11+, Beta 4 and an initialized
+Start in `v4/` with Python 3.11+, Beta 5 and an initialized
 notebook. Use `TB` and `D` from [Local CLI](../../v4/README.md#local-cli).
 Back up before writing. Keep source files in a separate private directory.
 
@@ -1586,7 +1585,7 @@ come from the caller. Only assign the modified role to a full modified feed.
 A new notebook contains no CVE records. Each [NVD CVE JSON 2.0 annual file](https://nvd.nist.gov/vuln/data-feeds)
 becomes a separate snapshot. The CLI and MCP work offline. Only the separate
 [Python helper](../../v4/scripts/nvd-feed.py) with `--fetch` contacts NIST.
-Run these examples from `v4/` with Beta 4, Python 3.11 or
+Run these examples from `v4/` with Beta 5, Python 3.11 or
 later and an initialized notebook. Set `TB` and `D` as in
 [Local CLI](../../v4/README.md#local-cli).
 
@@ -1712,8 +1711,7 @@ and do not represent a single point-in-time snapshot of every NVD service.
 
 ## Import NIST CSF 2.0
 
-Use Beta 4. The CLI reads
-the NIST Cybersecurity Framework 2.0 **Reference Tool JSON export**. The
+The CLI reads the NIST Cybersecurity Framework 2.0 **Reference Tool JSON export**. The
 input stays local. For a short example with synthetic data, skip to
 [Map internal controls](#map-internal-controls).
 

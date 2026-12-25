@@ -8,7 +8,8 @@ from pathlib import Path
 import subprocess
 
 from mcp_test_client import VERSION, mcp_client
-from upgrade_packages import ROOT, digest, extract_binary, file_hashes, package_workspace, published_binary, read
+from upgrade_evidence import BETA4, scenario_hashes
+from upgrade_packages import ROOT, digest, extract_binary, file_hashes, package_workspace, published_binary, read, run
 
 
 def sha(data):
@@ -339,16 +340,24 @@ def main():
     parser.add_argument('--beta4', type=Path, help='seed with the published Beta 4 ZIP and verify rollback')
     parser.add_argument('--receipt', type=Path)
     args = parser.parse_args()
-    if (args.binary and (args.target or args.archive)) or not (args.binary or (args.target and args.archive)):
+    if args.binary:
+        if args.archive or (args.target and not args.beta4):
+            parser.error('use --binary PATH alone or with TARGET --beta4 PREVIOUS')
+    elif not (args.target and args.archive):
         parser.error('provide TARGET ARCHIVE or --binary PATH')
     if args.beta4 and not args.target:
-        parser.error('--beta4 requires TARGET ARCHIVE')
+        parser.error('--beta4 requires TARGET')
     with package_workspace('tinybrain-across-') as work:
         binary = args.binary.absolute() if args.binary else extract_binary(args.archive, work / 'bin', args.target, VERSION)
-        old = published_binary(args.target, args.beta4, work, '4.0.0-beta.4') if args.beta4 else None
+        if args.binary:
+            assert run(binary, '--version').decode().strip() == f'tinybrain {VERSION}'
+        old = published_binary(args.target, args.beta4, work, BETA4) if args.beta4 else None
         report = exercise(binary, work, old)
         if old:
-            report['beta4_zip_sha256'] = digest(args.beta4)
+            report.update(format='tinybrain.beta4-upgrade.v1', target=args.target, baseline=BETA4,
+                          previous_zip_sha256=digest(args.beta4), candidate_binary_sha256=report.pop('binary_sha256'),
+                          candidate_zip_sha256=digest(args.archive) if args.archive else None,
+                          scenario_sha256=scenario_hashes(BETA4))
             print('Passed Beta 4 dataset upgrade and independent rollback.')
     if args.receipt:
         with args.receipt.open('x', encoding='utf-8') as stream:
