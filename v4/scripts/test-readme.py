@@ -71,9 +71,18 @@ def check_catalogs(binary, home):
             '"$TB" --data-dir "$D" init > /dev/null\n'
             + example('catalog-list', document=guide) + example('catalog-json', document=guide)
             + example('across', document=guide) + example('saved', document=guide)
-            + example('subscriptions', document=guide))
+            + example('subscriptions', document=guide) + example('inbox', document=guide))
     lines = run_example(binary, home, code)
+    inbox, replay, memo, decision, detail = map(json.loads, lines[-5:])
+    item, = inbox['items']
+    assert item['status'] == 'new' and item['item_id'] == replay['pin']['item_id'] == detail['item_id']
+    assert decision.pop('applied') and decision == detail and detail['status'] == 'investigating'
+    note, = detail['reviews']
+    assert note['observation'] == dict(observation_id='log-check', sha256=memo['sha256'])
+    lines = lines[:-5]
     subscribed, refreshed, comparison, status = map(json.loads, lines[-4:])
+    assert subscribed['inbox'] and item['state_id'] == refreshed['state_id']
+    assert replay['changes'] == comparison['changes']
     assert subscribed['created'] and subscribed['due'] and subscribed['current']['snapshot_id'] == 'jan'
     assert refreshed['applied'] and refreshed['previous_state_id'] == subscribed['state_id']
     assert refreshed['changed_searches'] == ['reviews'] and refreshed['current']['snapshot_id'] == 'feb'

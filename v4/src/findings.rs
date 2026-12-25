@@ -163,7 +163,7 @@ fn validate_page(id: &str, limit: u32) -> Result<()> {
     Ok(())
 }
 
-fn validate_author(author: &str) -> Result<()> {
+pub(crate) fn validate_author(author: &str) -> Result<()> {
     store::validate_id(author)?;
     ensure!(
         !author.bytes().any(|b| b.is_ascii_uppercase()),

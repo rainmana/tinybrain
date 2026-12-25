@@ -249,6 +249,14 @@
       "evidence": ["v4/evidence/subscriptions/4.0.0-beta.5.dev.4/linux-release.json", "v4/evidence/subscriptions/4.0.0-beta.5.dev.4/rss.json", "v4/evidence/subscriptions/4.0.0-beta.5.dev.4/taxii.json"]
     },
     {
+      "case": "intelligence-review-inbox",
+      "requirements": ["TB4-SAVED-9B577D6F57", "TB4-MEM-C76B056AE6", "TB4-HISTORY-3D77AE840C", "TB4-DOCS-C8A245483A"],
+      "contracts": ["AT-SAVED", "AT-HISTORY", "AT-INTEL", "AT-DATASET", "AT-BACKUP"],
+      "scope": "Retain changes only for opted-in subscriptions. Replay cited editions independently of live definitions, append attributed decisions with verified observation links, guard stale writes and closed-item deletion, and check restored read-only MCP access. RSS and TAXII tests use simulated transport.",
+      "implementation": "v4/scripts/rehearse-inbox.py",
+      "evidence": ["v4/evidence/inbox/4.0.0-beta.5.dev.5/linux-release.json", "v4/evidence/inbox/4.0.0-beta.5.dev.5/rss.json", "v4/evidence/inbox/4.0.0-beta.5.dev.5/taxii.json"]
+    },
+    {
       "case": "source-backed-security-knowledge",
       "requirements": ["TB4-ANALYSIS-00B05C6E03", "TB4-DATASET-F32780A49F"],
       "contracts": ["AT-DATASET", "AT-INTEL"],

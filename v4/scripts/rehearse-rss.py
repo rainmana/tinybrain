@@ -139,7 +139,7 @@ def subscription_refresh(binary, work, first, second):
     original = first_poll['snapshot_id']
     saved = cli('save-search', '--name', 'windows', 'search-across', '--snapshot-id', original,
                 '--text', 'maintenance')
-    initial = cli('subscribe', 'news', '--snapshot-id', original, '--search', 'windows')
+    initial = cli('subscribe', 'news', '--snapshot-id', original, '--search', 'windows', '--inbox')
     assert initial['outcome'] == 'initial' and initial['last_update'] is None
     initial_status = status()
     assert initial_status['state_id'] == initial['state_id']
@@ -159,6 +159,7 @@ def subscription_refresh(binary, work, first, second):
                             '--expected-engagement', '00000000-0000-0000-0000-000000000000'],
                            capture_output=True, timeout=60)
     assert wrong.returncode > 0 and not wrong.stdout and b'engagement identity changed' in wrong.stderr
+    assert not cli('list-inbox')['items']
     assert status() == initial_status and file_hashes(notebook) == files
 
     update = invoke(new_cache, *guard, after=old_cache, response=(second.read_bytes(), '"review-2"', None))
@@ -171,6 +172,9 @@ def subscription_refresh(binary, work, first, second):
     assert result['counts'] == dict(added=1, changed=1, removed=1, unchanged=0)
     comparison = cli('diff-search', 'windows', '--replace', original + '=' + update['snapshot_id'])
     assert result['counts'] == comparison['counts']
+    item, = cli('list-inbox')['items']
+    assert item['search'] == 'windows' and item['state_id'] == updated['state_id']
+    assert cli('diff-inbox-item', item['item_id'])['changes'] == comparison['changes']
     latest = status()
     assert latest['state_id'] == updated['state_id'] != initial['state_id']
 
@@ -189,6 +193,7 @@ def subscription_refresh(binary, work, first, second):
     assert unchanged['last_update'] == latest['last_update'] and unchanged['current'] == latest['current']
     assert unchanged['checked_unix_ms'] >= latest['checked_unix_ms']
     assert status()['state_id'] == unchanged['state_id'] != updated['state_id']
+    assert cli('list-inbox')['items'] == [item]
     assert len(cli('list')['snapshots']) == 2
     assert cli('run-search', 'windows')['pin'] == saved['pin']
 
@@ -282,7 +287,8 @@ def exercise(binary, work):
                 rss_feed_sha256=digest(HELPER), rss_parser_sha256=digest(ROOT / 'src/datasets/rss.rs'),
                 fixtures={p.name: digest(p) for p in (first, second)}, synthetic_rss=True,
                 checked_citations=6, diff=diff['counts'], conditional_retry_reused=True,
-                restored_originals_match=True, restored_mcp_matches_cli=True, subscription_refresh_checked=True)
+                restored_originals_match=True, restored_mcp_matches_cli=True, subscription_refresh_checked=True,
+                inbox_change_verified=True)
 
 
 def scale(binary, work):

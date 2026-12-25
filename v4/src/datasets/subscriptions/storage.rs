@@ -1,17 +1,22 @@
-//! One engagement-owned node per subscription. The caller holds the exclusive
-//! engagement lock from the name lookup through each creation, update or drop.
-use super::State;
+//! Subscriptions and inbox items belong to the engagement independently. The
+//! caller holds the exclusive engagement lock across each read-modify-write.
+use super::{
+    State,
+    inbox::{self, Item},
+};
 use crate::{
     datasets::{catalog::Object, json_error},
     store,
 };
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use helix_db::{Client, dsl::prelude::*};
 use serde::Deserialize;
 use serde_json::Value;
 
 const LABEL: &str = "DatasetSubscriptionV1";
 const EDGE: &str = "HAS_DATASET_SUBSCRIPTION";
+const ITEM: &str = "DatasetInboxItemV1";
+const ITEM_EDGE: &str = "HAS_DATASET_INBOX_ITEM";
 
 fn engagement(owner: &str) -> Traversal<OnNodes, ReadOnly> {
     g().n_with_label_where("TinybrainEngagement", SourcePredicate::eq("id", owner))
@@ -21,9 +26,13 @@ fn subscriptions(owner: &str) -> Traversal<OnNodes, ReadOnly> {
     engagement(owner).out(Some(EDGE)).has_label(LABEL)
 }
 
+fn items(owner: &str) -> Traversal<OnNodes, ReadOnly> {
+    engagement(owner).out(Some(ITEM_EDGE)).has_label(ITEM)
+}
+
 #[derive(Deserialize)]
-struct Rows {
-    rows: Vec<Row>,
+struct Rows<T> {
+    rows: Vec<T>,
 }
 
 #[derive(Deserialize)]
@@ -41,7 +50,7 @@ async fn read(
     let read = read_batch()
         .var_as("rows", nodes.values(vec!["name", "state_id", "state"]))
         .returning(["rows"]);
-    let Rows { rows } = client.query(QueryRequest::read(read)).send().await?;
+    let Rows { rows }: Rows<Row> = client.query(QueryRequest::read(read)).send().await?;
     rows.into_iter()
         .map(|row| {
             ensure!(
@@ -108,21 +117,60 @@ pub(super) async fn list(
     Ok(rows)
 }
 
-pub(super) async fn put(client: &Client, state: &State, expected: Option<&str>) -> Result<String> {
+pub(super) async fn put(
+    client: &Client,
+    state: &State,
+    expected: Option<&str>,
+    pins: &[Value],
+) -> Result<String> {
     state.validate()?;
     let owner = &state.engagement_id;
     let text = serde_json::to_string(state)?;
     let id = store::sha256_hex(text.as_bytes());
+    let mut counts = vec!["changed".to_owned()];
     let write = if let Some(expected) = expected {
-        write_batch().var_as(
-            "changed",
-            subscriptions(owner)
-                .has("name", state.name.as_str())
-                .has("state_id", expected)
-                .set_property("state", text.as_str())
-                .set_property("state_id", id.as_str())
-                .count(),
-        )
+        // Keep the matched node stream as the guard. A count is a scalar
+        // even when zero, so it cannot guard conditional inbox writes.
+        let mut write = write_batch()
+            .var_as(
+                "matched",
+                subscriptions(owner)
+                    .has("name", state.name.as_str())
+                    .has("state_id", expected),
+            )
+            .var_as(
+                "changed",
+                g().n(NodeRef::var("matched"))
+                    .set_property("state", text.as_str())
+                    .set_property("state_id", id.as_str())
+                    .count(),
+            );
+        for (i, item) in inbox::enqueue(state, &id, pins)?.into_iter().enumerate() {
+            item.validate(owner)?;
+            let node = format!("item{i}");
+            let edge = format!("owned{i}");
+            let props = vec![
+                ("item_id", item.id().to_owned()),
+                ("key", item.key()),
+                ("subscription", item.subscription().to_owned()),
+                ("search", item.search().to_owned()),
+                ("status", item.status().to_owned()),
+                ("revision_id", item.revision_id()?),
+                ("item", serde_json::to_string(&item)?),
+            ];
+            let guard = BatchCondition::VarNotEmpty("matched".to_owned());
+            write = write
+                .var_as_if(&node, guard.clone(), g().add_n(ITEM, props))
+                .var_as_if(
+                    &edge,
+                    guard,
+                    engagement(owner)
+                        .add_e(ITEM_EDGE, NodeRef::var(&node), Vec::<(&str, &str)>::new())
+                        .count(),
+                );
+            counts.push(edge);
+        }
+        write
     } else {
         let props = vec![
             ("name", state.name.as_str()),
@@ -143,11 +191,11 @@ pub(super) async fn put(client: &Client, state: &State, expected: Option<&str>) 
             )
     };
     let result: Value = client
-        .query(QueryRequest::write(write.returning(["changed"])))
+        .query(QueryRequest::write(write.returning(&counts)))
         .send()
         .await?;
     ensure!(
-        result["changed"] == 1,
+        counts.iter().all(|key| result[key] == 1),
         "unexpected subscription write count"
     );
     Ok(id)
@@ -192,4 +240,161 @@ pub(super) async fn ensure_unused(client: &Client, owner: &str, saved_id: &str) 
         }
         after = Some(rows[PAGE - 1].1.name.clone());
     }
+}
+
+#[derive(Deserialize)]
+struct ItemRow {
+    item_id: String,
+    key: String,
+    subscription: String,
+    search: String,
+    status: String,
+    revision_id: String,
+    item: String,
+}
+
+async fn read_items(
+    client: &Client,
+    owner: &str,
+    nodes: Traversal<OnNodes, ReadOnly>,
+) -> Result<Vec<Item>> {
+    let read = read_batch()
+        .var_as(
+            "rows",
+            nodes.values(vec![
+                "item_id",
+                "key",
+                "subscription",
+                "search",
+                "status",
+                "revision_id",
+                "item",
+            ]),
+        )
+        .returning(["rows"]);
+    let Rows { rows }: Rows<ItemRow> = client.query(QueryRequest::read(read)).send().await?;
+    rows.into_iter()
+        .map(|row| {
+            ensure!(
+                store::sha256_hex(row.item.as_bytes()) == row.revision_id,
+                "inbox item digest mismatch"
+            );
+            let Object(item): Object<Item> =
+                serde_json::from_str(&row.item).map_err(|e| json_error("inbox item", e))?;
+            item.validate(owner)?;
+            ensure!(
+                item.id() == row.item_id
+                    && item.key() == row.key
+                    && item.subscription() == row.subscription
+                    && item.search() == row.search
+                    && item.status() == row.status
+                    && item.revision_id()? == row.revision_id,
+                "inconsistent inbox item"
+            );
+            Ok(item)
+        })
+        .collect()
+}
+
+async fn find_item(client: &Client, owner: &str, id: &str) -> Result<Option<Item>> {
+    let mut rows = read_items(client, owner, items(owner).has("item_id", id).limit(2)).await?;
+    ensure!(rows.len() <= 1, "duplicate inbox item");
+    ensure!(
+        rows.first().is_none_or(|item| item.id() == id),
+        "inbox item mismatch"
+    );
+    Ok(rows.pop())
+}
+
+pub(super) async fn get_item(client: &Client, owner: &str, id: &str) -> Result<Item> {
+    find_item(client, owner, id)
+        .await?
+        .context("inbox item not found")
+}
+
+pub(super) async fn list_items(
+    client: &Client,
+    owner: &str,
+    input: &inbox::List,
+    limit: usize,
+) -> Result<Vec<Item>> {
+    let mut nodes = items(owner);
+    if let Some(name) = input.subscription.as_deref() {
+        nodes = nodes.has("subscription", name);
+    }
+    if let Some(name) = input.search.as_deref() {
+        nodes = nodes.has("search", name);
+    }
+    nodes = match input.status.as_str() {
+        "all" => nodes,
+        "open" => nodes.where_(Predicate::or(vec![
+            Predicate::eq("status", "new"),
+            Predicate::eq("status", "acknowledged"),
+            Predicate::eq("status", "investigating"),
+        ])),
+        status => nodes.has("status", status),
+    };
+    if let Some(after) = input.after.as_deref() {
+        nodes = nodes.where_(Predicate::gt("key", after));
+    }
+    let rows = read_items(
+        client,
+        owner,
+        nodes.order_by("key", Order::Asc).limit(limit),
+    )
+    .await?;
+    let mut previous = input.after.clone().unwrap_or_default();
+    for item in &rows {
+        let key = item.key();
+        ensure!(key > previous, "duplicate or unordered inbox item");
+        previous = key;
+    }
+    Ok(rows)
+}
+
+pub(super) async fn update_item(
+    client: &Client,
+    owner: &str,
+    item: &Item,
+    expected: &str,
+) -> Result<()> {
+    item.validate(owner)?;
+    let write = write_batch()
+        .var_as(
+            "updated",
+            items(owner)
+                .has("item_id", item.id())
+                .has("revision_id", expected)
+                .set_property("item", serde_json::to_string(item)?)
+                .set_property("status", item.status())
+                .set_property("revision_id", item.revision_id()?)
+                .count(),
+        )
+        .returning(["updated"]);
+    let result: Value = client.query(QueryRequest::write(write)).send().await?;
+    ensure!(result["updated"] == 1, "unexpected inbox update count");
+    Ok(())
+}
+
+pub(super) async fn delete_item(
+    client: &Client,
+    owner: &str,
+    id: &str,
+    expected: &str,
+) -> Result<()> {
+    let write = write_batch()
+        .var_as(
+            "gone",
+            items(owner)
+                .has("item_id", id)
+                .has("revision_id", expected)
+                .drop(),
+        )
+        .returning(Vec::<String>::new());
+    let _: Value = client.query(QueryRequest::write(write)).send().await?;
+    ensure!(
+        find_item(client, owner, id).await?.is_none(),
+        "inbox item deletion failed"
+    );
+    Ok(())
 }

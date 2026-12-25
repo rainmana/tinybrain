@@ -1,6 +1,6 @@
 //! Save immutable query definitions, replay their original pins and explicitly
 //! substitute selected editions for a comparison. No automatic query logging.
-use super::{SearchAcross, Trace, across, is_digest, query, saved, selection, trace};
+use super::{SearchAcross, Trace, across, is_digest, json_error, query, saved, selection, trace};
 use crate::store;
 use anyhow::{Context, Result, ensure};
 use helix_db::Client;
@@ -19,12 +19,37 @@ pub(super) enum Query {
 
 impl Query {
     pub(super) fn from_saved(data: &Value) -> Result<Self> {
-        let pin = data["pin"].clone();
-        Ok(match data["kind"].as_str() {
-            Some("search-across") => Self::SearchAcross(serde_json::from_value(pin)?),
-            Some("trace") => Self::Trace(serde_json::from_value(pin)?),
-            _ => anyhow::bail!("unknown saved search kind"),
-        })
+        Self::from_pin(
+            data["kind"].as_str().context("missing search kind")?,
+            &data["pin"],
+        )
+    }
+
+    /// Saved definitions and inbox captures must describe a complete, pinned query.
+    pub(super) fn from_pin(kind: &str, pin: &Value) -> Result<Self> {
+        ensure!(
+            pin.get("after").is_none() && pin.get("limit").is_none(),
+            "saved searches cannot contain pagination"
+        );
+        let (query, expected) = match kind {
+            "search-across" => {
+                let query =
+                    SearchAcross::deserialize(pin).map_err(|e| json_error("saved search", e))?;
+                query.validate()?;
+                (Self::SearchAcross(query), "expect_search_id")
+            }
+            "trace" => {
+                let query = Trace::deserialize(pin).map_err(|e| json_error("saved trace", e))?;
+                query.validate()?;
+                (Self::Trace(query), "expect_trace_id")
+            }
+            _ => anyhow::bail!("unsupported saved search kind"),
+        };
+        ensure!(
+            pin[expected].as_str().is_some_and(is_digest),
+            "invalid saved replay pin"
+        );
+        Ok(query)
     }
 
     pub(super) fn ids(&self) -> &[String] {

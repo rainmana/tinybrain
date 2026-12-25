@@ -8,6 +8,9 @@ mod saved;
 mod searches;
 mod subscriptions;
 pub(crate) use searches::{DiffSearch, RunSearch, Write as SearchWrite};
+pub(crate) use subscriptions::inbox::{
+    Detail as InboxDetail, Diff as InboxDiff, List as InboxList,
+};
 pub(crate) use subscriptions::{
     Diff as SubscriptionDiff, Status as SubscriptionStatus, Write as SubscriptionWrite,
 };
@@ -189,6 +192,12 @@ struct Publication {
 
 #[derive(clap::Subcommand)]
 pub(crate) enum Read {
+    /// List retained subscription changes, open items by default, oldest first.
+    ListInbox(InboxList),
+    /// Read one inbox item and its attributed reviews, verifying linked observations.
+    InboxItem(InboxDetail),
+    /// Replay a retained change from both verified editions.
+    DiffInboxItem(InboxDiff),
     /// List subscriptions, local check times and whether the next check is due.
     ListSubscriptions(List),
     /// Show the last accepted local edition and comparison summaries without fetching.
@@ -610,6 +619,9 @@ fn read_inline(root: &Path, receipt: &Value, cite_catalog: bool) -> Result<Editi
 impl Read {
     pub fn validate(&self) -> Result<()> {
         match self {
+            Self::ListInbox(input) => input.validate(),
+            Self::InboxItem(input) => input.validate(),
+            Self::DiffInboxItem(input) => input.validate(),
             Self::PreviewNvd(preview) => preview.validate(),
             Self::NvdStatus(status) => status.validate(),
             Self::LookupTop10(lookup) => lookup.validate(),
@@ -645,6 +657,9 @@ impl Read {
             Self::LookupNvd(lookup) => lookup.apply(root, client, owner).await?,
             Self::Status { snapshot_id } => feed::status(client, owner, &snapshot_id).await?,
             Self::List(list) => list.apply(client, owner).await?,
+            Self::ListInbox(input) => input.apply(client, owner).await?,
+            Self::InboxItem(input) => input.apply(client, owner).await?,
+            Self::DiffInboxItem(input) => Box::pin(input.apply(root, client, owner)).await?,
             Self::ListSubscriptions(list) => subscriptions::list(client, owner, list).await?,
             Self::SubscriptionStatus(input) => input.apply(client, owner).await?,
             Self::DiffSubscription(input) => Box::pin(input.apply(root, client, owner)).await?,
