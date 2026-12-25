@@ -21,6 +21,8 @@
 
 **What did we see, who checked it, and did the fix hold?** TinyBrain keeps the original bytes alongside the notes, decisions and retests that refer to them. Work from a terminal or connect an AI client over [MCP](#connect-an-ai-client). The v4 notebook runs locally with embedded HelixDB. No account, model or separate database server is required.
 
+TinyBrain is free to use and modify under the [MIT license](LICENSE). Imported datasets keep their own licenses.
+
 | When you need to… | In Beta 5 you can… |
 | --- | --- |
 | **Return to work tomorrow** | [Resume a session](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.5/v4/README.md#start-and-resume-a-session) with its tasks, or reopen a handoff that records the exact evidence and work still outstanding. |
@@ -276,6 +278,8 @@ The native tools run offline. You choose when to refresh. An MCP client can list
 **Which intelligence changes made us revisit this decision?** [Link a review to research](v4/README.md#link-a-review-to-research) and look up the items that cited an exact finding revision, hypothesis review or timeline report. The CLI and read-only MCP can trace the decision back to the cited originals. Use a [restored copy](v4/RELEASE.md#upgrade-from-beta5) when trying this after Beta 5.
 
 **A requirement changed again. Which finding did we review last time?** [Check the impact of an inbox update](v4/README.md#find-decisions-to-revisit) from the CLI or read-only MCP. Tinybrain finds earlier changes to the same record or relationship, shows the research cited on each, and lets you replay both comparisons. The reviewer decides whether to reopen a finding.
+
+**Did someone already review this under another search?** [Check other saved searches](v4/README.md#check-other-saved-searches) for a finding, hypothesis review or report linked to the same record in the same imported snapshot. You can follow a change in a relationship back to an earlier review of the record it references. Both citations are available to check offline.
 
 ## Still planned
 

@@ -14,6 +14,10 @@ use std::path::Path;
 pub(crate) struct Impact {
     /// Retained change to check against earlier reviews.
     item_id: String,
+    /// Look in other saved queries for records from the exact same imported snapshots.
+    #[arg(long)]
+    #[serde(default)]
+    across_queries: bool,
     /// Continue even after a page without matches, until next_after is null.
     #[arg(long)]
     after: Option<String>,
@@ -38,8 +42,12 @@ impl Impact {
     // Keyset pagination over live reviews. The anchor can be deleted between
     // reads. A cursor for another item or a regular diff must never carry over.
     fn token(&self, key: &str) -> String {
-        let digest =
-            store::sha256_hex(format!("inbox-impact.v1.{}.{key}", self.item_id).as_bytes());
+        let scope = if self.across_queries {
+            "inbox-cross-query.v1"
+        } else {
+            "inbox-impact.v1"
+        };
+        let digest = store::sha256_hex(format!("{scope}.{}.{key}", self.item_id).as_bytes());
         format!("{key}.{digest}")
     }
 
@@ -74,19 +82,26 @@ impl Impact {
             "impact cursor beyond current change"
         );
         let limit = self.limit.unwrap_or(4) as usize;
-        let mut rows =
-            storage::earlier_reviews(client, owner, item.search(), bound, limit + 1).await?;
+        let mut rows = storage::earlier_reviews(
+            client,
+            owner,
+            item.search(),
+            self.across_queries,
+            bound,
+            limit + 1,
+        )
+        .await?;
         let next = (rows.len() > limit).then(|| self.token(&rows[limit - 1].key()));
         rows.truncate(limit);
 
-        let mut current = Identities::default();
+        let mut current = Identities::new(self.across_queries);
         item.verify_links(root, client).await?;
         item.compare(root, client, Page::collect(&mut current))
             .await?;
         let mut matches = Vec::new();
         let mut compared = 0;
         for earlier in &rows {
-            if !item.aligned(earlier)? {
+            if !item.comparable(earlier, self.across_queries)? {
                 continue;
             }
             let research = earlier.research_links();
@@ -108,6 +123,9 @@ impl Impact {
             }
         }
         let mut result = item.summary()?;
+        if self.across_queries {
+            result["across_queries"] = json!(true);
+        }
         result["publisher_authenticated"] = json!(false);
         result["scanned"] = json!(rows.len());
         result["compared"] = json!(compared);
@@ -118,11 +136,22 @@ impl Impact {
 }
 
 impl Item {
-    fn aligned(&self, earlier: &Item) -> Result<bool> {
+    fn comparable(&self, earlier: &Item, across_queries: bool) -> Result<bool> {
         // Different subscriptions may monitor different slots in the same
         // saved query. A recreated search with identical terms gets a new ID.
         let a = &self.change;
         let b = &earlier.change;
+        if across_queries {
+            // Ignore disjoint queries before replaying any unrelated files.
+            // The pin covers the before selection. Include each replacement too.
+            let (left, _) = a.query()?;
+            let (right, _) = b.query()?;
+            return Ok(left
+                .ids()
+                .iter()
+                .chain([&a.to.snapshot_id])
+                .any(|id| right.ids().contains(id) || id == &b.to.snapshot_id));
+        }
         Ok(a.result.saved_id == b.result.saved_id
             && a.origin == b.origin
             && a.query()?.1 == b.query()?.1)

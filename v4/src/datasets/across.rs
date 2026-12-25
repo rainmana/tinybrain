@@ -354,7 +354,32 @@ pub(super) async fn diff(
     let (before, old) = left.index(root, client).await?;
     let (after, new) = right.index(root, client).await?;
     let (counts, keys) = changes::page(&old, &new, window, |keys, key, change, ordinal| {
-        keys.record(&("record", key), "record", &key.1, change, ordinal)
+        if !keys.across_queries {
+            return keys.record(&("record", key), "record", &key.1, change, ordinal);
+        }
+        // Only the sides containing an actual search hit can be cited.
+        for (side, query, index) in [
+            (changes::Side::Before, &left, &old),
+            (changes::Side::After, &right, &new),
+        ] {
+            if index.contains_key(key) {
+                let snapshot = query.pin["snapshot_ids"][key.0]
+                    .as_str()
+                    .context("missing search snapshot")?;
+                keys.shared(
+                    snapshot,
+                    &key.1,
+                    change,
+                    ordinal,
+                    changes::Witness {
+                        side,
+                        role: changes::Role::Record,
+                        direct: true,
+                    },
+                )?;
+            }
+        }
+        Ok(())
     })?;
     let mut a = left.evidence(root, client, &old, &keys).await?;
     let mut b = right.evidence(root, client, &new, &keys).await?;

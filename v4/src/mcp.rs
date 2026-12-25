@@ -281,6 +281,8 @@ impl Server {
     }
 
     /// Find research cited on older updates to the same saved query with overlapping changes.
+    /// Set across_queries to search other query names for shared records in the same verified snapshot.
+    /// One side must directly change the row or its search result. A trace can also cite a resolved reference.
     /// Links refer to whole reviews. Check both example pins with diff_inbox_item before drawing conclusions.
     /// Scan 1–8 prior reviews per page. Follow next_after even if matches is empty.
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]

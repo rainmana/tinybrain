@@ -319,11 +319,17 @@ pub(super) async fn earlier_reviews(
     client: &Client,
     owner: &str,
     search: &str,
+    across_queries: bool,
     before: &str,
     limit: usize,
 ) -> Result<Vec<Item>> {
+    let names = if across_queries {
+        Predicate::neq("search", search)
+    } else {
+        Predicate::eq("search", search)
+    };
     let nodes = items(owner)
-        .has("search", search)
+        .where_(names)
         .where_(Predicate::neq("status", "new"))
         .where_(Predicate::lt("key", before))
         .order_by("key", Order::Desc)
@@ -333,7 +339,7 @@ pub(super) async fn earlier_reviews(
     for item in &rows {
         let key = item.key();
         ensure!(
-            item.search() == search && item.status() != "new" && key < previous,
+            (item.search() != search) == across_queries && item.status() != "new" && key < previous,
             "inconsistent earlier inbox review"
         );
         previous = key;
