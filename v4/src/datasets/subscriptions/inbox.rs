@@ -2,6 +2,8 @@
 //! Replay uses the captured before pin, never a live subscription or saved name.
 mod impact;
 pub(crate) use impact::Impact;
+mod queue;
+pub(crate) use queue::ReassessmentQueue;
 mod reviews;
 
 use super::{
@@ -289,7 +291,7 @@ impl List {
 
     pub(in crate::datasets) async fn apply(self, client: &Client, owner: &str) -> Result<Value> {
         let limit = self.limit.unwrap_or(20) as usize;
-        let rows = storage::list_items(client, owner, &self, limit + 1).await?;
+        let rows = storage::list_items(client, owner, &self, false, limit + 1).await?;
         let next = (rows.len() > limit).then(|| rows[limit - 1].key());
         let items = rows
             .iter()

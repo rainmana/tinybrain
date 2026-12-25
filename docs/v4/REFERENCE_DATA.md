@@ -602,10 +602,66 @@ referenced by several edges in the same snapshot counts once. Up to
 three pairs include replay pins. Review the full context before acting.
 The linked research belongs to the whole earlier review.
 
+### Reassess earlier decisions
+
+Use the [reassessment queue](../../v4/README.md#reassess-earlier-decisions) in
+the development build to start with all open inbox changes in one
+engagement. You can also narrow the search to a subscription, search
+name or exact research record.
+
+```sh
+"$TB" --data-dir "$D" datasets reassessment-queue
+"$TB" --data-dir "$D" datasets reassessment-queue --subscription approvals --limit 2
+"$TB" --data-dir "$D" datasets reassessment-queue \
+  --target finding --target-id reviewer-field --target-revision 1
+```
+
+Read-only MCP exposes `reassessment_queue`. Pass `{}` to start, or use
+`{"subscription":"approvals","limit":2}` for the second example.
+`subscription` and `search` select **current** changes. To filter **earlier**
+citations, supply `target` and `target_id`. Include `target_revision` for
+a finding revision or hypothesis review sequence. Omit it for a report.
+
+Each entry in `items` groups the page’s `reasons` by the exact `research`
+record and its SHA-256. A later edit to a finding leaves its earlier
+citation intact. Read each reason as a lead for human review.
+
+1. Check `current` for the open change and `earlier` for the item that
+   cited the decision. Read that item with `inbox_item` and look up its
+   one-based `review_numbers`. The queue omits authors and note text.
+2. Check `basis`. A `same_query` reason uses the [repeated change rules](#check-the-impact-of-an-inbox-change).
+   A `shared_record` reason connects [different search names](#check-other-saved-searches)
+   through an exact snapshot record. Check `overlap_count` and replay
+   both pins in each example with `diff_inbox_item`. The lookup verifies
+   both comparisons and their evidence links before returning a match.
+3. If appropriate, [record a review](#review-intelligence-changes) with
+   `current.item_id` and `current.revision_id` as the revision guard.
+   Resolving or dismissing that change removes **all** its reasons
+   from future reads. Other open changes stay in the queue. No finding,
+   hypothesis or report changes automatically.
+
+**Paging.** Tinybrain visits open items oldest first, including new,
+acknowledged and investigating items. For each it checks strictly earlier
+refreshes with reviews, newest first, including closed items. A review
+added later to an older change can appear on the next lookup.
+
+`scanned` counts candidate pairs, including unrelated or unlinked reviews.
+An open change without any earlier reviews costs one scan. `compared`
+counts pairs replayed. The default limit is four scans per page (1–8).
+One pair can cite several research records. Large editions can take time
+to verify even with a small limit.
+
+Pass `next_after` back as `--after` or MCP `after` with the same notebook
+and filters until it is null, including after empty pages. The same
+research record can have more reasons on later pages. This is a live
+view. If a partially scanned change closes or disappears, the next page
+continues with the next open change. Restart from page one after edits
+to see the latest results.
+
 ### Retention and access
 
 The CLI and authorized MCP clients can read all items in this notebook.
-MCP exposes `list_inbox`, `inbox_item`, `diff_inbox_item` and, in the development build, `inbox_impact`. For example,
+MCP exposes `list_inbox`, `inbox_item`, `diff_inbox_item` and, in the development build, `inbox_impact` and `reassessment_queue`. For example,
 call `list_inbox` with `{"status":"investigating"}`, then pass
 `{"item_id":"…"}` to either detail tool. Reuse the diff’s `pin` for replay.
 MCP cannot change the inbox even with writes enabled.
