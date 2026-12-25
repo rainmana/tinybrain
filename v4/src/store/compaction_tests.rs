@@ -222,7 +222,10 @@ async fn run_short_writers(
     options.exclusive_local_worker = exclusive;
     let worker = options.worker.as_mut().unwrap();
     worker.max_subcompactions = 1;
-    worker.heartbeat_interval = Duration::from_secs(120);
+    // SlateDB measures the first tick from MIN_UTC. A normal interval can
+    // publish progress at startup before this test observes the paused job.
+    // Disable that tick so only closing the writer can save its progress.
+    worker.heartbeat_interval = Duration::MAX;
     let timeout = Duration::from_secs(30);
     let store = Arc::new(inputs);
     let admin = AdminBuilder::new(NAME, store.clone()).build();
