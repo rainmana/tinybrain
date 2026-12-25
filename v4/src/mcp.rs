@@ -280,6 +280,20 @@ impl Server {
         )
     }
 
+    /// Find research cited on older updates to the same saved query with overlapping changes.
+    /// Links refer to whole reviews. Check both example pins with diff_inbox_item before drawing conclusions.
+    /// Scan 1–8 prior reviews per page. Follow next_after even if matches is empty.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn inbox_impact(
+        &self,
+        Parameters(input): Parameters<datasets::InboxImpact>,
+    ) -> CallToolResult {
+        result(
+            self.query(Action::Datasets(datasets::Read::InboxImpact(input)))
+                .await,
+        )
+    }
+
     /// List local subscriptions and due checks in name order. No network requests.
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]
     async fn list_subscriptions(

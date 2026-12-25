@@ -1,6 +1,9 @@
 //! Save immutable query definitions, replay their original pins and explicitly
 //! substitute selected editions for a comparison. No automatic query logging.
-use super::{SearchAcross, Trace, across, is_digest, json_error, query, saved, selection, trace};
+use super::{
+    SearchAcross, Trace, across, changes::Page, is_digest, json_error, query, saved, selection,
+    trace,
+};
 use crate::store;
 use anyhow::{Context, Result, ensure};
 use helix_db::Client;
@@ -89,8 +92,7 @@ impl Query {
         client: &Client,
         owner: &str,
         ids: Vec<String>,
-        offset: usize,
-        limit: usize,
+        page: Page<'_, '_>,
     ) -> Result<Value> {
         ensure!(ids.len() == self.ids().len(), "selection size changed");
         selection::validate(&ids)?;
@@ -99,7 +101,7 @@ impl Query {
                 let mut new = old.clone();
                 new.snapshot_ids = ids;
                 new.expect_search_id = None;
-                across::diff(root, client, owner, old, new, offset, limit).await?
+                across::diff(root, client, owner, old, new, page).await?
             }
             Query::Trace(old) => {
                 let mut new = old.clone();
@@ -111,7 +113,7 @@ impl Query {
                 new.start_snapshot = ids[start].clone();
                 new.snapshot_ids = ids;
                 new.expect_trace_id = None;
-                trace::diff(root, client, owner, old, new, offset, limit).await?
+                trace::diff(root, client, owner, old, new, page).await?
             }
         };
         let snapshots = |side: &str| {
@@ -364,7 +366,7 @@ impl DiffSearch {
         let offset = selection::offset(&scope, self.after.as_deref())?;
         let limit = self.limit.unwrap_or(20) as usize;
         let mut report = before
-            .compare(root, client, owner, ids, offset, limit)
+            .compare(root, client, owner, ids, Page::new(offset, limit))
             .await?;
         finish_page(&mut report, &scope, offset)?;
         let replacements: Vec<_> = pairs

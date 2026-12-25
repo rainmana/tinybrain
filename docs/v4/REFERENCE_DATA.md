@@ -503,10 +503,66 @@ LF. Hash those bytes with SHA-256.
 | Finding | `tinybrain.finding.pin.v1` | `engagement_id`, `finding_id`, `event` from the selected revision in `finding history` |
 | Hypothesis | `tinybrain.hypothesis.pin.v1` | `engagement_id`, `hypothesis_id`, `claim`, `review` from the selected sequence in `hypothesis history` |
 
+### Check the impact of an inbox change
+
+In the development build, open a retained item and ask which earlier
+updates changed the same results. The [checklist example](../../v4/README.md#find-decisions-to-revisit)
+shows a requirement appearing in February and disappearing in March.
+
+```sh
+"$TB" --data-dir "$D" datasets inbox-impact "$item" --limit 2
+```
+
+For read-only MCP, call `inbox_impact` with `{"item_id":"…","limit":2}`.
+Each entry in `matches` identifies one older inbox item, including its
+status and revision ID. Follow these steps before changing a conclusion.
+
+1. Read `research` for the exact finding revision, hypothesis review or
+   report and its SHA-256. Repeated citations share one entry. Use the
+   one-based `review_numbers` to locate each note in `inbox_item`.
+2. Check `overlap_count`. It counts shared changes across both complete
+   comparisons. Up to three `examples` show what changed each time.
+   For an edge, `id` identifies the record that made the claim. For a
+   trace start, inspect `start_change` and the start on both sides.
+3. Pass `earlier.pin` and `current.pin` from an example separately to
+   `diff_inbox_item`. With the CLI, use `datasets diff-inbox-item ITEM_ID
+   --limit 1` and include `--after` when present in the pin. Inspect the
+   citations, publisher markings and context on both sides. A removed
+   search result may still exist in the source.
+
+The review applies to the whole earlier comparison. A shared change
+suggests a question to revisit. Only a reviewer can say whether that
+specific change influenced the decision. This query leaves inbox status
+and research unchanged and does not fetch new editions.
+
+**What matches.** The saved query ID, source metadata and refreshed
+snapshot position must agree. Different subscriptions can watch the same
+saved query. Recreating a query under the same name gives it a different
+ID. The comparison uses the same record ID in the same position, or the
+same trace start or edge. An edge includes the claim, both endpoints,
+their edition positions, relation, view and occurrence among identical
+claims. Moving a link in a list keeps its identity. Each matching result
+must have changed in both updates. Intervening refreshes are allowed.
+
+**How to page.** `scanned` counts reviewed items with the same search
+name, newest first, including resolved and dismissed items. The refresh
+timestamp must be strictly earlier. Simultaneous timestamps are excluded
+and local clock changes can affect ordering. The lookup uses the reviews
+available now, including later notes on older items. `compared` counts
+the items with compatible queries and research links whose comparisons
+were replayed. Tinybrain verifies both sets of originals and linked
+evidence. Damage blocks the result.
+
+The default page scans four items. Choose 1–8 with `--limit` and use a
+smaller page for large editions. Pass `next_after` as `--after` on the
+same item until it is null, even when `matches` is empty. Reviews and
+deletions can change results between pages. Restart the lookup for an
+updated list.
+
 ### Retention and access
 
 The CLI and authorized MCP clients can read all items in this notebook.
-MCP exposes `list_inbox`, `inbox_item` and `diff_inbox_item`. For example,
+MCP exposes `list_inbox`, `inbox_item`, `diff_inbox_item` and, in the development build, `inbox_impact`. For example,
 call `list_inbox` with `{"status":"investigating"}`, then pass
 `{"item_id":"…"}` to either detail tool. Reuse the diff’s `pin` for replay.
 MCP cannot change the inbox even with writes enabled.

@@ -1,8 +1,8 @@
-# Tinybrain 4.0.0-beta.6.dev.1
+# Tinybrain 4.0.0-beta.6.dev.2
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
-**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta5) first. Keep the original and a verified backup. Use this development build on a restored copy. [Research links](#link-a-review-to-research) require this build. The published Beta 5 ZIPs support inbox reviews and observation links.
+**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta5) first. Keep the original and a verified backup. Use this development build on a restored copy to [link a review to research](#link-a-review-to-research) and [find decisions to revisit](#find-decisions-to-revisit). The published Beta 5 ZIPs support inbox reviews and observation links.
 
 **Starting with the ZIP?** [Create a disposable notebook](#local-cli) and [compare two editions of a checklist](#import-custom-reference-data) in a POSIX shell. The February checklist adds a requirement to record the reviewer. [Save a search](#save-a-search-and-check-for-changes), [monitor the checklist](#monitor-a-source) and [link a review note to a local observation](#review-an-intelligence-inbox). The last two examples use Python 3 to read IDs from JSON. You can try the whole exercise offline.
 
@@ -555,6 +555,36 @@ notes preserve earlier citations. A research link leaves the cited decision,
 claim or report unchanged. [Keep your original backup](RELEASE.md#upgrade-from-beta5)
 because Beta 5 cannot display reviews with these links.
 
+### Find decisions to revisit
+
+Continue in the same shell. The March checklist drops “Record the reviewer”.
+Which finding did Alex cite when that requirement first appeared?
+
+<!-- quickstart-impact -->
+```sh
+printf 'Check restore logs\nReview backups\n' > checklist.txt
+preview_list mar
+save_list mar 6458657403f65ef9cccb5ee591c6fec916d867496b001401ff41b35a7bf49271
+state=$(read_state_id)
+"$TB" --data-dir "$D" datasets refresh-subscription checklist \
+  --snapshot-id mar --expect-state-id "$state"
+march=$("$TB" --data-dir "$D" datasets list-inbox --subscription checklist --status new |
+  python3 -c 'import json, sys; item, = json.load(sys.stdin)["items"]; print(item["item_id"])')
+"$TB" --data-dir "$D" datasets inbox-impact "$march"
+```
+
+In `matches`, look for `reviewer-field` revision 1 under `research`.
+The example pairs February’s `added` with March’s `removed`. To inspect
+both citations, pass each `pin` to MCP `diff_inbox_item`. Alex’s link covers
+the whole February comparison. Check the review note before deciding whether
+the finding still applies. The lookup leaves the finding and inbox unchanged.
+
+Tinybrain looks for the same record ID, trace start or relationship changing
+again in the same saved query, source and snapshot position. It scans earlier
+reviewed items with that search name, newest first, including closed items.
+`--limit` controls items scanned per page (1–8, default 4). Pass `next_after`
+back with `--after` until it is null, even if a page has no matches.
+
 ### Verify and update
 
 - **Before import**, check the source and rights. `--dry-run` validates the file and reports its SHA-256 without opening the notebook. A write requires the expected lowercase digest. The examples use known bytes. For third-party data, check a trusted digest independently. Treat all text as untrusted, including anything sent to an MCP client.
@@ -889,6 +919,7 @@ The read-only server can disclose any pinned source range in the selected engage
 | `list_inbox` | Optional `status`, `subscription`, `search`, `target`, `target_id`, `target_revision`, `after`, `limit` | [List retained changes](#review-an-intelligence-inbox), starting with the oldest open item. |
 | `inbox_item` | `item_id` | Read the query and review history. Verify linked observations and research records. |
 | `diff_inbox_item` | `item_id`, optional `after`, `limit` | Verify both editions and replay a retained change independently of the subscription. |
+| `inbox_impact` | `item_id`, optional `after`, `limit` (1–8) | [Find earlier research decisions to revisit](#find-decisions-to-revisit) with examples and replay pins for both changes. |
 | `list_subscriptions` | Optional `after` (last name), `limit` | [Check which sources are due](#monitor-a-source) in this notebook. |
 | `subscription_status` | `name` | Read the current edition, state ID and last comparison summaries. |
 | `diff_subscription` | `name`, `search`, `expect_state_id`, optional `after`, `limit` | Verify both editions and read the latest cited changes. |

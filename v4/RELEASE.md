@@ -1,6 +1,8 @@
-# Tinybrain 4.0.0-beta.6.dev.1
+# Tinybrain 4.0.0-beta.6.dev.2
 
 **Development build after [Beta 5](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.5).** For one trusted local OS account. [Link an inbox review](README.md#link-a-review-to-research) to an exact finding revision, hypothesis review or saved timeline report. Find earlier reviews citing that record through the CLI or read-only MCP. A link records the reviewer's judgment. It leaves the research record unchanged.
+
+When a record or relationship changes again, [find decisions to revisit](README.md#find-decisions-to-revisit) with `datasets inbox-impact` or MCP `inbox_impact`. Compare both sets of citations before you act. The query works with existing research links and writes nothing to the notebook.
 
 [Start a notebook](README.md#local-cli) · [Compare two checklists](README.md#import-custom-reference-data) · [Upgrade from Beta 5](#upgrade-from-beta5) · [Beta 4](#upgrade-from-beta4) · [Beta 3](#upgrade-from-beta3) · [Beta 2](#upgrade-from-beta2) · [Beta 1](#upgrade-from-beta1) · [Installation](#installation-requirements) · [Known warnings](#package-inventory-and-remaining-warnings)
 
@@ -73,7 +75,7 @@ Use the [working copy procedure](#restore-a-working-copy) with the Beta 2 execut
 
 ## Restore a working copy
 
-1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.6.dev.1`. The examples use a Beta 3 original. For a different version, set `OLD` or `$old` to the executable that last wrote your notebook.
+1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.6.dev.2`. The examples use a Beta 3 original. For a different version, set `OLD` or `$old` to the executable that last wrote your notebook.
 2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
 3. Set the old executable path and original notebook path in the commands below. Use the original executable to create and verify the backup. Verify it with this build, then restore it into the new directory. Stop on any failure.
 

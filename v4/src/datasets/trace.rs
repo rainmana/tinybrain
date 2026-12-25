@@ -236,7 +236,7 @@ fn routes(snapshots: &[Value]) -> Result<Vec<Route>> {
         .collect()
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 struct Node<'a> {
     edition: Option<usize>,
     id: &'a str,

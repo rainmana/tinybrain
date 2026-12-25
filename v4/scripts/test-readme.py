@@ -72,13 +72,26 @@ def check_catalogs(binary, home):
             + example('catalog-list', document=guide) + example('catalog-json', document=guide)
             + example('across', document=guide) + example('saved', document=guide)
             + example('subscriptions', document=guide) + example('inbox', document=guide)
-            + example('research', document=guide))
+            + example('research', document=guide) + example('impact', document=guide))
     lines = run_example(binary, home, code)
+    mar, third, updated, impact = map(json.loads, lines[-4:])
+    assert mar['dry_run'] and third['created'] and mar['sha256'] == third['snapshot']['sha256']
+    assert updated['applied'] and updated['current']['snapshot_id'] == 'mar'
+    assert impact['scanned'] == impact['compared'] == 1 and impact['next_after'] is None
+    prior, = impact['matches']
+    overlap, = prior['examples']
+    assert prior['overlap_count'] == 1 and overlap['kind'] == 'record'
+    assert overlap['earlier']['change'] == 'added' and overlap['current']['change'] == 'removed'
+    assert overlap['current']['pin']['item_id'] == impact['item_id'] != prior['item_id']
+    lines = lines[:-4]
     acquisition, _, linked, reverse = map(json.loads, lines[-4:])
     assert acquisition['sha256'] == hashlib.sha256(b'Restore completed at noon. Result OK.\n').hexdigest()
     assert linked['applied'] and linked['review_count'] == 2
     citation = linked['reviews'][-1]['research']
     assert citation['target'] == 'finding' and citation['id'] == 'reviewer-field' and citation['revision'] == 1
+    assert prior['research'] == [dict(citation, review_numbers=[2])]
+    assert overlap['earlier']['pin']['item_id'] == prior['item_id'] == linked['item_id']
+    assert prior['revision_id'] == linked['revision_id']
     cited, = reverse['items']
     assert cited['item_id'] == linked['item_id'] and cited['revision_id'] == linked['revision_id']
     lines = lines[:-4]
@@ -107,7 +120,7 @@ def check_catalogs(binary, home):
     assert verified['snapshot'] == second['snapshot']
     assert diff['counts'] == dict(added=1, changed=0, removed=0, unchanged=2)
     record, = hits['records']
-    assert record['text'] == 'Record the reviewer'
+    assert record['text'] == 'Record the reviewer' and overlap['id'] == record['id']
     assert diff['changes'] == [dict(id=record['id'], change='added')]
     assert across['total_matches'] == 3
     assert [r['snapshot_id'] for r in across['records']] == ['jan', 'feb', 'policy-jan']
