@@ -288,6 +288,15 @@ async fn reproduce(root: &Path, client: &Client, owner: &str, id: &str) -> Resul
     Ok(regenerated)
 }
 
+pub(in crate::findings) async fn verified_digest(
+    root: &Path,
+    client: &Client,
+    owner: &str,
+    id: &str,
+) -> Result<String> {
+    Ok(reproduce(root, client, owner, id).await?.sha256)
+}
+
 async fn select(client: &Client, owner: &str, recipe: &Recipe) -> Result<Vec<Revision>> {
     let as_of = snapshot(client, owner, Some(recipe.as_of)).await?;
     let selected = Predicate::or(
@@ -368,7 +377,7 @@ async fn generate(root: &Path, client: &Client, owner: &str, recipe: &Recipe) ->
     Report::new(document)
 }
 
-fn reports() -> Traversal<OnNodes, ReadOnly> {
+pub(in crate::findings) fn reports() -> Traversal<OnNodes, ReadOnly> {
     g().n(NodeRef::var("owner"))
         .out(Some("HAS_TIMELINE_REPORT"))
         .has_label("TimelineReportV1")

@@ -257,8 +257,6 @@ From the Beta 5 source tree, try the [three-record sample](https://github.com/ra
 
 </details>
 
-<a id="in-development"></a>
-
 ## New in Beta 5
 
 **Which changes deserve another look?** In an [ATT&CK ICS comparison](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.5/docs/v4/IMPLEMENTATION_LEDGER.md#inbox-replay-with-publisher-data), one course of action changed between 20.0 and 20.1. Thirteen relationships cited that record. TinyBrain could still show both editions and their citations after the reviewer removed the subscription and restored a backup.
@@ -270,6 +268,12 @@ From the Beta 5 source tree, try the [three-record sample](https://github.com/ra
 - [x] [Review changes in an inbox](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.5/v4/README.md#review-an-intelligence-inbox). Add `--inbox` when subscribing to keep one item per changed query. Open a comparison, record a decision and link a local observation. Later refreshes leave the earlier citations intact.
 
 The native tools run offline. You choose when to refresh. An MCP client can list open items with `list_inbox` and replay a comparison with `diff_inbox_item`. Use the CLI to record decisions. [Inbox retention and access](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.5/docs/v4/REFERENCE_DATA.md#retention-and-access)
+
+<a id="in-development"></a>
+
+## In the current source build
+
+**Which intelligence changes made us revisit this decision?** [Link a review to research](v4/README.md#link-a-review-to-research) and look up the items that cited an exact finding revision, hypothesis review or timeline report. The CLI and read-only MCP can trace the decision back to the cited originals. Use a [restored copy](v4/RELEASE.md#upgrade-from-beta5) when trying this after Beta 5.
 
 ## Still planned
 

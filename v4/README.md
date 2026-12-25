@@ -1,8 +1,8 @@
-# Tinybrain 4.0.0-beta.5
+# Tinybrain 4.0.0-beta.6.dev.1
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
-**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta4) first. Keep the original and a verified backup. Use Beta 5 on a restored copy.
+**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta5) first. Keep the original and a verified backup. Use this development build on a restored copy. [Research links](#link-a-review-to-research) require this build. The published Beta 5 ZIPs support inbox reviews and observation links.
 
 **Starting with the ZIP?** [Create a disposable notebook](#local-cli) and [compare two editions of a checklist](#import-custom-reference-data) in a POSIX shell. The February checklist adds a requirement to record the reviewer. [Save a search](#save-a-search-and-check-for-changes), [monitor the checklist](#monitor-a-source) and [link a review note to a local observation](#review-an-intelligence-inbox). The last two examples use Python 3 to read IDs from JSON. You can try the whole exercise offline.
 
@@ -515,6 +515,46 @@ to include closed items.
 
 [Review states, evidence checks and deletion](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.5/docs/v4/REFERENCE_DATA.md#review-intelligence-changes)
 
+### Link a review to research
+
+This example requires the development build after Beta 5. Continue in the
+disposable checklist notebook above. The February checklist asks for a
+reviewer. A restore log records the outcome but omits that field. Save the
+log, open a finding and cite its first decision from the inbox.
+
+<!-- quickstart-research -->
+```sh
+printf 'Restore completed at noon. Result OK.\n' |
+  "$TB" --data-dir "$D" artifact put restore-log --source 'Example restore log'
+"$TB" --data-dir "$D" finding open reviewer-field --asset backups \
+  --title 'Restore log omits reviewer' --author alex --confidence high \
+  --evidence restore-log
+revision=$("$TB" --data-dir "$D" datasets inbox-item "$item" |
+  python3 -c 'import json, sys; print(json.load(sys.stdin)["revision_id"])')
+"$TB" --data-dir "$D" datasets review-inbox-item "$item" \
+  --expect-revision-id "$revision" --status investigating \
+  --author alex --role human --note 'Check whether a separate record names the reviewer.' \
+  --target finding --target-id reviewer-field --target-revision 1
+"$TB" --data-dir "$D" datasets list-inbox --status all \
+  --target finding --target-id reviewer-field --target-revision 1
+```
+
+The last command finds every retained item that cited this decision,
+including closed items and earlier reviews. A later retest gets a separate
+revision. To check the source, open the item with `datasets inbox-item`
+and replay the original change with `datasets diff-inbox-item`.
+
+| `--target` | `--target-id` | `--target-revision` |
+|---|---|---|
+| `finding` | Finding ID | Lifecycle revision from `finding history` |
+| `hypothesis` | Hypothesis ID | Review sequence from `hypothesis history` |
+| `report` | Saved timeline report ID | Omit for an immutable report |
+
+Each note can cite one research record and one observation. Additional
+notes preserve earlier citations. A research link leaves the cited decision,
+claim or report unchanged. [Keep your original backup](RELEASE.md#upgrade-from-beta5)
+because Beta 5 cannot display reviews with these links.
+
 ### Verify and update
 
 - **Before import**, check the source and rights. `--dry-run` validates the file and reports its SHA-256 without opening the notebook. A write requires the expected lowercase digest. The examples use known bytes. For third-party data, check a trusted digest independently. Treat all text as untrusted, including anything sent to an MCP client.
@@ -846,8 +886,8 @@ The read-only server can disclose any pinned source range in the selected engage
 | `list_saved_searches` | Optional `after` (last name), `limit` | List this notebook’s saved queries and their terms. |
 | `run_saved_search` | `name`, optional `expect_saved_id`, `after`, `limit` | [Replay the original search or trace](#save-a-search-and-check-for-changes) and read retained comparison pins. |
 | `diff_saved_search` | `name`, `replace` (array of `OLD=NEW`), optional `expect_saved_id`, `expect_diff_id`, `after`, `limit` | Compare the original results against selected local replacements. No history write. |
-| `list_inbox` | Optional `status`, `subscription`, `search`, `after`, `limit` | [List retained changes](#review-an-intelligence-inbox), starting with the oldest open item. |
-| `inbox_item` | `item_id` | Read the query, review history and verified observation links. |
+| `list_inbox` | Optional `status`, `subscription`, `search`, `target`, `target_id`, `target_revision`, `after`, `limit` | [List retained changes](#review-an-intelligence-inbox), starting with the oldest open item. |
+| `inbox_item` | `item_id` | Read the query and review history. Verify linked observations and research records. |
 | `diff_inbox_item` | `item_id`, optional `after`, `limit` | Verify both editions and replay a retained change independently of the subscription. |
 | `list_subscriptions` | Optional `after` (last name), `limit` | [Check which sources are due](#monitor-a-source) in this notebook. |
 | `subscription_status` | `name` | Read the current edition, state ID and last comparison summaries. |
@@ -1117,6 +1157,28 @@ TINYBRAIN_SST_COMPRESSION=zstd "$TB" --data-dir "$PWD/assessment-restored" mcp -
 For a client that launches MCP, set `TINYBRAIN_SST_COMPRESSION` to `zstd` in that server's environment. Restart the process with the variable unset or set to `none` to return to uncompressed writes. The setting applies to new engine tables and WAL files, including output from compaction. Existing files retain their encoding until the engine rewrites them. Native originals and imported attachments remain byte-for-byte copies. Compression does not encrypt data, change the cleanup schedule or increase the backup limits.
 
 Decompressing entire blocks can increase latency and peak memory, particularly during large index operations or simultaneous reads. The default stays uncompressed. Use [the notebook exercise](#measure-a-local-notebook) to compare space and timing on disposable data before enabling it on a large notebook. Keep a verified backup from before the change.
+
+## Rehearse the Beta 5 upgrade
+
+For your notebook, use the [working copy procedure](RELEASE.md#upgrade-from-beta5).
+For a disposable test, use the [published Beta 5 ZIP](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.5)
+and a candidate ZIP from this checkout for the same target. Verify the
+checksums first. From this checkout’s `v4/` directory on Linux x64, run
+
+```sh
+TARGET=x86_64-unknown-linux-gnu
+python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-inbox-links.py \
+  "$TARGET" "$HOME/candidate/tinybrain-$TARGET.zip" \
+  --beta5 "$HOME/beta5/tinybrain-$TARGET.zip" --receipt research-links.json
+```
+
+On macOS or Windows, use your native target and run the script directly
+with Python 3.11+. Choose an unused receipt path. The script creates a
+review in Beta 5 and restores a working copy. It checks all three kinds
+of research citations, edits the live records and verifies the historical
+results after another restore. It tests rollback with the original ZIP
+and backup. To test only the current binary, use
+`python3 scripts/rehearse-inbox-links.py --binary /path/to/tinybrain`.
 
 ## Rehearse the Beta 4 upgrade
 

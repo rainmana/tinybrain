@@ -458,6 +458,51 @@ For a stale revision, inspect the latest notes before making another
 decision. A missing or damaged original blocks replay and review.
 Recover a verified working copy before continuing.
 
+### Find reviews that cite a research record
+
+The [development build after Beta 5](../../v4/README.md#link-a-review-to-research)
+can link a review note to one local research record. Upgrade on a
+[restored copy](../../v4/RELEASE.md#upgrade-from-beta5). Beta 5 cannot read
+the new notes or a list page that contains them.
+
+Use the same options on `datasets review-inbox-item` and `datasets list-inbox`.
+For example, to find all retained changes cited in connection with
+review 2 of a hypothesis, including closed items, run
+
+```sh
+"$TB" --data-dir "$D" datasets list-inbox --status all \
+  --target hypothesis --target-id one-build --target-revision 2
+```
+
+For MCP, call `list_inbox` with
+`{"status":"all","target":"hypothesis","target_id":"one-build","target_revision":2}`.
+For a finding, use the lifecycle revision. For an immutable timeline
+report, use `target` and `target_id` alone. The notebook, record type,
+ID and version must match. The result includes each item once, even if
+several reviews cited the same record. Later reviews and changes to the
+research record leave the earlier association in place.
+
+The list shows which items to open. Item detail, comparison replay and
+review writes check the historical records and their original files. A
+damaged acquisition blocks these operations. A report link checks the
+exact exported bytes by rebuilding the report. A finding link checks
+the selected decision and its acquisition. A hypothesis link checks the
+claim, selected review and each cited finding decision and acquisition.
+Use `inbox_item` to see the reviewer's note and `research.sha256`, then
+`diff_inbox_item` for the source comparison. No finding changes state,
+hypothesis gains support or report changes text automatically.
+
+To check a digest independently, hash the raw bytes from `report export`
+for a timeline report. For the other records, build a JSON object using
+the fields in this table. Serialize as compact UTF-8 with recursively
+sorted keys, no ASCII escaping of Unicode characters and one trailing
+LF. Hash those bytes with SHA-256.
+
+| Record | `format` | Other fields |
+|---|---|---|
+| Finding | `tinybrain.finding.pin.v1` | `engagement_id`, `finding_id`, `event` from the selected revision in `finding history` |
+| Hypothesis | `tinybrain.hypothesis.pin.v1` | `engagement_id`, `hypothesis_id`, `claim`, `review` from the selected sequence in `hypothesis history` |
+
 ### Retention and access
 
 The CLI and authorized MCP clients can read all items in this notebook.
@@ -471,8 +516,8 @@ notification or scheduled poll. Monitor storage and protect backups,
 query terms and notes as plaintext. Unsubscribing or deleting the saved
 query leaves retained items readable. To remove one closed item and its
 reviews, run `datasets delete-inbox-item ITEM_ID --expect-revision-id SHA256`
-with the ID of its latest revision. The source snapshots, linked observations
-and earlier backups remain. Deletion offers no secure erasure guarantee.
+with the ID of its latest revision. The source snapshots, linked observations,
+cited research and earlier backups remain. Deletion offers no secure erasure guarantee.
 
 ## Compare NVD and KEV
 

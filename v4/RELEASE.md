@@ -1,8 +1,8 @@
-# Tinybrain 4.0.0-beta.5
+# Tinybrain 4.0.0-beta.6.dev.1
 
-**Beta 5 is a prerelease for one trusted OS account.** The local CLI and stdio MCP server use embedded HelixDB. You can now check which records and relationships changed across editions, review the cited originals and revisit the same comparison after later updates.
+**Development build after [Beta 5](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.5).** For one trusted local OS account. [Link an inbox review](README.md#link-a-review-to-research) to an exact finding revision, hypothesis review or saved timeline report. Find earlier reviews citing that record through the CLI or read-only MCP. A link records the reviewer's judgment. It leaves the research record unchanged.
 
-[Start a notebook](README.md#local-cli) · [Compare two checklists](README.md#import-custom-reference-data) · [Upgrade from Beta 4](#upgrade-from-beta4) · [Beta 3](#upgrade-from-beta3) · [Beta 2](#upgrade-from-beta2) · [Beta 1](#upgrade-from-beta1) · [Installation](#installation-requirements) · [Known warnings](#package-inventory-and-remaining-warnings)
+[Start a notebook](README.md#local-cli) · [Compare two checklists](README.md#import-custom-reference-data) · [Upgrade from Beta 5](#upgrade-from-beta5) · [Beta 4](#upgrade-from-beta4) · [Beta 3](#upgrade-from-beta3) · [Beta 2](#upgrade-from-beta2) · [Beta 1](#upgrade-from-beta1) · [Installation](#installation-requirements) · [Known warnings](#package-inventory-and-remaining-warnings)
 
 Use private, encrypted storage. Engagements, backups and report exports contain plaintext. Keep a separate copy of irreplaceable originals. The MCP server starts read-only. A client can still send what it reads to its model provider. Connect only clients authorized for the entire notebook, including marked material in STIX bundles.
 
@@ -45,6 +45,12 @@ The [batch reader](README.md#read-observations-in-batches), [backup storage repo
 
 Allow extra disk space for database maintenance and verified backup copies. Storage use can fluctuate as the engine compacts data, and a new write after an interruption can pause during recovery. [Measure a disposable notebook](README.md#measure-a-local-notebook) before large imports.
 
+## Upgrade from beta.5
+
+Before adding research links, use Beta 5 to back up and verify your notebook. Follow the [working copy procedure](#restore-a-working-copy) with Beta 5 as the old executable. Check that an existing inbox item and its revision ID agree on both copies. Earlier notes and retry guards remain valid.
+
+**Keep the original and backup for rollback.** Beta 5 cannot read a review containing the new research field. It will reject an item or list page containing such a review. Use this build only on the restored copy. For rollback, restore the original backup separately with Beta 5.
+
 ## Upgrade from beta.4
 
 Keep [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) and use it to create and verify a backup. Follow the [working copy procedure](#restore-a-working-copy) with your Beta 4 executable in place of Beta 3. Beta 5 can search and trace the datasets in the restored copy without a schema conversion or reimport.
@@ -67,11 +73,11 @@ Use the [working copy procedure](#restore-a-working-copy) with the Beta 2 execut
 
 ## Restore a working copy
 
-1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.5`. The examples use a Beta 3 original. For a different version, set `OLD` or `$old` to the executable that last wrote your notebook.
+1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.6.dev.1`. The examples use a Beta 3 original. For a different version, set `OLD` or `$old` to the executable that last wrote your notebook.
 2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
 3. Set the old executable path and original notebook path in the commands below. Use the original executable to create and verify the backup. Verify it with this build, then restore it into the new directory. Stop on any failure.
 
-On Linux or macOS, start in the extracted Beta 5 directory.
+On Linux or macOS, start in the directory containing the new executable.
 
 <!-- quickstart-upgrade-unix -->
 ```sh
@@ -79,8 +85,8 @@ On Linux or macOS, start in the extracted Beta 5 directory.
   set -eu
   OLD="$HOME/beta3/tinybrain"
   SOURCE="$HOME/field-notes"
-  BACKUP="$HOME/field-notes-before-beta5"
-  COPY="$HOME/field-notes-beta5"
+  BACKUP="$HOME/field-notes-before-dev"
+  COPY="$HOME/field-notes-dev"
   "$OLD" --data-dir "$SOURCE" backup --into "$BACKUP"
   "$OLD" verify-backup "$BACKUP"
   ./tinybrain verify-backup "$BACKUP" --storage
@@ -90,14 +96,14 @@ On Linux or macOS, start in the extracted Beta 5 directory.
 )
 ```
 
-On Windows, use PowerShell from the extracted Beta 5 directory.
+On Windows, use PowerShell from the directory containing the new executable.
 
 <!-- quickstart-upgrade-windows -->
 ```powershell
 $old = "$env:USERPROFILE\beta3\tinybrain.exe"
 $source = "$env:USERPROFILE\field-notes"
-$backup = "$env:USERPROFILE\field-notes-before-beta5"
-$copy = "$env:USERPROFILE\field-notes-beta5"
+$backup = "$env:USERPROFILE\field-notes-before-dev"
+$copy = "$env:USERPROFILE\field-notes-dev"
 & $old --data-dir $source backup --into $backup
 if ($LASTEXITCODE) { throw "Backup failed" }
 & $old verify-backup $backup
@@ -183,6 +189,8 @@ Each runner checks a 32-item batch with 1 MiB of decoded originals through an ab
 Each native job exercises the root README quickstart against the published Beta 3 ZIP and the candidate ZIP. Linux and macOS also rehearse a session handoff, backup, restore and resume. They run the [checklist examples](README.md#import-custom-reference-data) through the inbox decision and verify its link to the saved observation. Windows runs the PowerShell walkthrough.
 
 Each runner rehearses [the Beta 3 upgrade](README.md#rehearse-the-beta-3-upgrade) with original files, batched observations and a pinned report. It takes the source offline, restores the backup, imports a KEV sample and restores a second backup. The CLI and read-only MCP server must agree on the recovered data. Beta 3 then restores the untouched backup separately.
+
+Each runner creates a reviewed inbox item with the published Beta 5 ZIP. The new build replays its revision guard on a restored copy, checks all three kinds of research links and rejects damaged originals. Beta 5 then restores the initial backup independently.
 
 Each runner [checks the published Beta 4 ZIP](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.5/v4/tests/fixtures/v4.0.0-beta.4-SHA256SUMS) before using it to create a backup. The [upgrade rehearsal](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.5/v4/scripts/rehearse-across.py) uses the packaged executable to restore a working copy, reproduce the original control lookup, search six local formats and trace relationships through a mapping into NIST CSF. The checks include replay after a second restore, rejection of a damaged feed and independent rollback with Beta 4. Each runner also rehearses inbox review and replay after deletion of a saved search, guarded subscription refreshes, interrupted TAXII updates, conditional RSS imports, NIST CSF mappings and OWASP Top 10 relationships offline. These use controlled inputs. Live publisher availability and client sharing policies are outside their scope.
 

@@ -251,6 +251,9 @@ pub(crate) struct List {
     pub(super) subscription: Option<String>,
     #[arg(long, allow_hyphen_values = true)]
     pub(super) search: Option<String>,
+    #[command(flatten)]
+    #[serde(flatten)]
+    pub(super) research: crate::findings::links::Selector,
     /// Continue after the previous page's next_after key.
     #[arg(long)]
     pub(super) after: Option<String>,
@@ -261,6 +264,7 @@ pub(crate) struct List {
 
 impl List {
     pub(in crate::datasets) fn validate(&self) -> Result<()> {
+        self.research.request()?;
         for name in [&self.subscription, &self.search].into_iter().flatten() {
             store::validate_id(name)?;
         }
@@ -304,9 +308,14 @@ impl Detail {
         validate_id(&self.item_id)
     }
 
-    pub(in crate::datasets) async fn apply(self, client: &Client, owner: &str) -> Result<Value> {
+    pub(in crate::datasets) async fn apply(
+        self,
+        root: &Path,
+        client: &Client,
+        owner: &str,
+    ) -> Result<Value> {
         let item = storage::get_item(client, owner, &self.item_id).await?;
-        item.verify_links(client).await?;
+        item.verify_links(root, client).await?;
         item.detail()
     }
 }
@@ -335,7 +344,7 @@ impl Diff {
         owner: &str,
     ) -> Result<Value> {
         let item = storage::get_item(client, owner, &self.item_id).await?;
-        item.verify_links(client).await?;
+        item.verify_links(root, client).await?;
         item.replay(
             root,
             client,

@@ -71,9 +71,19 @@ def check_catalogs(binary, home):
             '"$TB" --data-dir "$D" init > /dev/null\n'
             + example('catalog-list', document=guide) + example('catalog-json', document=guide)
             + example('across', document=guide) + example('saved', document=guide)
-            + example('subscriptions', document=guide) + example('inbox', document=guide))
+            + example('subscriptions', document=guide) + example('inbox', document=guide)
+            + example('research', document=guide))
     lines = run_example(binary, home, code)
+    acquisition, _, linked, reverse = map(json.loads, lines[-4:])
+    assert acquisition['sha256'] == hashlib.sha256(b'Restore completed at noon. Result OK.\n').hexdigest()
+    assert linked['applied'] and linked['review_count'] == 2
+    citation = linked['reviews'][-1]['research']
+    assert citation['target'] == 'finding' and citation['id'] == 'reviewer-field' and citation['revision'] == 1
+    cited, = reverse['items']
+    assert cited['item_id'] == linked['item_id'] and cited['revision_id'] == linked['revision_id']
+    lines = lines[:-4]
     inbox, replay, memo, decision, detail = map(json.loads, lines[-5:])
+    assert linked['reviews'][0] == detail['reviews'][0] and linked['item_id'] == detail['item_id']
     item, = inbox['items']
     assert item['status'] == 'new' and item['item_id'] == replay['pin']['item_id'] == detail['item_id']
     assert decision.pop('applied') and decision == detail and detail['status'] == 'investigating'
@@ -125,7 +135,7 @@ def check_upgrade(old, new, home, notebook):
     assert saved == verified == inspected == restored
     assert health['engagement_id'] == saved['engagement_id'] == owner
     assert len(sessions['sessions']) == (0 if os.name == 'nt' else 1)
-    assert run(new, '--data-dir', home / 'field-notes-beta5', 'observation', 'get', 'export-1') == original
+    assert run(new, '--data-dir', home / 'field-notes-dev', 'observation', 'get', 'export-1') == original
 
 
 if __name__ == '__main__':
