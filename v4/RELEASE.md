@@ -1,16 +1,22 @@
-# Tinybrain 4.0.0-beta.5.dev.5
+# Tinybrain 4.0.0-beta.5
 
-**Development build after [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4).** This build adds an optional intelligence review inbox. Subscriptions and saved queries belong to one engagement. Opening a notebook requires no schema conversion. Keep the previous executable and test on a separate restored copy under one trusted OS account.
-
-- [Triage intelligence changes](README.md#review-an-intelligence-inbox) with `datasets subscribe ... --inbox`. Reviewers can verify an earlier comparison, append an attributed note and link a local observation. Retained items include search terms and persist independently of subscriptions and saved definitions. Existing subscriptions keep retention off. Only the CLI can record decisions and delete closed items.
-- [Monitor one source](README.md#monitor-a-source) with up to eight saved queries. See when a check is due, accept a verified local edition and replay the latest update through the CLI or read-only MCP. Only the CLI advances a subscription. The optional [RSS and TAXII helpers](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#refresh-from-rss-or-taxii) live in the source tree. Network requests require an explicit fetch.
-- [Save a search or trace](README.md#save-a-search-and-check-for-changes) once, then compare it with a new local edition using `datasets diff-search`. The CLI controls saving, retention and deletion. MCP can list saved queries, run them and compare results in read-only mode.
-- [Search across selected datasets](README.md#search-across-editions) with `datasets search-across` or MCP `search_datasets`. Check per-edition counts for an exact ID or text query.
-- [Trace explicit relationships](README.md#trace-dataset-relationships) with `datasets trace` or MCP `trace_datasets`. Follow up to three steps from one record and inspect who supplied each link, including claims with a missing endpoint.
+**Beta 5 is a prerelease for one trusted OS account.** The local CLI and stdio MCP server use embedded HelixDB. You can now check which records and relationships changed across editions, review the cited originals and revisit the same comparison after later updates.
 
 [Start a notebook](README.md#local-cli) · [Compare two checklists](README.md#import-custom-reference-data) · [Upgrade from Beta 4](#upgrade-from-beta4) · [Beta 3](#upgrade-from-beta3) · [Beta 2](#upgrade-from-beta2) · [Beta 1](#upgrade-from-beta1) · [Installation](#installation-requirements) · [Known warnings](#package-inventory-and-remaining-warnings)
 
 Use private, encrypted storage. Engagements, backups and report exports contain plaintext. Keep a separate copy of irreplaceable originals. The MCP server starts read-only. A client can still send what it reads to its model provider. Connect only clients authorized for the entire notebook, including marked material in STIX bundles.
+
+## New in Beta 5
+
+Try the [checklist walkthrough](README.md#import-custom-reference-data) offline. The February checklist adds “Record the reviewer”. Compare it with January, check the exact wording and link your review to an observation about the restore log.
+
+- [Search across selected datasets](README.md#search-across-editions) with `datasets search-across` or MCP `search_datasets`. Choose up to eight snapshots and inspect per-edition counts and byte citations for an exact ID or text query.
+- [Trace explicit relationships](README.md#trace-dataset-relationships) with `datasets trace` or MCP `trace_datasets`. Follow up to three steps from one record, check who supplied each link and see where a referenced record is missing.
+- [Save a search or trace](README.md#save-a-search-and-check-for-changes) once, then compare its original results with a new local edition using `datasets diff-search`. You choose which comparisons to remember.
+- [Monitor one source](README.md#monitor-a-source) against up to eight saved queries. See when a check is due and compare each new edition with the last one you accepted. Refreshes are explicit. The optional [RSS and TAXII helpers](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.5/docs/v4/REFERENCE_DATA.md#refresh-from-rss-or-taxii) require `--fetch` for network access.
+- [Review changes in an inbox](README.md#review-an-intelligence-inbox) by adding `--inbox` when subscribing. Each query whose results change creates a separate item. Replay both editions, record a decision and link an observation. Items retain search terms and review notes even after you remove the subscription and saved search. To remove an item, resolve or dismiss it first, then explicitly delete it.
+
+Saved queries, subscriptions and inbox items belong to one engagement. MCP clients can inspect them and replay comparisons. Only the CLI can change them, even if the MCP server allows other writes.
 
 ## New in Beta 4
 
@@ -19,13 +25,13 @@ Every native ZIP includes the offline import commands and read-only MCP queries.
 | What you want to check | Where to start |
 |---|---|
 | What did each source say about a CVE? | [Import annual NVD feeds](README.md#import-resumable-feeds), a [CISA KEV snapshot](README.md#search-a-local-cisa-kev-snapshot) and a [MITRE CWE edition](README.md#check-an-id-against-a-cwe-edition). [Compare the claims](README.md#compare-a-cve-across-sources) with `datasets lookup-cve` or MCP `lookup_cve`. Save the returned pin to repeat that selection. |
-| What changed in a refresh? | Resume interrupted NVD and JSON Lines imports. [Preview a proposed NVD set](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#preview-an-nvd-refresh) and use its review ID to ensure only the reviewed selection becomes active in your notebook. [Compare RSS 2.0 editions](README.md#import-an-rss-feed) without following item links or downloading enclosures. |
+| What changed in a refresh? | Resume interrupted NVD and JSON Lines imports. [Preview a proposed NVD set](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.5/docs/v4/REFERENCE_DATA.md#preview-an-nvd-refresh) and use its review ID to ensure only the reviewed selection becomes active in your notebook. [Compare RSS 2.0 editions](README.md#import-an-rss-feed) without following item links or downloading enclosures. |
 | Which relationships did the publisher supply? | [Check OWASP Top 10 2025](README.md#check-owasp-top-10-mappings) against a selected CWE XML snapshot. [Search STIX 2.1](README.md#import-a-stix-bundle) by external ID or relationship source, including versioned MITRE ATT&CK collections. |
 | How does an internal control relate to a framework? | [Import your controls as a JSON catalog](README.md#map-an-internal-requirement). [Check attributed mappings](README.md#check-a-control-against-nist-csf) against specific editions of NIST CSF 2.0 or OWASP Top 10. |
 
 A matching SHA-256 identifies the bytes you selected. Authenticate their origin separately and treat imported text as untrusted data. An imported link records a source's claim. Review its citations, unresolved IDs and disagreements before drawing conclusions. Tinybrain does not certify compliance, infer missing links or enforce STIX sharing rules.
 
-**Optional tools require the matching source checkout and Python 3.11+.** The [reference data guide](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md) covers the offline OWASP ASVS 5.0.0 and mapping CSV converters, plus separate NVD, RSS and [TAXII 2.1](README.md#resume-a-taxii-collection) helpers. Only `--fetch` enables network requests in those helpers. Keep private acquisition caches separately from notebook backups. The ZIP contains neither the scripts nor their test files.
+**Optional tools require the matching source checkout and Python 3.11+.** The [reference data guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.5/docs/v4/REFERENCE_DATA.md) covers the offline OWASP ASVS 5.0.0 and mapping CSV converters, plus separate NVD, RSS and [TAXII 2.1](README.md#resume-a-taxii-collection) helpers. Only `--fetch` enables network requests in those helpers. Keep private acquisition caches separately from notebook backups. The ZIP contains neither the scripts nor their test files.
 
 ## Notebook and storage
 
@@ -41,9 +47,9 @@ Allow extra disk space for database maintenance and verified backup copies. Stor
 
 ## Upgrade from beta.4
 
-Keep [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) and use it to create and verify a backup. Follow the [working copy procedure](#restore-a-working-copy) with your Beta 4 executable in place of Beta 3. The development build can search and trace the datasets in that restored copy without reimporting them.
+Keep [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) and use it to create and verify a backup. Follow the [working copy procedure](#restore-a-working-copy) with your Beta 4 executable in place of Beta 3. Beta 5 can search and trace the datasets in the restored copy without a schema conversion or reimport.
 
-Compare a known lookup on the two copies. Use `datasets list` to select the same snapshots and check their SHA-256 digests. Then try [tracing a control mapping](README.md#trace-dataset-relationships) on the new copy. Beta 4 cannot display or manage saved queries, subscriptions or inbox items. Keep new writes on the development copy and retain the original and its verified backup for rollback.
+Compare a known lookup on the two copies. Use `datasets list` to select the same snapshots and check their SHA-256 digests. Then try [tracing a control mapping](README.md#trace-dataset-relationships) on the new copy. Beta 4 cannot display or manage saved queries, subscriptions or inbox items. Keep new writes on the Beta 5 copy and retain the original and its verified backup for rollback.
 
 ## Upgrade from beta.3
 
@@ -61,11 +67,11 @@ Use the [working copy procedure](#restore-a-working-copy) with the Beta 2 execut
 
 ## Restore a working copy
 
-1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.5.dev.5`. The examples assume a Beta 3 original. For Beta 4, substitute your Beta 4 executable path.
+1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.5`. The examples use a Beta 3 original. For a different version, set `OLD` or `$old` to the executable that last wrote your notebook.
 2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
 3. Set the old executable path and original notebook path in the commands below. Use the original executable to create and verify the backup. Verify it with this build, then restore it into the new directory. Stop on any failure.
 
-On Linux or macOS, start in the extracted development build directory.
+On Linux or macOS, start in the extracted Beta 5 directory.
 
 <!-- quickstart-upgrade-unix -->
 ```sh
@@ -73,8 +79,8 @@ On Linux or macOS, start in the extracted development build directory.
   set -eu
   OLD="$HOME/beta3/tinybrain"
   SOURCE="$HOME/field-notes"
-  BACKUP="$HOME/field-notes-before-dev"
-  COPY="$HOME/field-notes-dev"
+  BACKUP="$HOME/field-notes-before-beta5"
+  COPY="$HOME/field-notes-beta5"
   "$OLD" --data-dir "$SOURCE" backup --into "$BACKUP"
   "$OLD" verify-backup "$BACKUP"
   ./tinybrain verify-backup "$BACKUP" --storage
@@ -84,14 +90,14 @@ On Linux or macOS, start in the extracted development build directory.
 )
 ```
 
-On Windows, use PowerShell from the extracted development build directory.
+On Windows, use PowerShell from the extracted Beta 5 directory.
 
 <!-- quickstart-upgrade-windows -->
 ```powershell
 $old = "$env:USERPROFILE\beta3\tinybrain.exe"
 $source = "$env:USERPROFILE\field-notes"
-$backup = "$env:USERPROFILE\field-notes-before-dev"
-$copy = "$env:USERPROFILE\field-notes-dev"
+$backup = "$env:USERPROFILE\field-notes-before-beta5"
+$copy = "$env:USERPROFILE\field-notes-beta5"
 & $old --data-dir $source backup --into $backup
 if ($LASTEXITCODE) { throw "Backup failed" }
 & $old verify-backup $backup
@@ -110,7 +116,7 @@ Compare the engagement ID from `doctor` with the backup receipt. Use `session re
 
 **To roll back**, stop this build. Preserve new work separately with this build and keep its matching executable. Use the previous executable to reopen the untouched original or restore the pre-upgrade backup into another unused directory. Changes made after the backup stay in the new copy. There is no automatic merge or downgrade.
 
-For a new notebook, follow the [local CLI example](README.md#local-cli). To practice on disposable data, see the [Beta 3](README.md#rehearse-the-beta-3-upgrade), [Beta 2](README.md#rehearse-the-beta-2-upgrade) or [Beta 1](README.md#rehearse-the-beta-1-upgrade) rehearsal.
+For a new notebook, follow the [local CLI example](README.md#local-cli). To practice on disposable data, see the [Beta 4](README.md#rehearse-the-beta-4-upgrade), [Beta 3](README.md#rehearse-the-beta-3-upgrade), [Beta 2](README.md#rehearse-the-beta-2-upgrade) or [Beta 1](README.md#rehearse-the-beta-1-upgrade) rehearsal.
 
 ## Upgrade from alpha.4
 
@@ -174,15 +180,17 @@ All six native runners exercise the CLI and MCP executable extracted from the ZI
 
 Each runner checks a 32-item batch with 1 MiB of decoded originals through an abrupt stop, retry and verified restore. It also stops the MCP process immediately after 32 individually acknowledged writes. It retries a stored observation, rejects changes to the source or bytes and checks that the write-ahead log stays unchanged. It independently hashes every backup file and verifies every original and full-text hit after restore. The [verification guide](README.md#verification-and-scope) explains what this covers.
 
-Each native job exercises the root README quickstart against the published Beta 3 ZIP and the candidate ZIP. Linux and macOS also rehearse a session handoff, backup, restore and resume. Windows runs the PowerShell walkthrough.
+Each native job exercises the root README quickstart against the published Beta 3 ZIP and the candidate ZIP. Linux and macOS also rehearse a session handoff, backup, restore and resume. They run the [checklist examples](README.md#import-custom-reference-data) through the inbox decision and verify its link to the saved observation. Windows runs the PowerShell walkthrough.
 
 Each runner rehearses [the Beta 3 upgrade](README.md#rehearse-the-beta-3-upgrade) with original files, batched observations and a pinned report. It takes the source offline, restores the backup, imports a KEV sample and restores a second backup. The CLI and read-only MCP server must agree on the recovered data. Beta 3 then restores the untouched backup separately.
 
-Each runner [checks the published Beta 4 ZIP](https://github.com/rainmana/tinybrain/blob/main/v4/tests/fixtures/v4.0.0-beta.4-SHA256SUMS) before using it to create a backup. The [upgrade rehearsal](https://github.com/rainmana/tinybrain/blob/main/v4/scripts/rehearse-across.py) uses the packaged executable to restore a working copy, reproduce the original control lookup, search six local formats and trace relationships through a mapping into NIST CSF. The checks include replay after a second restore, rejection of a damaged feed and independent rollback with Beta 4. Each runner also rehearses inbox review and replay after deletion of a saved search, guarded subscription refreshes, interrupted TAXII updates, conditional RSS imports, NIST CSF mappings and OWASP Top 10 relationships offline. These use controlled inputs. Live publisher availability and client sharing policies are outside their scope.
+Each runner [checks the published Beta 4 ZIP](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.5/v4/tests/fixtures/v4.0.0-beta.4-SHA256SUMS) before using it to create a backup. The [upgrade rehearsal](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.5/v4/scripts/rehearse-across.py) uses the packaged executable to restore a working copy, reproduce the original control lookup, search six local formats and trace relationships through a mapping into NIST CSF. The checks include replay after a second restore, rejection of a damaged feed and independent rollback with Beta 4. Each runner also rehearses inbox review and replay after deletion of a saved search, guarded subscription refreshes, interrupted TAXII updates, conditional RSS imports, NIST CSF mappings and OWASP Top 10 relationships offline. These use controlled inputs. Live publisher availability and client sharing policies are outside their scope.
 
 The [Beta 2 upgrade](README.md#rehearse-the-beta-2-upgrade) starts with a backup created by the published executable. Each runner takes the source offline, verifies a native file, frozen task, annotations and a pinned report in the restored copy, checks that reads leave files unchanged and writes new data with compression enabled. It then restores the original backup with Beta 2. Separate checks cover mixed compression, simultaneous writers and paced ingestion.
 
 Each runner checks the published Beta 1 ZIP against its pinned checksum before launching it. The upgrade test uses a native notebook and a second notebook with imported PocketBase files. It compares the live notebook and a restored copy, advances a task beyond its frozen snapshot, adds a new original and reproduces a report after a v3 restore. It checks that Beta 1 refuses the upgraded schema and restores the unchanged Beta 1 backup. Release assembly requires matching `beta1-upgrade.json`, `beta2-upgrade.json` and `beta3-upgrade.json` receipts in each native Actions artifact. The receipts stay outside the release ZIP and record its hash.
+
+Before assembling the release, the workflow checks each Beta 1 through 4 upgrade result against the candidate binary, ZIP, published baseline and rehearsal inputs.
 
 The workflow exercises upgrades from alpha.2 through alpha.4 and recovery after an interrupted import. Release pull requests and tags also exercise alpha.1. Linux runs the acceptance suite with Internet socket denial and network tracing. The Windows and macOS results cover native execution without that Linux-specific control.
 
@@ -190,6 +198,6 @@ The workflow exercises upgrades from alpha.2 through alpha.4 and recovery after 
 
 `build.json` identifies the commit, target and executable digest. `sbom.cdx.json` lists compiled packages, including host build dependencies, Rust standard library and identified native libraries. `notices/index.json` maps them to upstream notices. Platform-provided libraries and external build tools are outside the inventory. The macOS bindings retain upstream's Apple SDK licensing note.
 
-[The RustSec receipt](evidence/rustsec.json) covers the entire lockfile at the recorded advisory database revision. Locked dependency versions match Beta 3. The scan found zero vulnerability matches, five unmaintained crates (`bincode`, `chrono`, `humantime`, `paste` and `unsafe-libyaml`) and one memory-safety warning. It skips registry yank status.
+[The RustSec receipt](evidence/rustsec.json) covers the entire lockfile at the recorded advisory database revision. Locked dependency versions match Beta 4. The scan found zero vulnerability matches, five unmaintained crates (`bincode`, `chrono`, `humantime`, `paste` and `unsafe-libyaml`) and one memory-safety warning. It skips registry yank status.
 
 [RUSTSEC-2026-0253](https://rustsec.org/advisories/RUSTSEC-2026-0253.html) concerns `LruCache::pop` when a key destructor panics. Tantivy 0.26.1 uses `lru` 0.16.4 with integer keys and `get` and `put` in its document-store reader. The warning remains open. Moving to a fixed version through Tantivy needs compatibility tests for existing indexes.

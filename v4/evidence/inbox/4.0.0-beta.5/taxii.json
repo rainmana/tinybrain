@@ -1,0 +1,38 @@
+{
+  "baseline_objects": 3,
+  "baseline_sha256": "dd20e135d279997ded299173d1291e1998b07291f0715b369c71dfd54b53a672",
+  "binary_sha256": "0f33d7970e3ca44f5e8335f5e9b9f5b2cfae4b4ad3833ebe3a7fb8a166e49ad1",
+  "completed_cache_poll_rejected": true,
+  "cumulative_objects": 5,
+  "diff": {
+    "added": 0,
+    "changed": 1,
+    "removed": 0,
+    "unchanged": 0
+  },
+  "empty_poll_preserved_diff": true,
+  "feed_subscription_sha256": "0893d59ca32d9ef79d4c018b2f851a61a9a436ae9ef4bff188f0c544a5f26545",
+  "fixtures": {
+    "review.json": "f3a9dc247d9ac4ae06e503a0a1fda21e5ad6e4293d7aa5cee12da41973c944b2"
+  },
+  "inbox_change_verified": true,
+  "incremental_objects": 2,
+  "incremental_pages": 2,
+  "offline_retry_reused": true,
+  "partial_refresh_preserved_state": true,
+  "reads_preserved_files": true,
+  "rehearsal_sha256": "558d1652ba07941627fcf6f5b89c93af3a07914472500d759438a76594af51d6",
+  "restored_mcp_matches_cli": true,
+  "revocation_history_verified": true,
+  "saved_baseline_preserved": true,
+  "stale_state_rejected": true,
+  "stix_parser_sha256": "6f4c34052ff36a7e4f73830e6431bbf3964369adab33594a6dcb67d7e8f937ba",
+  "subscription_refresh_checked": true,
+  "synthetic_taxii": true,
+  "taxii_feed_sha256": "d880ee3aac10f4e91bc21dfcb56de56ad0f2b1c9d3ad6a99753603a5e280e27a",
+  "taxii_pages_sha256": "ea58808588a222307a587cb5f9f4eaa2609591c6be7c65f9aec0b5ce5c3862fa",
+  "updated_sha256": "6020fc553d93be26f1b655e0bbf468233f80c1fcd7b12ec865702f7cbbee8d0a",
+  "version": "4.0.0-beta.5",
+  "wrong_prior_rejected": true,
+  "wrong_source_rejected": true
+}

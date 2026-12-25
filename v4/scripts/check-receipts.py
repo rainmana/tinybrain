@@ -5,7 +5,7 @@ import tomllib
 from pathlib import Path
 
 from engine_sources import HELIX, SLATEDB
-from upgrade_evidence import check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade
+from upgrade_evidence import check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade, check_beta4_upgrade
 from writer_evidence import check_writer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -97,6 +97,8 @@ check_beta2_upgrade(EVIDENCE / 'linux-beta2-upgrade.json', 'x86_64-unknown-linux
                     read('linux-release.json')['binary_sha256'], None)
 check_beta3_upgrade(EVIDENCE / 'linux-beta3-upgrade.json', 'x86_64-unknown-linux-gnu', version,
                     read('linux-release.json')['binary_sha256'], None)
+check_beta4_upgrade(EVIDENCE / 'linux-beta4-upgrade.json', 'x86_64-unknown-linux-gnu', version,
+                    read('linux-release.json')['binary_sha256'], None)
 
 recovery = read('linux-recovery-rehearsal.json')
 require(recovery['format'] == 'tinybrain.recovery-rehearsal.v1'
@@ -132,4 +134,4 @@ for run in engine['runs']:
         results = read(f'engine/helix-{label}.log')
         require(all(results.get(key) is True for key in ('disk_graph', 'filter', 'text', 'vector',
                                                          'rollback', 'read_only')), f'failed engine assertions in {label}')
-print('Linux debug, optimized, Beta 1, 2 and 3 upgrades, engine replay and RustSec receipts match their recorded inputs.')
+print('Linux debug, optimized, Beta 1 through 4 upgrades, engine replay and RustSec receipts match their recorded inputs.')

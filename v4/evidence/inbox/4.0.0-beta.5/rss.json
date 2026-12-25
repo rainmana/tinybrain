@@ -1,0 +1,26 @@
+{
+  "binary_sha256": "0f33d7970e3ca44f5e8335f5e9b9f5b2cfae4b4ad3833ebe3a7fb8a166e49ad1",
+  "checked_citations": 6,
+  "conditional_retry_reused": true,
+  "diff": {
+    "added": 1,
+    "changed": 1,
+    "removed": 1,
+    "unchanged": 1
+  },
+  "feed_subscription_sha256": "0893d59ca32d9ef79d4c018b2f851a61a9a436ae9ef4bff188f0c544a5f26545",
+  "fixtures": {
+    "review-1.xml": "f8e94bf7402bfa74dc8e574cf9b61bf43f6067bdc97157d46078f5da127ce33a",
+    "review-2.xml": "99862524a8ad12314ae0dddf50f397d5206d17c4e7e5bd4a7cd205ad3000ce8b"
+  },
+  "inbox_change_verified": true,
+  "query_sha256": "2b7a6f9ee272a236164a969991ea64912497c2f11a75fc3d60baa8ae1899300a",
+  "rehearsal_sha256": "fa14226bdf34d69557b89dccf6634b5a78c669351cae2854a51aeecc44838709",
+  "restored_mcp_matches_cli": true,
+  "restored_originals_match": true,
+  "rss_feed_sha256": "ac67ebf8d89fbf0d0fcd8cc07c06f0df21dc5cedd5076935c09c0ed8b88f3b9e",
+  "rss_parser_sha256": "da6b330ecd0be3e3da7b4790dff84c3f2de203d802ce6e2494a948aefc55945c",
+  "subscription_refresh_checked": true,
+  "synthetic_rss": true,
+  "version": "4.0.0-beta.5"
+}

@@ -125,7 +125,7 @@ def check_upgrade(old, new, home, notebook):
     assert saved == verified == inspected == restored
     assert health['engagement_id'] == saved['engagement_id'] == owner
     assert len(sessions['sessions']) == (0 if os.name == 'nt' else 1)
-    assert run(new, '--data-dir', home / 'field-notes-dev', 'observation', 'get', 'export-1') == original
+    assert run(new, '--data-dir', home / 'field-notes-beta5', 'observation', 'get', 'export-1') == original
 
 
 if __name__ == '__main__':
