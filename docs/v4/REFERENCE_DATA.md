@@ -16,7 +16,7 @@ also need the matching source checkout and Python 3.11 or later.
 | [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) | Store a file as an original, verify its digest and recover its bytes. Dataset queries came later. |
 | [CISA KEV in #62](https://github.com/rainmana/tinybrain/pull/62) | [Import a KEV JSON snapshot](../../v4/README.md#search-a-local-cisa-kev-snapshot), verify it and search by CVE ID or literal text with the CLI or read-only MCP. |
 | [Beta 4](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.4/v4/RELEASE.md#new-in-beta-4) | Import [annual NVD files](#import-annual-nvd-feeds), [MITRE CWE XML](#check-an-id-against-a-cwe-edition), [OWASP Top 10 2025](#import-owasp-top-10-2025), [STIX 2.1](#import-stix-21), [TAXII collections](#resume-a-taxii-collection), [RSS 2.0](#import-rss-20), [NIST CSF 2.0](#import-nist-csf-20), [control mappings](#map-internal-controls), [custom JSON or JSON Lines catalogs](#define-a-local-catalog) and [literal UTF-8 lists](#import-a-literal-text-collection). List, verify and compare snapshots, including KEV, with `datasets`. Search KEV with `kev search` and other catalogs with `datasets search`. |
-| [Current source](../../v4/README.md#build) | [Search across selected snapshots](#search-across-selected-snapshots) with counts and citations, then [trace explicit relationships](#trace-dataset-relationships) from a record. [Save a query and compare results](#compare-a-saved-search) across refreshes. [Monitor a source](#monitor-a-source) against the last accepted edition. |
+| [Current source](../../v4/README.md#build) | [Search across selected snapshots](#search-across-selected-snapshots) with counts and citations, then [trace explicit relationships](#trace-dataset-relationships) from a record. [Save a query and compare results](#compare-a-saved-search) across refreshes. [Monitor a source](#monitor-a-source) against the last accepted edition and [review retained changes](#review-intelligence-changes). |
 
 ## Search across selected snapshots
 
@@ -245,7 +245,7 @@ Use `datasets delete-search NAME --expect-saved-id SHA256` with the ID
 you checked. This removes the definition and its history from the live
 notebook. A later save under that name gets a new ID. Protect plaintext
 storage, backups and shell history. Deletion does not securely erase old
-storage files or change existing backups.
+storage files or change existing backups. [Retained inbox items](#retention-and-access) keep their own query pins until deleted.
 
 ## Monitor a source
 
@@ -258,7 +258,8 @@ Open a diff to verify the claimed change against both originals.
 Start with the [working checklist example](../../v4/README.md#monitor-a-source).
 On the [current source build](../../v4/README.md#build), choose one
 snapshot that occurs in each of one to eight saved searches or traces.
-Repeat `--search NAME` for each one. The subscription belongs to this
+Repeat `--search NAME` for each one. Add `--inbox` to retain changes for
+[review](#review-intelligence-changes). The subscription belongs to this
 engagement. It advances only that snapshot’s position in each query.
 Every other selection stays fixed, including any pinned mapping. Use a
 [manual comparison](#compare-a-saved-search) for a coordinated replacement
@@ -323,8 +324,9 @@ and backups, which contain the source label, query text and results metadata.
 Run `datasets unsubscribe NAME --expect-state-id STATE` to remove the
 subscription. It leaves imported originals, saved searches and their
 optional history intact. Remove all subscriptions watching a search before
-deleting that search. To retain more than the latest update, keep separate
-backups. Refresh never appends to a saved query’s history.
+deleting that search. Use the optional [intelligence inbox](#review-intelligence-changes) to
+keep individual changes beyond the latest update. Refresh never appends
+to a saved query’s history.
 
 ### Refresh from RSS or TAXII
 
@@ -372,6 +374,102 @@ from a cache replay, then read `subscription` for the local result.
 
 For other sources, use the native check after import. Monitoring a single
 NVD snapshot leaves [NVD set publication](#preview-an-nvd-refresh) separate.
+
+## Review intelligence changes
+
+Enable `--inbox` when you [subscribe to a source](#monitor-a-source).
+The [checklist walkthrough](../../v4/README.md#review-an-intelligence-inbox)
+shows how to read a change and link a local observation. The same workflow
+works after a guarded [RSS or TAXII sync](#refresh-from-rss-or-taxii).
+Existing subscriptions continue without an inbox. To start retaining
+changes, create a new subscription with the flag. To begin at the current
+edition of a running subscription, first save a query selecting that edition.
+
+### What enters the inbox
+
+TinyBrain publishes the subscription state and its new items together in
+one local database write. Each **changed query** gets one item, regardless
+of how many result pages changed. A trace whose starting record disappeared
+or returned counts even if it has no links. There is no item for an
+unchanged answer, an incomplete check or a retry. Checking A, then B,
+then A again produces separate reviewable transitions when the answers
+change. A failed check leaves the previous inbox and subscription intact.
+
+Each item pins the exact query that ran against the previous edition, both
+snapshot IDs and digests, the source metadata, the subscription state ID,
+the saved query ID and the change counts. Items retain the search terms
+even when saved comparison history is disabled. They store no copies of
+result pages. A later refresh can replace the subscription’s latest
+comparison while an earlier inbox item remains available.
+
+### Work through the queue
+
+1. Use `datasets list-inbox` to see open items, oldest check first. Filter
+   by `--subscription NAME`, `--search NAME` or `--status STATUS`. A name
+   filter includes prior uses of that name. Compare `state_id`, `saved_id`
+   and snapshot IDs to distinguish them. Choose `--limit` from 1 to 100
+   (default 20). Use `next_after` with `--after` until it is null. Each
+   page reflects current decisions. Start again to include newly reopened
+   items that precede the cursor.
+2. Use `datasets inbox-item ITEM_ID` to read the stored details and verify
+   linked observations. Keep its `revision_id` for the decision. Use
+   `datasets diff-inbox-item ITEM_ID` to verify both sets of originals and
+   see the changes with their [citations](#read-the-evidence). The diff
+   cursor stays valid across reviews and belongs to that specific change.
+3. Record a decision with the CLI. For example, after inspecting the
+   checklist item, use the item and revision you reviewed.
+
+```sh
+"$TB" --data-dir "$D" datasets review-inbox-item "$item" \
+  --expect-revision-id "$revision" --status resolved --author alex --role human \
+  --note 'The updated log now records the reviewer.' --observation-id updated-log
+```
+
+The example assumes you have already recorded the `updated-log` observation.
+Omit `--observation-id` to add a decision without linking an observation.
+The command verifies both editions, all previous links and any new
+observation before it writes. It records the observation ID and SHA-256.
+The reviewer supplies a lowercase actor ID and a role of `human`, `model`
+or `software`. These labels are self-reported. Publisher claims, local
+observations and review notes remain separate.
+
+| Status | Meaning |
+| --- | --- |
+| `new` | No decision yet. TinyBrain assigns this on intake. |
+| `acknowledged` | A reviewer has seen the change. |
+| `investigating` | Follow-up is underway. Use this to reopen a closed item. |
+| `dismissed` | The change needs no further action for this review. |
+| `resolved` | Follow-up is complete. |
+
+`open` includes new, acknowledged and investigating items. Use `all` to
+include closed items. Neither filter is a decision. Each review appends
+a nonblank note of up to 2,048 UTF-8 bytes. A new note can keep the
+same status. The latest review sets the status. There is room for 32
+reviews per item. The final slot must resolve or dismiss it. At that
+limit the history is read-only.
+
+Each decision changes the revision ID without changing the item ID or
+subscription state. If a response is lost, repeat the exact command with
+the original revision. An immediate retry returns `applied: false`.
+For a stale revision, inspect the latest notes before making another
+decision. A missing or damaged original blocks replay and review.
+Recover a verified working copy before continuing.
+
+### Retention and access
+
+The CLI and authorized MCP clients can read all items in this notebook.
+MCP exposes `list_inbox`, `inbox_item` and `diff_inbox_item`. For example,
+call `list_inbox` with `{"status":"investigating"}`, then pass
+`{"item_id":"…"}` to either detail tool. Reuse the diff’s `pin` for replay.
+MCP cannot change the inbox even with writes enabled.
+
+Items persist until explicitly removed. There is no automatic pruning,
+notification or scheduled poll. Monitor storage and protect backups,
+query terms and notes as plaintext. Unsubscribing or deleting the saved
+query leaves retained items readable. To remove one closed item and its
+reviews, run `datasets delete-inbox-item ITEM_ID --expect-revision-id SHA256`
+with the ID of its latest revision. The source snapshots, linked observations
+and earlier backups remain. Deletion offers no secure erasure guarantee.
 
 ## Compare NVD and KEV
 

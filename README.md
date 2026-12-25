@@ -256,6 +256,8 @@ From the Beta 4 source tree, try the [three-record sample](https://github.com/ra
 
 These features require the [current source build](v4/README.md#build). The published Beta 4 ZIPs support individual dataset searches and the dedicated comparison commands above.
 
+**What still needs review?** [Keep an intelligence inbox](v4/README.md#review-an-intelligence-inbox) for the searches you care about. When a feed changes, inspect the exact evidence on both sides, record a decision and link a notebook observation. Come back to that same comparison after the next refresh or a backup restore.
+
 **Which feeds need a check?** [Subscribe to a source](v4/README.md#monitor-a-source) and attach up to eight saved searches or traces. See what’s due, refresh explicitly and inspect exactly which results changed since the last successful check. The [RSS and TAXII helpers](docs/v4/REFERENCE_DATA.md#refresh-from-rss-or-taxii) support reviewed updates. A failed check leaves your last accepted edition in place.
 
 **What changed since my last review?** [Save a search or relationship trace](v4/README.md#save-a-search-and-check-for-changes), import a newer edition and compare it against the original. See which records entered or left your results, which relationships changed and where to check the bytes on both sides. The original stays pinned. You choose which comparisons to keep.

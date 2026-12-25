@@ -1,8 +1,8 @@
 //! Engagement-owned replay pins. The store holds the exclusive engagement
 //! lock across each write's identity check and Helix transaction.
-use super::{SearchAcross, Trace, catalog::Object, is_digest, json_error, query};
+use super::{catalog::Object, is_digest, json_error, query, searches::Query};
 use crate::store;
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use helix_db::{Client, dsl::prelude::*};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -37,30 +37,7 @@ impl Definition {
         store::validate_id(&self.name)?;
         Uuid::parse_str(&self.generation).context("invalid saved search generation")?;
         ensure!(self.history_limit <= 20, "history limit must be 0 to 20");
-        let pin = &self.pin;
-        ensure!(
-            pin.get("after").is_none() && pin.get("limit").is_none(),
-            "saved searches cannot contain pagination"
-        );
-        let expected = match self.kind.as_str() {
-            "search-across" => {
-                serde_json::from_value::<SearchAcross>(pin.clone())
-                    .map_err(|e| json_error("saved search", e))?
-                    .validate()?;
-                "expect_search_id"
-            }
-            "trace" => {
-                serde_json::from_value::<Trace>(pin.clone())
-                    .map_err(|e| json_error("saved trace", e))?
-                    .validate()?;
-                "expect_trace_id"
-            }
-            _ => bail!("unsupported saved search kind"),
-        };
-        ensure!(
-            pin[expected].as_str().is_some_and(is_digest),
-            "invalid saved replay pin"
-        );
+        Query::from_pin(&self.kind, &self.pin)?;
         Ok(())
     }
 

@@ -95,7 +95,7 @@ def exercise(binary, work):
     assert old[edge['id']]['links'][0]['target_present'] is False
     cli('datasets', 'save-search', '--name', 'review', 'search-across', '--snapshot-id', before, '--id', 'REVIEW-7')
     saved = cli('datasets', 'run-search', 'review')
-    initial = cli('datasets', 'subscribe', 'notices', '--snapshot-id', before, '--search', 'review')
+    initial = cli('datasets', 'subscribe', 'notices', '--snapshot-id', before, '--search', 'review', '--inbox')
     assert initial.pop('created') and initial['due']
     hashes = file_hashes(notebook)
 
@@ -117,6 +117,7 @@ def exercise(binary, work):
     run(update, *guard(initial), after=base, error='incomplete acquisition')
     run(update, *guard(initial), response=ValueError('interrupted refresh'), consumed=len(delta[0]), after=base)
     assert not (update / 'receipt.json').exists()
+    assert not cli('datasets', 'list-inbox')['items']
     assert cli('datasets', 'subscription-status', 'notices') == initial and file_hashes(notebook) == hashes
 
     # Both pages use the server's prior date-added cursor, independent of STIX modified.
@@ -164,6 +165,10 @@ def exercise(binary, work):
     run(work / 'empty', *guard(same), '--fetch', after=update, error='use a new cache')
     assert same['last_update'] == updated['last_update'] and cli('datasets', 'run-search', 'review') == saved
     diff = cli('datasets', 'diff-subscription', 'notices', '--search', 'review', '--expect-state-id', same['state_id'])
+    item, = cli('datasets', 'list-inbox')['items']
+    assert item['search'] == 'review' and item['state_id'] == updated['state_id']
+    retained = cli('datasets', 'diff-inbox-item', item['item_id'])
+    assert retained['changes'] == diff['changes']
     change, = diff['changes']
     assert change['change'] == 'changed' and diff['counts'] == summary['counts']
     for side, snapshot, obj in [('before', before, original), ('after', after, revoked)]:
@@ -180,6 +185,7 @@ def exercise(binary, work):
         for tool, params, expected in [('search_dataset', dict(snapshot_id=before), baseline),
                                        ('search_dataset', dict(snapshot_id=after), current),
                                        ('subscription_status', dict(name='notices'), same),
+                                       ('diff_inbox_item', retained['pin'], retained),
                                        ('diff_subscription', diff['pin'], diff)]:
             reply = request('tools/call', dict(name=tool, arguments=params))
             assert reply['result']['structuredContent'] == expected
@@ -193,7 +199,7 @@ def exercise(binary, work):
                 baseline_sha256=review['sha256'], updated_sha256=changed['sha256'],
                 baseline_objects=review['objects'], cumulative_objects=changed['objects'],
                 incremental_pages=changed['pages'], incremental_objects=changed['received'],
-                subscription_refresh_checked=True, diff=diff['counts'], revocation_history_verified=True,
+                subscription_refresh_checked=True, inbox_change_verified=True, diff=diff['counts'], revocation_history_verified=True,
                 partial_refresh_preserved_state=True, offline_retry_reused=True, stale_state_rejected=True,
                 wrong_source_rejected=True, wrong_prior_rejected=True, completed_cache_poll_rejected=True,
                 empty_poll_preserved_diff=True, saved_baseline_preserved=True,

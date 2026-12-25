@@ -1,5 +1,6 @@
 //! Local monitoring. Acquisition is a separate operation. A check verifies
 //! every watched query before publishing one new engagement-owned state.
+pub(super) mod inbox;
 mod state;
 mod storage;
 
@@ -20,21 +21,31 @@ use state::{Edition, Origin, State, Summary, Update, Watch, now_ms};
 use std::{collections::BTreeSet, path::Path};
 use uuid::Uuid;
 
+#[derive(clap::Args)]
+pub(crate) struct Subscribe {
+    name: String,
+    /// Original snapshot selected in each saved query.
+    #[arg(long, allow_hyphen_values = true)]
+    snapshot_id: String,
+    /// Repeat for each saved search or trace.
+    #[arg(long = "search", required = true, allow_hyphen_values = true)]
+    searches: Vec<String>,
+    /// When the next local check is due. No scheduler or background fetch.
+    #[arg(long,default_value_t=24,value_parser=clap::value_parser!(u32).range(1..=8760))]
+    interval_hours: u32,
+    /// Retain a review item (including query terms) for each changed search, even after unsubscribe.
+    #[arg(long)]
+    inbox: bool,
+}
+
 #[derive(clap::Subcommand)]
 pub(crate) enum Write {
     /// Watch a local source and one to eight saved queries that select it.
-    Subscribe {
-        name: String,
-        /// Original snapshot selected in each saved query.
-        #[arg(long, allow_hyphen_values = true)]
-        snapshot_id: String,
-        /// Repeat for each saved search or trace.
-        #[arg(long = "search", required = true, allow_hyphen_values = true)]
-        searches: Vec<String>,
-        /// When the next local check is due. No scheduler or background fetch.
-        #[arg(long,default_value_t=24,value_parser=clap::value_parser!(u32).range(1..=8760))]
-        interval_hours: u32,
-    },
+    Subscribe(Subscribe),
+    /// Record an attributed review and optional observation on an inbox item.
+    ReviewInboxItem(inbox::Review),
+    /// Remove a resolved or dismissed inbox item and its review history.
+    DeleteInboxItem(inbox::Delete),
     /// Check a verified local snapshot against the last accepted edition.
     RefreshSubscription {
         name: String,
@@ -99,12 +110,14 @@ pub(super) async fn ensure_unused(client: &Client, owner: &str, saved_id: &str) 
 impl Write {
     pub fn validate(&self) -> Result<()> {
         match self {
-            Self::Subscribe {
+            Self::ReviewInboxItem(input) => input.validate(),
+            Self::DeleteInboxItem(input) => input.validate(),
+            Self::Subscribe(Subscribe {
                 name,
                 snapshot_id,
                 searches,
                 ..
-            } => {
+            }) => {
                 store::validate_id(name)?;
                 store::validate_id(snapshot_id)?;
                 ensure!(
@@ -135,23 +148,9 @@ impl Write {
 
     pub async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Value> {
         match self {
-            Self::Subscribe {
-                name,
-                snapshot_id,
-                searches,
-                interval_hours,
-            } => {
-                subscribe(
-                    root,
-                    client,
-                    owner,
-                    name,
-                    snapshot_id,
-                    searches,
-                    interval_hours,
-                )
-                .await
-            }
+            Self::ReviewInboxItem(input) => Box::pin(input.apply(root, client, owner)).await,
+            Self::DeleteInboxItem(input) => input.apply(client, owner).await,
+            Self::Subscribe(input) => subscribe(root, client, owner, input).await,
             Self::RefreshSubscription {
                 name,
                 snapshot_id,
@@ -173,20 +172,20 @@ impl Write {
     }
 }
 
-async fn subscribe(
-    root: &Path,
-    client: &Client,
-    owner: &str,
-    name: String,
-    snapshot_id: String,
-    searches: Vec<String>,
-    interval_hours: u32,
-) -> Result<Value> {
+async fn subscribe(root: &Path, client: &Client, owner: &str, input: Subscribe) -> Result<Value> {
+    let Subscribe {
+        name,
+        snapshot_id,
+        searches,
+        interval_hours,
+        inbox,
+    } = input;
     if let Some((id, state)) = storage::find(client, owner, &name).await? {
         // Retrying registration never resets an advanced cursor.
         ensure!(
             state.baseline.snapshot_id == snapshot_id
                 && state.interval_hours == interval_hours
+                && state.inbox == inbox
                 && state.searches.iter().map(|w| &w.name).eq(&searches),
             "subscription name already exists"
         );
@@ -233,13 +232,14 @@ async fn subscribe(
         current: baseline.clone(),
         baseline,
         interval_hours,
+        inbox,
         searches: watches,
         previous_state_id: None,
         updated: false,
         checked_unix_ms: None,
         last_update: None,
     };
-    let id = storage::put(client, &state, None).await?;
+    let id = storage::put(client, &state, None, &[]).await?;
     let mut result = state.status(&id, now_ms())?;
     result["created"] = json!(true);
     Ok(result)
@@ -297,9 +297,10 @@ impl State {
             "subscription state mismatch"
         );
         let mut results = Vec::new();
+        let mut pins = Vec::new();
         let mut next = None;
         for (i, watch) in self.searches.iter().enumerate() {
-            let (new, result, _) = self
+            let (new, result, mut report) = self
                 .compare(root, client, watch, &self.current, candidate, (0, 1))
                 .await?;
             if let Some(last) = &self.last_update {
@@ -307,6 +308,9 @@ impl State {
                     result.from_id == last.results[i].to_id,
                     "previous subscription query pin changed"
                 );
+            }
+            if self.inbox && !retry && self.current != new && result.changed() {
+                pins.push(report["before"]["pin"].take());
             }
             results.push(result);
             next = Some(new);
@@ -330,7 +334,7 @@ impl State {
         }
         self.checked_unix_ms = Some(now);
         self.previous_state_id = Some(id.to_owned());
-        let updated = storage::put(client, &self, Some(id)).await?;
+        let updated = storage::put(client, &self, Some(id), &pins).await?;
         let mut status = self.status(&updated, now)?;
         status["applied"] = json!(true);
         Ok(status)

@@ -800,3 +800,19 @@ An offline Linux x64 test used the [previous build](https://github.com/rainmana/
 ### Subscription comparison limits
 
 On Linux x64 a separate synthetic JSON Lines check tried a saved search with 500,001 results. Registration failed and the notebook still had no subscriptions. Starting at 499,999 matches and accepting a 500,000-match edition produced one addition, one change and 499,998 unchanged matches. A subsequent candidate with 500,001 matches failed without altering the previous status. Checks near this limit took minutes on the shared test host.
+
+## Review retained intelligence changes
+
+Development build `4.0.0-beta.5.dev.5` adds an [opt-in intelligence inbox](REFERENCE_DATA.md#review-intelligence-changes). A refresh commits the subscription state and one item per changed search or trace together. Each item has its own immutable query pin, pair of editions and change summary. It can outlive both the subscription and the saved query. Attributed decisions have a separate revision ID. A reviewer can cite an engagement observation by ID and verified SHA-256. The CLI manages decisions and guarded deletion of closed items. Authorized MCP clients can read the queue, inspect a review history and replay a change.
+
+The [offline rehearsal](../../v4/scripts/rehearse-inbox.py) checks a record query, an isolated trace start and an unaffected query. The [Linux x64 receipt](../../v4/evidence/inbox/4.0.0-beta.5.dev.5/linux-release.json) records eight retained items through successive updates and reversals. One item acquired four reviews and a verified observation link before restore. The CLI and MCP reproduced its original changes after the live definitions were removed and their names reused. The test rejects stale decisions, cross-engagement reads and replay from a damaged original. A lost refresh confirmation followed by retry did not recreate a deliberately deleted item.
+
+The [RSS rehearsal](../../v4/scripts/rehearse-rss.py) checks that an unreachable server or truncated response leaves no items, a valid change produces one and a conditional 304 preserves it. The [TAXII rehearsal](../../v4/scripts/rehearse-taxii.py) verifies an empty queue after an interrupted transfer and a reviewable revocation after resume. Both use simulated transport. [RSS result](../../v4/evidence/inbox/4.0.0-beta.5.dev.5/rss.json) · [TAXII result](../../v4/evidence/inbox/4.0.0-beta.5.dev.5/taxii.json) · [Native workflow](../../.github/workflows/v4.yml)
+
+### Inbox replay with publisher data
+
+A separate offline Linux x64 test created a subscription and two saved queries using the [previous build](https://github.com/rainmana/tinybrain/pull/78). After restore, the previous subscription’s guard still worked and retention stayed off. We enabled the inbox on a second subscription, then checked ATT&CK ICS 20.1 against 20.0. One course of action changed and ten references stayed the same. Thirteen relationships cited that changed endpoint. We linked a local observation, checked the reverse transition, removed both subscriptions and saved queries, and restored a new backup. The original comparisons still agreed across CLI and read-only MCP. We verified the cited slices directly against both bundles. The previous notebook’s file hashes stayed unchanged.
+
+### Inbox boundaries and concurrent writers
+
+A Linux x64 check alternated two synthetic editions across eight watched queries. Fourteen refreshes produced 112 distinct items in order. The test paged through all items and verified a name filter. One item accepted 32 full-size review notes with its last slot reserved for a closing decision. The open queue then held 111 items. Separately, five pairs of competing refreshes and five pairs of competing decisions each produced one successful writer. Every successful refresh published both changed queries and each reviewed item had one decision.

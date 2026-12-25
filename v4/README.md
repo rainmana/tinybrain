@@ -1,8 +1,8 @@
-# Tinybrain 4.0.0-beta.5.dev.4
+# Tinybrain 4.0.0-beta.5.dev.5
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
-**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta4) first. Keep the original and a verified backup. Use this development build on a restored copy. [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) is the published preview. [Cross-dataset search](#search-across-editions), [relationship tracing](#trace-dataset-relationships), [saved searches](#save-a-search-and-check-for-changes) and [subscriptions](#monitor-a-source) require this newer build.
+**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta4) first. Keep the original and a verified backup. Use this development build on a restored copy. [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) is the published preview. [Cross-dataset search](#search-across-editions), [relationship tracing](#trace-dataset-relationships), [saved searches](#save-a-search-and-check-for-changes) and [subscriptions with an optional review inbox](#monitor-a-source) require this newer build.
 
 **Starting with the ZIP?** [Create a disposable notebook](#local-cli) and [compare two editions of a checklist](#import-custom-reference-data) with the CLI and a POSIX shell. Every ZIP includes the offline readers. You can [compare a CVE across sources](#compare-a-cve-across-sources), [check OWASP’s links to CWE](#check-owasp-top-10-mappings), [inspect a control mapping](#check-a-control-against-nist-csf) or search [STIX](#import-a-stix-bundle) and [RSS](#import-an-rss-feed) after importing your own files.
 
@@ -448,10 +448,13 @@ edition against the last one you accepted. These commands use Python 3 to
 read the state ID from the JSON output. Keep the ID you saw before you
 started a refresh so another check cannot silently overwrite your work.
 
+The optional `--inbox` flag keeps a [review item](#review-an-intelligence-inbox)
+for each changed query, including after you stop monitoring.
+
 <!-- quickstart-subscriptions -->
 ```sh
 "$TB" --data-dir "$D" datasets subscribe checklist --snapshot-id jan \
-  --search reviews --interval-hours 168
+  --search reviews --interval-hours 168 --inbox
 read_state_id() {
   "$TB" --data-dir "$D" datasets subscription-status checklist |
     python3 -c 'import json, sys; print(json.load(sys.stdin)["state_id"])'
@@ -474,6 +477,42 @@ the background.
 See [Monitor a source](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#monitor-a-source)
 for how to check several saved queries together, recover a failed sync or
 stop watching.
+
+### Review an intelligence inbox
+
+The checklist subscription above uses `--inbox`. This retains a separate
+item for each changed search, including the query terms and the two edition
+IDs. Items stay available after later refreshes, unsubscribe and deletion
+of the saved search. Omit the flag to keep only the subscription’s latest
+comparison.
+
+In this disposable notebook, the new February item should be the only
+one for `checklist`. Read its change, then link a local observation to your
+review. The example uses Python 3 to extract the IDs.
+
+<!-- quickstart-inbox -->
+```sh
+changes=$("$TB" --data-dir "$D" datasets list-inbox --subscription checklist)
+printf '%s\n' "$changes"
+item=$(printf '%s\n' "$changes" | python3 -c 'import json, sys; print(json.load(sys.stdin)["items"][0]["item_id"])')
+revision=$(printf '%s\n' "$changes" | python3 -c 'import json, sys; print(json.load(sys.stdin)["items"][0]["revision_id"])')
+"$TB" --data-dir "$D" datasets diff-inbox-item "$item"
+printf 'The restore log has no reviewer field.\n' |
+  "$TB" --data-dir "$D" observation put log-check --source 'Checklist review'
+"$TB" --data-dir "$D" datasets review-inbox-item "$item" \
+  --expect-revision-id "$revision" --status investigating \
+  --author alex --role human --note 'Check how the reviewer is recorded.' \
+  --observation-id log-check
+"$TB" --data-dir "$D" datasets inbox-item "$item"
+```
+
+The diff cites the checklist text. The review separately records Alex’s
+interpretation and the digest of `log-check`. Subsequent reviews append
+to the item. Use the latest `revision_id` for each decision. Resolve or
+dismiss an item to remove it from the open list. Use `list-inbox --status all`
+to include closed items.
+
+[Review states, evidence checks and deletion](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#review-intelligence-changes)
 
 ### Verify and update
 
@@ -806,6 +845,9 @@ The read-only server can disclose any pinned source range in the selected engage
 | `list_saved_searches` | Optional `after` (last name), `limit` | List this notebook’s saved queries and their terms. |
 | `run_saved_search` | `name`, optional `expect_saved_id`, `after`, `limit` | [Replay the original search or trace](#save-a-search-and-check-for-changes) and read retained comparison pins. |
 | `diff_saved_search` | `name`, `replace` (array of `OLD=NEW`), optional `expect_saved_id`, `expect_diff_id`, `after`, `limit` | Compare the original results against selected local replacements. No history write. |
+| `list_inbox` | Optional `status`, `subscription`, `search`, `after`, `limit` | [List retained changes](#review-an-intelligence-inbox), starting with the oldest open item. |
+| `inbox_item` | `item_id` | Read the query, review history and verified observation links. |
+| `diff_inbox_item` | `item_id`, optional `after`, `limit` | Verify both editions and replay a retained change independently of the subscription. |
 | `list_subscriptions` | Optional `after` (last name), `limit` | [Check which sources are due](#monitor-a-source) in this notebook. |
 | `subscription_status` | `name` | Read the current edition, state ID and last comparison summaries. |
 | `diff_subscription` | `name`, `search`, `expect_state_id`, optional `after`, `limit` | Verify both editions and read the latest cited changes. |

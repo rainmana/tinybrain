@@ -1,4 +1,4 @@
-//! Only subscription metadata and the most recent transition are retained.
+//! The subscription retains the last transition. Opt-in inbox items live independently.
 //! Result evidence is reconstructed from verified native originals on demand.
 use crate::{datasets::is_digest, store};
 use anyhow::{Context, Result, ensure};
@@ -14,7 +14,7 @@ pub(super) fn now_ms() -> i64 {
 
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub(super) struct Origin {
-    source: String,
+    pub(super) source: String,
     parser: String,
     namespace: Option<String>,
     license: String,
@@ -44,7 +44,7 @@ impl Origin {
 }
 
 impl Edition {
-    fn validate(&self) -> Result<()> {
+    pub(super) fn validate(&self) -> Result<()> {
         store::validate_id(&self.snapshot_id)?;
         ensure!(
             is_digest(&self.sha256),
@@ -63,7 +63,7 @@ pub(super) struct Watch {
 
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
-struct Counts {
+pub(super) struct Counts {
     added: u64,
     removed: u64,
     changed: u64,
@@ -73,13 +73,13 @@ struct Counts {
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Summary {
-    name: String,
-    saved_id: String,
+    pub(super) name: String,
+    pub(super) saved_id: String,
     pub from_id: String,
     pub to_id: String,
-    counts: Counts,
+    pub(super) counts: Counts,
     #[serde(skip_serializing_if = "Option::is_none")]
-    start_change: Option<String>,
+    pub(super) start_change: Option<String>,
 }
 
 impl Summary {
@@ -103,7 +103,7 @@ impl Summary {
         })
     }
 
-    fn changed(&self) -> bool {
+    pub(super) fn changed(&self) -> bool {
         self.counts.added > 0
             || self.counts.removed > 0
             || self.counts.changed > 0
@@ -133,6 +133,9 @@ pub(super) struct State {
     pub baseline: Edition,
     pub current: Edition,
     pub interval_hours: u32,
+    // Keep the serialized shape and guard of existing subscriptions.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inbox: bool,
     pub searches: Vec<Watch>,
     pub previous_state_id: Option<String>,
     pub checked_unix_ms: Option<i64>,
@@ -226,7 +229,7 @@ impl State {
             "name": self.name, "state_id": id, "engagement_id": self.engagement_id,
             "source": self.origin.source, "parser": self.origin.parser, "namespace": self.origin.namespace,
             "kind": self.origin.kind, "filters": self.origin.filters, "license": self.origin.license,
-            "publisher_authenticated": false,
+            "publisher_authenticated": false, "inbox": self.inbox,
             "baseline": self.baseline, "current": self.current, "searches": self.searches,
             "interval_hours": self.interval_hours, "checked_unix_ms": self.checked_unix_ms,
             "next_check_unix_ms": next, "due": due, "previous_state_id": self.previous_state_id,
@@ -264,12 +267,18 @@ mod tests {
                 saved_id: "b".repeat(64),
             }],
             interval_hours: 24,
+            inbox: false,
             previous_state_id: None,
             checked_unix_ms: None,
             updated: false,
             last_update: None,
         };
         state.validate()?;
+        let legacy = serde_json::to_value(&state)?;
+        assert!(legacy.get("inbox").is_none());
+        let decoded = State::deserialize(&legacy)?;
+        assert!(!decoded.inbox);
+        assert_eq!(serde_json::to_value(decoded)?, legacy);
         let id = "c".repeat(64);
         assert_eq!(state.status(&id, 0)?["due"], true);
         state.checked_unix_ms = Some(1000);
