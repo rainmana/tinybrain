@@ -42,7 +42,7 @@ pub(crate) struct Subscribe {
 pub(crate) enum Write {
     /// Watch a local source and one to eight saved queries that select it.
     Subscribe(Subscribe),
-    /// Record an attributed review and optional observation on an inbox item.
+    /// Record an attributed review and optional observation or research citation.
     ReviewInboxItem(inbox::Review),
     /// Remove a resolved or dismissed inbox item and its review history.
     DeleteInboxItem(inbox::Delete),

@@ -6,6 +6,7 @@ use super::{
 };
 use crate::{
     datasets::{catalog::Object, json_error},
+    findings::links::Request,
     store,
 };
 use anyhow::{Context, Result, ensure};
@@ -16,6 +17,7 @@ use serde_json::Value;
 const LABEL: &str = "DatasetSubscriptionV1";
 const EDGE: &str = "HAS_DATASET_SUBSCRIPTION";
 const ITEM: &str = "DatasetInboxItemV1";
+const CITES: &str = "INBOX_CITES_RESEARCH";
 const ITEM_EDGE: &str = "HAS_DATASET_INBOX_ITEM";
 
 fn engagement(owner: &str) -> Traversal<OnNodes, ReadOnly> {
@@ -259,6 +261,7 @@ async fn read_items(
     nodes: Traversal<OnNodes, ReadOnly>,
 ) -> Result<Vec<Item>> {
     let read = read_batch()
+        .var_as("owner", engagement(owner))
         .var_as(
             "rows",
             nodes.values(vec![
@@ -318,7 +321,11 @@ pub(super) async fn list_items(
     input: &inbox::List,
     limit: usize,
 ) -> Result<Vec<Item>> {
-    let mut nodes = items(owner);
+    let record = input.research.request()?;
+    let mut nodes = match &record {
+        Some(target) => target.node()?.in_(Some(CITES)).has_label(ITEM).dedup(),
+        None => items(owner),
+    };
     if let Some(name) = input.subscription.as_deref() {
         nodes = nodes.has("subscription", name);
     }
@@ -347,6 +354,9 @@ pub(super) async fn list_items(
     for item in &rows {
         let key = item.key();
         ensure!(key > previous, "duplicate or unordered inbox item");
+        if let Some(target) = &record {
+            ensure!(item.cites(target), "inconsistent inbox research link");
+        }
         previous = key;
     }
     Ok(rows)
@@ -357,22 +367,46 @@ pub(super) async fn update_item(
     owner: &str,
     item: &Item,
     expected: &str,
+    new_edge: Option<&Request>,
 ) -> Result<()> {
     item.validate(owner)?;
-    let write = write_batch()
-        .var_as(
-            "updated",
-            items(owner)
-                .has("item_id", item.id())
-                .has("revision_id", expected)
-                .set_property("item", serde_json::to_string(item)?)
-                .set_property("status", item.status())
-                .set_property("revision_id", item.revision_id()?)
-                .count(),
-        )
-        .returning(["updated"]);
+    // Only the first citation of an exact record needs an edge. Both writes
+    // use the same matched item, so a stale review cannot add a citation.
+    let write = write_batch().var_as("owner", engagement(owner)).var_as(
+        "matched",
+        items(owner)
+            .has("item_id", item.id())
+            .has("revision_id", expected),
+    );
+    let update = g()
+        .n(NodeRef::var("matched"))
+        .set_property("item", serde_json::to_string(item)?)
+        .set_property("status", item.status())
+        .set_property("revision_id", item.revision_id()?)
+        .count();
+    let write = if let Some(target) = new_edge {
+        write
+            .var_as("target", target.node()?)
+            .var_as_if(
+                "updated",
+                BatchCondition::VarNotEmpty("target".to_owned()),
+                update,
+            )
+            .var_as(
+                "cited",
+                g().n(NodeRef::var("matched"))
+                    .add_e(CITES, NodeRef::var("target"), Vec::<(&str, &str)>::new())
+                    .count(),
+            )
+            .returning(["updated", "cited"])
+    } else {
+        write.var_as("updated", update).returning(["updated"])
+    };
     let result: Value = client.query(QueryRequest::write(write)).send().await?;
-    ensure!(result["updated"] == 1, "unexpected inbox update count");
+    ensure!(
+        result["updated"] == 1 && (new_edge.is_none() || result["cited"] == 1),
+        "unexpected inbox update count"
+    );
     Ok(())
 }
 

@@ -194,7 +194,7 @@ struct Publication {
 pub(crate) enum Read {
     /// List retained subscription changes, open items by default, oldest first.
     ListInbox(InboxList),
-    /// Read one inbox item and its attributed reviews, verifying linked observations.
+    /// Read one inbox item and its attributed reviews, verifying linked observations and research.
     InboxItem(InboxDetail),
     /// Replay a retained change from both verified editions.
     DiffInboxItem(InboxDiff),
@@ -658,7 +658,7 @@ impl Read {
             Self::Status { snapshot_id } => feed::status(client, owner, &snapshot_id).await?,
             Self::List(list) => list.apply(client, owner).await?,
             Self::ListInbox(input) => input.apply(client, owner).await?,
-            Self::InboxItem(input) => input.apply(client, owner).await?,
+            Self::InboxItem(input) => Box::pin(input.apply(root, client, owner)).await?,
             Self::DiffInboxItem(input) => Box::pin(input.apply(root, client, owner)).await?,
             Self::ListSubscriptions(list) => subscriptions::list(client, owner, list).await?,
             Self::SubscriptionStatus(input) => input.apply(client, owner).await?,

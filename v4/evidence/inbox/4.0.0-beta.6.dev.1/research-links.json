@@ -1,0 +1,23 @@
+{
+  "beta5_upgrade_and_rollback": true,
+  "beta5_zip_sha256": "bab0c5a3c1524ed543c81b9c9d83c28ad45815fcca0c32e9d3e5db596b58e231",
+  "binary_sha256": "31b3a11a1235549dae3086e0b84b178d5a790d22e271f12cc204d259066e3731",
+  "candidate_zip_sha256": "3c7fc17a9dd4d41438a160da3566a4231345d5fe81b90e92d449a3674e565b02",
+  "damaged_originals_rejected": 3,
+  "deletion_preserved_report": true,
+  "exact_retry_verified": true,
+  "filtered_pagination_verified": true,
+  "historical_pins_preserved": true,
+  "independently_checked_digests": 3,
+  "reads_preserved_files": true,
+  "rehearsal_sha256": "4424035a768e3e7d8209cc1523cf74533951c7e67fe3697c2803ed980b047fa3",
+  "restored_mcp_matches_cli": true,
+  "stale_link_rejected": true,
+  "synthetic": true,
+  "target_types": [
+    "finding",
+    "hypothesis",
+    "report"
+  ],
+  "version": "4.0.0-beta.6.dev.1"
+}

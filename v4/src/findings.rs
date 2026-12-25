@@ -1,6 +1,7 @@
 //! Evidence-linked decisions made by named participants in a local engagement.
 pub(crate) mod assessments;
 pub(crate) mod hypotheses;
+pub(crate) mod links;
 pub(crate) mod subjects;
 pub(crate) mod timeline;
 use crate::{artifacts, store};
@@ -11,6 +12,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
+    collections::BTreeMap,
     path::Path,
     str::FromStr,
     time::{SystemTime, UNIX_EPOCH},
@@ -34,6 +36,46 @@ impl FromStr for Reference {
             finding_id: finding_id.to_owned(),
             revision: revision.parse().context("invalid finding revision")?,
         })
+    }
+}
+
+impl Reference {
+    // Resolve one immutable decision and recheck its evidence. Several
+    // decisions in one verification can share a verified acquisition.
+    async fn verify(
+        &self,
+        root: &Path,
+        client: &Client,
+        owner: &str,
+        originals: &mut BTreeMap<String, String>,
+    ) -> Result<Event> {
+        let after = self
+            .revision
+            .checked_sub(1)
+            .context("invalid finding revision")?;
+        let (_, mut rows) = page(client, owner, &self.finding_id, after, 1).await?;
+        let event = rows.pop().with_context(|| {
+            format!(
+                "finding revision not found: {}@{}",
+                self.finding_id, self.revision
+            )
+        })?;
+        let id = &event.entry.evidence_id;
+        if !originals.contains_key(id) {
+            let (original, _) = artifacts::open_verified(root, client, owner, id).await?;
+            originals.insert(
+                id.clone(),
+                original["sha256"]
+                    .as_str()
+                    .context("missing acquisition digest")?
+                    .to_owned(),
+            );
+        }
+        ensure!(
+            originals[id] == event.entry.evidence_sha256,
+            "finding evidence digest mismatch"
+        );
+        Ok(event)
     }
 }
 

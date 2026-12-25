@@ -1,10 +1,10 @@
 //! An immutable claim and competing reviews of exact finding decisions.
 //! A review never writes to a finding or changes the status of a claim.
 use super::{
-    Confidence, Reference, Role, default_limit, finding, owner_node, page, subjects,
-    validate_author, validate_page,
+    Confidence, Reference, Role, default_limit, finding, owner_node, subjects, validate_author,
+    validate_page,
 };
-use crate::{artifacts, store};
+use crate::store;
 use anyhow::{Context, Result, bail, ensure};
 use clap::{Args, Subcommand, ValueEnum};
 use helix_db::{Client, dsl::prelude::*};
@@ -229,26 +229,13 @@ impl Command {
                 )
             }
             Self::Verify(input) => {
-                let (_, _, mut rows) =
-                    window(client, owner, &input.hypothesis_id, input.sequence - 1, 1).await?;
-                let row = rows.pop().context("hypothesis review not found")?;
-                let mut originals = BTreeMap::new();
-                for citation in &row.citations {
-                    let verified = resolve(
-                        root,
-                        client,
-                        owner,
-                        citation.target.clone(),
-                        citation.direction,
-                        &mut originals,
-                    )
-                    .await?;
-                    ensure!(verified == *citation, "hypothesis citation mismatch");
-                }
+                let (_, row, count) =
+                    verified_review(root, client, owner, &input.hypothesis_id, input.sequence)
+                        .await?;
                 Ok(
                     json!({"format":"tinybrain.hypothesis.verification.v1","engagement_id":owner,
                     "hypothesis_id":input.hypothesis_id,"sequence":row.sequence,
-                    "verified_originals":originals.len(),"verified_citations":row.citations}),
+                    "verified_originals":count,"verified_citations":row.citations}),
                 )
             }
         }
@@ -272,7 +259,7 @@ struct Citation {
 }
 
 #[derive(Serialize, Deserialize)]
-struct Review {
+pub(super) struct Review {
     hypothesis_id: String,
     sequence: u32,
     supersedes: Option<u32>,
@@ -282,8 +269,34 @@ struct Review {
     citations: Vec<Citation>,
 }
 
-// Resolve the exact lifecycle event, never the latest finding head. Several
-// decisions may share an acquisition (e.g. a retest and the subsequent closure).
+pub(super) async fn verified_review(
+    root: &Path,
+    client: &Client,
+    owner: &str,
+    id: &str,
+    sequence: u32,
+) -> Result<(String, Review, usize)> {
+    let after = sequence
+        .checked_sub(1)
+        .context("review sequence starts at 1")?;
+    let (claim, _, mut rows) = window(client, owner, id, after, 1).await?;
+    let row = rows.pop().context("hypothesis review not found")?;
+    let mut originals = BTreeMap::new();
+    for citation in &row.citations {
+        let verified = resolve(
+            root,
+            client,
+            owner,
+            citation.target.clone(),
+            citation.direction,
+            &mut originals,
+        )
+        .await?;
+        ensure!(verified == *citation, "hypothesis citation mismatch");
+    }
+    Ok((claim.context("hypothesis not found")?, row, originals.len()))
+}
+
 async fn resolve(
     root: &Path,
     client: &Client,
@@ -292,44 +305,16 @@ async fn resolve(
     direction: Direction,
     originals: &mut BTreeMap<String, String>,
 ) -> Result<Citation> {
-    let after = target
-        .revision
-        .checked_sub(1)
-        .context("invalid finding revision")?;
-    let (_, mut rows) = page(client, owner, &target.finding_id, after, 1).await?;
-    let entry = rows
-        .pop()
-        .with_context(|| {
-            format!(
-                "finding revision not found: {}@{}",
-                target.finding_id, target.revision
-            )
-        })?
-        .entry;
-    let evidence_id = entry.evidence_id;
-    if !originals.contains_key(&evidence_id) {
-        let (original, _) = artifacts::open_verified(root, client, owner, &evidence_id).await?;
-        originals.insert(
-            evidence_id.clone(),
-            original["sha256"]
-                .as_str()
-                .context("missing acquisition digest")?
-                .to_owned(),
-        );
-    }
-    ensure!(
-        originals[&evidence_id] == entry.evidence_sha256,
-        "finding evidence digest mismatch"
-    );
+    let entry = target.verify(root, client, owner, originals).await?.entry;
     Ok(Citation {
         target,
         direction,
-        evidence_id,
+        evidence_id: entry.evidence_id,
         evidence_sha256: entry.evidence_sha256,
     })
 }
 
-fn hypotheses() -> Traversal<OnNodes, ReadOnly> {
+pub(in crate::findings) fn hypotheses() -> Traversal<OnNodes, ReadOnly> {
     g().n(NodeRef::var("owner"))
         .out(Some("HAS_HYPOTHESIS"))
         .has_label("HypothesisV1")
