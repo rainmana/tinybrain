@@ -15,6 +15,8 @@ import subprocess
 import sys
 import tempfile
 
+from feed_subscription import preflight
+
 
 MAX_BYTES = 4 * 1024**2
 FORMAT = 'tinybrain.rss-feed.v1'
@@ -235,15 +237,17 @@ def save(path, data):
         os.fsync(out.fileno())
 
 
-def stage(args):
+def stage(args, subscription):
     prior, _, old = replay(args, args.after) if args.after else ({}, None, None)
+    if prior and subscription:
+        subscription.check_prior(prior)
     cache = args.directory
     if exists(cache, True) and any(cache.iterdir()):
         receipt, meta, body = replay(args, cache)
         if prior:
             check(receipt['after_review_id'] == prior['review_id']
                   and (receipt['status'] != 304 or body == old), 'previous RSS acquisition differs')
-        return receipt, meta
+        return receipt, meta, False
 
     check(args.fetch, 'missing cache, use --fetch to authorize acquisition')
     cache.mkdir(mode=0o700, exist_ok=True)
@@ -263,7 +267,7 @@ def stage(args):
         save(staging/'receipt.json', encode(receipt))
         for name in ('feed.xml', 'receipt.json'):
             os.link(staging/name, cache/name)
-    return receipt, meta
+    return receipt, meta, True
 
 
 def run(args):
@@ -279,20 +283,29 @@ def run(args):
     for i, a in enumerate(paths):
         check(all(not a.is_relative_to(b) and not b.is_relative_to(a) for b in paths[:i]),
               'keep caches and notebook in separate directories')
-    receipt, meta = stage(args)
+    subscription = preflight(args, native, check, 'RSS', PARSER)
+    receipt, meta, fetched = stage(args, subscription)
+    if subscription:
+        subscription.check_fetch(fetched)
     if args.review_id is not None:
         check(receipt['review_id'] == args.review_id, 'review ID mismatch')
     # Conditional validators are private cache state, not terminal output.
     result = {k: v for k, v in receipt.items() if k not in ('etag', 'last_modified')}
     if args.sync:
-        imported = native(args, command(args, args.directory, receipt), args.data_dir)
+        publish = command(args, args.directory, receipt)
+        if subscription:
+            subscription.guard_import(publish, receipt)
+        imported = native(args, publish, args.data_dir)
         snapshot = imported['snapshot']
         check(all(snapshot[k] == receipt[k] for k in ('snapshot_id', 'sha256', 'parser', 'bytes'))
-              and snapshot['source'] == args.endpoint and all(snapshot[k] == v for k, v in meta.items()),
+              and snapshot['source'] == args.endpoint and all(snapshot[k] == v for k, v in meta.items())
+              and (not subscription or snapshot['engagement_id'] == subscription.owner),
               'unexpected RSS import receipt')
         verified = native(args, ['verify', receipt['snapshot_id']], args.data_dir)
         check(verified['snapshot'] == snapshot, 'imported RSS snapshot failed verification')
         result.update(created=imported['created'], engagement_id=snapshot['engagement_id'])
+        if subscription:
+            result.update(subscription=subscription.refresh(receipt), fetched=fetched)
     return result
 
 
@@ -314,6 +327,8 @@ def main(argv=None):
     parser.add_argument('--sync', action='store_true', help='import the validated feed into the notebook')
     parser.add_argument('--data-dir', type=Path, help='initialized notebook for --sync')
     parser.add_argument('--review-id', help='require this exact prior review for offline --sync')
+    parser.add_argument('--subscription', help='refresh this RSS subscription after a verified --sync')
+    parser.add_argument('--expect-state-id', help='require the state ID from datasets subscription-status')
     try:
         result = run(parser.parse_args(argv))
     except FeedError as exc:

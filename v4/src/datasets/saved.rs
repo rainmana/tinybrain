@@ -292,6 +292,7 @@ pub(super) async fn delete(
     expect: &str,
 ) -> Result<Value> {
     get(client, owner, name, Some(expect)).await?;
+    super::subscriptions::ensure_unused(client, owner, expect).await?;
     // Helix drops incident edges and returns an empty stream even on success.
     let write = write_batch()
         .var_as(

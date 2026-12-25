@@ -1,0 +1,40 @@
+{
+  "binary_sha256": "e915761c20417fcb419b005a676750e2c51c09357a9c63db472eb7fcb8a16ef3",
+  "cross_engagement_rejected": true,
+  "damaged_source_rejected": true,
+  "guarded_unsubscribe": true,
+  "identical_reacquisition_silent": true,
+  "interval_hours": 168,
+  "isolated_start_reappeared": true,
+  "reads_preserved_files": true,
+  "record_changes": {
+    "added": 2,
+    "changed": 1,
+    "removed": 1,
+    "unchanged": 1
+  },
+  "rehearsal_sha256": "94452f558762d48caa4eab46a55504c6a6235a992a878398af064f652fd15090",
+  "restored_mcp_matches_cli": true,
+  "rollback_compared_to_previous": true,
+  "same_edition_rechecked": true,
+  "saved_baseline_preserved": true,
+  "sources": {
+    "base": "4c53f67da19dd53b6b6c84d33c5f110b09bc74454e86aa7ecb3af0d472596429",
+    "copy": "4c53f67da19dd53b6b6c84d33c5f110b09bc74454e86aa7ecb3af0d472596429",
+    "foreign": "581f8d2eb514a2de9fb1535c9699b2f28b0fff8239178589e032cdf4f0fcec44",
+    "lines": "5eb9473a6dc254ac442cac722cf47c7890fee52addc13f5b7be8f5a4675ac993",
+    "next": "bcc91da8207d12481fb738fa7dc9a72972d3aa52a10d9b290586f3531a3f6069",
+    "occupied": "206fec57a1d43ee80d5ff6fd8399ac19c7788dc6f2c6e49091b3f9027820b1a9",
+    "other-source": "c963eb2886c78a23d874f1e31c0d095964edbbd120f1f00c7d3bfc0201e95ca2",
+    "other-terms": "dbcecc53e440cad26d6caff48f2f6f251c7a9aa08a1d4feb87baadff0b18b0d0"
+  },
+  "stale_state_rejected": true,
+  "synthetic": true,
+  "trace_changes": {
+    "added": 0,
+    "changed": 2,
+    "removed": 0,
+    "unchanged": 1
+  },
+  "version": "4.0.0-beta.5.dev.4"
+}

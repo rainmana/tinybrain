@@ -241,6 +241,14 @@
       "evidence": ["v4/evidence/saved/4.0.0-beta.5.dev.3/linux-release.json"]
     },
     {
+      "case": "dataset-subscriptions",
+      "requirements": ["TB4-SAVED-9B577D6F57", "TB4-SEARCH-BE76B36FC2", "TB4-DATASET-03AD206607"],
+      "contracts": ["AT-SAVED", "AT-SEARCH", "AT-INTEL", "AT-DATASET", "AT-BACKUP"],
+      "scope": "Compare an explicitly supplied edition against the last accepted edition across saved searches and traces. Check stale guards, interrupted acquisition, unchanged checks, cited replay, rollback and restored read-only MCP access. RSS and TAXII use simulated transport.",
+      "implementation": "v4/scripts/rehearse-subscriptions.py",
+      "evidence": ["v4/evidence/subscriptions/4.0.0-beta.5.dev.4/linux-release.json", "v4/evidence/subscriptions/4.0.0-beta.5.dev.4/rss.json", "v4/evidence/subscriptions/4.0.0-beta.5.dev.4/taxii.json"]
+    },
+    {
       "case": "source-backed-security-knowledge",
       "requirements": ["TB4-ANALYSIS-00B05C6E03", "TB4-DATASET-F32780A49F"],
       "contracts": ["AT-DATASET", "AT-INTEL"],

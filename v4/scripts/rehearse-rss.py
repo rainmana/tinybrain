@@ -61,15 +61,15 @@ def check_rows(result, raw):
     assert not rows
 
 
-def reviewed_update(binary, work, notebook, raw):
-    """Stub only delivery. A reviewed sync and a later 304 both use the real binary."""
+def helper(binary):
+    """Stub only delivery. All validation, import and monitoring use the real binary."""
     spec = importlib.util.spec_from_file_location('rss_feed', HELPER)
     feed = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = feed
     spec.loader.exec_module(feed)
 
-    def invoke(cache, *flags, response=None, after=None, error=None):
-        args = [str(cache), '--endpoint', ENDPOINT, '--binary', str(binary),
+    def invoke(cache, *flags, response=None, after=None, error=None, endpoint=ENDPOINT):
+        args = [str(cache), '--endpoint', endpoint, '--binary', str(binary),
                 '--namespace', NAMESPACE, '--license', 'MIT', *flags]
         if after:
             args.extend(['--after', str(after)])
@@ -77,13 +77,16 @@ def reviewed_update(binary, work, notebook, raw):
             args.append('--fetch')
         out, err = StringIO(), StringIO()
         with patch.object(feed, 'fetch_feed', return_value=response) as fetch:
+            if isinstance(response, Exception):
+                fetch.side_effect = response
             with redirect_stdout(out), redirect_stderr(err):
                 code = feed.main(args)
             if response:
                 fetch.assert_called_once()
                 assert fetch.call_args.args[0] == ENDPOINT
                 if after:
-                    assert fetch.call_args.kwargs['etag'] == '"review-2"'
+                    expected = json.loads((after / 'receipt.json').read_bytes())['etag']
+                    assert expected and fetch.call_args.kwargs['etag'] == expected
             else:
                 fetch.assert_not_called()
         if error:
@@ -92,6 +95,11 @@ def reviewed_update(binary, work, notebook, raw):
         assert code == 0, err.getvalue()
         return json.loads(out.getvalue())
 
+    return invoke
+
+
+def reviewed_update(binary, work, notebook, raw):
+    invoke = helper(binary)
     cache = work / 'reviewed'
     review = invoke(cache, response=(raw, '"review-2"', None))
     assert review['sha256'] == sha(raw) and review['status'] == 200
@@ -108,6 +116,81 @@ def reviewed_update(binary, work, notebook, raw):
     retry = invoke(again, *sync, cached['review_id'], after=cache)
     assert not retry['created'] and retry['snapshot_id'] == created['snapshot_id']
     return created['snapshot_id']
+
+
+def subscription_refresh(binary, work, first, second):
+    """A failed check must leave the last good edition and saved query intact."""
+    notebook = work / 'monitor'
+    read(binary, '--data-dir', notebook, 'init')
+    invoke = helper(binary)
+    old_cache, new_cache = work / 'poll 1', work / 'poll 2'
+    sync = ('--sync', '--data-dir', str(notebook))
+
+    def cli(*args):
+        return read(binary, '--data-dir', notebook, 'datasets', *args)
+
+    def status():
+        return cli('subscription-status', 'news')
+
+    def refresh(state):
+        return (*sync, '--subscription', 'news', '--expect-state-id', state['state_id'])
+
+    first_poll = invoke(old_cache, *sync, response=(first.read_bytes(), '"review-1"', None))
+    original = first_poll['snapshot_id']
+    saved = cli('save-search', '--name', 'windows', 'search-across', '--snapshot-id', original,
+                '--text', 'maintenance')
+    initial = cli('subscribe', 'news', '--snapshot-id', original, '--search', 'windows')
+    assert initial['outcome'] == 'initial' and initial['last_update'] is None
+    initial_status = status()
+    assert initial_status['state_id'] == initial['state_id']
+    assert initial_status['current']['snapshot_id'] == original
+    guard = refresh(initial)
+
+    # A different source or stale guard must fail before opening the connection.
+    files = file_hashes(notebook)
+    invoke(work / 'foreign', *guard, '--fetch', endpoint='https://other.invalid/feed.xml',
+           error='source mismatch')
+    invoke(work / 'offline', *guard, after=old_cache, response=OSError('unavailable'), error='rss-feed:')
+    invoke(work / 'truncated', *guard, after=old_cache, response=(b'<rss>', '"bad"', None),
+           error='native RSS operation failed')
+    wrong = subprocess.run([binary, '--data-dir', notebook, 'datasets', 'import-rss', 'wrong-owner',
+                            '--source', ENDPOINT, '--namespace', NAMESPACE, '--edition', '2', '--license', 'MIT',
+                            '--file', second, '--sha256', digest(second),
+                            '--expected-engagement', '00000000-0000-0000-0000-000000000000'],
+                           capture_output=True, timeout=60)
+    assert wrong.returncode > 0 and not wrong.stdout and b'engagement identity changed' in wrong.stderr
+    assert status() == initial_status and file_hashes(notebook) == files
+
+    update = invoke(new_cache, *guard, after=old_cache, response=(second.read_bytes(), '"review-2"', None))
+    assert update['created'] and update['fetched'] and update['status'] == 200
+    updated = update['subscription']
+    assert updated['applied'] and updated['outcome'] == 'updated'
+    assert updated['current']['snapshot_id'] == update['snapshot_id'] and updated['current']['sha256'] == digest(second)
+    result, = updated['last_update']['results']
+    assert result['name'] == 'windows' and result['saved_id'] == saved['saved_id']
+    assert result['counts'] == dict(added=1, changed=1, removed=1, unchanged=0)
+    comparison = cli('diff-search', 'windows', '--replace', original + '=' + update['snapshot_id'])
+    assert result['counts'] == comparison['counts']
+    latest = status()
+    assert latest['state_id'] == updated['state_id'] != initial['state_id']
+
+    # Recover a lost confirmation offline. Neither a stale online request nor
+    # a conditional request using the old edition's cache may roll it back.
+    retry = invoke(new_cache, *guard, '--review-id', update['review_id'], after=old_cache)
+    assert not retry['fetched'] and not retry['created'] and not retry['subscription']['applied']
+    invoke(work / 'stale', *guard, '--fetch', error='state mismatch')
+    invoke(work / 'outdated', *refresh(latest), '--fetch', after=old_cache, error='prior RSS cache')
+    assert status() == latest
+
+    same = invoke(work / 'poll 3', *refresh(latest), after=new_cache, response=(None, None, None))
+    assert same['fetched'] and same['status'] == 304 and not same['created']
+    unchanged = same['subscription']
+    assert unchanged['applied'] and unchanged['outcome'] == 'unchanged'
+    assert unchanged['last_update'] == latest['last_update'] and unchanged['current'] == latest['current']
+    assert unchanged['checked_unix_ms'] >= latest['checked_unix_ms']
+    assert status()['state_id'] == unchanged['state_id'] != updated['state_id']
+    assert len(cli('list')['snapshots']) == 2
+    assert cli('run-search', 'windows')['pin'] == saved['pin']
 
 
 def exercise(binary, work):
@@ -192,12 +275,14 @@ def exercise(binary, work):
         assert query('search_dataset', snapshot_id=after, after=page['next_after'])['records'] == [revised, moved]
     assert file_hashes(restored) == files
 
+    subscription_refresh(binary, work, first, second)
     return dict(version=VERSION, binary_sha256=digest(binary), rehearsal_sha256=digest(Path(__file__)),
                 query_sha256=digest(ROOT / 'src/datasets/query.rs'),
+                feed_subscription_sha256=digest(ROOT / 'scripts/feed_subscription.py'),
                 rss_feed_sha256=digest(HELPER), rss_parser_sha256=digest(ROOT / 'src/datasets/rss.rs'),
                 fixtures={p.name: digest(p) for p in (first, second)}, synthetic_rss=True,
                 checked_citations=6, diff=diff['counts'], conditional_retry_reused=True,
-                restored_originals_match=True, restored_mcp_matches_cli=True)
+                restored_originals_match=True, restored_mcp_matches_cli=True, subscription_refresh_checked=True)
 
 
 def scale(binary, work):
@@ -273,7 +358,7 @@ def main():
             print('Checked 10,000 RSS item citations, pagination, limits and reordering.')
     if args.receipt:
         args.receipt.write_text(json.dumps(report, indent=2, sort_keys=True) + '\n', encoding='utf-8')
-    print('Passed offline RSS review, conditional retry, edition diff, restored originals and MCP reads.')
+    print('Passed offline RSS review, subscription refresh, conditional retry, edition diff, restored originals and MCP reads.')
 
 
 if __name__ == '__main__':

@@ -70,8 +70,15 @@ def check_catalogs(binary, home):
     code = ('TB="$PWD/tinybrain"\ncd "$HOME"\nD="$HOME/notebook"\n'
             '"$TB" --data-dir "$D" init > /dev/null\n'
             + example('catalog-list', document=guide) + example('catalog-json', document=guide)
-            + example('across', document=guide) + example('saved', document=guide))
+            + example('across', document=guide) + example('saved', document=guide)
+            + example('subscriptions', document=guide))
     lines = run_example(binary, home, code)
+    subscribed, refreshed, comparison, status = map(json.loads, lines[-4:])
+    assert subscribed['created'] and subscribed['due'] and subscribed['current']['snapshot_id'] == 'jan'
+    assert refreshed['applied'] and refreshed['previous_state_id'] == subscribed['state_id']
+    assert refreshed['changed_searches'] == ['reviews'] and refreshed['current']['snapshot_id'] == 'feb'
+    assert status['subscriptions'][0]['state_id'] == comparison['pin']['expect_state_id'] == refreshed['state_id']
+    lines = lines[:-4]
     jan, first, feb, second, inventory, verified, diff, hits, policy, saved, exact, by_link, across, endpoint = map(json.loads, lines[:-3])
     definition, changes, original = map(json.loads, lines[-3:])
     for preview, receipt in [(jan, first), (feb, second), (policy, saved)]:
@@ -87,6 +94,7 @@ def check_catalogs(binary, home):
     assert [r['snapshot_id'] for r in across['records']] == ['jan', 'feb', 'policy-jan']
     assert definition['created'] and definition['pin'] == original['pin'] == changes['before']['pin']
     assert changes['counts'] == dict(added=1, changed=0, removed=0, unchanged=1)
+    assert comparison['counts'] == changes['counts'] and comparison['changes'] == changes['changes']
     assert changes['changes'][0]['after']['preview'] == 'Record the reviewer'
     assert original['total_matches'] == 1 and original['records'][0]['preview'] == 'Review backups'
     assert original['saved']['history'] == [dict(pin=changes['pin'], counts=changes['counts'])]

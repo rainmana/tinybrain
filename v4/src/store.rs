@@ -11,6 +11,7 @@ use crate::migration::sessions::notebook;
 use crate::platform::{self, install_new, lock_engagement, locked_root};
 use anyhow::{Context, Result, bail, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
+use futures::future::BoxFuture;
 use helix_db::{Client, HelixDbSource, dsl::prelude::*};
 pub(crate) use reader::open_reader;
 use serde_json::{Value, json};
@@ -30,6 +31,7 @@ pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
 
 pub enum Action {
     Datasets(crate::datasets::Read),
+    Subscription(crate::datasets::SubscriptionWrite),
     SearchWrite(crate::datasets::SearchWrite),
     PinNvd(crate::datasets::NvdPin),
     Kev(crate::kev::Read),
@@ -100,7 +102,9 @@ impl Action {
             Self::CreateSnapshot(_) | Self::CreateTask(_) | Self::CreateSession(_) => {
                 Some(WriteKind::Create)
             }
-            Self::Annotate(_) | Self::PinNvd(_) | Self::SearchWrite(_) => Some(WriteKind::Change),
+            Self::Annotate(_) | Self::PinNvd(_) | Self::SearchWrite(_) | Self::Subscription(_) => {
+                Some(WriteKind::Change)
+            }
             Self::Finding(cmd) => cmd.writes().then_some(WriteKind::Change),
             Self::Template(cmd) => cmd.writes().then_some(WriteKind::Change),
             Self::Report(cmd) => cmd.writes().then_some(WriteKind::Change),
@@ -139,6 +143,7 @@ impl Action {
             Self::Datasets(read) => read.validate(),
             Self::PinNvd(pin) => pin.validate(),
             Self::SearchWrite(input) => input.validate(),
+            Self::Subscription(input) => input.validate(),
             Self::Kev(read) => read.validate(),
             Self::Doctor => Ok(()),
             Self::CreateSession(args) => args.validate(),
@@ -433,21 +438,14 @@ pub(crate) async fn execute_scoped(
             }
         }
         let engagement_id = close_after(reader, header).await?;
-        // The dispatch future holds the largest CLI or MCP operation. Keep
-        // it out of the enclosing writer and reader futures to limit worker
-        // stack use in debug builds.
         with_writer(&root, kind, async |client| {
-            Box::pin(run_action(&root, client, &engagement_id, action)).await
+            run_action(&root, client, &engagement_id, action).await
         })
         .await
     } else {
-        // Dataset reads already have their own large dispatch future. Poll
-        // it directly after the same identity check so a deep NVD preview
-        // never nests both dispatch frames on the MCP worker stack.
-        let result = match (header, action) {
-            (Ok(id), Action::Datasets(read)) => Box::pin(read.apply(&root, &reader, &id)).await,
-            (Ok(id), action) => Box::pin(run_action(&root, &reader, &id, action)).await,
-            (Err(error), _) => Err(error),
+        let result = match header {
+            Ok(id) => run_action(&root, &reader, &id, action).await,
+            Err(error) => Err(error),
         };
         close_after(reader, result).await
     }
@@ -506,94 +504,82 @@ async fn read_engagement_id(client: &Client) -> Result<String> {
     Ok(engagement_id.to_owned())
 }
 
-async fn run_action(
-    root: &Path,
-    client: &Client,
-    engagement_id: &str,
+// Select and box just the requested operation before polling it. An async
+// match over every action keeps a large dispatch frame on the MCP worker
+// stack while polling even unrelated operations in debug builds.
+fn run_action<'a>(
+    root: &'a Path,
+    client: &'a Client,
+    engagement_id: &'a str,
     action: Action,
-) -> Result<Vec<u8>> {
+) -> BoxFuture<'a, Result<Vec<u8>>> {
+    fn encode<'a, T: serde::Serialize>(
+        result: impl Future<Output = Result<T>> + Send + 'a,
+    ) -> BoxFuture<'a, Result<Vec<u8>>> {
+        Box::pin(async move { Ok(serde_json::to_vec(&result.await?)?) })
+    }
+
     match action {
-        Action::SearchWrite(input) => Ok(serde_json::to_vec(
-            &Box::pin(input.apply(root, client, engagement_id)).await?,
-        )?),
-        Action::PinNvd(pin) => Ok(serde_json::to_vec(
-            &pin.apply(root, client, engagement_id).await?,
-        )?),
-        Action::Datasets(_) => anyhow::bail!("dataset queries require the scoped reader"),
-        Action::Kev(read) => read.apply(root, client, engagement_id).await,
-        Action::Template(command) => command.apply(client, engagement_id).await,
-        Action::Report(command) => command.apply(root, client, engagement_id).await,
-        Action::Timeline(command) => Ok(serde_json::to_vec(
-            &command.apply(root, client, engagement_id).await?,
-        )?),
-        Action::Hypothesis(command) => Ok(serde_json::to_vec(
-            &command.apply(root, client, engagement_id).await?,
-        )?),
-        Action::Finding(command) => Ok(serde_json::to_vec(
-            &crate::findings::apply(root, client, engagement_id, command).await?,
-        )?),
-        Action::CreateSnapshot(args) => Ok(serde_json::to_vec(
-            &args.create(client, engagement_id).await?,
-        )?),
-        Action::CreateSession(args) => Ok(serde_json::to_vec(
-            &args.create(client, engagement_id).await?,
-        )?),
-        Action::ListSessions(args) => Ok(serde_json::to_vec(
-            &args.list(client, engagement_id).await?,
-        )?),
-        Action::ResumeSession { id } => Ok(serde_json::to_vec(
-            &notebook::resume(client, engagement_id, &id).await?,
-        )?),
-        Action::TaskHistory(page) => Ok(serde_json::to_vec(
-            &page.read(client, engagement_id).await?,
-        )?),
-        Action::UpdateTask(task) => Ok(serde_json::to_vec(
-            &task.apply(client, engagement_id).await?,
-        )?),
-        Action::CreateTask(task) => Ok(serde_json::to_vec(
-            &task.create(client, engagement_id).await?,
-        )?),
-        Action::ListObservations(page) => Ok(serde_json::to_vec(
-            &catalog::list(client, engagement_id, page).await?,
-        )?),
-        Action::Annotate(edit) => Ok(serde_json::to_vec(
-            &annotations::append(client, engagement_id, edit).await?,
-        )?),
-        Action::AnnotationHistory(page) => Ok(serde_json::to_vec(
-            &annotations::history(client, engagement_id, page).await?,
-        )?),
-        Action::ListAnnotations(page) => Ok(serde_json::to_vec(
-            &annotations::list(client, engagement_id, page).await?,
-        )?),
+        Action::Subscription(input) => encode(input.apply(root, client, engagement_id)),
+        Action::SearchWrite(input) => encode(input.apply(root, client, engagement_id)),
+        Action::PinNvd(pin) => encode(pin.apply(root, client, engagement_id)),
+        Action::Datasets(read) => Box::pin(read.apply(root, client, engagement_id)),
+        Action::Kev(read) => Box::pin(read.apply(root, client, engagement_id)),
+        Action::Template(command) => Box::pin(command.apply(client, engagement_id)),
+        Action::Report(command) => Box::pin(command.apply(root, client, engagement_id)),
+        Action::Timeline(command) => encode(command.apply(root, client, engagement_id)),
+        Action::Hypothesis(command) => encode(command.apply(root, client, engagement_id)),
+        Action::Finding(command) => {
+            encode(crate::findings::apply(root, client, engagement_id, command))
+        }
+        Action::CreateSnapshot(args) => encode(args.create(client, engagement_id)),
+        Action::CreateSession(args) => encode(args.create(client, engagement_id)),
+        Action::ListSessions(args) => encode(args.list(client, engagement_id)),
+        Action::ResumeSession { id } => {
+            encode(async move { notebook::resume(client, engagement_id, &id).await })
+        }
+        Action::TaskHistory(page) => encode(page.read(client, engagement_id)),
+        Action::UpdateTask(task) => encode(task.apply(client, engagement_id)),
+        Action::CreateTask(task) => encode(task.create(client, engagement_id)),
+        Action::ListObservations(page) => encode(catalog::list(client, engagement_id, page)),
+        Action::Annotate(edit) => encode(annotations::append(client, engagement_id, edit)),
+        Action::AnnotationHistory(page) => {
+            encode(annotations::history(client, engagement_id, page))
+        }
+        Action::ListAnnotations(page) => encode(annotations::list(client, engagement_id, page)),
         Action::ListSessionRecords {
             records,
             page,
             status,
-        } => Ok(serde_json::to_vec(
-            &records
+        } => encode(async move {
+            records
                 .list(client, engagement_id, page, status.as_deref())
-                .await?,
-        )?),
-        Action::Session { id } => Ok(serde_json::to_vec(
-            &crate::migration::sessions::show(client, engagement_id, &id).await?,
-        )?),
-        Action::TaskProgress { id } => {
+                .await
+        }),
+        Action::Session { id } => {
+            encode(
+                async move { crate::migration::sessions::show(client, engagement_id, &id).await },
+            )
+        }
+        Action::TaskProgress { id } => Box::pin(async move {
             crate::migration::session_records::TASK_PROGRESS
                 .show(client, engagement_id, &id)
                 .await
-        }
-        Action::ContextSnapshot { id } => {
+        }),
+        Action::ContextSnapshot { id } => Box::pin(async move {
             crate::migration::session_records::CONTEXT_SNAPSHOTS
                 .show(client, engagement_id, &id)
                 .await
-        }
-        Action::Relationship { id } => {
+        }),
+        Action::Relationship { id } => Box::pin(async move {
             crate::migration::relationships::show(client, engagement_id, &id).await
-        }
+        }),
         Action::MemoryEntry { id } => {
-            crate::migration::entries::show(client, engagement_id, &id).await
+            Box::pin(
+                async move { crate::migration::entries::show(client, engagement_id, &id).await },
+            )
         }
-        Action::Doctor => {
+        Action::Doctor => Box::pin(async move {
             let counts: Value = client
                 .query(QueryRequest::read(
                     read_batch()
@@ -618,8 +604,8 @@ async fn run_action(
             Ok(serde_json::to_vec(
                 &json!({"engagement_id":engagement_id,"schema":schema,"counts":totals}),
             )?)
-        }
-        Action::Search { query, limit } => {
+        }),
+        Action::Search { query, limit } => Box::pin(async move {
             let reply: Value = client
                 .query(QueryRequest::read(
                     read_batch()
@@ -633,20 +619,20 @@ async fn run_action(
                 .send()
                 .await?;
             Ok(serde_json::to_vec(&reply)?)
-        }
-        Action::Get { id } => {
+        }),
+        Action::Get { id } => Box::pin(async move {
             let record = retrieve(client, &id)
                 .await?
                 .context("observation not found")?;
             Ok(record.bytes)
-        }
-        Action::ReadArtifact { id } => {
+        }),
+        Action::ReadArtifact { id } => Box::pin(async move {
             let record = retrieve(client, &id)
                 .await?
                 .context("observation not found")?;
             Ok(serde_json::to_vec(&record.artifact(engagement_id, &id))?)
-        }
-        Action::ReadArtifacts { ids } => {
+        }),
+        Action::ReadArtifacts { ids } => Box::pin(async move {
             // Fetch one original at a time to bound decoded data. Publish
             // nothing unless every lookup and integrity check succeeds.
             let mut remaining = MAX_INLINE;
@@ -663,8 +649,8 @@ async fn run_action(
             Ok(serde_json::to_vec(&json!({
                 "engagement_id": engagement_id, "observations": observations
             }))?)
-        }
-        Action::Show { id } => {
+        }),
+        Action::Show { id } => Box::pin(async move {
             let record = retrieve(client, &id)
                 .await?
                 .context("observation not found")?;
@@ -672,8 +658,8 @@ async fn run_action(
                 &json!({"engagement_id":engagement_id,"observation_id":id,
                 "source":record.source,"sha256":record.sha256,"bytes":record.bytes.len(),"ingested_unix_ms":record.ingested_unix_ms}),
             )?)
-        }
-        Action::Put(request) => request.write(client, engagement_id).await,
+        }),
+        Action::Put(request) => Box::pin(async move { request.write(client, engagement_id).await }),
     }
 }
 

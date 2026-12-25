@@ -1,8 +1,8 @@
-# Tinybrain 4.0.0-beta.5.dev.3
+# Tinybrain 4.0.0-beta.5.dev.4
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
-**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta4) first. Keep the original and a verified backup. Use this development build on a restored copy. [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) is the published preview. [Cross-dataset search](#search-across-editions), [relationship tracing](#trace-dataset-relationships) and [saved searches](#save-a-search-and-check-for-changes) require this newer build.
+**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta4) first. Keep the original and a verified backup. Use this development build on a restored copy. [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) is the published preview. [Cross-dataset search](#search-across-editions), [relationship tracing](#trace-dataset-relationships), [saved searches](#save-a-search-and-check-for-changes) and [subscriptions](#monitor-a-source) require this newer build.
 
 **Starting with the ZIP?** [Create a disposable notebook](#local-cli) and [compare two editions of a checklist](#import-custom-reference-data) with the CLI and a POSIX shell. Every ZIP includes the offline readers. You can [compare a CVE across sources](#compare-a-cve-across-sources), [check OWASP’s links to CWE](#check-owasp-top-10-mappings), [inspect a control mapping](#check-a-control-against-nist-csf) or search [STIX](#import-a-stix-bundle) and [RSS](#import-an-rss-feed) after importing your own files.
 
@@ -441,6 +441,40 @@ clients for the entire notebook, including saved terms and history.
 
 [How to read changes, replay a comparison and manage history](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#compare-a-saved-search)
 
+### Monitor a source
+
+Continue with the saved `reviews` query above. A subscription checks each new
+edition against the last one you accepted. These commands use Python 3 to
+read the state ID from the JSON output. Keep the ID you saw before you
+started a refresh so another check cannot silently overwrite your work.
+
+<!-- quickstart-subscriptions -->
+```sh
+"$TB" --data-dir "$D" datasets subscribe checklist --snapshot-id jan \
+  --search reviews --interval-hours 168
+read_state_id() {
+  "$TB" --data-dir "$D" datasets subscription-status checklist |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["state_id"])'
+}
+state=$(read_state_id)
+"$TB" --data-dir "$D" datasets refresh-subscription checklist \
+  --snapshot-id feb --expect-state-id "$state"
+state=$(read_state_id)
+"$TB" --data-dir "$D" datasets diff-subscription checklist \
+  --search reviews --expect-state-id "$state"
+"$TB" --data-dir "$D" datasets list-subscriptions
+```
+
+Look for `reviews` in `changed_searches`. The diff shows the new checklist
+item and its citation. The next check will compare against February.
+`run-search reviews` still starts in January. A week after this check,
+`due` becomes true. Run checks explicitly. The CLI and MCP never poll in
+the background.
+
+See [Monitor a source](https://github.com/rainmana/tinybrain/blob/main/docs/v4/REFERENCE_DATA.md#monitor-a-source)
+for how to check several saved queries together, recover a failed sync or
+stop watching.
+
 ### Verify and update
 
 - **Before import**, check the source and rights. `--dry-run` validates the file and reports its SHA-256 without opening the notebook. A write requires the expected lowercase digest. The examples use known bytes. For third-party data, check a trusted digest independently. Treat all text as untrusted, including anything sent to an MCP client.
@@ -772,6 +806,9 @@ The read-only server can disclose any pinned source range in the selected engage
 | `list_saved_searches` | Optional `after` (last name), `limit` | List this notebook’s saved queries and their terms. |
 | `run_saved_search` | `name`, optional `expect_saved_id`, `after`, `limit` | [Replay the original search or trace](#save-a-search-and-check-for-changes) and read retained comparison pins. |
 | `diff_saved_search` | `name`, `replace` (array of `OLD=NEW`), optional `expect_saved_id`, `expect_diff_id`, `after`, `limit` | Compare the original results against selected local replacements. No history write. |
+| `list_subscriptions` | Optional `after` (last name), `limit` | [Check which sources are due](#monitor-a-source) in this notebook. |
+| `subscription_status` | `name` | Read the current edition, state ID and last comparison summaries. |
+| `diff_subscription` | `name`, `search`, `expect_state_id`, optional `after`, `limit` | Verify both editions and read the latest cited changes. |
 | `trace_datasets` | `snapshot_ids` (1–8), `start_snapshot`, `id`, optional `direction`, `depth`, `expect_trace_id`, `after`, `limit` | [Follow explicit relationships](#trace-dataset-relationships) from a selected record, with citations, missing endpoints and a replay pin. |
 | `search_dataset` | `snapshot_id`, optional `id` or `text`, `kind`, `relation`, `target`, `after`, `limit` | Verified records and snapshot metadata. STIX accepts `external_id`, `source_ref` and `unresolved_only`. RSS accepts `category`, `published_since` and `published_before`. CSF accepts `csf_status`. Search a mapping file directly for its original claims. |
 | `diff_datasets` | `before_id`, `after_id`, optional `after`, `limit` | Edition manifests, totals and changed IDs, including KEV. STIX, CWE, RSS, CSF, Top 10, mapping, NVD and JSON Lines comparisons include formatting changes. Changing a mapping pin changes all shared claims. |

@@ -134,7 +134,7 @@ class TransportTests(unittest.TestCase):
         self.assertEqual(headers['If-Modified-Since'], DATE)
 
 
-class CacheTests(unittest.TestCase):
+class HelperCase(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.base, self.next = self.root/'base', self.root/'next'
@@ -169,6 +169,8 @@ class CacheTests(unittest.TestCase):
         self.assertEqual(code, 0, err.getvalue())
         return json.loads(out.getvalue())
 
+
+class CacheTests(HelperCase):
     def test_opt_in_and_separate_cache_paths(self):
         self.call('--proxy-env', 'RSS_PROXY', error='requires --fetch')
         for flags, error in [([], 'missing cache'), (['--sync'], 'supplied together'),
@@ -241,6 +243,111 @@ class CacheTests(unittest.TestCase):
         self.call('--fetch', *self.sync, error='native validation')
         self.assertFalse(any(self.base.iterdir()))
         self.assertEqual(self.native.call_count, 1)
+
+
+class SubscriptionTests(HelperCase):
+    def setUp(self):
+        super().setUp()
+        self.state = 'a' * 64
+        self.owner = '20000000-0000-4000-8000-000000000001'
+        self.bind = ['--subscription', 'news', '--expect-state-id', self.state]
+        self.refresh = [*self.sync, *self.bind]
+        self.status = dict(name='news', source=URL, namespace='updates', license='Internal',
+                           parser=feed.PARSER, engagement_id=self.owner, state_id=self.state,
+                           previous_state_id=None, current=dict(snapshot_id='initial', sha256='b' * 64))
+        self.operations = []
+        self.native.side_effect = self.respond
+        self.override = {}
+
+    def respond(self, args, command, directory):
+        if command[-1] == '--dry-run':
+            return self.validate(args, command, directory)
+        self.assertEqual(directory, self.root/'book')
+        self.operations.append(command[0])
+        if command[0] == 'subscription-status':
+            self.assertEqual(command, ['subscription-status', 'news'])
+            return self.status
+        if command[0] == 'import-rss':
+            self.assertEqual(command[-2:], ['--expected-engagement', self.owner])
+            dry = self.validate(args, [*command[:-2], '--dry-run'], directory)
+            self.snapshot = dict(**dry['metadata'], bytes=dry['bytes'], parser=feed.PARSER,
+                                 snapshot_id=command[1], sha256=dry['sha256'], source=URL,
+                                 engagement_id=self.owner)
+            return dict(created=False, snapshot=self.snapshot)
+        if command[0] == 'verify':
+            self.assertEqual(command, ['verify', self.snapshot['snapshot_id']])
+            return dict(snapshot=self.snapshot)
+        self.assertEqual(command, ['refresh-subscription', 'news', '--snapshot-id',
+                                   self.snapshot['snapshot_id'], '--expect-state-id', self.state])
+        current = {k: self.snapshot[k] for k in ('snapshot_id', 'sha256')}
+        return {'name': 'news', 'engagement_id': self.owner, 'current': current, **self.override}
+
+    def test_subscription_requires_explicit_guarded_sync(self):
+        for flags in (self.bind, [*self.sync, *self.bind[:2]], [*self.sync, *self.bind[2:]],
+                      [*self.sync, '--subscription', 'bad/id', *self.bind[2:]],
+                      [*self.refresh[:-1], 'A' * 64]):
+            self.call('--fetch', *flags, error='subscription')
+        self.native.assert_not_called()
+        self.fetch.assert_not_called()
+        self.assertFalse(self.base.exists())
+
+    def test_preflight_precedes_cache_and_network(self):
+        for field in ('name', 'source', 'namespace', 'license', 'parser'):
+            with self.subTest(field=field), patch.dict(self.status, {field: 'private-source'}):
+                self.call('--fetch', *self.refresh, error='source mismatch')
+        self.status.update(state_id='f' * 64, previous_state_id=self.state)
+        self.call('--fetch', *self.refresh, error='state mismatch')
+        self.call(*self.refresh[:-1], 'c' * 64, error='state mismatch')
+        self.fetch.assert_not_called()
+        self.assertEqual(set(self.operations), {'subscription-status'})
+        self.assertFalse(self.base.exists())
+
+    def test_subscription_conditional_fetch_and_replay(self):
+        baseline = self.call('--fetch')
+        self.fetch.reset_mock()
+        for field, value in [('snapshot_id', 'unrelated'), ('sha256', 'e' * 64)]:
+            self.status['current'] = {**baseline, field: value}
+            self.call('--fetch', *self.refresh, *self.after, cache=self.next, error='prior RSS cache')
+        self.fetch.assert_not_called()
+        self.assertFalse(self.next.exists())
+        self.status['current'] = baseline
+        self.fetch.return_value = None, None, None
+        current = self.call('--fetch', *self.refresh, *self.after, cache=self.next)
+        self.assertTrue(current['fetched'])
+        self.assertEqual(current['status'], 304)
+        self.assertEqual(current['subscription']['current']['snapshot_id'], baseline['snapshot_id'])
+        self.assertEqual(self.operations[-4:], ['subscription-status', 'import-rss', 'verify', 'refresh-subscription'])
+        self.operations.clear()
+        self.call('--fetch', *self.refresh, *self.after, cache=self.next, error='use a new cache')
+        self.assertEqual(self.operations, ['subscription-status'])
+        replay = self.call(*self.refresh, *self.after, cache=self.next)
+        self.assertEqual(replay, dict(current, fetched=False))
+        self.fetch.assert_called_once_with(URL, etag=TAG, last_modified=DATE, proxy_env=None)
+
+    def test_previous_state_only_permits_exact_offline_retry(self):
+        self.call('--fetch')
+        self.fetch.return_value = b'<rss>updated</rss>', None, None
+        updated = self.call('--fetch', *self.after, cache=self.next)
+        self.fetch.reset_mock()
+        self.status.update(state_id='d' * 64, previous_state_id=self.state, current=updated)
+        self.call('--fetch', *self.refresh, cache=self.next, error='state mismatch')
+        self.call(*self.refresh, error='retry differs')
+        self.call(*self.refresh, '--review-id', '0' * 64, cache=self.next, error='review ID mismatch')
+        with patch.dict(updated, snapshot_id='other'):
+            self.call(*self.refresh, cache=self.next, error='retry differs')
+        self.assertEqual(set(self.operations), {'subscription-status'})
+        retried = self.call(*self.refresh, *self.after, '--review-id', updated['review_id'], cache=self.next)
+        self.assertFalse(retried['fetched'])
+        self.assertEqual(retried['subscription']['current']['sha256'], updated['sha256'])
+        self.fetch.assert_not_called()
+
+    def test_reject_unexpected_promotion_response(self):
+        receipt = self.call('--fetch')
+        for override in (dict(name='private-other'), dict(engagement_id='other'),
+                         dict(current=dict(receipt, sha256='0' * 64)),
+                         dict(current=dict(receipt, snapshot_id='other'))):
+            self.override = override
+            self.call(*self.refresh, error='unexpected RSS subscription receipt')
 
 
 if __name__ == '__main__':

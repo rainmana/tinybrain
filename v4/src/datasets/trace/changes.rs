@@ -180,15 +180,16 @@ pub(in crate::datasets) async fn diff(
     limit: usize,
 ) -> Result<Value> {
     let old = before.prepare(root, client, owner, true).await?;
-    let original = old
-        .index
-        .fingerprint(before.start())
-        .context("starting record not found in selected edition")?;
     let new = after.prepare(root, client, owner, true).await?;
-    let start_change = match new.index.fingerprint(after.start()) {
-        None => "removed",
-        Some(current) if current == original => "unchanged",
-        Some(_) => "changed",
+    // A subscription can advance past a missing start and see it reappear.
+    let start_change = match (
+        old.index.fingerprint(before.start()),
+        new.index.fingerprint(after.start()),
+    ) {
+        (None, Some(_)) => "added",
+        (Some(_), None) => "removed",
+        (a, b) if a == b => "unchanged",
+        _ => "changed",
     };
     let left = old.observe(&before)?;
     let right = new.observe(&after)?;

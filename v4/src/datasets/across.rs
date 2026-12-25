@@ -12,6 +12,8 @@ use std::{
     path::Path,
 };
 
+pub(super) const MAX_COMPARISON_MATCHES: usize = 500_000;
+
 #[derive(Clone, clap::Args, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SearchAcross {
@@ -296,7 +298,10 @@ impl Prepared {
         let mut index = Index::new();
         let summary = self
             .scan(root, client, |slot, n, row, _| {
-                ensure!(n < 500_000, "comparison exceeds 500000 matches");
+                ensure!(
+                    n < MAX_COMPARISON_MATCHES,
+                    "comparison exceeds {MAX_COMPARISON_MATCHES} matches"
+                );
                 index.insert((slot, row.id.to_owned()), row.fingerprint()?);
                 Ok(())
             })
