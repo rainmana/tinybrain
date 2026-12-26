@@ -32,7 +32,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
     with mcp_client(binary, a, env) as request:
         tools = {t['name']:t for t in request('tools/list')['result']['tools']}
         assert set(tools) == {'get_observation','read_artifact','read_artifacts','search_observations','list_observations',
-                              'list_inbox','inbox_item','diff_inbox_item','inbox_impact','reassessment_queue',
+                              'list_inbox','inbox_item','diff_inbox_item','inbox_impact','reassessment_queue','reassessment_report',
                               'list_subscriptions','subscription_status','diff_subscription',
                               'list_saved_searches','run_saved_search','diff_saved_search',
                               'search_kev','list_datasets','search_dataset','search_datasets','trace_datasets','diff_datasets',
@@ -122,6 +122,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
                                ('search_datasets', {'snapshot_ids':['sample'], 'text':'review'}),
                                ('trace_datasets', {'snapshot_ids':['sample'], 'start_snapshot':'sample', 'id':'AC.1'}),
                                ('list_inbox', {}), ('reassessment_queue', {}), ('inbox_item', {'item_id':'a'*64}),
+                               ('reassessment_report', {'target':'report','target_id':'review'}),
                                ('diff_inbox_item', {'item_id':'a'*64}), ('inbox_impact', {'item_id':'a'*64}),
                                ('list_subscriptions', {}), ('subscription_status', {'name':'updates'}),
                                ('diff_subscription', {'name':'updates','search':'saved','expect_state_id':'a'*64}),

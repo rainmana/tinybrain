@@ -10,7 +10,7 @@ mod subscriptions;
 pub(crate) use searches::{DiffSearch, RunSearch, Write as SearchWrite};
 pub(crate) use subscriptions::inbox::{
     Detail as InboxDetail, Diff as InboxDiff, Impact as InboxImpact, List as InboxList,
-    ReassessmentQueue,
+    ReassessmentQueue, VerifyReport,
 };
 pub(crate) use subscriptions::{
     Diff as SubscriptionDiff, Status as SubscriptionStatus, Write as SubscriptionWrite,
@@ -203,6 +203,10 @@ pub(crate) enum Read {
     InboxImpact(InboxImpact),
     /// Group reasons to revisit each earlier research decision across open intelligence changes.
     ReassessmentQueue(ReassessmentQueue),
+    /// Export a page of cited reasons for one exact research decision. Redirect stdout to a private JSON file.
+    ReassessmentReport(ReassessmentQueue),
+    /// Verify the selected reasons in an exported report against retained history and originals.
+    VerifyReassessmentReport(VerifyReport),
     /// List subscriptions, local check times and whether the next check is due.
     ListSubscriptions(List),
     /// Show the last accepted local edition and comparison summaries without fetching.
@@ -629,6 +633,8 @@ impl Read {
             Self::DiffInboxItem(input) => input.validate(),
             Self::InboxImpact(input) => input.validate(),
             Self::ReassessmentQueue(input) => input.validate(),
+            Self::ReassessmentReport(input) => input.validate_report(),
+            Self::VerifyReassessmentReport(input) => input.validate(),
             Self::PreviewNvd(preview) => preview.validate(),
             Self::NvdStatus(status) => status.validate(),
             Self::LookupTop10(lookup) => lookup.validate(),
@@ -669,6 +675,10 @@ impl Read {
             Self::DiffInboxItem(input) => Box::pin(input.apply(root, client, owner)).await?,
             Self::InboxImpact(input) => Box::pin(input.apply(root, client, owner)).await?,
             Self::ReassessmentQueue(input) => Box::pin(input.apply(root, client, owner)).await?,
+            Self::ReassessmentReport(input) => Box::pin(input.report(root, client, owner)).await?,
+            Self::VerifyReassessmentReport(input) => {
+                return Box::pin(input.apply(root, client, owner)).await;
+            }
             Self::ListSubscriptions(list) => subscriptions::list(client, owner, list).await?,
             Self::SubscriptionStatus(input) => input.apply(client, owner).await?,
             Self::DiffSubscription(input) => Box::pin(input.apply(root, client, owner)).await?,

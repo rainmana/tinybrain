@@ -1,5 +1,6 @@
 //! A live view of open changes and the exact research records cited on earlier
 //! reviews. Only the existing inbox actions can change what is open.
+pub(super) mod report;
 use super::{Filter, Item, List, storage, valid_key};
 use crate::{
     findings::links::{Request, Selector},
@@ -88,6 +89,22 @@ impl ReassessmentQueue {
         client: &Client,
         owner: &str,
     ) -> Result<Value> {
+        let (page, next) = self.scan(root, client, owner, QueuePage::default()).await?;
+        let (scanned, compared) = (page.scanned, page.compared);
+        let items = page.into_items();
+        Ok(
+            json!({"engagement_id":owner, "publisher_authenticated":false, "scanned":scanned,
+                  "compared":compared, "items":items, "next_after":next}),
+        )
+    }
+
+    async fn scan(
+        self,
+        root: &Path,
+        client: &Client,
+        owner: &str,
+        mut page: QueuePage,
+    ) -> Result<(QueuePage, Option<String>)> {
         let target = self.research.request()?;
         let limit = self.limit.unwrap_or(4) as usize;
         let (anchor, resume) = self.cursor(owner)?;
@@ -101,7 +118,6 @@ impl ReassessmentQueue {
         };
         let open =
             storage::list_items(client, owner, &selection, resume.is_some(), limit + 1).await?;
-        let mut page = QueuePage::default();
         let mut next = None;
         for (i, current) in open.iter().enumerate() {
             let key = current.key();
@@ -128,19 +144,7 @@ impl ReassessmentQueue {
                 break;
             }
         }
-        let items: Vec<_> = page
-            .groups
-            .into_iter()
-            .map(|((record, digest), reasons)| {
-                let mut research = json!(record);
-                research["sha256"] = json!(digest);
-                json!({"research":research, "reasons":reasons})
-            })
-            .collect();
-        Ok(
-            json!({"engagement_id":owner, "publisher_authenticated":false, "scanned":page.scanned,
-                  "compared":page.compared, "items":items, "next_after":next}),
-        )
+        Ok((page, next))
     }
 }
 
@@ -149,15 +153,27 @@ struct QueuePage {
     scanned: usize,
     compared: usize,
     groups: BTreeMap<(Request, String), Vec<Value>>,
+    evidence: Option<report::Evidence>,
 }
 
 impl QueuePage {
-    async fn collect(
+    fn into_items(self) -> Vec<Value> {
+        self.groups
+            .into_iter()
+            .map(|((record, digest), reasons)| {
+                let mut research = json!(record);
+                research["sha256"] = json!(digest);
+                json!({"research":research, "reasons":reasons})
+            })
+            .collect()
+    }
+
+    async fn collect<'a>(
         &mut self,
         root: &Path,
         client: &Client,
         current: &Item,
-        rows: &[Item],
+        rows: impl IntoIterator<Item = &'a Item>,
         target: Option<&Request>,
     ) -> Result<()> {
         // Only replay comparable pairs that can contribute a research link.
@@ -180,7 +196,7 @@ impl QueuePage {
                 Some(index) => index,
                 None => slot.insert(current.index_changes(root, client, across).await?),
             };
-            let (count, examples) = current.overlap(root, client, earlier, index).await?;
+            let (count, mut examples) = current.overlap(root, client, earlier, index).await?;
             self.compared += 1;
             if count == 0 {
                 continue;
@@ -190,8 +206,13 @@ impl QueuePage {
             } else {
                 "same_query"
             };
-            let now = current.queue_summary()?;
-            let prior = earlier.queue_summary()?;
+            if let Some(evidence) = &mut self.evidence {
+                evidence
+                    .cite(root, client, current, earlier, &mut examples)
+                    .await?;
+            }
+            let now = current.queue_summary(self.evidence.is_some())?;
+            let prior = earlier.queue_summary(self.evidence.is_some())?;
             for ((record, digest), numbers) in links {
                 self.groups
                     .entry((record.clone(), digest.to_owned()))
@@ -207,11 +228,18 @@ impl QueuePage {
 }
 
 impl Item {
-    fn queue_summary(&self) -> Result<Value> {
-        Ok(json!({
+    fn queue_summary(&self, with_evidence: bool) -> Result<Value> {
+        let mut summary = json!({
             "item_id":self.id(), "revision_id":self.revision_id()?, "subscription":self.subscription(),
             "search":self.search(), "status":self.status(), "checked_unix_ms":self.change.checked_unix_ms
-        }))
+        });
+        if with_evidence {
+            summary["kind"] = json!(self.change.kind());
+            summary["from"] = json!(self.change.from);
+            summary["to"] = json!(self.change.to);
+            summary["review_count"] = json!(self.reviews.len());
+        }
+        Ok(summary)
     }
 }
 

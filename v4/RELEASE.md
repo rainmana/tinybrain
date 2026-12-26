@@ -1,4 +1,12 @@
-# Tinybrain 4.0.0-beta.6
+# Tinybrain 4.0.0-beta.7.dev.1
+
+**Development build after [Beta 6](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.6).** Use a disposable notebook or restore a working copy from a verified backup. Keep the original executable, backup and notebook for rollback.
+
+## Reassessment reports in development
+
+[Save a page of cited reasons](README.md#save-and-verify-a-reassessment-report) for one finding revision, hypothesis review or saved timeline report. The CLI and read-only MCP return the same JSON. Verify the selected pairs offline with the CLI, even after later reviews or closure. Add `--text` when verifying to print a readable summary with byte ranges. The exported file stays outside the notebook and its backups. Keep it private and save its digest separately. Verification requires the retained inbox items, research and original data. It cannot establish who produced the report or whether there are other reasons to revisit the decision.
+
+## Published Beta 6
 
 **[Beta 6](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.6) is a prerelease for one trusted local OS account.** When a source changes, find the exact research decision you cited last time and check both sets of evidence. The lookup runs offline against the records you retained.
 
