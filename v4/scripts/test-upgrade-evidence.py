@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from upgrade_evidence import check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade, check_beta4_upgrade
+from upgrade_evidence import check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade, check_beta4_upgrade, check_beta5_upgrade
 from upgrade_packages import ROOT
 
 TARGET = 'x86_64-unknown-linux-gnu'
@@ -14,7 +14,7 @@ BUILD = (TARGET, RELEASE['cli_version'], RELEASE['binary_sha256'])
 
 class UpgradeEvidenceTests(unittest.TestCase):
     def test_release_requires_matching_zip_and_scenario(self):
-        checks = (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade, check_beta4_upgrade)
+        checks = (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade, check_beta4_upgrade, check_beta5_upgrade)
         for number, check in enumerate(checks, 1):
             source = ROOT / f'evidence/linux-beta{number}-upgrade.json'
             check(source, *BUILD, None)
@@ -36,6 +36,19 @@ class UpgradeEvidenceTests(unittest.TestCase):
                         path.write_text(json.dumps({**data, field: None}))
                         with self.assertRaises(ValueError):
                             check(path, *BUILD, archive)
+
+    def test_beta5_requires_complete_rehearsal(self):
+        data = json.loads((ROOT / 'evidence/linux-beta5-upgrade.json').read_bytes())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'receipt.json'
+            for field in ('beta5_upgrade_and_rollback', 'stale_link_rejected', 'exact_retry_verified',
+                          'historical_pins_preserved', 'filtered_pagination_verified', 'reads_preserved_files',
+                          'restored_mcp_matches_cli', 'deletion_preserved_report', 'target_types',
+                          'independently_checked_digests', 'damaged_originals_rejected'):
+                with self.subTest(field=field):
+                    path.write_text(json.dumps({**data, field: False}))
+                    with self.assertRaisesRegex(ValueError, 'Incomplete Beta 5'):
+                        check_beta5_upgrade(path, *BUILD, None)
 
     def test_beta4_requires_complete_rehearsal(self):
         data = json.loads((ROOT / 'evidence/linux-beta4-upgrade.json').read_bytes())

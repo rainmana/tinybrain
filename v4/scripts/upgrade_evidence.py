@@ -9,15 +9,17 @@ BETA1 = '4.0.0-beta.1'
 BETA2 = '4.0.0-beta.2'
 BETA3 = '4.0.0-beta.3'
 BETA4 = '4.0.0-beta.4'
+BETA5 = '4.0.0-beta.5'
 
 
 def scenario_hashes(baseline):
     # Windows can check out the Python sources with CRLF. Hash the same code
     # on the native runner and the Linux collector, normalizing newlines only.
     driver = {BETA1: 'test-beta1-upgrade.py', BETA2: 'test-beta2-storage.py',
-              BETA3: 'test-beta3-upgrade.py', BETA4: 'rehearse-across.py'}[baseline]
+              BETA3: 'test-beta3-upgrade.py', BETA4: 'rehearse-across.py',
+              BETA5: 'rehearse-inbox-links.py'}[baseline]
     scripts = (driver, 'mcp_test_client.py', 'upgrade_packages.py', 'upgrade_evidence.py')
-    if baseline != BETA4:
+    if baseline not in (BETA4, BETA5):
         scripts += ('upgrade_notebook.py',)
     hashes = {name: hashlib.sha256((ROOT / 'scripts' / name).read_text(encoding='utf-8').encode()).hexdigest()
               for name in scripts}
@@ -40,7 +42,8 @@ def checked_report(receipt, baseline, target, version, binary_hash, zip_hash):
     published = (FIXTURES / f'v{baseline}-SHA256SUMS').read_text().splitlines()
     pairs = {name: checksum for checksum, name in (line.split() for line in published)}
     formats = {BETA1: 'tinybrain.beta1-upgrade.v1', BETA2: 'tinybrain.beta2-upgrade.v1',
-               BETA3: 'tinybrain.beta3-upgrade.v1', BETA4: 'tinybrain.beta4-upgrade.v1'}
+               BETA3: 'tinybrain.beta3-upgrade.v1', BETA4: 'tinybrain.beta4-upgrade.v1',
+               BETA5: 'tinybrain.beta5-upgrade.v1'}
     expected = dict(format=formats[baseline], target=target, baseline=baseline, version=version,
                     previous_zip_sha256=pairs[f'tinybrain-{target}.zip'], candidate_binary_sha256=binary_hash,
                     candidate_zip_sha256=zip_hash, scenario_sha256=scenario_hashes(baseline))
@@ -91,3 +94,14 @@ def check_beta4_upgrade(receipt, target, version, binary_hash, zip_hash):
     if (not all(report.get(key) is True for key in checks)
             or any(report.get(key) != value for key, value in counts.items())):
         raise ValueError('Incomplete Beta 4 upgrade checks')
+
+
+def check_beta5_upgrade(receipt, target, version, binary_hash, zip_hash):
+    report = checked_report(receipt, BETA5, target, version, binary_hash, zip_hash)
+    checks = ('beta5_upgrade_and_rollback', 'stale_link_rejected', 'exact_retry_verified',
+              'historical_pins_preserved', 'filtered_pagination_verified', 'reads_preserved_files',
+              'restored_mcp_matches_cli', 'deletion_preserved_report')
+    if (not all(report.get(key) is True for key in checks)
+            or report.get('target_types') != ['finding', 'hypothesis', 'report']
+            or report.get('independently_checked_digests') != 3 or report.get('damaged_originals_rejected') != 3):
+        raise ValueError('Incomplete Beta 5 upgrade checks')

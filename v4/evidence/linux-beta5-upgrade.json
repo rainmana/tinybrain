@@ -1,0 +1,33 @@
+{
+  "baseline": "4.0.0-beta.5",
+  "beta5_upgrade_and_rollback": true,
+  "candidate_binary_sha256": "eb94eee2a410363123e88a00b09689c24cc82f446cc3d65fb49b62b0e1820f1a",
+  "candidate_zip_sha256": null,
+  "damaged_originals_rejected": 3,
+  "deletion_preserved_report": true,
+  "exact_retry_verified": true,
+  "filtered_pagination_verified": true,
+  "format": "tinybrain.beta5-upgrade.v1",
+  "historical_pins_preserved": true,
+  "independently_checked_digests": 3,
+  "previous_zip_sha256": "bab0c5a3c1524ed543c81b9c9d83c28ad45815fcca0c32e9d3e5db596b58e231",
+  "reads_preserved_files": true,
+  "rehearsal_sha256": "036773acd15572bdeecc1d8d6a8ba39b80c8df4f7a77fd3a0a0631ece4cf00fa",
+  "restored_mcp_matches_cli": true,
+  "scenario_sha256": {
+    "handoff.json": "8f6e4b5e0f550298c5fc95d65a308f6183f87d75e242aebbcb45c18753d93952",
+    "mcp_test_client.py": "1d8a241909a28558d3163b1b7c971144bb4173af3c40e3bae981b869dab2c64c",
+    "rehearse-inbox-links.py": "036773acd15572bdeecc1d8d6a8ba39b80c8df4f7a77fd3a0a0631ece4cf00fa",
+    "upgrade_evidence.py": "c8ae9a42e1d5ec3a24d83633f6fd6e3db6e4b48ca1674fb0ee8f501349e72141",
+    "upgrade_packages.py": "1bdcffc67cceaab0a4d76ffc6879fe3937508a7137d06079694cbe021b94ccab"
+  },
+  "stale_link_rejected": true,
+  "synthetic": true,
+  "target": "x86_64-unknown-linux-gnu",
+  "target_types": [
+    "finding",
+    "hypothesis",
+    "report"
+  ],
+  "version": "4.0.0-beta.6"
+}

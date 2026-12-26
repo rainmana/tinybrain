@@ -262,7 +262,7 @@
       "contracts": ["AT-GRAPH", "AT-HISTORY", "AT-INTEL", "AT-BACKUP"],
       "scope": "Attach a specific finding revision, hypothesis review or saved report to a local intelligence review. Recheck original evidence, follow reverse links and reproduce earlier decisions after edits and restore.",
       "implementation": "v4/scripts/rehearse-inbox-links.py",
-      "evidence": ["v4/evidence/inbox/4.0.0-beta.6.dev.1/research-links.json"]
+      "evidence": ["v4/evidence/linux-beta5-upgrade.json"]
     },
     {
       "case": "inbox-research-impact",
@@ -270,7 +270,7 @@
       "contracts": ["AT-GRAPH", "AT-HISTORY", "AT-INTEL", "AT-BACKUP"],
       "scope": "Find research cited on prior changes to the same saved query. Replay exact overlaps for records, trace starts and edges. Verify restored read-only MCP results, pagination, late reviews and damaged originals.",
       "implementation": "v4/scripts/rehearse-inbox-impact.py",
-      "evidence": ["v4/evidence/inbox/4.0.0-beta.6.dev.2/impact.json"]
+      "evidence": ["v4/evidence/inbox/4.0.0-beta.6/impact.json"]
     },
     {
       "case": "inbox-cross-query-impact",
@@ -278,7 +278,7 @@
       "contracts": ["AT-GRAPH", "AT-HISTORY", "AT-INTEL", "AT-BACKUP"],
       "scope": "Find earlier research across different saved searches using exact snapshot records. Replay both citations and exclude lookalikes, unresolved references and pairs of indirect references. Verify cursor scope, restored read-only MCP and rejection of damaged originals.",
       "implementation": "v4/scripts/rehearse-cross-query.py",
-      "evidence": ["v4/evidence/inbox/4.0.0-beta.6.dev.3/cross-query.json"]
+      "evidence": ["v4/evidence/inbox/4.0.0-beta.6/cross-query.json"]
     },
     {
       "case": "inbox-reassessment-queue",
@@ -286,7 +286,7 @@
       "contracts": ["AT-GRAPH", "AT-HISTORY", "AT-INTEL", "AT-BACKUP"],
       "scope": "Group earlier research by exact decision across open changes. Verify both comparison types, guarded triage, continuation after closure, restored read-only MCP, evidence replay and rejection of damaged originals.",
       "implementation": "v4/scripts/rehearse-reassessment.py",
-      "evidence": ["v4/evidence/inbox/4.0.0-beta.6.dev.4/reassessment.json"]
+      "evidence": ["v4/evidence/inbox/4.0.0-beta.6/reassessment.json"]
     },
     {
       "case": "source-backed-security-knowledge",
