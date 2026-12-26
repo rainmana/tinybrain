@@ -17,6 +17,8 @@ def sha(data):
 def catalog(edition):
     # The shadow edition has identical February record bytes under another snapshot ID.
     schedule = dict.fromkeys('ABCD', 'annually' if edition == 'jan' else 'monthly')
+    # B1 changes in the search but has no corresponding edge in the plan.
+    schedule['B1'] = schedule['B']
     if edition == 'mar':
         schedule['A'] = 'weekly'
     rows = [dict(id=key, kind='control', text='Review ' + cadence) for key, cadence in schedule.items()]
@@ -30,6 +32,24 @@ def catalog(edition):
     ])
     return json.dumps(dict(format='tinybrain.catalog.v1', namespace='policy', edition=edition,
                            license='Internal', records=rows)).encode()
+
+
+def expected_ranges(change, sources, control, role):
+    """Reconstruct the report citations from a single-row pin replay."""
+    snapshots = ('jan', 'feb') if role == 'record' else ('feb', 'mar')
+    members = ('record',) if role == 'record' else ('claim', 'source', 'target')
+    ranges = []
+    for side, snapshot in zip(('before', 'after'), snapshots, strict=True):
+        for member in members:
+            row = change[side] if member == 'record' else change[side][member]
+            assert row['snapshot_id'] == snapshot and row['id'] == (control if member == role else 'P')
+            citation = row['citation']
+            start, length = citation['offset'], citation['bytes']
+            raw = sources[snapshot][start:start + length]
+            assert sha(raw) == citation['sha256'] and json.loads(raw)['id'] == row['id']
+            ranges.append(dict(side=side, role=member, snapshot_id=snapshot, snapshot_sha256=sha(sources[snapshot]),
+                               offset=start, bytes=length, sha256=sha(raw)))
+    return ranges
 
 
 def exercise(binary, work):
@@ -116,9 +136,19 @@ def exercise(binary, work):
     assert match['item_id'] == linked['item_id'] and match['status'] == 'resolved'
     assert match['research'] == [dict(linked['reviews'][0]['research'], review_numbers=[1])]
     assert match['overlap_count'] == 4 and len(match['examples']) == 3
-    assert len({example['id'] for example in match['examples']}) == 3
-    for example in match['examples']:
-        assert example['kind'] == 'shared_record' and example['snapshot_id'] == 'feb' and example['id'] in set('ABCD')
+    # Gaps fall in different places. The search includes B1 and the trace
+    # visits A twice. Only A, B and C should supply examples on either side.
+    records_page = ds('diff-inbox-item', linked['item_id'], '--limit', '4')['changes']
+    edges_page = ds('diff-inbox-item', key, '--limit', '4')['changes']
+    assert [r['after']['id'] for r in records_page] == ['A', 'B', 'B1', 'C']
+    assert [r['before']['target']['id'] for r in edges_page] == ['A', 'A', 'B', 'C']
+    export = ds('reassessment-report', '--search', 'plan', '--target', 'finding',
+                '--target-id', 'schedule', '--target-revision', '1')
+    reason, = export['report']['reasons']
+    assert reason['overlap_count'] == 4 and len(reason['examples']) == 3
+    for example, cited, key_id in zip(match['examples'], reason['examples'], 'ABC', strict=True):
+        assert example['id'] == cited['id'] == key_id
+        assert example['kind'] == 'shared_record' and example['snapshot_id'] == 'feb'
         for which, item, role, side in [('earlier', linked['item_id'], 'record', 'after'),
                                          ('current', key, 'target', 'before')]:
             witness = example[which]
@@ -129,23 +159,7 @@ def exercise(binary, work):
             after = ('--after', pin['after']) if pin.get('after') else ()
             change, = ds('diff-inbox-item', item, '--limit', '1', *after)['changes']
             assert change['change'] == witness['change'] == 'changed'
-            row = change[side] if role == 'record' else change[side][role]
-            assert row['id'] == example['id'] and row['snapshot_id'] == 'feb'
-            citation = row['citation']
-            start = citation['offset']
-            raw = sources['feb'][start:start + citation['bytes']]
-            assert sha(raw) == citation['sha256'] and json.loads(raw)['id'] == row['id']
-
-    export = ds('reassessment-report', '--search', 'plan', '--target', 'finding',
-                '--target-id', 'schedule', '--target-revision', '1')
-    reason, = export['report']['reasons']
-    assert reason['overlap_count'] == 4 and len(reason['examples']) == 3
-    for example, expected in zip(reason['examples'], match['examples'], strict=True):
-        row = example['current']
-        assert row['pin'] == expected['current']['pin']
-        target, = [c for c in row['citations'] if c['side'] == 'before' and c['role'] == 'target']
-        start = target['offset']
-        assert json.loads(sources['feb'][start:start + target['bytes']])['id'] == example['id']
+            assert cited[which] == dict(witness, citations=expected_ranges(change, sources, key_id, role))
     report = work / 'cross-query.json'
     report.write_text(json.dumps(export))
     assert ds('verify-reassessment-report', '--file', report)['verified']

@@ -5,7 +5,7 @@ mod text;
 
 use super::{Item, QueuePage, ReassessmentQueue, Request, storage};
 use crate::{
-    datasets::{is_digest, json_error, unique::Unique},
+    datasets::{changes::Page, is_digest, json_error, selection, unique::Unique},
     platform, store,
 };
 use anyhow::{Context, Result, ensure};
@@ -13,7 +13,7 @@ use helix_db::Client;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
-    collections::{BTreeMap, btree_map::Entry},
+    collections::{BTreeMap, BTreeSet, btree_map::Entry},
     io::Read,
     path::{Path, PathBuf},
 };
@@ -38,7 +38,7 @@ impl ReassessmentQueue {
         let (page, next) = self
             .scan(root, client, owner, QueuePage::for_report())
             .await?;
-        let report = page.document(owner)?;
+        let report = page.document(root, client, owner).await?;
         let digest = report.as_ref().map(report_digest).transpose()?;
         let export = json!({"report":report, "sha256":digest, "next_after":next});
         // Leave room for the CLI newline so every exported file can be verified.
@@ -58,16 +58,25 @@ impl QueuePage {
         }
     }
 
-    fn document(self, owner: &str) -> Result<Option<Value>> {
+    async fn document(
+        mut self,
+        root: &Path,
+        client: &Client,
+        owner: &str,
+    ) -> Result<Option<Value>> {
         ensure!(self.groups.len() <= 1, "inconsistent research digests");
-        Ok(self.into_items().pop().map(|mut item| {
-            item["format"] = json!(FORMAT);
-            item["scope"] = json!("selected_pairs");
-            item["engagement_id"] = json!(owner);
-            item["publisher_authenticated"] = json!(false);
-            item.sort_all_objects();
-            item
-        }))
+        let evidence = self.evidence.take().context("missing report evidence")?;
+        let Some(reasons) = self.groups.values_mut().next() else {
+            return Ok(None);
+        };
+        evidence.cite(root, client, reasons).await?;
+        let mut item = self.into_items().pop().context("missing research group")?;
+        item["format"] = json!(FORMAT);
+        item["scope"] = json!("selected_pairs");
+        item["engagement_id"] = json!(owner);
+        item["publisher_authenticated"] = json!(false);
+        item.sort_all_objects();
+        Ok(Some(item))
     }
 }
 
@@ -75,52 +84,89 @@ fn report_digest(report: &Value) -> Result<String> {
     Ok(store::sha256_hex(&serde_json::to_vec(report)?))
 }
 
-// Repeated pairs can cite the same current row. Keep only the projected
-// ranges for this request, never the full replay or private publisher text.
+// Hold just the immutable comparison descriptions until all pairs are known.
+// The same item can occur on either side of several reasons. Reopen its
+// evidence once, project the cited ranges, then drop that replay.
 #[derive(Default)]
-pub(super) struct Evidence {
-    ranges: BTreeMap<(String, Option<String>, String), Value>,
-}
+pub(super) struct Evidence(BTreeMap<String, super::super::Change>);
 
 impl Evidence {
-    pub(super) async fn cite(
-        &mut self,
-        root: &Path,
-        client: &Client,
-        current: &Item,
-        earlier: &Item,
-        examples: &mut [Value],
-    ) -> Result<()> {
-        for example in examples {
-            for (side, item) in [("current", current), ("earlier", earlier)] {
-                let after = example[side]["pin"]["after"].as_str();
-                // An unchanged ordinal can refer to both start and edge.
-                let role = match example[side]["role"]
-                    .as_str()
-                    .or_else(|| example["kind"].as_str())
-                {
-                    Some("claim" | "source" | "target" | "edge") => "edge",
-                    Some("record") => "record",
-                    Some("start") => "start",
-                    _ => anyhow::bail!("unknown replay role"),
-                };
-                let key = (
-                    item.id().to_owned(),
-                    after.map(str::to_owned),
-                    role.to_owned(),
-                );
-                let ranges = match self.ranges.entry(key) {
-                    Entry::Occupied(entry) => entry.into_mut(),
-                    Entry::Vacant(entry) => {
-                        let replay = Box::pin(item.replay(root, client, after, 1)).await?;
-                        entry.insert(citations::collect(&replay, role)?)
+    pub(super) fn remember(&mut self, item: &Item) {
+        self.0
+            .entry(item.id().to_owned())
+            .or_insert_with(|| item.change.clone());
+    }
+
+    async fn cite(self, root: &Path, client: &Client, reasons: &mut [Value]) -> Result<()> {
+        for (id, change) in self.0 {
+            let requests = requests(&id, reasons)?;
+            let ordinals: BTreeSet<_> = requests.keys().flatten().copied().collect();
+            let replay = Box::pin(change.compare(root, client, Page::Selected(&ordinals))).await?;
+            let mut rows = replay["changes"]
+                .as_array()
+                .context("missing changes")?
+                .iter();
+            // Both iterators are ordered by change ordinal. The start has
+            // no ordinal of its own and never consumes the first edge.
+            for (ordinal, witnesses) in requests {
+                let (role, row) = match ordinal {
+                    None => ("start", &Value::Null),
+                    Some(_) => {
+                        let role = if change.kind() == "trace" {
+                            "edge"
+                        } else {
+                            "record"
+                        };
+                        (role, rows.next().context("missing cited change")?)
                     }
                 };
-                example[side]["citations"] = ranges.clone();
+                let ranges = citations::collect(&replay, row, role)?;
+                for witness in witnesses {
+                    witness["citations"] = ranges.clone();
+                }
             }
+            ensure!(rows.next().is_none(), "unexpected cited change");
         }
         Ok(())
     }
+}
+
+// At most eight pairs of three examples. Keep the original reason and
+// example order even if another search encountered the same rows backwards.
+fn requests<'a>(
+    id: &str,
+    reasons: &'a mut [Value],
+) -> Result<BTreeMap<Option<usize>, Vec<&'a mut Value>>> {
+    let mut requests = BTreeMap::<_, Vec<_>>::new();
+    for reason in reasons {
+        let Some(side) = ["current", "earlier"]
+            .into_iter()
+            .find(|&side| reason[side]["item_id"] == id)
+        else {
+            continue;
+        };
+        for example in reason["examples"]
+            .as_array_mut()
+            .context("missing examples")?
+        {
+            let pin = &example[side]["pin"];
+            ensure!(pin["item_id"] == id, "wrong citation item");
+            let offset = selection::offset(id, pin["after"].as_str())?;
+            let ordinal = match example[side]["role"]
+                .as_str()
+                .or_else(|| example["kind"].as_str())
+            {
+                Some("start") if offset == 0 => None,
+                Some("claim" | "source" | "target" | "edge" | "record") => Some(offset),
+                _ => anyhow::bail!("unknown replay role"),
+            };
+            requests
+                .entry(ordinal)
+                .or_default()
+                .push(&mut example[side]);
+        }
+    }
+    Ok(requests)
 }
 
 #[derive(clap::Args)]
@@ -286,7 +332,7 @@ impl VerifyReport {
                 .await?;
         }
         ensure!(
-            page.document(owner)?.as_ref() == Some(&report),
+            page.document(root, client, owner).await?.as_ref() == Some(&report),
             "replayed report does not match retained evidence"
         );
         Ok(Verified {
@@ -353,5 +399,33 @@ impl VerifyReport {
             result["outcomes"] = Value::Array(rows);
         }
         Ok(serde_json::to_vec(&result)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_item_can_be_cited_on_both_sides_in_different_orders() -> Result<()> {
+        let pin = |n| json!({"item_id":"a", "after":selection::token("a",n)});
+        let mut reasons = [
+            json!({"current":{"item_id":"a"}, "earlier":{"item_id":"b"}, "examples":[
+                {"kind":"edge", "current":{"pin":pin(9)}},
+                {"kind":"edge", "current":{"pin":pin(2)}}]}),
+            json!({"current":{"item_id":"c"}, "earlier":{"item_id":"a"}, "examples":[
+                {"kind":"shared_record", "earlier":{"role":"source","pin":pin(2)}},
+                {"kind":"shared_record", "earlier":{"role":"start","pin":{"item_id":"a"}}},
+                {"kind":"shared_record", "earlier":{"role":"target","pin":{"item_id":"a"}}}]}),
+        ];
+        let grouped = requests("a", &mut reasons)?;
+        assert_eq!(
+            grouped.keys().copied().collect::<Vec<_>>(),
+            [None, Some(0), Some(2), Some(9)]
+        );
+        assert_eq!(grouped[&Some(2)].len(), 2);
+        reasons[1]["examples"][0]["earlier"]["pin"]["after"] = json!(selection::token("b", 2));
+        assert!(requests("a", &mut reasons).is_err());
+        Ok(())
     }
 }

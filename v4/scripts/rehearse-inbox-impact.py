@@ -76,12 +76,14 @@ def exercise(binary, work):
     saved = ds(*save)
     ds('save-search', '--name', 'policy', 'trace', '--snapshot-id', 'jan', '--start-snapshot', 'jan', '--id', 'Z')
     ds('save-search', '--name', 'plan', 'trace', '--snapshot-id', 'jan', '--start-snapshot', 'jan', '--id', 'P')
+    ds('save-search', '--name', 'control', 'trace', '--snapshot-id', 'jan', '--start-snapshot', 'jan', '--id', 'C')
     subscribe = ('subscribe', 'monthly', '--snapshot-id', 'jan', '--search', 'checks', '--inbox')
-    state, feb = refresh(ds(*subscribe, '--search', 'policy', '--search', 'plan'), 'feb')
+    state, feb = refresh(ds(*subscribe, '--search', 'policy', '--search', 'plan', '--search', 'control'), 'feb')
     old = review(review(feb['checks'], 'investigating'), 'investigating')
     old = review(old, 'resolved', link=False)
     old_trace = review(feb['policy'], 'dismissed')
     old_plan = review(feb['plan'], 'acknowledged', link=False)
+    review(feb['control'], 'resolved')
     state, mar = refresh(state, 'mar')
     review(mar['checks'], 'investigating')
     state, apr = refresh(state, 'apr')
@@ -152,18 +154,25 @@ def exercise(binary, work):
     for limit in ('0', '9'):
         ds('inbox-impact', key, '--limit', limit, reject=True)
 
-    # A trace start and the first edge can share offset zero.
-    for search, kind, count in [('policy', 'start', 1), ('plan', 'edge', 2)]:
+    # From C, the changed start and the incoming P -> C edge share the
+    # same pin. Their report ranges must still describe different roles.
+    for search, kinds in [('policy', ['start']), ('plan', ['edge', 'edge']), ('control', ['start', 'edge'])]:
         export = ds('reassessment-report', '--search', search, '--limit', '8',
                     '--target', 'finding', '--target-id', 'schedule', '--target-revision', '1')
         reason, = [r for r in export['report']['reasons'] if r['basis'] == 'same_query'
                    and r['current']['item_id'] == apr[search]['item_id']]
-        assert len(reason['examples']) == count
-        for example in reason['examples']:
+        if search == 'control':
+            origin, edge = reason['examples']
+            for side in ('current', 'earlier'):
+                assert origin[side]['pin'] == edge[side]['pin'] and 'after' not in origin[side]['pin']
+                targets = [dict(c, role='start') for c in edge[side]['citations'] if c['role'] == 'target']
+                assert origin[side]['citations'] == targets and len(targets) == 2
+        for example, kind in zip(reason['examples'], kinds, strict=True):
             assert example['kind'] == kind
             for side in ('current', 'earlier'):
                 ranges = example[side]['citations']
-                assert ('start' if kind == 'start' else 'claim') in {c['role'] for c in ranges}
+                roles = {'start'} if kind == 'start' else {'claim', 'source', 'target'}
+                assert {c['role'] for c in ranges} == roles
                 for cite in ranges:
                     raw = sources[cite['snapshot_id']]
                     start = cite['offset']

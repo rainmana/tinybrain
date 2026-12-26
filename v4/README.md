@@ -1,12 +1,12 @@
-# Tinybrain 4.0.0-beta.7
+# Tinybrain 4.0.0-beta.8.dev.1
 
-**[New in Beta 7](RELEASE.md#new-in-beta-7)** · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) · [Record an outcome](#record-a-reassessment-outcome) · [Read the inbox history](#read-the-inbox-history) · [Count reviews across the notebook](#count-reviews-across-the-notebook)
+**[In development after Beta 7](RELEASE.md#citation-replay-in-development)** · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) · [Record an outcome](#record-a-reassessment-outcome) · [Read the inbox history](#read-the-inbox-history) · [Count reviews across the notebook](#count-reviews-across-the-notebook)
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
 **Find a decision to revisit** · [Link an inbox review to research](#link-a-review-to-research) · [Check a repeated change](#find-decisions-to-revisit) · [Check other saved searches](#check-other-saved-searches) · [Open the reassessment queue](#reassess-earlier-decisions)
 
-**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta6) first. Keep your original, its executable and a verified backup. Run Beta 7 on a restored copy. Beta 6 cannot read reviews with reassessment outcomes. Beta 5 also cannot read reviews that cite research records.
+**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta6) first. Keep your original, its executable and a verified backup. Run this build on a restored copy. [Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) is the published prerelease. Beta 6 cannot read reviews with reassessment outcomes. Beta 5 also cannot read reviews that cite research records.
 
 **Starting with the ZIP?** [Create a disposable notebook](#local-cli) and [compare two checklists](#import-custom-reference-data). February adds a requirement to record the reviewer. The restore log omits that field. [Monitor the checklist](#monitor-a-source), [review the change](#review-an-intelligence-inbox) and cite the finding. In March the requirement disappears. Follow both alerts back to the finding, check the original wording and record why the finding still stands. The walkthrough runs offline in a POSIX shell with Python 3.
 
@@ -521,7 +521,7 @@ to include closed items.
 
 ### Link a review to research
 
-Continue in the disposable checklist notebook above with Beta 7. The
+Continue in the disposable checklist notebook above. The
 February checklist asks for a reviewer. A restore log records the outcome
 but omits that field. Save the log, open a finding and cite its first
 decision from the inbox.
@@ -699,6 +699,12 @@ You can repeat this check after the March item closes. To read the
 verified evidence as text, run the same command with `--text` added.
 The summary shows the searches, editions, recorded states and byte
 ranges. Keep the JSON for the full digests and replay pins.
+
+You can check a report exported with Beta 7 using the same command and
+the digest you already saved. When several examples cite the same inbox
+item, this build collects their byte ranges together. Each request still
+checks the retained originals. For a large comparison, use `--limit 1`
+when generating the report to review one candidate pair at a time.
 
 Read-only MCP can generate the same page with `reassessment_report` and
 `{"target":"finding","target_id":"reviewer-field","target_revision":1}`.
@@ -1732,7 +1738,7 @@ cargo fetch --locked
 ./scripts/verify-local --release
 ```
 
-Run `python3 scripts/check-receipts.py` to check the committed test records against the lockfile, pinned source and acceptance fixture. The runtime verifier needs Python 3, libseccomp and strace. Only the local strace harness allows up to 15 minutes per migration import to accommodate unoptimized graph comparisons. It checks the resolved dependency graph, inspects the actual executable and runs separate CLI/MCP processes with Internet socket creation denied. The raw trace stays in the temporary test directory and is removed on exit. The Linux receipts record aggregate syscall counts and the verifier digest. Tests exercise persistence, provenance, full-text results, retries, conflicts, lock contention, private permissions, engagement identity, backup integrity and restoration. The repository includes the [host receipts and dependency inventory](https://github.com/rainmana/tinybrain/tree/v4.0.0-beta.7/v4/evidence).
+Run `python3 scripts/check-receipts.py` to check the committed test records against the lockfile, pinned source and acceptance fixture. The runtime verifier needs Python 3, libseccomp and strace. Only the local strace harness allows up to 15 minutes per migration import to accommodate unoptimized graph comparisons. It checks the resolved dependency graph, inspects the actual executable and runs separate CLI/MCP processes with Internet socket creation denied. The raw trace stays in the temporary test directory and is removed on exit. The Linux receipts record aggregate syscall counts and the verifier digest. Tests exercise persistence, provenance, full-text results, retries, conflicts, lock contention, private permissions, engagement identity, backup integrity and restoration. The repository includes the [Beta 7 host receipts and dependency inventory](https://github.com/rainmana/tinybrain/tree/v4.0.0-beta.7/v4/evidence).
 
 The Helix database dependency excludes its upstream query telemetry crate and an unused second S3 client from this build. The patch retains the upstream server's default feature for other consumers. Tinybrain has no setting to enable it. Helix's root Apache-2.0 text is included alongside the patch. Several active Helix crates omit a Cargo license field. Their entries in the inventory point to the repository license. The native ZIPs include the source notices that correspond to the compiler's package inventory. The scope and upstream macOS SDK note are documented in the [release notes](RELEASE.md).
 

@@ -1,10 +1,16 @@
-# Tinybrain 4.0.0-beta.7
+# Tinybrain 4.0.0-beta.8.dev.1
 
-**[Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) is a prerelease for one trusted local OS account.** When a source changes, save the evidence for a decision, record your conclusion and see which investigations remain open.
+**Development build after [Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7).** Use a disposable notebook or restore a working copy from a verified backup. Keep the original notebook, backup and executable together for rollback.
 
 [Start a notebook](README.md#local-cli) · [Compare two checklists](README.md#import-custom-reference-data) · [Upgrade from Beta 6](#upgrade-from-beta6) · [Beta 5](#upgrade-from-beta5) · [Beta 4](#upgrade-from-beta4) · [Beta 3](#upgrade-from-beta3) · [Beta 2](#upgrade-from-beta2) · [Beta 1](#upgrade-from-beta1) · [Installation](#installation-requirements) · [Known warnings](#package-inventory-and-remaining-warnings)
 
 Use private, encrypted storage. Engagements, backups and report exports contain plaintext. Keep a separate copy of irreplaceable originals. The MCP server starts read-only. A client can still send what it reads to its model provider. Connect only clients authorized for the entire notebook, including marked material in STIX bundles.
+
+## Citation replay in development
+
+When you [save or verify a reassessment report](README.md#save-and-verify-a-reassessment-report), Tinybrain now collects citations for the same inbox item in one comparison, even when the examples are far apart. It still checks the original files on every request. Large datasets can take time to parse.
+
+The notebook and report formats are unchanged. Keep existing Beta 7 reports and their independently saved digests. You can verify them on the restored copy after closing an item or recording an outcome.
 
 ## New in Beta 7
 
@@ -75,9 +81,9 @@ Allow extra disk space for database maintenance and verified backup copies. Stor
 
 **Keep the original notebook, [Beta 6 executable](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.6) and a verified backup.** Beta 6 cannot read an inbox review containing a reassessment outcome. Make new writes only on the restored copy.
 
-1. Follow the [working copy procedure](#restore-a-working-copy) with Beta 6 as the old executable and Beta 7 as the new one.
+1. Follow the [working copy procedure](#restore-a-working-copy) with Beta 6 as the old executable and this build as the new one.
 2. Before recording a review, run `datasets reassessment-queue` on both copies with the same filters and compare the results. For a known change, compare `datasets inbox-item ITEM_ID` and its `revision_id`. The history needs no migration or index rebuild.
-3. On the Beta 7 copy, try [reading history](README.md#read-the-inbox-history) and [verifying a report](README.md#save-and-verify-a-reassessment-report) before you record an outcome. These checks leave the notebook unchanged.
+3. On the restored copy, try [reading history](README.md#read-the-inbox-history) and [verifying a report](README.md#save-and-verify-a-reassessment-report) before you record an outcome. These checks leave the notebook unchanged.
 
 To roll back, preserve new work separately and restore the pre-upgrade backup with Beta 6 in another unused directory. You can [rehearse the upgrade](README.md#rehearse-the-beta-6-upgrade) on disposable data first.
 
@@ -87,13 +93,13 @@ Use [Beta 5](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.5) t
 
 The reassessment queue needs earlier reviews that cite research. A Beta 5 notebook with only observation links starts with an empty queue. On the restored copy, [link a review to research](README.md#link-a-review-to-research) when the evidence supports it. The next lookup can use that link to check later open changes.
 
-**Keep the original and backup for rollback.** Beta 5 cannot read a review containing the new research field. It will reject an item or list page containing such a review. Use Beta 7 only on the restored copy. For rollback, restore the original backup separately with Beta 5.
+**Keep the original and backup for rollback.** Beta 5 cannot read a review containing the new research field. It will reject an item or list page containing such a review. Use this build only on the restored copy. For rollback, restore the original backup separately with Beta 5.
 
 ## Upgrade from beta.4
 
 Keep [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) and use it to create and verify a backup. Follow the [working copy procedure](#restore-a-working-copy) with your Beta 4 executable in place of Beta 3. Beta 7 can search and trace the datasets in the restored copy without a schema conversion or reimport.
 
-Compare a known lookup on the two copies. Use `datasets list` to select the same snapshots and check their SHA-256 digests. Then try [tracing a control mapping](README.md#trace-dataset-relationships) on the new copy. Beta 4 cannot display or manage saved queries, subscriptions or inbox items. Keep new writes on the Beta 7 copy and retain the original and its verified backup for rollback.
+Compare a known lookup on the two copies. Use `datasets list` to select the same snapshots and check their SHA-256 digests. Then try [tracing a control mapping](README.md#trace-dataset-relationships) on the new copy. Beta 4 cannot display or manage saved queries, subscriptions or inbox items. Keep new writes on the restored copy and retain the original and its verified backup for rollback.
 
 ## Upgrade from beta.3
 
@@ -111,7 +117,7 @@ Use the [working copy procedure](#restore-a-working-copy) with the Beta 2 execut
 
 ## Restore a working copy
 
-1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.7`. The examples use a Beta 3 original. For a different version, set `OLD` or `$old` to the executable that last wrote your notebook.
+1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.8.dev.1`. The examples use a Beta 3 original. For a different version, set `OLD` or `$old` to the executable that last wrote your notebook.
 2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
 3. Set the old executable path and original notebook path in the commands below. Use the original executable to create and verify the backup. Verify it with this build, then restore it into the new directory. Stop on any failure.
 
