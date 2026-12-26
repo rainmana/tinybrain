@@ -10,6 +10,7 @@ BETA2 = '4.0.0-beta.2'
 BETA3 = '4.0.0-beta.3'
 BETA4 = '4.0.0-beta.4'
 BETA5 = '4.0.0-beta.5'
+BETA6 = '4.0.0-beta.6'
 
 
 def scenario_hashes(baseline):
@@ -17,9 +18,9 @@ def scenario_hashes(baseline):
     # on the native runner and the Linux collector, normalizing newlines only.
     driver = {BETA1: 'test-beta1-upgrade.py', BETA2: 'test-beta2-storage.py',
               BETA3: 'test-beta3-upgrade.py', BETA4: 'rehearse-across.py',
-              BETA5: 'rehearse-inbox-links.py'}[baseline]
+              BETA5: 'rehearse-inbox-links.py', BETA6: 'rehearse-reassessment.py'}[baseline]
     scripts = (driver, 'mcp_test_client.py', 'upgrade_packages.py', 'upgrade_evidence.py')
-    if baseline not in (BETA4, BETA5):
+    if baseline in (BETA1, BETA2, BETA3):
         scripts += ('upgrade_notebook.py',)
     hashes = {name: hashlib.sha256((ROOT / 'scripts' / name).read_text(encoding='utf-8').encode()).hexdigest()
               for name in scripts}
@@ -32,7 +33,7 @@ def scenario_hashes(baseline):
         for fixture in ('stix/review.json', 'csf/controls.json', 'csf/mapping.json',
                         'csf/core-1.json', 'csf/core-2.json'):
             hashes[f'tests/{fixture}'] = digest(ROOT / 'tests' / fixture)
-    else:
+    elif baseline != BETA6:
         hashes['handoff.json'] = digest(ROOT / 'templates/handoff.json')
     return hashes
 
@@ -43,7 +44,7 @@ def checked_report(receipt, baseline, target, version, binary_hash, zip_hash):
     pairs = {name: checksum for checksum, name in (line.split() for line in published)}
     formats = {BETA1: 'tinybrain.beta1-upgrade.v1', BETA2: 'tinybrain.beta2-upgrade.v1',
                BETA3: 'tinybrain.beta3-upgrade.v1', BETA4: 'tinybrain.beta4-upgrade.v1',
-               BETA5: 'tinybrain.beta5-upgrade.v1'}
+               BETA5: 'tinybrain.beta5-upgrade.v1', BETA6: 'tinybrain.beta6-upgrade.v1'}
     expected = dict(format=formats[baseline], target=target, baseline=baseline, version=version,
                     previous_zip_sha256=pairs[f'tinybrain-{target}.zip'], candidate_binary_sha256=binary_hash,
                     candidate_zip_sha256=zip_hash, scenario_sha256=scenario_hashes(baseline))
@@ -105,3 +106,22 @@ def check_beta5_upgrade(receipt, target, version, binary_hash, zip_hash):
             or report.get('target_types') != ['finding', 'hypothesis', 'report']
             or report.get('independently_checked_digests') != 3 or report.get('damaged_originals_rejected') != 3):
         raise ValueError('Incomplete Beta 5 upgrade checks')
+
+
+def check_beta6_upgrade(receipt, target, version, binary_hash, zip_hash):
+    report = checked_report(receipt, BETA6, target, version, binary_hash, zip_hash)
+    checks = ('beta6_upgrade_and_rollback', 'repeated_citation_grouped', 'guarded_triage_verified',
+              'cursor_isolation_verified', 'closed_during_pagination', 'empty_page_continued',
+              'restored_mcp_matches_cli', 'reads_preserved_files', 'report_bytes_verified',
+              'report_replay_after_closure', 'rehashed_tampering_rejected', 'deleted_history_rejected',
+              'report_matches_restored_mcp', 'guarded_outcome_retry_verified',
+              'outcomes_per_current_item_verified', 'historical_outcomes_preserved',
+              'outcome_links_match_restored_mcp', 'inbox_history_verified',
+              'history_filters_and_paging_verified', 'history_matches_restored_mcp',
+              'history_rejects_damaged_evidence')
+    counts = dict(grouped_decisions=2, reasons_per_decision=2, replayed_example_pairs=2,
+                  damaged_originals_rejected=3)
+    if (report.get('rehearsal_sha256') != report['scenario_sha256']['rehearse-reassessment.py']
+            or not all(report.get(key) is True for key in checks)
+            or any(type(report.get(key)) is not int or report[key] != value for key, value in counts.items())):
+        raise ValueError('Incomplete Beta 6 upgrade checks')

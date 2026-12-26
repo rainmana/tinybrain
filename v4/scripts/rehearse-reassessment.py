@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 
 from mcp_test_client import VERSION, mcp_client
+from upgrade_evidence import BETA6, scenario_hashes
 from upgrade_packages import digest, extract_binary, file_hashes, package_workspace, published_binary
 
 
@@ -523,10 +524,15 @@ def main():
         parser.error('--beta6 requires TARGET')
     with package_workspace('tinybrain-reassessment-') as work:
         binary = args.binary.absolute() if args.binary else extract_binary(args.archive, work / 'bin', args.target, VERSION)
-        previous = published_binary(args.target, args.beta6, work, '4.0.0-beta.6') if args.beta6 else None
+        previous = published_binary(args.target, args.beta6, work, BETA6) if args.beta6 else None
         report = exercise(binary, work, previous)
         if previous:
-            report.update(beta6_upgrade_and_rollback=True, target=args.target, previous_zip_sha256=digest(args.beta6))
+            hashes = scenario_hashes(BETA6)
+            report.update(format='tinybrain.beta6-upgrade.v1', target=args.target, baseline=BETA6,
+                          beta6_upgrade_and_rollback=True, previous_zip_sha256=digest(args.beta6),
+                          candidate_binary_sha256=report.pop('binary_sha256'),
+                          candidate_zip_sha256=digest(args.archive) if args.archive else None,
+                          scenario_sha256=hashes, rehearsal_sha256=hashes['rehearse-reassessment.py'])
     if args.receipt:
         with args.receipt.open('x', encoding='utf-8') as stream:
             json.dump(report, stream, indent=2, sort_keys=True)
