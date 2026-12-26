@@ -172,9 +172,13 @@ jobs:
           else
             "${command[@]}"
           fi
-      - name: Verify the reassessment queue, guarded triage and restored MCP reads
+      - name: Verify Beta 6 upgrade, reassessment reports and outcomes, restored MCP reads and rollback
         run: |
-          command=(python scripts/rehearse-reassessment.py "$TARGET" "dist/tinybrain-$TARGET.zip")
+          previous="$RUNNER_TEMP/tinybrain-beta6.zip"
+          curl --fail --location --silent --show-error --retry 3 --output "$previous" \
+            "https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.6/tinybrain-$TARGET.zip"
+          command=(python scripts/rehearse-reassessment.py "$TARGET" "dist/tinybrain-$TARGET.zip"
+                   --beta6 "$previous")
           if [[ "$RUNNER_OS" == Linux ]]; then
             python ../docs/v4/tools/deny_network.py "${command[@]}"
           else

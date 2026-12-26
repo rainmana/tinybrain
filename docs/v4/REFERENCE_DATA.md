@@ -659,10 +659,103 @@ view. If a partially scanned change closes or disappears, the next page
 continues with the next open change. Restart from page one after edits
 to see the latest results.
 
+### Verify the evidence behind a reassessment
+
+In the development build after Beta 6, [save a reassessment report](../../v4/README.md#save-and-verify-a-reassessment-report)
+for one exact finding revision, hypothesis review or saved timeline
+report. Use `datasets reassessment-report` or read-only MCP
+`reassessment_report`. The [queue filters and scan limits](#reassess-earlier-decisions)
+apply. A complete research target is required.
+
+Each page returns `report`, `sha256` and `next_after`. An empty page has
+null `report` and `sha256`. Continue with `--after` or MCP `after` until
+`next_after` is null. Keep each nonempty response separately. The cursor
+navigates the live queue, which may change between reads.
+
+A `tinybrain.reassessment-report.v1` report identifies the engagement and
+exact research record. Each reason records the two inbox revisions, their
+review counts, the editions compared and the numbered reviews that cited
+the research. Example pairs include replay pins and byte citations. Use
+`snapshot_id` to locate the original and `snapshot_sha256` to check it.
+Take `bytes` bytes from the zero-based `offset` and compare the SHA-256
+of that range with the citation’s `sha256`.
+
+The report includes up to three example pairs for each reason. For
+changed STIX versions or CSF projections, the report includes the first
+differing range of each secondary kind per side and record. `omitted`
+counts additional differing ranges of that kind. Use both pins with
+`diff_inbox_item` to check full comparison details, including changes
+in whether a reference resolves. The CLI accepts regular files up to
+1 MiB. Reduce `--limit` if an export exceeds that size.
+
+The top-level `sha256` covers only `report`, encoded as compact UTF-8 JSON
+with sorted keys and no trailing newline. Keep a trusted copy of the digest
+separately. Pass the **whole response** to the CLI with
+`datasets verify-reassessment-report --file PATH --expect-sha256 DIGEST`.
+Tinybrain replays the selected pairs offline against the retained history.
+Add `--text` for a readable summary of those verified revisions.
+Verification failures leave standard output empty.
+Later reviews and closures preserve earlier revisions. Deleting a required
+inbox item or losing a cited original prevents verification from that copy.
+
+A successful check establishes that the selected evidence can be reproduced.
+It cannot establish queue completeness, current status, authorship or
+publisher authenticity. Treat the JSON as private. It omits query text,
+review notes, authors and full source content, but names and identifiers
+can still disclose what you reviewed.
+
+### Record a reassessment outcome
+
+Use the [CLI walkthrough](../../v4/README.md#record-a-reassessment-outcome)
+to record what one change means for the research in a verified report.
+Choose a reason’s **current** item and pass its `item_id` and
+`--expect-revision-id` to `datasets review-inbox-item`. Include the usual
+status, author, role and note. Add these three flags together.
+
+| Flag | Value |
+|---|---|
+| `--reassessment-report` | The complete, nonempty JSON response saved at export. |
+| `--expect-report-sha256` | The lowercase report digest retained separately. |
+| `--outcome` | `unchanged` if the conclusion stands, `revise` to recommend a change or `inconclusive` if the evidence is insufficient. |
+
+Tinybrain replays the entire selection and checks that the item and
+revision match a current side of the report. An earlier citation alone
+cannot receive an outcome. The research link comes from the report, so
+omit all manual target flags. You can also link a local observation.
+The outcome records the reviewer’s judgment. Changing a finding or
+hypothesis requires a separate action.
+
+**Status applies to the whole inbox item.** Resolving or dismissing it
+removes its reasons from the live queue for every research target. Leave
+the item open while other targets need review. Export a fresh page after
+each review of that item. Other current items on the original page can
+still receive their own outcomes at the revisions shown.
+
+Replaying the identical last request with the original revision and
+verified report returns `applied: false`. A different page, conclusion
+or other review detail fails with a stale guard. If the item advanced,
+check the current review history before acting.
+
+For a live check, pass `--outcomes` to `datasets verify-reassessment-report`
+in place of `--text`. After verifying the historical evidence, Tinybrain
+checks the live links and returns one row per distinct current item in
+reason order. The revision and status are live. The state is `pending`
+until the item advances. A matching outcome gives `recorded` with the
+one-based review number, author, role and conclusion, even after later
+reviews. An item that advanced without that outcome gives `stale`.
+These rows are separate from the saved report and its digest.
+
+The summary omits notes. Authorized readers of `inbox_item` can see
+the full review, including its note, research link, report digest and
+outcome. Reading the decision needs no export file. Keep the export
+separately for replay and retries. Its path and body are never copied
+into the review. Use a restored copy for testing and keep your original
+backup. Beta 6 cannot read reviews containing outcomes.
+
 ### Retention and access
 
 The CLI and authorized MCP clients can read all items in this notebook.
-MCP exposes `list_inbox`, `inbox_item`, `diff_inbox_item`, `inbox_impact` and `reassessment_queue`. For example,
+MCP exposes `list_inbox`, `inbox_item`, `diff_inbox_item`, `inbox_impact` and `reassessment_queue`. The development build also exposes `reassessment_report`. For example,
 call `list_inbox` with `{"status":"investigating"}`, then pass
 `{"item_id":"…"}` to either detail tool. Reuse the diff’s `pin` for replay.
 MCP cannot change the inbox even with writes enabled.

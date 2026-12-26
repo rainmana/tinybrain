@@ -152,6 +152,26 @@ def exercise(binary, work):
     for limit in ('0', '9'):
         ds('inbox-impact', key, '--limit', limit, reject=True)
 
+    # A trace start and the first edge can share offset zero.
+    for search, kind, count in [('policy', 'start', 1), ('plan', 'edge', 2)]:
+        export = ds('reassessment-report', '--search', search, '--limit', '8',
+                    '--target', 'finding', '--target-id', 'schedule', '--target-revision', '1')
+        reason, = [r for r in export['report']['reasons'] if r['basis'] == 'same_query'
+                   and r['current']['item_id'] == apr[search]['item_id']]
+        assert len(reason['examples']) == count
+        for example in reason['examples']:
+            assert example['kind'] == kind
+            for side in ('current', 'earlier'):
+                ranges = example[side]['citations']
+                assert ('start' if kind == 'start' else 'claim') in {c['role'] for c in ranges}
+                for cite in ranges:
+                    raw = sources[cite['snapshot_id']]
+                    start = cite['offset']
+                    assert sha(raw[start:start + cite['bytes']]) == cite['sha256']
+        path = work / 'trace-report.json'
+        path.write_text(json.dumps(export))
+        assert ds('verify-reassessment-report', '--file', path)['verified']
+
     receipt = cli('backup', '--into', backup)
     book.rename(work / 'offline')
     book = restored

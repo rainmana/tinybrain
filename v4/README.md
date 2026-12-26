@@ -1,10 +1,12 @@
-# Tinybrain 4.0.0-beta.6
+# Tinybrain 4.0.0-beta.7.dev.2
+
+**In development after [Beta 6](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.6)** · Use this checkout (4.0.0-beta.7.dev.2) to [save and verify a reassessment report](#save-and-verify-a-reassessment-report), [record an outcome](#record-a-reassessment-outcome) and see which changes still need review.
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
 **New in Beta 6** · [Link an inbox review to research](#link-a-review-to-research) · [Find decisions to revisit](#find-decisions-to-revisit) · [Check other saved searches](#check-other-saved-searches) · [Open the reassessment queue](#reassess-earlier-decisions)
 
-**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta5) first. Keep your original and a verified backup. Use Beta 6 on a restored copy. Beta 5 cannot read inbox reviews that cite research records.
+**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta5) first. Keep your original and a verified backup. Use this build on a restored copy. Older builds, including Beta 6, cannot read reviews with reassessment outcomes. Beta 5 also cannot read reviews that cite research records.
 
 **Starting with the ZIP?** [Create a disposable notebook](#local-cli) and [compare two editions of a checklist](#import-custom-reference-data). February adds a requirement to record the reviewer. The restore log omits that field. [Monitor the checklist](#monitor-a-source), [review the change](#review-an-intelligence-inbox) and cite the finding. In March the requirement disappears. See why two searches lead back to that finding and resolve one review while leaving the other open. The walkthrough runs offline in a POSIX shell with Python 3.
 
@@ -35,7 +37,7 @@ Open **v4 native builds** for the commit you want. The matrix covers Linux, macO
 
 Each native runner updates a task in a live import and a restored backup produced by the published alpha.4 binary, then reopens its original row and revision history. Each runner also checks the four snapshot and task MCP tools against live imports and restored backups made with the published alpha.3 binary. Both v3 SQLite and v2 PocketBase inputs are covered. Each runner also upgrades a live engagement and a backup made by the published alpha.2. It checks original tasks, context snapshots, memory entries and PocketBase files for the two supported source layouts. Pull requests from `release/v4.*` branches and builds of v4 tags also check upgrades from the published alpha.1 on each platform. Both an existing engagement and a restored alpha.1 backup must import the original entries, attachment bytes and directed relationships.
 
-Each native job [upgrades a Beta 5 inbox](#rehearse-the-beta-5-upgrade) on a restored copy and checks rollback with the original ZIP and backup. It verifies research links, both kinds of impact lookup and the reassessment queue. The jobs also check upgrades from [Beta 4](#rehearse-the-beta-4-upgrade), [Beta 3](#rehearse-the-beta-3-upgrade), [Beta 2](#rehearse-the-beta-2-upgrade) and [Beta 1](#rehearse-the-beta-1-upgrade). Release assembly checks the Beta 1 through 5 receipts against the candidate ZIP, its executable, the baseline ZIP hashes and the test inputs.
+Each native job [restores a published Beta 6 queue](#rehearse-the-beta-6-upgrade) and checks report verification and rollback. It also [upgrades a Beta 5 inbox](#rehearse-the-beta-5-upgrade) on a restored copy and checks rollback with the original ZIP and backup. It verifies research links, both kinds of impact lookup and the reassessment queue. The jobs also check upgrades from [Beta 4](#rehearse-the-beta-4-upgrade), [Beta 3](#rehearse-the-beta-3-upgrade), [Beta 2](#rehearse-the-beta-2-upgrade) and [Beta 1](#rehearse-the-beta-1-upgrade). Release assembly checks the Beta 1 through 5 receipts against the candidate ZIP, its executable, the baseline ZIP hashes and the test inputs.
 
 ## Local CLI
 
@@ -660,6 +662,98 @@ Each page groups its reasons by exact research record. The same decision can
 appear on later pages. Follow `next_after` with `--after` until it is null,
 even after an empty page.
 
+### Save and verify a reassessment report
+
+Use the development build after Beta 6. Continue in the same shell after
+resolving `signoff` above. Alex wants another reviewer to see why the
+remaining March change put `reviewer-field` back on the queue.
+
+<!-- quickstart-reassessment-report -->
+```sh
+out=$(mktemp -d ./review.XXXXXXXX) &&
+"$TB" --data-dir "$D" datasets reassessment-report \
+  --target finding --target-id reviewer-field --target-revision 1 \
+  > "$out/reviewer-field.json" &&
+digest=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["sha256"])' < "$out/reviewer-field.json") &&
+cat "$out/reviewer-field.json"
+```
+
+Look for one reason under `report.reasons`. In its first example, compare
+`earlier.citations` and `current.citations`. Both point to the same bytes
+in February’s checklist. One comparison added the instruction and the
+other removed it. The finding itself stays unchanged.
+
+Keep the top-level `sha256` separately (here in `$digest`). Save the whole
+JSON response in private storage. To check the report again, use the original
+engagement or a restored copy that retains both inbox items and their evidence.
+
+<!-- quickstart-verify-reassessment-report -->
+```sh
+"$TB" --data-dir "$D" datasets verify-reassessment-report \
+  --file "${out:?}/reviewer-field.json"
+```
+
+Look for `verified: true` and compare the returned digest with the one you
+kept. Add `--expect-sha256` followed by that digest to require a match.
+You can repeat this check after the March item closes. To read the
+verified evidence as text, run the same command with `--text` added.
+The summary shows the searches, editions, recorded states and byte
+ranges. Keep the JSON for the full digests and replay pins.
+
+Read-only MCP can generate the same page with `reassessment_report` and
+`{"target":"finding","target_id":"reviewer-field","target_revision":1}`.
+File verification is CLI-only. Each response covers one page. Follow
+`next_after` with the same filters until it is null, even if `report` is null.
+
+### Record a reassessment outcome
+
+Sam checks the restore log. The March checklist changed, but the log still
+omits the reviewer. Sam resolves the remaining inbox item and records why
+the finding stands. Continue in the same shell with the digest saved at
+export and the March item's revision from the report.
+
+<!-- quickstart-reassessment-outcome -->
+```sh
+file="${out:?}/reviewer-field.json"
+revision=$(python3 -c '
+import json, sys
+reason, = json.load(sys.stdin)["report"]["reasons"]
+print(reason["current"]["revision_id"])' < "$file")
+"$TB" --data-dir "$D" datasets review-inbox-item "$march" \
+  --expect-revision-id "$revision" --status resolved --author sam --role human \
+  --note 'The restore log still omits the reviewer despite the checklist change.' \
+  --reassessment-report "$file" --expect-report-sha256 "$digest" --outcome unchanged
+"$TB" --data-dir "$D" datasets verify-reassessment-report \
+  --file "$file" --expect-sha256 "$digest" --outcomes
+```
+
+Use `--reassessment-report`, `--expect-report-sha256` and `--outcome` together.
+The verified report must list this item and its pre-review revision under
+`current`. Tinybrain copies the exact `research` reference and rejects manual
+target flags. You can still add `--observation-id`.
+Choose `unchanged`, `revise` or `inconclusive` independently of the inbox
+status. The review records a judgment and leaves the research record intact.
+Repeating the identical last review returns `applied: false`. Other stale
+revisions and mismatched reports fail.
+
+Look for `recorded` in `outcomes`. This JSON-only option conflicts with
+`--text`. Each distinct current item appears once in reason order with its
+live `item_id`, `revision_id` and `status`. The `state` tells you what happened
+since export.
+
+| State | Meaning |
+|---|---|
+| `pending` | No newer review. |
+| `stale` | The item advanced without a review tied to this report. |
+| `recorded` | A matching review exists, even if later reviews followed. The row includes its `review_number`, `author`, `role` and `outcome`. |
+
+Recording and checking outcomes are CLI-only. In read-only MCP, use
+`list_inbox` with `status: all` and the research target to find the February
+and March reviews, then `inbox_item` to read the note omitted from the summary. The review's
+`reassessment` stores only `report_sha256` and `outcome`. Keep the plaintext
+export private and separate. Tinybrain saves neither its path nor its body
+in the review.
+
 ### Verify and update
 
 - **Before import**, check the source and rights. `--dry-run` validates the file and reports its SHA-256 without opening the notebook. A write requires the expected lowercase digest. The examples use known bytes. For third-party data, check a trusted digest independently. Treat all text as untrusted, including anything sent to an MCP client.
@@ -996,6 +1090,7 @@ The read-only server can disclose any pinned source range in the selected engage
 | `diff_inbox_item` | `item_id`, optional `after`, `limit` | Verify both editions and replay a retained change independently of the subscription. |
 | `inbox_impact` | `item_id`, optional `across_queries`, `after`, `limit` (1–8) | [Find earlier research decisions to revisit](#find-decisions-to-revisit) for the same search. Set `across_queries` to true to [check other saved searches](#check-other-saved-searches). |
 | `reassessment_queue` | Optional `subscription`, `search`, `target`, `target_id`, `target_revision`, `after`, `limit` (1–8) | [Reassess earlier decisions](#reassess-earlier-decisions) across open changes. Replay both citations for each example with `diff_inbox_item`. |
+| `reassessment_report` | Exact `target`, `target_id`, `target_revision` (omit for reports), optional `subscription`, `search`, `after`, `limit` (1–8) | [Export one page of cited reasons](#save-and-verify-a-reassessment-report) for later verification. |
 | `list_subscriptions` | Optional `after` (last name), `limit` | [Check which sources are due](#monitor-a-source) in this notebook. |
 | `subscription_status` | `name` | Read the current edition, state ID and last comparison summaries. |
 | `diff_subscription` | `name`, `search`, `expect_state_id`, optional `after`, `limit` | Verify both editions and read the latest cited changes. |
@@ -1264,6 +1359,26 @@ TINYBRAIN_SST_COMPRESSION=zstd "$TB" --data-dir "$PWD/assessment-restored" mcp -
 For a client that launches MCP, set `TINYBRAIN_SST_COMPRESSION` to `zstd` in that server's environment. Restart the process with the variable unset or set to `none` to return to uncompressed writes. The setting applies to new engine tables and WAL files, including output from compaction. Existing files retain their encoding until the engine rewrites them. Native originals and imported attachments remain byte-for-byte copies. Compression does not encrypt data, change the cleanup schedule or increase the backup limits.
 
 Decompressing entire blocks can increase latency and peak memory, particularly during large index operations or simultaneous reads. The default stays uncompressed. Use [the notebook exercise](#measure-a-local-notebook) to compare space and timing on disposable data before enabling it on a large notebook. Keep a verified backup from before the change.
+
+## Rehearse the Beta 6 upgrade
+
+Use the [Beta 6 ZIP](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.6)
+for your target and a development build from this checkout. For example,
+on Linux x64 with Python 3.11+ and libseccomp, run from `v4/` after
+building the release executable.
+
+```sh
+TARGET=x86_64-unknown-linux-gnu
+python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-reassessment.py \
+  "$TARGET" --binary target/release/tinybrain --beta6 "$HOME/beta6/tinybrain-$TARGET.zip"
+```
+
+On macOS or Windows, run the script directly with your target and paths.
+The rehearsal checks the published ZIP, creates a disposable Beta 6 queue,
+restores it with the development binary and compares the complete page.
+After verifying exports, closing items and testing deletion on the copy,
+it restores the original backup with Beta 6 and checks the original queue
+and file hashes.
 
 ## Rehearse the Beta 5 upgrade
 

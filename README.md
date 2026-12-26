@@ -306,6 +306,16 @@ The native tools run offline. You choose when to refresh. An MCP client can list
 
 <a id="in-the-current-source-build"></a>
 
+## In development after Beta 6
+
+**Did the finding change, or just the checklist?** In March the checklist drops its reviewer requirement. The restore log still omits the reviewer. Sam can close the alert, record that the finding stands and show a colleague the exact lines behind that decision a week later.
+
+1. [Save the evidence](v4/README.md#save-and-verify-a-reassessment-report) with `datasets reassessment-report` or read-only MCP `reassessment_report`. Each example cites byte ranges in the original files. Keep the private JSON and its digest separately.
+2. [Record a conclusion](v4/README.md#record-a-reassessment-outcome) with `datasets review-inbox-item`. Choose `unchanged`, `revise` or `inconclusive` for one item. TinyBrain verifies the report and links the review to the exact research record. The finding itself stays intact.
+3. [Check the saved page](docs/v4/REFERENCE_DATA.md#record-a-reassessment-outcome) with `datasets verify-reassessment-report`. Use `--text` for the evidence or `--outcomes` to see which items still need review, even after restoring a backup.
+
+These commands require a build from source. Try them on a restored copy and keep your originals. Beta 6 cannot read inbox reviews that contain outcomes.
+
 ## Still planned
 
 TinyBrain v4 currently assumes one trusted OS account.

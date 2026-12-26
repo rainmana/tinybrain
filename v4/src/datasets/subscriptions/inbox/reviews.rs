@@ -1,5 +1,5 @@
 //! CLI-only review decisions. Attribution is self-reported, as for findings.
-use super::{Item, storage, validate_id};
+use super::{Item, VerifyReport, storage, validate_id};
 use crate::{
     datasets::{is_digest, subscriptions::state::now_ms},
     findings::{
@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 const MAX_REVIEWS: usize = 32;
@@ -50,6 +50,21 @@ struct Research {
     sha256: String,
 }
 
+#[derive(Clone, Copy, PartialEq, clap::ValueEnum, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Outcome {
+    Unchanged,
+    Revise,
+    Inconclusive,
+}
+
+#[derive(PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Reassessment {
+    report_sha256: String,
+    outcome: Outcome,
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Decision {
@@ -62,6 +77,9 @@ pub(super) struct Decision {
     // Preserve Beta 5 revision guards for all earlier decisions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     research: Option<Research>,
+    // Omit on older and ordinary reviews to preserve their revision IDs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reassessment: Option<Reassessment>,
 }
 
 impl Decision {
@@ -74,9 +92,15 @@ impl Decision {
         }
     }
 
-    fn matches(&self, review: &Review, record: Option<&Request>) -> bool {
+    fn matches(
+        &self,
+        review: &Review,
+        record: Option<&Request>,
+        reassessment: Option<&Reassessment>,
+    ) -> bool {
         self.status == review.status
             && self.research.as_ref().map(|pin| &pin.record) == record
+            && self.reassessment.as_ref() == reassessment
             && self.author == review.author
             && self.role == review.role
             && self.note == review.note
@@ -86,6 +110,37 @@ impl Decision {
 }
 
 impl Item {
+    pub(super) fn outcome_status(
+        &self,
+        count: usize,
+        digest: &str,
+        target: &Request,
+    ) -> Result<Value> {
+        let mut row = json!({"item_id": self.id(), "revision_id": self.revision_id()?, "status": self.status(),
+            "state": "pending"});
+        // Only the very next review could have used the exported revision guard.
+        if let Some(review) = self.reviews.get(count) {
+            row["state"] = json!("stale");
+            if let Some(pin) = &review.reassessment
+                && pin.report_sha256 == digest
+            {
+                ensure!(
+                    review
+                        .research
+                        .as_ref()
+                        .is_some_and(|r| &r.record == target),
+                    "reassessment research mismatch"
+                );
+                row["state"] = json!("recorded");
+                row["review_number"] = json!(count + 1);
+                row["author"] = json!(review.author);
+                row["role"] = json!(review.role);
+                row["outcome"] = json!(pin.outcome);
+            }
+        }
+        Ok(row)
+    }
+
     pub(in crate::datasets::subscriptions) fn cites(&self, record: &Request) -> bool {
         self.reviews.iter().any(|review| {
             review
@@ -141,6 +196,12 @@ impl Item {
             if let Some(pin) = &review.research {
                 pin.record.validate()?;
                 ensure!(is_digest(&pin.sha256), "invalid inbox research digest");
+            }
+            if let Some(pin) = &review.reassessment {
+                ensure!(
+                    review.research.is_some() && is_digest(&pin.report_sha256),
+                    "invalid inbox reassessment link"
+                );
             }
             if let Some(link) = &review.observation {
                 store::validate_id(&link.observation_id)?;
@@ -202,6 +263,15 @@ pub(crate) struct Review {
     /// Link a verified observation from this notebook.
     #[arg(long, allow_hyphen_values = true)]
     observation_id: Option<String>,
+    /// Verify this report and link its exact research target automatically.
+    #[arg(long, requires_all = ["expect_report_sha256", "outcome"], conflicts_with_all = ["target", "target_id", "target_revision"])]
+    reassessment_report: Option<PathBuf>,
+    /// Independently retained report digest.
+    #[arg(long, requires = "reassessment_report")]
+    expect_report_sha256: Option<String>,
+    /// Conclusion about the cited research, separate from inbox status.
+    #[arg(long, value_enum, requires = "reassessment_report")]
+    outcome: Option<Outcome>,
     #[command(flatten)]
     research: Selector,
 }
@@ -209,7 +279,22 @@ pub(crate) struct Review {
 impl Review {
     pub(in crate::datasets::subscriptions) fn validate(&self) -> Result<()> {
         guard(&self.item_id, &self.expect_revision_id)?;
-        self.research.request()?;
+        let record = self.research.request()?;
+        match (
+            &self.reassessment_report,
+            &self.expect_report_sha256,
+            self.outcome,
+        ) {
+            (None, None, None) => {}
+            (Some(_), Some(digest), Some(_)) => {
+                ensure!(
+                    record.is_none(),
+                    "report already specifies the research target"
+                );
+                ensure!(is_digest(digest), "invalid expected report SHA-256");
+            }
+            _ => anyhow::bail!("specify a reassessment report, digest and outcome together"),
+        }
         validate_author(&self.author)?;
         if let Some(id) = &self.observation_id {
             store::validate_id(id)?;
@@ -224,7 +309,32 @@ impl Review {
         owner: &str,
     ) -> Result<Value> {
         let mut item = storage::get_item(client, owner, &self.item_id).await?;
-        let record = self.research.request()?;
+        let (record, reassessment) = if let Some(file) = &self.reassessment_report {
+            let report_sha256 = self
+                .expect_report_sha256
+                .clone()
+                .context("missing report digest")?;
+            let outcome = self.outcome.context("missing outcome")?;
+            let target = Box::pin(VerifyReport::review_target(
+                root,
+                client,
+                owner,
+                file,
+                &report_sha256,
+                &self.item_id,
+                &self.expect_revision_id,
+            ))
+            .await?;
+            (
+                Some(target),
+                Some(Reassessment {
+                    report_sha256,
+                    outcome,
+                }),
+            )
+        } else {
+            (self.research.request()?, None)
+        };
         let current = item.revision_id()?;
         let retry = self.expect_revision_id != current;
         if retry {
@@ -232,7 +342,7 @@ impl Review {
             // from repeating the same note against an unrelated stale guard.
             let last = item.reviews.pop().context("inbox revision mismatch")?;
             ensure!(
-                last.matches(&self, record.as_ref())
+                last.matches(&self, record.as_ref(), reassessment.as_ref())
                     && item.revision_id()? == self.expect_revision_id,
                 "inbox revision mismatch"
             );
@@ -267,6 +377,7 @@ impl Review {
                 note: self.note,
                 observation,
                 research,
+                reassessment,
             });
             storage::update_item(client, owner, &item, &current, new_edge).await?;
         }
@@ -307,5 +418,36 @@ impl Delete {
         Ok(
             json!({"engagement_id": owner, "item_id":self.item_id, "revision_id":self.expect_revision_id, "deleted":true}),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn existing_decisions_keep_their_revision_bytes() -> Result<()> {
+        let legacy = r#"{"reviewed_unix_ms":1,"status":"resolved","author":"test","role":"human","note":"Done","observation":null}"#;
+        let linked = format!(
+            r#"{},"research":{{"target":"finding","id":"memo","revision":1,"sha256":"{}"}}}}"#,
+            legacy.trim_end_matches('}'),
+            "a".repeat(64)
+        );
+        for bytes in [legacy, &linked] {
+            let decision: Decision = serde_json::from_str(bytes)?;
+            assert_eq!(serde_json::to_string(&decision)?, bytes);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn reassessment_pin_rejects_extra_fields_and_unknown_conclusions() {
+        let mut pin = json!({"report_sha256": "a".repeat(64), "outcome": "revise"});
+        assert!(Reassessment::deserialize(&pin).is_ok());
+        pin["file"] = json!("private.json");
+        assert!(Reassessment::deserialize(&pin).is_err());
+        pin.as_object_mut().unwrap().remove("file");
+        pin["outcome"] = json!("resolved");
+        assert!(Reassessment::deserialize(&pin).is_err());
     }
 }
