@@ -1,4 +1,6 @@
 //! CLI-only review decisions. Attribution is self-reported, as for findings.
+pub(super) mod history;
+
 use super::{Item, VerifyReport, storage, validate_id};
 use crate::{
     datasets::{is_digest, subscriptions::state::now_ms},
@@ -50,7 +52,7 @@ struct Research {
     sha256: String,
 }
 
-#[derive(Clone, Copy, PartialEq, clap::ValueEnum, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, clap::ValueEnum, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 enum Outcome {
     Unchanged,
