@@ -1,0 +1,18 @@
+{
+  "binary_sha256": "eb94eee2a410363123e88a00b09689c24cc82f446cc3d65fb49b62b0e1820f1a",
+  "damaged_originals_rejected": 3,
+  "edge_overlaps": 2,
+  "empty_page_continued": true,
+  "isolated_start_verified": true,
+  "late_review_verified": true,
+  "moved_link_verified": true,
+  "reads_preserved_files": true,
+  "record_overlaps": 4,
+  "recreated_search_excluded": true,
+  "rehearsal_sha256": "2a32879f4288b0bde90221eed021309baf5db7c06d8d9b3a9c06e7f819809b6b",
+  "repeated_citation_grouped": true,
+  "replayed_example_pairs": 3,
+  "restored_mcp_matches_cli": true,
+  "synthetic": true,
+  "version": "4.0.0-beta.6"
+}

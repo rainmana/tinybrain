@@ -194,7 +194,7 @@ jobs:
           curl --fail --location --silent --show-error --retry 3 --output "$previous" \
             "https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.5/tinybrain-$TARGET.zip"
           command=(python scripts/rehearse-inbox-links.py "$TARGET" "dist/tinybrain-$TARGET.zip"
-                   --beta5 "$previous")
+                   --beta5 "$previous" --receipt dist/beta5-upgrade.json)
           if [[ "$RUNNER_OS" == Linux ]]; then
             python ../docs/v4/tools/deny_network.py "${command[@]}"
           else

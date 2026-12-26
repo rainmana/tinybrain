@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 
 from mcp_test_client import VERSION, mcp_client
+from upgrade_evidence import BETA5, scenario_hashes
 from upgrade_packages import digest, extract_binary, file_hashes, package_workspace, published_binary, read, run
 
 
@@ -196,16 +197,22 @@ def main():
     parser.add_argument('--beta5', type=Path, help='create the first review using a published Beta 5 ZIP')
     parser.add_argument('--receipt', type=Path)
     args = parser.parse_args()
-    if (args.binary and (args.target or args.archive)) or not (args.binary or (args.target and args.archive)):
+    if args.binary:
+        if args.archive or (args.target and not args.beta5):
+            parser.error('use --binary PATH alone or with TARGET --beta5 PREVIOUS')
+    elif not (args.target and args.archive):
         parser.error('provide TARGET ARCHIVE or --binary PATH')
     if args.beta5 and not args.target:
-        parser.error('--beta5 requires TARGET ARCHIVE')
+        parser.error('--beta5 requires TARGET')
     with package_workspace('tinybrain-inbox-links-') as work:
         binary = args.binary.absolute() if args.binary else extract_binary(args.archive, work / 'bin', args.target, VERSION)
-        old = published_binary(args.target, args.beta5, work, '4.0.0-beta.5') if args.beta5 else None
+        old = published_binary(args.target, args.beta5, work, BETA5) if args.beta5 else None
         report = exercise(binary, work, old)
         if old:
-            report.update(beta5_zip_sha256=digest(args.beta5), candidate_zip_sha256=digest(args.archive))
+            report.update(format='tinybrain.beta5-upgrade.v1', target=args.target, baseline=BETA5,
+                          previous_zip_sha256=digest(args.beta5), candidate_binary_sha256=report.pop('binary_sha256'),
+                          candidate_zip_sha256=digest(args.archive) if args.archive else None,
+                          scenario_sha256=scenario_hashes(BETA5))
     if args.receipt:
         with args.receipt.open('x', encoding='utf-8') as stream:
             json.dump(report, stream, indent=2, sort_keys=True)
