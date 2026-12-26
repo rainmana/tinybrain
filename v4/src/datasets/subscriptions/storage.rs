@@ -318,18 +318,19 @@ pub(super) async fn get_item(client: &Client, owner: &str, id: &str) -> Result<I
 pub(super) async fn earlier_reviews(
     client: &Client,
     owner: &str,
-    search: &str,
-    across_queries: bool,
+    search_filter: Option<(&str, bool)>,
     before: &str,
     limit: usize,
 ) -> Result<Vec<Item>> {
-    let names = if across_queries {
-        Predicate::neq("search", search)
-    } else {
-        Predicate::eq("search", search)
-    };
-    let nodes = items(owner)
-        .where_(names)
+    let mut nodes = items(owner);
+    if let Some((search, across)) = search_filter {
+        nodes = nodes.where_(if across {
+            Predicate::neq("search", search)
+        } else {
+            Predicate::eq("search", search)
+        });
+    }
+    let nodes = nodes
         .where_(Predicate::neq("status", "new"))
         .where_(Predicate::lt("key", before))
         .order_by("key", Order::Desc)
@@ -339,7 +340,9 @@ pub(super) async fn earlier_reviews(
     for item in &rows {
         let key = item.key();
         ensure!(
-            (item.search() != search) == across_queries && item.status() != "new" && key < previous,
+            search_filter.is_none_or(|(name, across)| (item.search() != name) == across)
+                && item.status() != "new"
+                && key < previous,
             "inconsistent earlier inbox review"
         );
         previous = key;
@@ -351,6 +354,7 @@ pub(super) async fn list_items(
     client: &Client,
     owner: &str,
     input: &inbox::List,
+    resume_current: bool,
     limit: usize,
 ) -> Result<Vec<Item>> {
     let record = input.research.request()?;
@@ -374,7 +378,11 @@ pub(super) async fn list_items(
         status => nodes.has("status", status),
     };
     if let Some(after) = input.after.as_deref() {
-        nodes = nodes.where_(Predicate::gt("key", after));
+        nodes = nodes.where_(if resume_current {
+            Predicate::gte("key", after)
+        } else {
+            Predicate::gt("key", after)
+        });
     }
     let rows = read_items(
         client,
@@ -383,9 +391,12 @@ pub(super) async fn list_items(
     )
     .await?;
     let mut previous = input.after.clone().unwrap_or_default();
-    for item in &rows {
+    for (i, item) in rows.iter().enumerate() {
         let key = item.key();
-        ensure!(key > previous, "duplicate or unordered inbox item");
+        ensure!(
+            key > previous || (i == 0 && resume_current && key == previous),
+            "duplicate or unordered inbox item"
+        );
         if let Some(target) = &record {
             ensure!(item.cites(target), "inconsistent inbox research link");
         }

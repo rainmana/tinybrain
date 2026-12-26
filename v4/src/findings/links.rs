@@ -30,7 +30,7 @@ pub(crate) enum Target {
 }
 
 /// CLI and MCP accept either no selector or one complete reference.
-#[derive(clap::Args, Deserialize, JsonSchema)]
+#[derive(Default, clap::Args, Deserialize, JsonSchema)]
 pub(crate) struct Selector {
     /// Research record to link or look up. Also supply target-id.
     #[arg(long, value_enum)]

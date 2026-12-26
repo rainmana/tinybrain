@@ -97,17 +97,21 @@ impl Item {
 
     /// Preserve attribution by position in the verified review history.
     /// Do not duplicate private notes or count repeated links as new leads.
-    pub(super) fn research_links(&self) -> Vec<Value> {
+    pub(super) fn citations(&self) -> BTreeMap<(&Request, &str), Vec<usize>> {
         let mut groups = BTreeMap::new();
         for (i, decision) in self.reviews.iter().enumerate() {
             if let Some(pin) = &decision.research {
                 groups
-                    .entry((&pin.record, &pin.sha256))
+                    .entry((&pin.record, pin.sha256.as_str()))
                     .or_insert_with(Vec::new)
                     .push(i + 1);
             }
         }
         groups
+    }
+
+    pub(super) fn research_links(&self) -> Vec<Value> {
+        self.citations()
             .into_iter()
             .map(|((record, sha256), numbers)| {
                 let mut link = json!(record);

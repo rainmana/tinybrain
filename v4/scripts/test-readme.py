@@ -73,8 +73,11 @@ def check_catalogs(binary, home):
             + example('across', document=guide) + example('saved', document=guide)
             + example('subscriptions', document=guide) + example('inbox', document=guide)
             + example('research', document=guide) + example('impact', document=guide)
-            + example('cross-query', document=guide))
+            + example('cross-query', document=guide) + example('reassess', document=guide)
+            + example('reassess-resolve', document=guide))
     lines = run_example(binary, home, code)
+    queue, resolved, remaining = map(json.loads, lines[-3:])
+    lines = lines[:-3]
     signoff, refreshed_signoff, cross = map(json.loads, lines[-3:])
     lines = lines[:-3]
     mar, third, updated, impact = map(json.loads, lines[-4:])
@@ -160,6 +163,22 @@ def check_catalogs(binary, home):
         assert row['change'] == witness['change'] == change
         assert row[side]['snapshot_id'] == 'feb' and row[side]['id'] == record['id']
         assert row[side]['citation'] == replay['changes'][0]['after']['citation']
+
+    assert queue['next_after'] is None and queue['compared'] == 2
+    queued, = queue['items']
+    assert queued['research'] == citation and len(queued['reasons']) == 2
+    reasons = {reason['basis']: reason for reason in queued['reasons']}
+    for basis, current, example_row in [('same_query', impact, overlap), ('shared_record', cross, shared)]:
+        reason = reasons[basis]
+        assert reason['review_numbers'] == [2] and reason['overlap_count'] == 1
+        assert reason['examples'] == [example_row]
+        for side, expected in [('earlier', linked), ('current', current)]:
+            for key in ('item_id', 'revision_id', 'subscription', 'search', 'status'):
+                assert reason[side][key] == expected[key]
+    assert resolved['applied'] and resolved['status'] == 'resolved' and resolved['item_id'] == cross['item_id']
+    assert resolved['revision_id'] != cross['revision_id']
+    assert remaining['next_after'] is None
+    assert remaining['items'] == [dict(research=citation, reasons=[reasons['same_query']])]
 
 
 def check_upgrade(old, new, home, notebook):

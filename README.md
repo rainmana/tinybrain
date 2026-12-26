@@ -275,6 +275,8 @@ The native tools run offline. You choose when to refresh. An MCP client can list
 
 ## In the current source build
 
+**Which decisions deserve another look?** Run `tinybrain --data-dir "$D" datasets reassessment-queue` with your notebook path in `D` or call `reassessment_queue` over read-only MCP. The [reassessment queue](v4/README.md#reassess-earlier-decisions) groups open changes by the exact finding revision, hypothesis review or report cited earlier. If two searches point to one finding, you can check both reasons together and resolve one while keeping the other open.
+
 **Which intelligence changes made us revisit this decision?** [Link a review to research](v4/README.md#link-a-review-to-research) and look up the items that cited an exact finding revision, hypothesis review or timeline report. The CLI and read-only MCP can trace the decision back to the cited originals. Use a [restored copy](v4/RELEASE.md#upgrade-from-beta5) when trying this after Beta 5.
 
 **A requirement changed again. Which finding did we review last time?** [Check the impact of an inbox update](v4/README.md#find-decisions-to-revisit) from the CLI or read-only MCP. Tinybrain finds earlier changes to the same record or relationship, shows the research cited on each, and lets you replay both comparisons. The reviewer decides whether to reopen a finding.

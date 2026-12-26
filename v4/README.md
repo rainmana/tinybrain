@@ -1,8 +1,8 @@
-# Tinybrain 4.0.0-beta.6.dev.3
+# Tinybrain 4.0.0-beta.6.dev.4
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
-**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta5) first. Keep the original and a verified backup. Use this development build on a restored copy to [link a review to research](#link-a-review-to-research), [find decisions to revisit](#find-decisions-to-revisit) and [check other saved searches](#check-other-saved-searches). The published Beta 5 ZIPs support inbox reviews and observation links.
+**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta5) first. Keep the original and a verified backup. Use this development build on a restored copy to [link a review to research](#link-a-review-to-research) and [reassess earlier decisions](#reassess-earlier-decisions) when a saved search changes. The published Beta 5 ZIPs support inbox reviews and observation links.
 
 **Starting with the ZIP?** [Create a disposable notebook](#local-cli) and [compare two editions of a checklist](#import-custom-reference-data) in a POSIX shell. The February checklist adds a requirement to record the reviewer. [Save a search](#save-a-search-and-check-for-changes), [monitor the checklist](#monitor-a-source) and [link a review note to a local observation](#review-an-intelligence-inbox). The last two examples use Python 3 to read IDs from JSON. You can try the whole exercise offline.
 
@@ -617,6 +617,47 @@ record or its search result. The other can cite it in a changed relationship
 as the claim or a resolved endpoint. Check each example’s `role` and `side`
 before drawing conclusions.
 
+### Reassess earlier decisions
+
+Which decisions deserve another look across all open inbox items? Continue
+in the same shell. The read-only queue needs no starting item ID.
+
+<!-- quickstart-reassess -->
+```sh
+queue=$("$TB" --data-dir "$D" datasets reassessment-queue)
+printf '%s\n' "$queue"
+```
+
+Look for one finding, `reviewer-field` revision 1, with two `reasons`.
+The March `reviews` change repeats the [same query](#find-decisions-to-revisit).
+The `signoff` change [shares a February record](#check-other-saved-searches).
+Check the examples’ replay pins and read the numbered reviews on the earlier
+item before deciding what to do.
+
+Suppose Alex confirms that both changes describe the same removal. Resolve
+just the `signoff` item using the revision from the queue. If another review
+has changed that revision, read the item again before acting.
+
+<!-- quickstart-reassess-resolve -->
+```sh
+revision=$(printf '%s\n' "$queue" | python3 -c '
+import json, sys
+finding, = json.load(sys.stdin)["items"]
+current, = (r["current"] for r in finding["reasons"] if r["current"]["item_id"] == sys.argv[1])
+print(current["revision_id"])' "$signoff")
+"$TB" --data-dir "$D" datasets review-inbox-item "$signoff" \
+  --expect-revision-id "$revision" --status resolved --author alex --role human \
+  --note 'Same removal as the March checklist. Continue the review there.'
+"$TB" --data-dir "$D" datasets reassessment-queue
+```
+
+The finding stays unchanged. Its remaining reason points to the open
+`reviews` item. Filter current changes with `--subscription` or `--search`,
+or use the [research flags](#link-a-review-to-research) to focus on one decision.
+Each page groups its reasons by exact research record. The same decision can
+appear on later pages. Follow `next_after` with `--after` until it is null,
+even after an empty page.
+
 ### Verify and update
 
 - **Before import**, check the source and rights. `--dry-run` validates the file and reports its SHA-256 without opening the notebook. A write requires the expected lowercase digest. The examples use known bytes. For third-party data, check a trusted digest independently. Treat all text as untrusted, including anything sent to an MCP client.
@@ -952,6 +993,7 @@ The read-only server can disclose any pinned source range in the selected engage
 | `inbox_item` | `item_id` | Read the query and review history. Verify linked observations and research records. |
 | `diff_inbox_item` | `item_id`, optional `after`, `limit` | Verify both editions and replay a retained change independently of the subscription. |
 | `inbox_impact` | `item_id`, optional `across_queries`, `after`, `limit` (1–8) | [Find earlier research decisions to revisit](#find-decisions-to-revisit) for the same search. Set `across_queries` to true to [check other saved searches](#check-other-saved-searches). |
+| `reassessment_queue` | Optional `subscription`, `search`, `target`, `target_id`, `target_revision`, `after`, `limit` (1–8) | [Reassess earlier decisions](#reassess-earlier-decisions) across open changes. Replay both citations for each example with `diff_inbox_item`. |
 | `list_subscriptions` | Optional `after` (last name), `limit` | [Check which sources are due](#monitor-a-source) in this notebook. |
 | `subscription_status` | `name` | Read the current edition, state ID and last comparison summaries. |
 | `diff_subscription` | `name`, `search`, `expect_state_id`, optional `after`, `limit` | Verify both editions and read the latest cited changes. |

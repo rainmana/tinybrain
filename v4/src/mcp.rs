@@ -296,6 +296,21 @@ impl Server {
         )
     }
 
+    /// Group research cited on prior reviews by exact decision, with reasons to revisit it from open inbox changes.
+    /// Optional subscription and search filter open changes. Supply a complete target to check one research record.
+    /// Scan 1–8 candidates per page. Follow next_after even on empty pages. A record can recur across pages.
+    /// Replay both example pins with diff_inbox_item before acting. This never reopens a finding or changes triage.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn reassessment_queue(
+        &self,
+        Parameters(input): Parameters<datasets::ReassessmentQueue>,
+    ) -> CallToolResult {
+        result(
+            self.query(Action::Datasets(datasets::Read::ReassessmentQueue(input)))
+                .await,
+        )
+    }
+
     /// List local subscriptions and due checks in name order. No network requests.
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]
     async fn list_subscriptions(

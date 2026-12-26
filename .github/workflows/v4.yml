@@ -172,6 +172,14 @@ jobs:
           else
             "${command[@]}"
           fi
+      - name: Verify the reassessment queue, guarded triage and restored MCP reads
+        run: |
+          command=(python scripts/rehearse-reassessment.py "$TARGET" "dist/tinybrain-$TARGET.zip")
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python ../docs/v4/tools/deny_network.py "${command[@]}"
+          else
+            "${command[@]}"
+          fi
       - name: Verify intelligence inbox triage, retained citations and restored MCP reads
         run: |
           command=(python scripts/rehearse-inbox.py "$TARGET" "dist/tinybrain-$TARGET.zip")

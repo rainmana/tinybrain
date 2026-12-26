@@ -85,8 +85,7 @@ impl Impact {
         let mut rows = storage::earlier_reviews(
             client,
             owner,
-            item.search(),
-            self.across_queries,
+            Some((item.search(), self.across_queries)),
             bound,
             limit + 1,
         )
@@ -94,9 +93,9 @@ impl Impact {
         let next = (rows.len() > limit).then(|| self.token(&rows[limit - 1].key()));
         rows.truncate(limit);
 
-        let mut current = Identities::new(self.across_queries);
         item.verify_links(root, client).await?;
-        item.compare(root, client, Page::collect(&mut current))
+        let current = item
+            .index_changes(root, client, self.across_queries)
             .await?;
         let mut matches = Vec::new();
         let mut compared = 0;
@@ -108,17 +107,13 @@ impl Impact {
             if research.is_empty() {
                 continue;
             }
-            let mut shared = current.intersect();
-            earlier.verify_links(root, client).await?;
-            earlier
-                .compare(root, client, Page::collect(&mut shared))
-                .await?;
+            let (count, examples) = item.overlap(root, client, earlier, &current).await?;
             compared += 1;
-            if shared.overlap_count != 0 {
+            if count != 0 {
                 let mut entry = earlier.summary()?;
                 entry["research"] = Value::Array(research);
-                entry["overlap_count"] = json!(shared.overlap_count);
-                entry["examples"] = Value::Array(shared.examples(earlier.id(), item.id()));
+                entry["overlap_count"] = json!(count);
+                entry["examples"] = Value::Array(examples);
                 matches.push(entry);
             }
         }
@@ -136,7 +131,37 @@ impl Impact {
 }
 
 impl Item {
-    fn comparable(&self, earlier: &Item, across_queries: bool) -> Result<bool> {
+    pub(super) async fn index_changes(
+        &self,
+        root: &Path,
+        client: &Client,
+        across: bool,
+    ) -> Result<Identities<'static>> {
+        let mut index = Identities::new(across);
+        self.compare(root, client, Page::collect(&mut index))
+            .await?;
+        Ok(index)
+    }
+
+    pub(super) async fn overlap(
+        &self,
+        root: &Path,
+        client: &Client,
+        earlier: &Item,
+        current: &Identities<'_>,
+    ) -> Result<(usize, Vec<Value>)> {
+        let mut shared = current.intersect();
+        earlier.verify_links(root, client).await?;
+        earlier
+            .compare(root, client, Page::collect(&mut shared))
+            .await?;
+        Ok((
+            shared.overlap_count,
+            shared.examples(earlier.id(), self.id()),
+        ))
+    }
+
+    pub(super) fn comparable(&self, earlier: &Item, across_queries: bool) -> Result<bool> {
         // Different subscriptions may monitor different slots in the same
         // saved query. A recreated search with identical terms gets a new ID.
         let a = &self.change;
