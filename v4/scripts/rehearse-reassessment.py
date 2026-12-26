@@ -1,4 +1,4 @@
-"""Check the reassessment queue, portable reports and outcomes against retained and restored evidence."""
+"""Check the reassessment queue, reports, outcomes and inbox history against retained and restored evidence."""
 import argparse
 import hashlib
 import json
@@ -33,6 +33,17 @@ def recorded(item, report, outcome, number=1):
     assert decision['research'] == report['report']['research']
     assert decision['reassessment'] == dict(report_sha256=report['sha256'], outcome=outcome)
     return outcome_row(item, 'recorded', review_number=number, author='reviewer', role='human', outcome=outcome)
+
+
+def history_item(summary, item, *numbers):
+    """Compare a history row with the list summary and specific original decisions."""
+    assert summary['revision_id'] == item['revision_id']
+    reviews = []
+    for number in numbers:
+        decision = dict(item['reviews'][number - 1], review_number=number)
+        del decision['note']
+        reviews.append(decision)
+    return dict(summary, reviews=reviews)
 
 
 def check_report(export, owner, group, sources):
@@ -76,7 +87,7 @@ def exercise(binary, work, previous):
         assert result.returncode == 0, (args, result.stderr)
         if output:
             output.write_bytes(result.stdout)
-        if args[:2] == ('datasets', 'verify-reassessment-report') and '--text' in args:
+        if args[:2] in [('datasets', 'verify-reassessment-report'), ('datasets', 'inbox-history')] and '--text' in args:
             return result.stdout.decode('ascii')
         return json.loads(result.stdout)
 
@@ -85,6 +96,15 @@ def exercise(binary, work, previous):
 
     def queue(*args, **kwargs):
         return ds('reassessment-queue', *args, **kwargs)
+
+    def history(*args, reject=False):
+        result = ds('inbox-history', *args, reject=reject)
+        if not reject:
+            assert result['engagement_id'] == owner and result['publisher_authenticated'] is False
+            serialized = json.dumps(result)
+            for private in ('Private review note', 'control text', 'Observed delay', 'Timing confirmed', 'query_pin'):
+                assert private not in serialized
+            return result
 
     def export(*args, **kwargs):
         return ds('reassessment-report', *args, **kwargs)
@@ -142,7 +162,7 @@ def exercise(binary, work, previous):
     # A more recent review concerns B. It should consume one scan without
     # adding a reason when both open changes concern A.
     _, unrelated = refresh(watch('other', 'unrelated', 'jan', 'B'), 'feb')
-    review(unrelated, 'dismissed', *finding)
+    unrelated = review(unrelated, 'dismissed', *finding)
     _, same = refresh(state, 'mar')
     _, cross = refresh(watch('audit', 'signoff', 'feb', 'A'), 'mar')
     assert old['checked_unix_ms'] < unrelated['checked_unix_ms'] < same['checked_unix_ms'] < cross['checked_unix_ms']
@@ -203,6 +223,36 @@ def exercise(binary, work, previous):
         queue(*args, reject=True)
     ds('inbox-impact', same['item_id'], '--after', cursor, reject=True)
 
+    # Default history includes closed items, repeated citations and changes awaiting a first review.
+    inventory = ds('list-inbox', '--status', 'all')['items']
+    earlier = history_item(inventory[0], old, 1, 2, 3)
+    dismissed = history_item(inventory[1], unrelated, 1)
+    pending = [dict(row, reviews=[]) for row in (same, cross)]
+    initial_history = history()
+    assert initial_history['items'] == [earlier, dismissed, *pending]
+    assert initial_history['scanned'] == 4 and initial_history['next_after'] is None
+    assert initial_history['summary'] == dict(items=4, open=2, unreviewed=2, reviews=4,
+                                             outcomes=dict(unchanged=0, revise=0, inconclusive=0))
+    assert history('--status', 'open')['items'] == pending
+    assert history(*hypothesis)['items'] == [history_item(inventory[0], old, 3)]
+    assert history(*finding)['items'] == [history_item(inventory[0], old, 1, 2), dismissed]
+    assert not history(*finding[:-1], '2')['items']
+    assert history('--subscription', 'monthly', '--search', 'checks')['items'] == [earlier, pending[0]]
+    assert not history('--author', 'other')['items']
+
+    # A continuation is scoped to this engagement, command and all filters, but not the page size.
+    prefix = history('--limit', '1')
+    resume = prefix['next_after']
+    assert resume and prefix['items'] == [earlier] and prefix['scanned'] == 1
+    assert history('--after', resume, '--limit', '8')['items'] == [dismissed, *pending]
+    assert '--after ' + resume in ds('inbox-history', '--text', '--limit', '1')
+    for extra in [('--status', 'open'), ('--author', 'reviewer'), ('--subscription', 'monthly'),
+                  ('--search', 'checks'), finding, ('--outcome', 'revise'), ('--report-sha256', 'a' * 64)]:
+        history('--after', resume, *extra, reject=True)
+    for invalid in [('--limit', '0'), ('--limit', '9'), ('--after', cursor), ('--after', resume[:-1]),
+                    ('--report-sha256', 'A' * 64), ('--outcome', 'resolved'), ('--author', 'Reviewer'), finding[:-2]]:
+        history(*invalid, reject=True)
+
     saved, altered = work / 'report.json', work / 'changed.json'
     original = export(*finding, '--limit', '8', output=saved)
     uncertain = outcome_args(saved, original['sha256'], 'inconclusive')
@@ -261,11 +311,13 @@ def exercise(binary, work, previous):
     book = work / 'other'
     assert cli('init')['engagement_id'] != owner
     queue('--after', cursor, reject=True)
+    history('--after', resume, reject=True)
     verify(saved, reject=True)
     book = work / 'restored'
     assert cli('restore', '--from', backup) == receipt
     before = file_hashes(book)
     assert queue('--limit', '8') == full
+    assert history() == initial_history
     assert export(*finding) == original
     verify(saved)
     with mcp_client(binary, book, dict(os.environ)) as request:
@@ -286,6 +338,8 @@ def exercise(binary, work, previous):
         path = book / 'originals-v1' / sha(raw)
         assert path.read_bytes() == raw
         path.write_bytes(raw.swapcase())
+        history(reject=True)
+        ds('inbox-history', '--text', reject=True)
         queue('--limit', '8', reject=True)
         export(*finding, reject=True)
         verify(saved, reject=True)
@@ -296,6 +350,8 @@ def exercise(binary, work, previous):
     # Closing the partially scanned item must reset the inner cursor.
     current = grouped['finding']['reasons'][0]['current']
     active = review(current, 'acknowledged')
+    assert history('--status', 'acknowledged')['items'] == [
+        history_item(ds('list-inbox', '--status', 'acknowledged')['items'][0], active, 1)]
     review(current, 'resolved', reject=True)
     review(active, 'investigating', *uncertain, reject=True)
     assert verify(saved, '--outcomes')['outcomes'] == [outcome_row(active, 'stale'), outcome_row(cross)]
@@ -373,7 +429,39 @@ def exercise(binary, work, previous):
     links = ds('list-inbox', '--status', 'all', *finding)
     assert [row['item_id'] for row in links['items']] == [item['item_id'] for item in (old, unrelated, same, cross)]
     assert not ds('list-inbox', '--status', 'all', *finding[:-1], '2')['items']
+    # Review numbers are absolute. The first decision still appears after the second one closed the item.
+    settled, accepted = links['items'][2:]
+    ledger = history()
+    assert ledger['items'] == [earlier, dismissed, history_item(settled, revised, 1, 2),
+                               history_item(accepted, confirmed, 1)]
+    assert ledger['summary'] == dict(items=4, open=0, unreviewed=0, reviews=7,
+                                    outcomes=dict(unchanged=1, revise=1, inconclusive=1))
+    report_filter = ('--report-sha256', original['sha256'])
+    assert not history(*report_filter, '--outcome', 'revise')['items']  # Filters must match one decision.
+    assert history('--status', 'resolved', '--outcome', 'inconclusive')['items'] == [
+        history_item(settled, revised, 1)]
+    assert history('--outcome', 'revise')['items'] == [history_item(settled, revised, 2)]
+    skipped = history(*report_filter, '--limit', '2')
+    assert skipped['scanned'] == 2 and skipped['next_after'] and skipped['items'] == []
+    remainder = history(*report_filter, '--after', skipped['next_after'])
+    assert remainder['scanned'] == 2 and remainder['next_after'] is None
+    assert remainder['items'] == [history_item(settled, revised, 1), history_item(accepted, confirmed, 1)]
+    assert remainder['summary'] == dict(items=2, open=0, unreviewed=0, reviews=2,
+                                       outcomes=dict(unchanged=1, revise=0, inconclusive=1))
+    readable_history = ds('inbox-history', '--text', *report_filter)
+    for expected_text in [owner, original['sha256'], 'reviewer (human)', 'finding delay@1', 'observation memo',
+                          'monthly/checks', 'feb -> mar', '1 unchanged | 0 revise | 1 inconclusive']:
+        assert expected_text in readable_history
+    for hidden in ['Private review note', 'control text', 'Timing confirmed', followup['sha256']]:
+        assert hidden not in readable_history
     with mcp_client(binary, book, dict(os.environ)) as request:
+        continued = dict(report_sha256=original['sha256'], after=skipped['next_after'])
+        for args, page in [({}, ledger), (continued, remainder)]:
+            reply = request('tools/call', dict(name='inbox_history', arguments=args))
+            assert reply['result']['structuredContent'] == page
+        for invalid in [dict(limit=9), dict(after=cursor), dict(target='finding'), dict(file=str(saved))]:
+            bad = request('tools/call', dict(name='inbox_history', arguments=invalid))
+            assert 'error' in bad or bad['result']['isError']
         params = dict(target='finding', target_id='delay', target_revision=1, status='all')
         reply = request('tools/call', dict(name='list_inbox', arguments=params))
         assert reply['result']['structuredContent'] == links
@@ -393,6 +481,13 @@ def exercise(binary, work, previous):
     assert verify(saved, '--outcomes')['outcomes'] == [outcome_row(decided, 'stale'), outcome_row(cross)]
     assert [row['item_id'] for row in ds('list-inbox', '--status', 'all', *hypothesis)['items']] == [
         old['item_id'], same['item_id']]
+    # A later review by a different actor must not inherit the first reviewer's outcome.
+    ds('review-inbox-item', same['item_id'], '--expect-revision-id', decided['revision_id'],
+       '--author', 'sam', '--role', 'human', '--note', 'Separate review', '--status', 'investigating', *finding)
+    assert not history('--author', 'sam', '--outcome', 'revise')['items']
+    assert not history('--author', 'sam', *hypothesis)['items']
+    row, = history('--author', 'sam', *finding)['items']
+    assert row['review_count'] == 2 and [r['review_number'] for r in row['reviews']] == [2]
     if previous:
         executable, book = previous, work / 'rollback'
         assert cli('restore', '--from', archive) == receipt6
@@ -403,6 +498,8 @@ def exercise(binary, work, previous):
                 deleted_history_rejected=True, report_matches_restored_mcp=True,
                 guarded_outcome_retry_verified=True, outcomes_per_current_item_verified=True,
                 historical_outcomes_preserved=True, outcome_links_match_restored_mcp=True,
+                inbox_history_verified=True, history_filters_and_paging_verified=True,
+                history_matches_restored_mcp=True, history_rejects_damaged_evidence=True,
                 grouped_decisions=len(full['items']), reasons_per_decision=2, replayed_example_pairs=2,
                 repeated_citation_grouped=True, guarded_triage_verified=True, cursor_isolation_verified=True,
                 closed_during_pagination=True, empty_page_continued=True, restored_mcp_matches_cli=True,
@@ -434,7 +531,7 @@ def main():
         with args.receipt.open('x', encoding='utf-8') as stream:
             json.dump(report, stream, indent=2, sort_keys=True)
             stream.write('\n')
-    print('Passed grouped reassessment, portable reports, guarded outcomes, pagination and restored MCP replay.')
+    print('Passed reassessment, portable reports, guarded outcomes, inbox history, paging and restored MCP replay.')
 
 
 if __name__ == '__main__':

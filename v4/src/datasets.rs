@@ -9,8 +9,8 @@ mod searches;
 mod subscriptions;
 pub(crate) use searches::{DiffSearch, RunSearch, Write as SearchWrite};
 pub(crate) use subscriptions::inbox::{
-    Detail as InboxDetail, Diff as InboxDiff, Impact as InboxImpact, List as InboxList,
-    ReassessmentQueue, VerifyReport,
+    Detail as InboxDetail, Diff as InboxDiff, History as InboxHistory, Impact as InboxImpact,
+    List as InboxList, ReassessmentQueue, VerifyReport,
 };
 pub(crate) use subscriptions::{
     Diff as SubscriptionDiff, Status as SubscriptionStatus, Write as SubscriptionWrite,
@@ -195,6 +195,8 @@ struct Publication {
 pub(crate) enum Read {
     /// List retained subscription changes, open items by default, oldest first.
     ListInbox(InboxList),
+    /// Verify retained changes and summarize their review history, including closed items.
+    InboxHistory(InboxHistory),
     /// Read one inbox item and its attributed reviews, verifying linked observations and research.
     InboxItem(InboxDetail),
     /// Replay a retained change from both verified editions.
@@ -629,6 +631,7 @@ impl Read {
     pub fn validate(&self) -> Result<()> {
         match self {
             Self::ListInbox(input) => input.validate(),
+            Self::InboxHistory(input) => input.validate(),
             Self::InboxItem(input) => input.validate(),
             Self::DiffInboxItem(input) => input.validate(),
             Self::InboxImpact(input) => input.validate(),
@@ -671,6 +674,7 @@ impl Read {
             Self::Status { snapshot_id } => feed::status(client, owner, &snapshot_id).await?,
             Self::List(list) => list.apply(client, owner).await?,
             Self::ListInbox(input) => input.apply(client, owner).await?,
+            Self::InboxHistory(input) => return Box::pin(input.apply(root, client, owner)).await,
             Self::InboxItem(input) => Box::pin(input.apply(root, client, owner)).await?,
             Self::DiffInboxItem(input) => Box::pin(input.apply(root, client, owner)).await?,
             Self::InboxImpact(input) => Box::pin(input.apply(root, client, owner)).await?,

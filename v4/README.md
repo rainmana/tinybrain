@@ -1,12 +1,12 @@
-# Tinybrain 4.0.0-beta.7.dev.2
+# Tinybrain 4.0.0-beta.7.dev.3
 
-**In development after [Beta 6](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.6)** · Use this checkout (4.0.0-beta.7.dev.2) to [save and verify a reassessment report](#save-and-verify-a-reassessment-report), [record an outcome](#record-a-reassessment-outcome) and see which changes still need review.
+**In development after [Beta 6](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.6)** · Use this checkout to [save and verify a reassessment report](#save-and-verify-a-reassessment-report), [record an outcome](#record-a-reassessment-outcome) and [read the inbox history](#read-the-inbox-history) across open and closed changes.
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
 **New in Beta 6** · [Link an inbox review to research](#link-a-review-to-research) · [Find decisions to revisit](#find-decisions-to-revisit) · [Check other saved searches](#check-other-saved-searches) · [Open the reassessment queue](#reassess-earlier-decisions)
 
-**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta5) first. Keep your original and a verified backup. Use this build on a restored copy. Older builds, including Beta 6, cannot read reviews with reassessment outcomes. Beta 5 also cannot read reviews that cite research records.
+**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta5) first. Keep your original and a verified backup. Use this build on a restored copy. Builds before 4.0.0-beta.7.dev.2, including Beta 6, cannot read reviews with reassessment outcomes. Beta 5 also cannot read reviews that cite research records.
 
 **Starting with the ZIP?** [Create a disposable notebook](#local-cli) and [compare two editions of a checklist](#import-custom-reference-data). February adds a requirement to record the reviewer. The restore log omits that field. [Monitor the checklist](#monitor-a-source), [review the change](#review-an-intelligence-inbox) and cite the finding. In March the requirement disappears. See why two searches lead back to that finding and resolve one review while leaving the other open. The walkthrough runs offline in a POSIX shell with Python 3.
 
@@ -747,12 +747,78 @@ since export.
 | `stale` | The item advanced without a review tied to this report. |
 | `recorded` | A matching review exists, even if later reviews followed. The row includes its `review_number`, `author`, `role` and `outcome`. |
 
-Recording and checking outcomes are CLI-only. In read-only MCP, use
-`list_inbox` with `status: all` and the research target to find the February
-and March reviews, then `inbox_item` to read the note omitted from the summary. The review's
+Recording an outcome and verifying the export are CLI-only. The review's
 `reassessment` stores only `report_sha256` and `outcome`. Keep the plaintext
 export private and separate. Tinybrain saves neither its path nor its body
 in the review.
+
+### Read the inbox history
+
+Both March alerts are resolved. What still needs attention? Continue in
+the same shell to see every retained change, then narrow the history to
+the finding and finally to Sam’s conclusion on the saved report.
+
+<!-- quickstart-inbox-history -->
+```sh
+"$TB" --data-dir "$D" datasets inbox-history
+"$TB" --data-dir "$D" datasets inbox-history \
+  --target finding --target-id reviewer-field --target-revision 1
+"$TB" --data-dir "$D" datasets inbox-history \
+  --author sam --outcome unchanged --report-sha256 "$digest"
+```
+
+The first page shows three changes and four reviews. February’s item is
+still `investigating`. Alex linked the observation in review 1 and cited
+the finding in review 2. The second command returns only review 2 on that
+item and Sam’s review 1 on the March checklist. The last command isolates
+Sam’s decision. Add `--text` to a command for a readable summary.
+
+- History includes all statuses by default, oldest change first. Use
+  `--status open` for work in progress or `--status new` for unreviewed
+  items. The status filter uses the item’s current state. You can also
+  filter by `--subscription` and `--search`.
+- The [research flags](#link-a-review-to-research), `--author`, `--outcome`
+  and `--report-sha256` must all match the same review when combined.
+  Only matching reviews appear, with their original `review_number`.
+  Items without a matching review drop out when you use these filters.
+- `summary` counts the items, open work, unreviewed items, reviews and
+  outcomes on this page. `--limit` controls how many items to scan (1–8,
+  default 4). Follow `next_after` with `--after` in the same notebook with
+  the same filters until it is null, even if a page has no matches.
+
+Read-only MCP `inbox_history` returns the same JSON. History checks the
+retained comparisons and evidence links for the items it returns. It
+omits review notes and query terms. Use `inbox_item` with the item ID
+to read the full reviews. To verify a saved report’s contents, use
+[`verify-reassessment-report`](#save-and-verify-a-reassessment-report)
+with the original export.
+
+#### Count reviews across the notebook
+
+For a handoff, run this on a quiet notebook or a restored copy. History
+is a live view, so changes between pages can affect the totals. The
+example reads two items at a time and prints only the final counts.
+The checklist example gives the same totals as its single page above.
+
+<!-- quickstart-inbox-history-totals -->
+```sh
+python3 - "$TB" "$D" <<'PY'
+import collections, json, subprocess, sys
+
+command = [sys.argv[1], "--data-dir", sys.argv[2], "datasets", "inbox-history", "--limit", "2"]
+totals, outcomes = collections.Counter(), collections.Counter()
+continuation = []
+while True:
+    page = json.loads(subprocess.check_output(command + continuation))
+    summary = page["summary"]
+    outcomes.update(summary.pop("outcomes"))
+    totals.update(summary)
+    if page["next_after"] is None:
+        break
+    continuation = ["--after", page["next_after"]]
+print(json.dumps(dict(totals, outcomes=outcomes)))
+PY
+```
 
 ### Verify and update
 
@@ -1086,6 +1152,7 @@ The read-only server can disclose any pinned source range in the selected engage
 | `run_saved_search` | `name`, optional `expect_saved_id`, `after`, `limit` | [Replay the original search or trace](#save-a-search-and-check-for-changes) and read retained comparison pins. |
 | `diff_saved_search` | `name`, `replace` (array of `OLD=NEW`), optional `expect_saved_id`, `expect_diff_id`, `after`, `limit` | Compare the original results against selected local replacements. No history write. |
 | `list_inbox` | Optional `status`, `subscription`, `search`, `target`, `target_id`, `target_revision`, `after`, `limit` | [List retained changes](#review-an-intelligence-inbox), starting with the oldest open item. |
+| `inbox_history` | Optional `status`, `subscription`, `search`, `target`, `target_id`, `target_revision`, `author`, `outcome`, `report_sha256`, `after`, `limit` (1–8) | [Read reviews and outcomes](#read-the-inbox-history) across open and closed changes. |
 | `inbox_item` | `item_id` | Read the query and review history. Verify linked observations and research records. |
 | `diff_inbox_item` | `item_id`, optional `after`, `limit` | Verify both editions and replay a retained change independently of the subscription. |
 | `inbox_impact` | `item_id`, optional `across_queries`, `after`, `limit` (1–8) | [Find earlier research decisions to revisit](#find-decisions-to-revisit) for the same search. Set `across_queries` to true to [check other saved searches](#check-other-saved-searches). |
@@ -1376,9 +1443,10 @@ python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-reassessment.p
 On macOS or Windows, run the script directly with your target and paths.
 The rehearsal checks the published ZIP, creates a disposable Beta 6 queue,
 restores it with the development binary and compares the complete page.
-After verifying exports, closing items and testing deletion on the copy,
-it restores the original backup with Beta 6 and checks the original queue
-and file hashes.
+It verifies exports, records outcomes and compares CLI and MCP history
+after restore. It also tests closure and deletion on a disposable copy.
+Finally it restores the original backup with Beta 6 and checks the original
+queue and file hashes.
 
 ## Rehearse the Beta 5 upgrade
 

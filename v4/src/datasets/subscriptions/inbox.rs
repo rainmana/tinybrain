@@ -5,6 +5,7 @@ pub(crate) use impact::Impact;
 mod queue;
 pub(crate) use queue::{ReassessmentQueue, report::VerifyReport};
 mod reviews;
+pub(crate) use reviews::history::History;
 
 use super::{
     Edition, Origin, Page, Query, State, Summary, Watch, finish_page, is_digest, query, selection,

@@ -76,8 +76,12 @@ def check_catalogs(binary, home):
             + example('cross-query', document=guide) + example('reassess', document=guide)
             + example('reassess-resolve', document=guide)
             + example('reassessment-report', document=guide) + example('verify-reassessment-report', document=guide)
-            + example('reassessment-outcome', document=guide))
+            + example('reassessment-outcome', document=guide)
+            + example('inbox-history', document=guide)
+            + example('inbox-history-totals', document=guide))
     lines = run_example(binary, home, code)
+    history, by_finding, by_report, totals = map(json.loads, lines[-4:])
+    lines = lines[:-4]
     reviewed, checked = map(json.loads, lines[-2:])
     lines = lines[:-2]
     export, proof = map(json.loads, lines[-2:])
@@ -201,6 +205,25 @@ def check_catalogs(binary, home):
     outcome, = checked['outcomes']
     assert outcome == dict(item_id=reviewed['item_id'], revision_id=reviewed['revision_id'], status='resolved',
                            state='recorded', review_number=1, author='sam', role='human', outcome='unchanged')
+
+    assert history['next_after'] is None and history['scanned'] == 3
+    assert history['summary'] == dict(items=3, open=1, unreviewed=0, reviews=4,
+                                      outcomes=dict(unchanged=1, revise=0, inconclusive=0))
+    assert totals == history['summary']
+    february, march, approvals = history['items']
+    for change, source in [(february, linked), (march, reviewed), (approvals, resolved)]:
+        assert change['item_id'] == source['item_id'] and change['status'] == source['status']
+        assert 'query_pin' not in change
+        expected = []
+        for number, decision in enumerate(source['reviews'], 1):
+            projected = dict(decision, review_number=number)
+            del projected['note']
+            expected.append(projected)
+        assert change['reviews'] == expected
+    assert february['status'] == 'investigating'
+    assert by_finding['items'] == [dict(february, reviews=february['reviews'][1:]), march]
+    assert by_finding['summary']['reviews'] == 2 and by_finding['next_after'] is None
+    assert by_report['items'] == [march] and by_report['next_after'] is None
 
 
 def check_upgrade(old, new, home, notebook):

@@ -752,10 +752,56 @@ separately for replay and retries. Its path and body are never copied
 into the review. Use a restored copy for testing and keep your original
 backup. Beta 6 cannot read reviews containing outcomes.
 
+### Read the inbox history
+
+The development build after Beta 6 can answer two different questions
+from retained changes. Which items need attention today? What did a
+particular reviewer conclude at the time? [Run the checklist example](../../v4/README.md#read-the-inbox-history)
+or use the following commands in a notebook with an intelligence inbox.
+
+```sh
+"$TB" --data-dir "$D" datasets inbox-history --status open --text
+"$TB" --data-dir "$D" datasets inbox-history --outcome revise --limit 2
+```
+
+The CLI returns JSON by default. Read-only MCP `inbox_history` accepts
+the same filters with underscores, for example
+`{"author":"sam","outcome":"unchanged"}`. Only the CLI supports `--text`.
+
+| Select | How it works |
+|---|---|
+| Changes | The default includes every retained status, oldest change first. Filter by `--subscription`, `--search` or the item's **current** `--status`. Use `new` for changes awaiting a first review and `open` to include acknowledged and investigating items too. |
+| Reviews | Filter by `--author`, `--outcome`, `--report-sha256` or an [exact research target](#review-intelligence-changes). All supplied review filters must match the same decision. A target of `report` selects a saved timeline report. The digest selects an exported reassessment report. |
+| Follow-up | Read `inbox-item` with the returned `item_id` and look up the original one-based `review_number` for the note. Replay the comparison with `diff-inbox-item`. |
+
+Each row includes the current revision, status and full `review_count`
+for that item. Its `reviews` array contains the matching decisions in
+their original order. Each decision retains the status recorded at the
+time. For example, an inconclusive review can appear on a now-resolved
+item. A review filter excludes items with no matching decisions.
+
+**Counts apply to the page.** The summary counts returned items, open
+items, items with no reviews, matching reviews and each recorded outcome.
+One item can have several outcomes. The `scanned` count includes candidate
+items with no matching review. Each page considers at most `--limit`
+items (1–8, default 4). Pass `next_after` back as `--after` with the same
+filters and engagement until it is null, including on empty pages. Page
+size may change. Start over after edits to pick up changes to earlier rows.
+
+Before returning results, Tinybrain replays each included comparison
+from retained editions and checks its research and observation links.
+A failed check stops the page. This view omits notes, query terms and
+source contents. Treat identifiers, attribution and source labels as
+private. Authors and roles are local assertions. A stored digest lets
+you find decisions after moving a report. To verify the selected reasons
+again, [check the export](#verify-the-evidence-behind-a-reassessment)
+against its independently retained digest. Deleting an inbox item removes
+its review history from subsequent reads.
+
 ### Retention and access
 
 The CLI and authorized MCP clients can read all items in this notebook.
-MCP exposes `list_inbox`, `inbox_item`, `diff_inbox_item`, `inbox_impact` and `reassessment_queue`. The development build also exposes `reassessment_report`. For example,
+MCP exposes `list_inbox`, `inbox_item`, `diff_inbox_item`, `inbox_impact` and `reassessment_queue`. The development build also exposes `reassessment_report` and `inbox_history`. For example,
 call `list_inbox` with `{"status":"investigating"}`, then pass
 `{"item_id":"…"}` to either detail tool. Reuse the diff’s `pin` for replay.
 MCP cannot change the inbox even with writes enabled.
