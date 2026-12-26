@@ -1,6 +1,12 @@
-# Tinybrain 4.0.0-beta.7.dev.2
+# Tinybrain 4.0.0-beta.7.dev.3
 
 **Development build after [Beta 6](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.6).** Use a disposable notebook or restore a working copy from a verified backup. Keep the original executable, backup and notebook for rollback.
+
+## Review history in development
+
+[Read the inbox history](README.md#read-the-inbox-history) with `datasets inbox-history --text`. Each page shows retained changes, open work, reviewers and conclusions. Use JSON or read-only MCP `inbox_history` to follow the same history by research record, report digest, reviewer or outcome. Combining filters narrows the results to individual reviews that match them all.
+
+The command replays the comparisons and checks the evidence links for returned items. It reads existing notebooks without a migration. Keep the external report if you want to verify the exact evidence selection later.
 
 ## Reassessment reports and outcomes in development
 

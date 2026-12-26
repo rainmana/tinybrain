@@ -313,6 +313,14 @@ The native tools run offline. You choose when to refresh. An MCP client can list
 1. [Save the evidence](v4/README.md#save-and-verify-a-reassessment-report) with `datasets reassessment-report` or read-only MCP `reassessment_report`. Each example cites byte ranges in the original files. Keep the private JSON and its digest separately.
 2. [Record a conclusion](v4/README.md#record-a-reassessment-outcome) with `datasets review-inbox-item`. Choose `unchanged`, `revise` or `inconclusive` for one item. TinyBrain verifies the report and links the review to the exact research record. The finding itself stays intact.
 3. [Check the saved page](docs/v4/REFERENCE_DATA.md#record-a-reassessment-outcome) with `datasets verify-reassessment-report`. Use `--text` for the evidence or `--outcomes` to see which items still need review, even after restoring a backup.
+4. [Read the notebook’s review history](v4/README.md#read-the-inbox-history) with `datasets inbox-history --text` or read-only MCP `inbox_history`. Both March alerts are closed. The February investigation is still open. Filter by the finding to see which reviews cited it, or [count reviews and outcomes across the notebook](v4/README.md#count-reviews-across-the-notebook) for a handoff.
+
+The first two summary lines from the checklist walkthrough show why a resolved alert and a changed conclusion are different things.
+
+```text
+This page | 3 scanned | 3 items | 1 open | 0 unreviewed | 4 reviews
+Outcomes | 1 unchanged | 0 revise | 0 inconclusive
+```
 
 These commands require a build from source. Try them on a restored copy and keep your originals. Beta 6 cannot read inbox reviews that contain outcomes.
 
