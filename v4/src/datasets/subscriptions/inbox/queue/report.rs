@@ -134,6 +134,9 @@ pub(crate) struct VerifyReport {
     /// Print a human-readable evidence summary after successful verification.
     #[arg(long)]
     text: bool,
+    /// Include live status and any recorded outcome for each current item.
+    #[arg(long, conflicts_with = "text")]
+    outcomes: bool,
 }
 
 #[derive(Deserialize)]
@@ -151,6 +154,19 @@ struct Revision<'a> {
     item_id: &'a str,
     revision_id: &'a str,
     review_count: usize,
+}
+
+struct Current {
+    item_id: String,
+    revision_id: String,
+    review_count: usize,
+}
+
+struct Verified {
+    report: Value,
+    digest: String,
+    target: Request,
+    current: Vec<Current>,
 }
 
 impl VerifyReport {
@@ -188,12 +204,7 @@ impl VerifyReport {
         Ok((report, sha256))
     }
 
-    pub(in crate::datasets) async fn apply(
-        self,
-        root: &Path,
-        client: &Client,
-        owner: &str,
-    ) -> Result<Vec<u8>> {
+    async fn verify(&self, root: &Path, client: &Client, owner: &str) -> Result<Verified> {
         let (report, digest) = self.read(owner)?;
         let mut record = report["research"].clone();
         record
@@ -262,21 +273,85 @@ impl VerifyReport {
         }
 
         let mut page = QueuePage::for_report();
+        let mut current = Vec::new();
         for group in pairs.chunk_by(|a, b| a.0.id() == b.0.id()) {
+            let item = group[0].0;
+            current.push(Current {
+                item_id: item.id().to_owned(),
+                revision_id: item.revision_id()?,
+                review_count: item.reviews.len(),
+            });
             let earlier: Vec<_> = group.iter().map(|&(_, item)| item).collect();
-            page.collect(root, client, group[0].0, earlier, Some(&target))
+            page.collect(root, client, item, earlier, Some(&target))
                 .await?;
         }
         ensure!(
             page.document(owner)?.as_ref() == Some(&report),
             "replayed report does not match retained evidence"
         );
+        Ok(Verified {
+            report,
+            digest,
+            target,
+            current,
+        })
+    }
+
+    /// Only a current side of the verified selection may receive an outcome.
+    /// The caller also checks the live guard (or an exact retry) under the lock.
+    pub(in crate::datasets::subscriptions::inbox) async fn review_target(
+        root: &Path,
+        client: &Client,
+        owner: &str,
+        file: &Path,
+        expected: &str,
+        item_id: &str,
+        revision_id: &str,
+    ) -> Result<Request> {
+        let verifier = Self {
+            file: file.into(),
+            expect_sha256: Some(expected.to_owned()),
+            text: false,
+            outcomes: false,
+        };
+        let verified = verifier.verify(root, client, owner).await?;
+        ensure!(
+            verified
+                .current
+                .iter()
+                .any(|r| r.item_id == item_id && r.revision_id == revision_id),
+            "report does not cover this current inbox item at the expected revision"
+        );
+        Ok(verified.target)
+    }
+
+    pub(in crate::datasets) async fn apply(
+        self,
+        root: &Path,
+        client: &Client,
+        owner: &str,
+    ) -> Result<Vec<u8>> {
+        let Verified {
+            report,
+            digest,
+            target,
+            current,
+        } = self.verify(root, client, owner).await?;
         if self.text {
             return text::render(&report, &digest);
         }
-        Ok(serde_json::to_vec(
-            &json!({"verified":true, "sha256":digest, "engagement_id":owner, "scope":"selected_pairs",
-            "reasons":reasons.len(), "publisher_authenticated":false}),
-        )?)
+        let mut result = json!({"verified":true, "sha256":digest, "engagement_id":owner, "scope":"selected_pairs",
+            "reasons":report["reasons"].as_array().context("missing report reasons")?.len(), "publisher_authenticated":false});
+        if self.outcomes {
+            // Keep live triage separate from the historical proof and its digest.
+            let mut rows = Vec::new();
+            for pin in current {
+                let live = storage::get_item(client, owner, &pin.item_id).await?;
+                live.verify_links(root, client).await?;
+                rows.push(live.outcome_status(pin.review_count, &digest, &target)?);
+            }
+            result["outcomes"] = Value::Array(rows);
+        }
+        Ok(serde_json::to_vec(&result)?)
     }
 }

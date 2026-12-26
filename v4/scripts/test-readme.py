@@ -75,8 +75,11 @@ def check_catalogs(binary, home):
             + example('research', document=guide) + example('impact', document=guide)
             + example('cross-query', document=guide) + example('reassess', document=guide)
             + example('reassess-resolve', document=guide)
-            + example('reassessment-report', document=guide) + example('verify-reassessment-report', document=guide))
+            + example('reassessment-report', document=guide) + example('verify-reassessment-report', document=guide)
+            + example('reassessment-outcome', document=guide))
     lines = run_example(binary, home, code)
+    reviewed, checked = map(json.loads, lines[-2:])
+    lines = lines[:-2]
     export, proof = map(json.loads, lines[-2:])
     lines = lines[:-2]
     assert proof['verified'] and proof['sha256'] == export['sha256']
@@ -189,6 +192,15 @@ def check_catalogs(binary, home):
     assert resolved['revision_id'] != cross['revision_id']
     assert remaining['next_after'] is None
     assert remaining['items'] == [dict(research=citation, reasons=[reasons['same_query']])]
+    assert reviewed['applied'] and reviewed['status'] == 'resolved' and reviewed['item_id'] == impact['item_id']
+    assert reviewed['revision_id'] != impact['revision_id']
+    review, = reviewed['reviews']
+    assert review['research'] == export['report']['research'] == citation
+    assert review['reassessment'] == dict(report_sha256=export['sha256'], outcome='unchanged')
+    assert checked['verified'] and checked['sha256'] == export['sha256']
+    outcome, = checked['outcomes']
+    assert outcome == dict(item_id=reviewed['item_id'], revision_id=reviewed['revision_id'], status='resolved',
+                           state='recorded', review_number=1, author='sam', role='human', outcome='unchanged')
 
 
 def check_upgrade(old, new, home, notebook):

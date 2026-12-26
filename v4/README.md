@@ -1,12 +1,12 @@
-# Tinybrain 4.0.0-beta.7.dev.1
+# Tinybrain 4.0.0-beta.7.dev.2
 
-**In development after [Beta 6](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.6)** · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) to check the evidence again after the queue changes. Use this checkout for the new commands.
+**In development after [Beta 6](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.6)** · Use this checkout (4.0.0-beta.7.dev.2) to [save and verify a reassessment report](#save-and-verify-a-reassessment-report), [record an outcome](#record-a-reassessment-outcome) and see which changes still need review.
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
 **New in Beta 6** · [Link an inbox review to research](#link-a-review-to-research) · [Find decisions to revisit](#find-decisions-to-revisit) · [Check other saved searches](#check-other-saved-searches) · [Open the reassessment queue](#reassess-earlier-decisions)
 
-**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta5) first. Keep your original and a verified backup. Use Beta 6 on a restored copy. Beta 5 cannot read inbox reviews that cite research records.
+**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta5) first. Keep your original and a verified backup. Use this build on a restored copy. Older builds, including Beta 6, cannot read reviews with reassessment outcomes. Beta 5 also cannot read reviews that cite research records.
 
 **Starting with the ZIP?** [Create a disposable notebook](#local-cli) and [compare two editions of a checklist](#import-custom-reference-data). February adds a requirement to record the reviewer. The restore log omits that field. [Monitor the checklist](#monitor-a-source), [review the change](#review-an-intelligence-inbox) and cite the finding. In March the requirement disappears. See why two searches lead back to that finding and resolve one review while leaving the other open. The walkthrough runs offline in a POSIX shell with Python 3.
 
@@ -674,6 +674,7 @@ out=$(mktemp -d ./review.XXXXXXXX) &&
 "$TB" --data-dir "$D" datasets reassessment-report \
   --target finding --target-id reviewer-field --target-revision 1 \
   > "$out/reviewer-field.json" &&
+digest=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["sha256"])' < "$out/reviewer-field.json") &&
 cat "$out/reviewer-field.json"
 ```
 
@@ -682,9 +683,9 @@ Look for one reason under `report.reasons`. In its first example, compare
 in February’s checklist. One comparison added the instruction and the
 other removed it. The finding itself stays unchanged.
 
-Keep the top-level `sha256` separately. Save the whole JSON response in
-private storage. To check the report again, use the original engagement
-or a restored copy that retains both inbox items and their evidence.
+Keep the top-level `sha256` separately (here in `$digest`). Save the whole
+JSON response in private storage. To check the report again, use the original
+engagement or a restored copy that retains both inbox items and their evidence.
 
 <!-- quickstart-verify-reassessment-report -->
 ```sh
@@ -703,6 +704,55 @@ Read-only MCP can generate the same page with `reassessment_report` and
 `{"target":"finding","target_id":"reviewer-field","target_revision":1}`.
 File verification is CLI-only. Each response covers one page. Follow
 `next_after` with the same filters until it is null, even if `report` is null.
+
+### Record a reassessment outcome
+
+Sam checks the restore log. The March checklist changed, but the log still
+omits the reviewer. Sam resolves the remaining inbox item and records why
+the finding stands. Continue in the same shell with the digest saved at
+export and the March item's revision from the report.
+
+<!-- quickstart-reassessment-outcome -->
+```sh
+file="${out:?}/reviewer-field.json"
+revision=$(python3 -c '
+import json, sys
+reason, = json.load(sys.stdin)["report"]["reasons"]
+print(reason["current"]["revision_id"])' < "$file")
+"$TB" --data-dir "$D" datasets review-inbox-item "$march" \
+  --expect-revision-id "$revision" --status resolved --author sam --role human \
+  --note 'The restore log still omits the reviewer despite the checklist change.' \
+  --reassessment-report "$file" --expect-report-sha256 "$digest" --outcome unchanged
+"$TB" --data-dir "$D" datasets verify-reassessment-report \
+  --file "$file" --expect-sha256 "$digest" --outcomes
+```
+
+Use `--reassessment-report`, `--expect-report-sha256` and `--outcome` together.
+The verified report must list this item and its pre-review revision under
+`current`. Tinybrain copies the exact `research` reference and rejects manual
+target flags. You can still add `--observation-id`.
+Choose `unchanged`, `revise` or `inconclusive` independently of the inbox
+status. The review records a judgment and leaves the research record intact.
+Repeating the identical last review returns `applied: false`. Other stale
+revisions and mismatched reports fail.
+
+Look for `recorded` in `outcomes`. This JSON-only option conflicts with
+`--text`. Each distinct current item appears once in reason order with its
+live `item_id`, `revision_id` and `status`. The `state` tells you what happened
+since export.
+
+| State | Meaning |
+|---|---|
+| `pending` | No newer review. |
+| `stale` | The item advanced without a review tied to this report. |
+| `recorded` | A matching review exists, even if later reviews followed. The row includes its `review_number`, `author`, `role` and `outcome`. |
+
+Recording and checking outcomes are CLI-only. In read-only MCP, use
+`list_inbox` with `status: all` and the research target to find the February
+and March reviews, then `inbox_item` to read the note omitted from the summary. The review's
+`reassessment` stores only `report_sha256` and `outcome`. Keep the plaintext
+export private and separate. Tinybrain saves neither its path nor its body
+in the review.
 
 ### Verify and update
 

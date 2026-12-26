@@ -704,6 +704,54 @@ publisher authenticity. Treat the JSON as private. It omits query text,
 review notes, authors and full source content, but names and identifiers
 can still disclose what you reviewed.
 
+### Record a reassessment outcome
+
+Use the [CLI walkthrough](../../v4/README.md#record-a-reassessment-outcome)
+to record what one change means for the research in a verified report.
+Choose a reason’s **current** item and pass its `item_id` and
+`--expect-revision-id` to `datasets review-inbox-item`. Include the usual
+status, author, role and note. Add these three flags together.
+
+| Flag | Value |
+|---|---|
+| `--reassessment-report` | The complete, nonempty JSON response saved at export. |
+| `--expect-report-sha256` | The lowercase report digest retained separately. |
+| `--outcome` | `unchanged` if the conclusion stands, `revise` to recommend a change or `inconclusive` if the evidence is insufficient. |
+
+Tinybrain replays the entire selection and checks that the item and
+revision match a current side of the report. An earlier citation alone
+cannot receive an outcome. The research link comes from the report, so
+omit all manual target flags. You can also link a local observation.
+The outcome records the reviewer’s judgment. Changing a finding or
+hypothesis requires a separate action.
+
+**Status applies to the whole inbox item.** Resolving or dismissing it
+removes its reasons from the live queue for every research target. Leave
+the item open while other targets need review. Export a fresh page after
+each review of that item. Other current items on the original page can
+still receive their own outcomes at the revisions shown.
+
+Replaying the identical last request with the original revision and
+verified report returns `applied: false`. A different page, conclusion
+or other review detail fails with a stale guard. If the item advanced,
+check the current review history before acting.
+
+For a live check, pass `--outcomes` to `datasets verify-reassessment-report`
+in place of `--text`. After verifying the historical evidence, Tinybrain
+checks the live links and returns one row per distinct current item in
+reason order. The revision and status are live. The state is `pending`
+until the item advances. A matching outcome gives `recorded` with the
+one-based review number, author, role and conclusion, even after later
+reviews. An item that advanced without that outcome gives `stale`.
+These rows are separate from the saved report and its digest.
+
+The summary omits notes. Authorized readers of `inbox_item` can see
+the full review, including its note, research link, report digest and
+outcome. Reading the decision needs no export file. Keep the export
+separately for replay and retries. Its path and body are never copied
+into the review. Use a restored copy for testing and keep your original
+backup. Beta 6 cannot read reviews containing outcomes.
+
 ### Retention and access
 
 The CLI and authorized MCP clients can read all items in this notebook.

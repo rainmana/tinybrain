@@ -172,7 +172,7 @@ jobs:
           else
             "${command[@]}"
           fi
-      - name: Verify Beta 6 upgrade, cited reassessment reports, restored MCP reads and rollback
+      - name: Verify Beta 6 upgrade, reassessment reports and outcomes, restored MCP reads and rollback
         run: |
           previous="$RUNNER_TEMP/tinybrain-beta6.zip"
           curl --fail --location --silent --show-error --retry 3 --output "$previous" \

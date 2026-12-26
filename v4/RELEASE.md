@@ -1,10 +1,14 @@
-# Tinybrain 4.0.0-beta.7.dev.1
+# Tinybrain 4.0.0-beta.7.dev.2
 
 **Development build after [Beta 6](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.6).** Use a disposable notebook or restore a working copy from a verified backup. Keep the original executable, backup and notebook for rollback.
 
-## Reassessment reports in development
+## Reassessment reports and outcomes in development
 
 [Save a page of cited reasons](README.md#save-and-verify-a-reassessment-report) for one finding revision, hypothesis review or saved timeline report. The CLI and read-only MCP return the same JSON. Verify the selected pairs offline with the CLI, even after later reviews or closure. Add `--text` when verifying to print a readable summary with byte ranges. The exported file stays outside the notebook and its backups. Keep it private and save its digest separately. Verification requires the retained inbox items, research and original data. It cannot establish who produced the report or whether there are other reasons to revisit the decision.
+
+[Record a conclusion](README.md#record-a-reassessment-outcome) on one current inbox item with `--reassessment-report`, `--expect-report-sha256` and `--outcome`. The CLI checks the evidence and the item's revision before appending the review. The conclusion leaves the cited research unchanged. Verify the same file with `--outcomes` to see each item's status and the original reviewer's conclusion.
+
+**Before writing an outcome**, use a restored copy. Beta 6 and earlier development builds cannot read a review that contains the new field. For rollback, restore your pre-upgrade backup with the original executable. Reading a report or checking outcomes alone leaves the notebook unchanged.
 
 ## Published Beta 6
 

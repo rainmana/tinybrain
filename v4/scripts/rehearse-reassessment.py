@@ -1,4 +1,4 @@
-"""Check the reassessment queue and portable reports against retained and restored evidence."""
+"""Check the reassessment queue, portable reports and outcomes against retained and restored evidence."""
 import argparse
 import hashlib
 import json
@@ -16,6 +16,23 @@ def sha(data):
 
 def compact(value):
     return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode()
+
+
+def outcome_args(path, digest, outcome):
+    return ('--reassessment-report', path, '--expect-report-sha256', digest, '--outcome', outcome)
+
+
+def outcome_row(item, state='pending', **details):
+    return dict(item_id=item['item_id'], revision_id=item['revision_id'], status=item['status'], state=state, **details)
+
+
+def recorded(item, report, outcome, number=1):
+    decision = item['reviews'][number - 1]
+    assert set(decision) == {'reviewed_unix_ms', 'status', 'author', 'role', 'note', 'observation',
+                             'research', 'reassessment'}
+    assert decision['research'] == report['report']['research']
+    assert decision['reassessment'] == dict(report_sha256=report['sha256'], outcome=outcome)
+    return outcome_row(item, 'recorded', review_number=number, author='reviewer', role='human', outcome=outcome)
 
 
 def check_report(export, owner, group, sources):
@@ -76,6 +93,8 @@ def exercise(binary, work, previous):
         result = ds('verify-reassessment-report', '--file', path, *args, reject=reject)
         if not reject:
             assert result['verified'] is True and result['sha256'] == json.loads(path.read_bytes())['sha256']
+            assert ('outcomes' in result) == ('--outcomes' in args) and 'Private review note' not in json.dumps(result)
+            return result
 
     def watch(subscription, search, start, key):
         ds('save-search', '--name', search, 'search-across', '--snapshot-id', start, '--text', 'control text ' + key)
@@ -186,6 +205,7 @@ def exercise(binary, work, previous):
 
     saved, altered = work / 'report.json', work / 'changed.json'
     original = export(*finding, '--limit', '8', output=saved)
+    uncertain = outcome_args(saved, original['sha256'], 'inconclusive')
     check_report(original, owner, grouped['finding'], sources)
     check_report(export(*hypothesis), owner, grouped['hypothesis'], sources)
     verify(saved, '--expect-sha256', original['sha256'])
@@ -195,6 +215,7 @@ def exercise(binary, work, previous):
         assert expected in readable
     assert 'Private review note' not in readable and 'control text' not in readable
     verify(saved, '--expect-sha256', '0' * 64, reject=True)
+    verify(saved, '--text', '--outcomes', reject=True)
     for args in [(), finding[:-2], (*finding, '--after', cursor), (*finding, '--limit', '9')]:
         export(*args, reject=True)
     empty = export(*finding, '--limit', '1', output=altered)
@@ -204,6 +225,7 @@ def exercise(binary, work, previous):
     reasons = original['report']['reasons']
     assert page['report']['reasons'] == reasons[:1] and page['next_after']
     verify(altered)
+    review(cross, 'resolved', *outcome_args(altered, page['sha256'], 'unchanged'), reject=True)
     assert export(*finding, '--after', page['next_after'])['report']['reasons'] == reasons[1:]
     selected = export(*finding, '--subscription', 'audit', '--search', 'signoff')
     assert selected['report']['reasons'] == reasons[1:]
@@ -215,10 +237,13 @@ def exercise(binary, work, previous):
     changed['report']['reasons'][0]['examples'][0]['earlier']['citations'][0]['offset'] += 1
     altered.write_bytes(compact(changed) + b'\n')
     verify(altered, reject=True)
+    review(cross, 'resolved', *outcome_args(altered, changed['sha256'], 'unchanged'), reject=True)
     ds('verify-reassessment-report', '--file', altered, '--text', reject=True)
     changed['sha256'] = sha(compact(changed['report']))
     altered.write_bytes(compact(changed) + b'\n')
     verify(altered, reject=True)
+    verify(altered, '--outcomes', reject=True)
+    review(cross, 'resolved', *outcome_args(altered, changed['sha256'], 'unchanged'), reject=True)
 
     for invalid in [reasons[::-1], [reasons[0], reasons[0]], [reasons[0]] * 9]:
         changed = dict(original['report'], reasons=invalid)
@@ -264,6 +289,7 @@ def exercise(binary, work, previous):
         queue('--limit', '8', reject=True)
         export(*finding, reject=True)
         verify(saved, reject=True)
+        review(same, 'investigating', *uncertain, reject=True)
         path.write_bytes(raw)
     assert queue('--limit', '8') == full
 
@@ -271,6 +297,8 @@ def exercise(binary, work, previous):
     current = grouped['finding']['reasons'][0]['current']
     active = review(current, 'acknowledged')
     review(current, 'resolved', reject=True)
+    review(active, 'investigating', *uncertain, reject=True)
+    assert verify(saved, '--outcomes')['outcomes'] == [outcome_row(active, 'stale'), outcome_row(cross)]
     assert queue('--search', 'checks')['items'][0]['reasons'][0]['current']['revision_id'] == active['revision_id']
     advanced = export(*finding, '--search', 'checks', output=altered)
     assert advanced['report']['reasons'][0]['current']['revision_id'] == active['revision_id']
@@ -289,6 +317,82 @@ def exercise(binary, work, previous):
     ds('delete-inbox-item', old['item_id'], '--expect-revision-id', latest['revision_id'])
     verify(saved, reject=True)
     assert json.loads(saved.read_bytes()) == original
+
+    # Review the same selection on an independent copy of the open queue.
+    book = work / 'outcomes'
+    assert cli('restore', '--from', backup) == receipt
+    before = ds('list-inbox', '--status', 'all')
+    assert verify(saved, '--outcomes')['outcomes'] == [outcome_row(same), outcome_row(cross)]
+    for skip in (0, 2, 4):
+        review(same, 'investigating', *uncertain[:skip], *uncertain[skip + 2:], reject=True)
+    for args in [(*uncertain, *finding), (*uncertain, *hypothesis), (*uncertain[:-1], 'invalid'),
+                 outcome_args(saved, '0' * 64, 'inconclusive')]:
+        review(same, 'investigating', *args, reject=True)
+    review(old, 'investigating', *uncertain, reject=True)  # Cited only as an earlier review.
+    review(dict(same, revision_id=cross['revision_id']), 'investigating', *uncertain, reject=True)
+    assert ds('list-inbox', '--status', 'all') == before and queue('--limit', '8') == full
+
+    first = review(same, 'investigating', *uncertain)
+    assert first.pop('applied') and first['review_count'] == 1
+    assert review(same, 'investigating', *uncertain) == dict(first, applied=False)
+    review(same, 'investigating', *finding, reject=True)
+    review(same, 'investigating', *uncertain[:-1], 'revise', reject=True)
+    # A different valid selection can pin the identical target and item.
+    altered.write_bytes(compact(page))
+    review(same, 'investigating', *outcome_args(altered, page['sha256'], 'inconclusive'), reject=True)
+    review(first, 'investigating', *uncertain, reject=True)
+    assert verify(saved, '--outcomes')['outcomes'] == [recorded(first, original, 'inconclusive'), outcome_row(cross)]
+
+    # The first outcome now supplies another reason for the second item. The
+    # newer report must still project one row per current item in reason order.
+    followup = export(*finding, '--limit', '8', output=altered)
+    assert len(followup['report']['reasons']) == 3
+    assert verify(altered, '--outcomes')['outcomes'] == [outcome_row(first), outcome_row(cross)]
+    revised = review(first, 'resolved', *outcome_args(altered, followup['sha256'], 'revise'))
+    assert revised.pop('applied') and revised['review_count'] == 2
+    review(same, 'investigating', *uncertain, reject=True)
+    memo = cli('observation', 'put', 'memo', '--source', 'Reviewer', body=b'Timing confirmed')
+    confirmed = review(cross, 'resolved', *outcome_args(saved, original['sha256'], 'unchanged'),
+                       '--observation-id', 'memo')
+    assert confirmed.pop('applied') and confirmed['review_count'] == 1
+    assert confirmed['reviews'][0]['observation'] == dict(observation_id='memo', sha256=memo['sha256'])
+    expected = [recorded(revised, original, 'inconclusive'), recorded(confirmed, original, 'unchanged')]
+    assert verify(saved, '--outcomes', '--expect-sha256', original['sha256'])['outcomes'] == expected
+    assert verify(altered, '--outcomes')['outcomes'] == [
+        recorded(revised, followup, 'revise', number=2), outcome_row(confirmed, 'stale')]
+
+    # Neither report file needs to be present to read the retained decisions.
+    saved = saved.rename(work / 'moved.json')
+    altered.unlink()
+    archive_outcomes = work / 'outcomes-backup'
+    saved_receipt = cli('backup', '--into', archive_outcomes)
+    book = work / 'outcomes-restored'
+    assert cli('restore', '--from', archive_outcomes) == saved_receipt
+    before = file_hashes(book)
+    assert verify(saved, '--outcomes')['outcomes'] == expected
+    links = ds('list-inbox', '--status', 'all', *finding)
+    assert [row['item_id'] for row in links['items']] == [item['item_id'] for item in (old, unrelated, same, cross)]
+    assert not ds('list-inbox', '--status', 'all', *finding[:-1], '2')['items']
+    with mcp_client(binary, book, dict(os.environ)) as request:
+        params = dict(target='finding', target_id='delay', target_revision=1, status='all')
+        reply = request('tools/call', dict(name='list_inbox', arguments=params))
+        assert reply['result']['structuredContent'] == links
+        for item in (revised, confirmed):
+            key = item['item_id']
+            assert ds('inbox-item', key) == item
+            reply = request('tools/call', dict(name='inbox_item', arguments=dict(item_id=key)))
+            assert reply['result']['structuredContent'] == item
+    assert file_hashes(book) == before
+
+    # An identically named hypothesis is a different research record.
+    book = work / 'hypothesis'
+    assert cli('restore', '--from', backup) == receipt
+    other = export(*hypothesis, output=altered)
+    decided = review(same, 'resolved', *outcome_args(altered, other['sha256'], 'revise'))
+    assert verify(altered, '--outcomes')['outcomes'] == [recorded(decided, other, 'revise'), outcome_row(cross)]
+    assert verify(saved, '--outcomes')['outcomes'] == [outcome_row(decided, 'stale'), outcome_row(cross)]
+    assert [row['item_id'] for row in ds('list-inbox', '--status', 'all', *hypothesis)['items']] == [
+        old['item_id'], same['item_id']]
     if previous:
         executable, book = previous, work / 'rollback'
         assert cli('restore', '--from', archive) == receipt6
@@ -297,6 +401,8 @@ def exercise(binary, work, previous):
     return dict(version=VERSION, synthetic=True, binary_sha256=digest(binary), rehearsal_sha256=digest(Path(__file__)),
                 report_bytes_verified=True, report_replay_after_closure=True, rehashed_tampering_rejected=True,
                 deleted_history_rejected=True, report_matches_restored_mcp=True,
+                guarded_outcome_retry_verified=True, outcomes_per_current_item_verified=True,
+                historical_outcomes_preserved=True, outcome_links_match_restored_mcp=True,
                 grouped_decisions=len(full['items']), reasons_per_decision=2, replayed_example_pairs=2,
                 repeated_citation_grouped=True, guarded_triage_verified=True, cursor_isolation_verified=True,
                 closed_during_pagination=True, empty_page_continued=True, restored_mcp_matches_cli=True,
@@ -328,7 +434,7 @@ def main():
         with args.receipt.open('x', encoding='utf-8') as stream:
             json.dump(report, stream, indent=2, sort_keys=True)
             stream.write('\n')
-    print('Passed grouped reassessment, portable reports, guarded review, pagination and restored MCP replay.')
+    print('Passed grouped reassessment, portable reports, guarded outcomes, pagination and restored MCP replay.')
 
 
 if __name__ == '__main__':
