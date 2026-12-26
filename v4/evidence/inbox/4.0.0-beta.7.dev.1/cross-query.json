@@ -1,0 +1,17 @@
+{
+  "binary_sha256": "f17ba6d650e82624d0fb51b0314dadf2c1b62a4d14251cbdb970250bbc2fccba",
+  "cursor_isolation_verified": true,
+  "damaged_originals_rejected": 4,
+  "different_snapshot_excluded": true,
+  "duplicate_endpoint_grouped": true,
+  "indirect_pair_excluded": true,
+  "mapping_source_verified": true,
+  "reads_preserved_files": true,
+  "rehearsal_sha256": "52b1cc71c0085b473f9a7f3fbceb154281b4d2e5108f1b816fa4be21c60929d1",
+  "replayed_example_pairs": 3,
+  "restored_mcp_matches_cli": true,
+  "shared_records": 4,
+  "simultaneous_refresh_excluded": true,
+  "synthetic": true,
+  "version": "4.0.0-beta.7.dev.1"
+}

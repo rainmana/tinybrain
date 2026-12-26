@@ -3,7 +3,7 @@
 mod impact;
 pub(crate) use impact::Impact;
 mod queue;
-pub(crate) use queue::ReassessmentQueue;
+pub(crate) use queue::{ReassessmentQueue, report::VerifyReport};
 mod reviews;
 
 use super::{

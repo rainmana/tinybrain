@@ -136,6 +136,20 @@ def exercise(binary, work):
             raw = sources['feb'][start:start + citation['bytes']]
             assert sha(raw) == citation['sha256'] and json.loads(raw)['id'] == row['id']
 
+    export = ds('reassessment-report', '--search', 'plan', '--target', 'finding',
+                '--target-id', 'schedule', '--target-revision', '1')
+    reason, = export['report']['reasons']
+    assert reason['overlap_count'] == 4 and len(reason['examples']) == 3
+    for example, expected in zip(reason['examples'], match['examples'], strict=True):
+        row = example['current']
+        assert row['pin'] == expected['current']['pin']
+        target, = [c for c in row['citations'] if c['side'] == 'before' and c['role'] == 'target']
+        start = target['offset']
+        assert json.loads(sources['feb'][start:start + target['bytes']])['id'] == example['id']
+    report = work / 'cross-query.json'
+    report.write_text(json.dumps(export))
+    assert ds('verify-reassessment-report', '--file', report)['verified']
+
     # A separate mapping changed its rationale. Both endpoints are stable.
     # The earlier search directly changed control B, so its review is relevant.
     standard = json.dumps(dict(format='tinybrain.catalog.v1', namespace='standard', edition='1',

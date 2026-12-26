@@ -74,8 +74,18 @@ def check_catalogs(binary, home):
             + example('subscriptions', document=guide) + example('inbox', document=guide)
             + example('research', document=guide) + example('impact', document=guide)
             + example('cross-query', document=guide) + example('reassess', document=guide)
-            + example('reassess-resolve', document=guide))
+            + example('reassess-resolve', document=guide)
+            + example('reassessment-report', document=guide) + example('verify-reassessment-report', document=guide))
     lines = run_example(binary, home, code)
+    export, proof = map(json.loads, lines[-2:])
+    lines = lines[:-2]
+    assert proof['verified'] and proof['sha256'] == export['sha256']
+    reason, = export['report']['reasons']
+    pair, = reason['examples']
+    earlier, = pair['earlier']['citations']
+    current, = pair['current']['citations']
+    assert earlier['side'] == 'after' and current['side'] == 'before'
+    assert {**earlier, 'side':'before'} == current
     queue, resolved, remaining = map(json.loads, lines[-3:])
     lines = lines[:-3]
     signoff, refreshed_signoff, cross = map(json.loads, lines[-3:])
