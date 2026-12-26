@@ -306,6 +306,12 @@ The native tools run offline. You choose when to refresh. An MCP client can list
 
 <a id="in-the-current-source-build"></a>
 
+## In development after Beta 6
+
+**Keep the evidence behind a queue entry.** Alex resolves the March change. A week later a colleague asks which checklist wording prompted that review. With the [development build](v4/README.md#save-and-verify-a-reassessment-report), Alex can export the reasons before closing the item and verify the saved page against the notebook later. Each example points to exact byte ranges in the original files.
+
+Use `datasets reassessment-report` or read-only MCP `reassessment_report` to generate a page. The CLI can [verify the saved JSON](docs/v4/REFERENCE_DATA.md#verify-the-evidence-behind-a-reassessment) on a restored copy. Add `--text` to read the verified evidence as a summary. Keep the JSON private and retain the notebook history and originals. These commands require a build from source.
+
 ## Still planned
 
 TinyBrain v4 currently assumes one trusted OS account.

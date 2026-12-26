@@ -1,7 +1,7 @@
 {
   "baseline": "4.0.0-beta.5",
   "beta5_upgrade_and_rollback": true,
-  "candidate_binary_sha256": "eb94eee2a410363123e88a00b09689c24cc82f446cc3d65fb49b62b0e1820f1a",
+  "candidate_binary_sha256": "f17ba6d650e82624d0fb51b0314dadf2c1b62a4d14251cbdb970250bbc2fccba",
   "candidate_zip_sha256": null,
   "damaged_originals_rejected": 3,
   "deletion_preserved_report": true,
@@ -29,5 +29,5 @@
     "hypothesis",
     "report"
   ],
-  "version": "4.0.0-beta.6"
+  "version": "4.0.0-beta.7.dev.1"
 }

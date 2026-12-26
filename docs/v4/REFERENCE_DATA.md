@@ -659,10 +659,55 @@ view. If a partially scanned change closes or disappears, the next page
 continues with the next open change. Restart from page one after edits
 to see the latest results.
 
+### Verify the evidence behind a reassessment
+
+In the development build after Beta 6, [save a reassessment report](../../v4/README.md#save-and-verify-a-reassessment-report)
+for one exact finding revision, hypothesis review or saved timeline
+report. Use `datasets reassessment-report` or read-only MCP
+`reassessment_report`. The [queue filters and scan limits](#reassess-earlier-decisions)
+apply. A complete research target is required.
+
+Each page returns `report`, `sha256` and `next_after`. An empty page has
+null `report` and `sha256`. Continue with `--after` or MCP `after` until
+`next_after` is null. Keep each nonempty response separately. The cursor
+navigates the live queue, which may change between reads.
+
+A `tinybrain.reassessment-report.v1` report identifies the engagement and
+exact research record. Each reason records the two inbox revisions, their
+review counts, the editions compared and the numbered reviews that cited
+the research. Example pairs include replay pins and byte citations. Use
+`snapshot_id` to locate the original and `snapshot_sha256` to check it.
+Take `bytes` bytes from the zero-based `offset` and compare the SHA-256
+of that range with the citation’s `sha256`.
+
+The report includes up to three example pairs for each reason. For
+changed STIX versions or CSF projections, the report includes the first
+differing range of each secondary kind per side and record. `omitted`
+counts additional differing ranges of that kind. Use both pins with
+`diff_inbox_item` to check full comparison details, including changes
+in whether a reference resolves. The CLI accepts regular files up to
+1 MiB. Reduce `--limit` if an export exceeds that size.
+
+The top-level `sha256` covers only `report`, encoded as compact UTF-8 JSON
+with sorted keys and no trailing newline. Keep a trusted copy of the digest
+separately. Pass the **whole response** to the CLI with
+`datasets verify-reassessment-report --file PATH --expect-sha256 DIGEST`.
+Tinybrain replays the selected pairs offline against the retained history.
+Add `--text` for a readable summary of those verified revisions.
+Verification failures leave standard output empty.
+Later reviews and closures preserve earlier revisions. Deleting a required
+inbox item or losing a cited original prevents verification from that copy.
+
+A successful check establishes that the selected evidence can be reproduced.
+It cannot establish queue completeness, current status, authorship or
+publisher authenticity. Treat the JSON as private. It omits query text,
+review notes, authors and full source content, but names and identifiers
+can still disclose what you reviewed.
+
 ### Retention and access
 
 The CLI and authorized MCP clients can read all items in this notebook.
-MCP exposes `list_inbox`, `inbox_item`, `diff_inbox_item`, `inbox_impact` and `reassessment_queue`. For example,
+MCP exposes `list_inbox`, `inbox_item`, `diff_inbox_item`, `inbox_impact` and `reassessment_queue`. The development build also exposes `reassessment_report`. For example,
 call `list_inbox` with `{"status":"investigating"}`, then pass
 `{"item_id":"…"}` to either detail tool. Reuse the diff’s `pin` for replay.
 MCP cannot change the inbox even with writes enabled.
