@@ -110,3 +110,32 @@ jobs:
           for path in paths:
               print('RECEIPT',path.relative_to(root),json.dumps(path.read_text()))
           PY
+      - name: Replay saved research guide and run Python tests
+        if: matrix.profile == 'release'
+        run: |
+          python ../docs/v4/tools/deny_network.py python - <<'PY'
+          import json, os, pathlib, re, shutil, subprocess, tempfile
+          p=pathlib.Path
+          guide=p('README.md').read_text()
+          def examples(title):
+              part=guide.split('## '+title+'\n',1)[1].split('\n## ',1)[0]
+              return re.findall(r'```sh\n(.*?)```',part,re.S)
+          with tempfile.TemporaryDirectory() as t:
+              d=p(t)/'a notebook'
+              bin=p(t)/'tinybrain'
+              shutil.copy2('target/release/tinybrain',bin)
+              subprocess.check_output([bin,'--data-dir',d,'init'])
+              seed,=examples('Review a hypothesis across findings')
+              steps=examples('Save a research search and compare reviews')
+              assert len(steps)==2
+              out=subprocess.check_output(['bash','-euo','pipefail','-c','\n'.join([seed,*steps])],cwd=t,env=dict(os.environ,D=str(d)))
+              changed, removed, saved=map(json.loads,out.splitlines()[-3:])
+              assert changed['counts']==dict(added=0,removed=0,changed=1,unchanged=0)
+              assert removed['counts']['removed']==1
+              assert saved['results'][0]==changed['changes'][0]['before']==removed['changes'][0]['before']
+              assert saved['results'][0]['revision']==2 and changed['changes'][0]['after']['revision']==3
+              print('README saved handoff reproduced including removed and changed references.')
+          PY
+          for script in test-taxii-pages test-taxii-feed test-taxii-transport test-rss-feed test-network-evidence test-package-cleanup test-upgrade-evidence test-nvd-feed test-asvs test-ingestion; do
+            python "scripts/$script.py"
+          done

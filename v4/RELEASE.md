@@ -6,6 +6,12 @@
 
 Use private, encrypted storage. Engagements, backups and report exports contain plaintext. Keep a separate copy of irreplaceable originals. The MCP server starts read-only. A client can still send what it reads to its model provider. Connect only clients authorized for the entire notebook, including marked material in STIX bundles.
 
+## Saved research searches in development
+
+[Save a baseline and compare reviews](README.md#save-a-research-search-and-compare-reviews) across findings, hypotheses, timeline reports and inline observations. Use `research save-search --name ID` with the live filters. `research diff-search ID` reports added, changed and removed matches with references to the evidence on each side. `research show-search ID` verifies the original selection one page at a time.
+
+The baseline travels with the engagement backup. A save adds a graph record without rewriting existing records. Use a new name for a later review. The comparison is local and runs on request. Keep the returned ID separately for the next reviewer.
+
 ## Research search in development
 
 [Search an engagement](README.md#search-an-engagement-and-verify-a-handoff) with `research search`. Results separate findings, hypotheses, timeline reports and inline observations. Filter attributed records by human, model or software. Use `research verify` to check the same decision or evidence after a later review. Read-only MCP offers `search_research` and `verify_research`.

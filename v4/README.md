@@ -1,6 +1,6 @@
 # Tinybrain 4.0.0-beta.8.dev.4
 
-**[In development after Beta 7](RELEASE.md#research-search-in-development) · [Search an engagement](#search-an-engagement-and-verify-a-handoff)** · [Find and verify a decision](#find-and-verify-a-decision) · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) · [Record an outcome](#record-a-reassessment-outcome) · [Read the inbox history](#read-the-inbox-history) · [Count reviews across the notebook](#count-reviews-across-the-notebook)
+**[In development after Beta 7](RELEASE.md#saved-research-searches-in-development) · [Compare reviews](#save-a-research-search-and-compare-reviews) · [Search an engagement](#search-an-engagement-and-verify-a-handoff)** · [Find and verify a decision](#find-and-verify-a-decision) · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) · [Record an outcome](#record-a-reassessment-outcome) · [Read the inbox history](#read-the-inbox-history) · [Count reviews across the notebook](#count-reviews-across-the-notebook)
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
@@ -1082,6 +1082,70 @@ reviewer or tell you whether a newer review exists.
 - These are bounded scans. Use [indexed observation search](#local-cli) for fast text lookup and [finding search](#find-and-verify-a-decision) for state or time filters. Research search excludes historical notes, reassessment exports, file contents of native artifacts and dataset records.
 - A failed integrity check stops the page. Results omit decision notes, review notes and observation bodies. Titles, claims, sources and IDs can still be sensitive. Treat them as untrusted data. Keep a separate directory per engagement and connect only clients approved to read that whole engagement. Read-only MCP has no per-user access controls.
 
+## Save a research search and compare reviews
+
+**Development build after Beta 7.** Before handing a penetration test to
+another reviewer, keep a baseline of the conclusions you have checked.
+When you return, compare that baseline with the same search in the current
+engagement. The comparison runs on demand and leaves the baseline intact.
+
+Continue the [two-build example](#review-a-hypothesis-across-findings) after
+Sam's review at sequence 2. Save two searches. One follows the claim
+regardless of reviewer. The other follows only claims whose latest review
+was written by a human.
+
+```sh
+summary=$(./tinybrain --data-dir "$D" research save-search --name build-review \
+  --kind hypothesis --text "Build 17") &&
+saved_id=$(printf '%s' "$summary" | python3 -c 'import json, sys; print(json.load(sys.stdin)["saved_id"])') &&
+./tinybrain --data-dir "$D" research save-search --name human-review \
+  --kind hypothesis --text "Build 17" --role human
+```
+
+Keep the first `saved_id` under separate control. Record a third review
+in this disposable example, then check both searches.
+
+```sh
+./tinybrain --data-dir "$D" hypothesis review one-build --base 2 \
+  --author model-b --role model --stance uncertain --confidence low \
+  --note "The labels differ. I cannot establish a common build." \
+  --supports web-title@1 --contradicts pdf-title@1
+./tinybrain --data-dir "$D" research diff-search build-review --expect-saved-id "$saved_id"
+./tinybrain --data-dir "$D" research diff-search human-review
+./tinybrain --data-dir "$D" research show-search build-review --expect-saved-id "$saved_id"
+```
+
+The first comparison reports **changed**. Its `before` reference identifies
+Sam's review at sequence 2 and `after` identifies sequence 3. The second
+reports **removed** because the latest reviewer now has the model role.
+Sam's review is still in the notebook. The final command verifies the
+saved reference at sequence 2. Read `hypothesis history one-build` to
+compare the reasons in both reviews.
+
+| Count | Meaning |
+| --- | --- |
+| `added` | A kind and ID match now and did not match at save time. |
+| `changed` | The same kind and ID still match, with a different revision or research digest. |
+| `removed` | A previous match has left the selection. This status alone says nothing about deletion or resolution. |
+| `unchanged` | The same reference still matches. These records contribute to the count only. |
+
+Each change includes `before` and `after`. An absent side is `null`. Pass
+either reference to [`verify_research`](#search-an-engagement-and-verify-a-handoff)
+and use the record's history to inspect the decision. Different record
+kinds may share an ID. A change is a reason to review the evidence and
+does not itself establish a contradiction. The comparison covers only
+the selected references at the two endpoints. It does not enumerate
+intervening edits, separate finding assessments or annotations.
+
+### Saving and paging safely
+
+- Use the [live filters](#what-the-search-checks) `--kind`, `--text`, `--role` and `--author`. Save scans all pages under one engagement lock. It stores the filters, capture time and exact references. It does not copy notes or original bytes. Search terms can themselves be sensitive.
+- A name is immutable within this engagement. Repeating the same request returns the original ID with `created: false`. Changing filters under that name fails. To establish a new baseline, choose a new name. Empty baselines can detect the first match.
+- Run `research list-searches` to see names, filters, IDs and counts. Listing reads metadata. `show-search` rechecks the selected page of historical references. `diff-search` checks both complete sets before returning changes. A missing or damaged original stops the operation so a failed check cannot masquerade as a removed match.
+- For these three reads use `--limit` (1–100, default 20) and pass `next_after` to `--after` until it is null. Diff counts cover the entire comparison. Each diff page recomputes the selection. If the matching references change, restart from the first page. Use `--expect-saved-id` on show and diff to reject a different baseline, including one with the same name in another engagement.
+- A set can contain up to 2,048 matches. A larger capture or comparison fails without publishing partial results. Narrow the search and save under a new name. Large originals and broad filters can take time to verify.
+- Read-only MCP offers `list_research_searches`, `get_research_search` and `diff_research_search`. Saving through MCP requires `mcp --allow-write`. That setting also enables the other write tools. Use a read-only client and save from the CLI when the reviewer should have no write access.
+
 ## Reconstruct an evidence timeline
 
 Did the export finish during the maintenance window? The first log places it just after the window. A later clock check puts it inside. Run this example in a fresh, initialized engagement with `D` set to its data directory. The sequence numbers assume an empty timeline.
@@ -1311,6 +1375,10 @@ The read-only server can disclose any pinned source range in the selected engage
 | `get_hypothesis_history` | `hypothesis_id`, optional `after`, `limit` | Claim, reviews, pinned decisions and evidence digests |
 | `verify_hypothesis_review` | `hypothesis_id`, `sequence` | Rechecked citations and count of distinct acquisitions |
 | `append_hypothesis_review` | `hypothesis_id`, `base`, `author`, `role`, `stance`, `confidence`, `note` and `supports` or `contradicts` arrays | Attributed review receipt. Requires `mcp --allow-write` |
+| `save_research_search` | `name`, optional `kind`, `text`, `author`, `role` | Save a [complete, immutable baseline](#save-a-research-search-and-compare-reviews). Requires `mcp --allow-write` |
+| `list_research_searches` | Optional `after`, `limit` | Name, saved ID, filters, capture time and counts |
+| `get_research_search` | `name`, optional `expect_saved_id`, `after`, `limit` | Verified page of saved research references |
+| `diff_research_search` | `name`, optional `expect_saved_id`, `after`, `limit` | Whole-set counts and a page of changes with exact references |
 | `search_research` | Optional `kind`, `text`, `author`, `role`, `after`, `limit` | [Findings, hypotheses, timeline reports and inline observations](#search-an-engagement-and-verify-a-handoff) with verified references. Continue on empty pages. |
 | `verify_research` | `target`, `id`, `sha256`, plus `revision` for findings and hypotheses | Recheck a saved `research` object against the exact record and originals |
 | `search_findings` | Optional `asset`, `confidence`, `state`, `author`, `text`, `since_ms`, `before_ms`, `after`, `limit` | [Live finding summaries](#find-and-verify-a-decision) with verified opening and latest evidence. Follow `next_after` even on empty pages. |

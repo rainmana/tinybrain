@@ -155,16 +155,25 @@ pub(super) async fn list(client: &Client, owner: &str, page: subjects::Page) -> 
     let read = read_batch()
         .var_as("rows", subjects::ordered(searches(owner), "name", &page).values(FIELDS.to_vec()))
         .returning(["rows"]);
-    let mut value: Value = client.query(QueryRequest::read(read)).send().await?;
-    let (rows, next_after) = subjects::split_page(&mut value, "name", page.limit)?;
+    let value: Value = client.query(QueryRequest::read(read)).send().await?;
+    let rows = value["rows"].as_array().context("invalid saved research page")?;
+    summaries(owner, page, rows)
+}
+
+fn summaries(owner:&str, page:subjects::Page, rows:&[Value]) -> Result<Value> {
     let mut previous = page.after.unwrap_or_default();
     let mut items = Vec::new();
+    // Check even the extra row. A duplicate crossing the page boundary would
+    // otherwise be skipped by the next page's strictly-greater predicate.
     for row in rows {
-        let (baseline,id) = Baseline::decode(&row,owner)?;
-        ensure!(baseline.name > previous, "unordered saved research searches");
+        let (baseline,id) = Baseline::decode(row,owner)?;
+        ensure!(baseline.name > previous, "duplicate or unordered saved research search");
         items.push(baseline.summary(&id));
         previous = baseline.name;
     }
+    let limit = page.limit as usize;
+    items.truncate(limit);
+    let next_after = (rows.len() > limit).then(|| &items[limit-1]["name"]);
     Ok(json!({"engagement_id":owner,"searches":items,"next_after":next_after}))
 }
 
@@ -340,6 +349,8 @@ mod tests {
         let id = store::sha256_hex(record.as_bytes());
         let mut row = json!({"name":"review","saved_id":id,"record":record});
         assert!(Baseline::decode(&row,"local").is_ok());
+        let page=subjects::Page { after:None,limit:1 };
+        assert!(summaries("local",page,&[row.clone(),row.clone()]).is_err());
         assert!(Baseline::decode(&row,"other").is_err());
         row["name"] = json!("swapped");
         assert!(Baseline::decode(&row,"local").is_err());

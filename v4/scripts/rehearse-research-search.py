@@ -42,6 +42,7 @@ def check_saved(binary, work, cli, db, other, pins, originals):
     assert original['results'] == pins and original['next_after'] is None
     assert command('diff-search', 'all')['counts'] == dict(added=0, changed=0, removed=0, unchanged=4)
     assert save('human', *query, '--role', 'human')['matched'] == 3
+    assert save('reviewers', '--kind', 'hypothesis', '--role', 'human')['matched'] == 1
     save('all', '--author', 'sam', reject=b'already exists')
     command('show-search', 'all', '--expect-saved-id', '0' * 64, reject=b'ID mismatch')
     other_base = cli(other, 'research', 'save-search', '--name', 'all', *query)
@@ -136,6 +137,13 @@ def check_saved(binary, work, cli, db, other, pins, originals):
     cli(copy, 'research', 'diff-search', 'all', '--limit', '1', reject=b'integrity mismatch')
     cli(copy, 'research', 'show-search', 'all', reject=b'integrity mismatch')
     path.write_bytes(old)
+    assert file_hashes(copy) == before
+    # A filtered departure is still a citation. Losing it must fail the comparison.
+    path = copy / 'originals-v1' / sha(originals['sample'])
+    path.write_bytes(originals['sample'].swapcase())
+    assert not cli(copy, 'research', 'search', '--kind', 'hypothesis', '--role', 'human')['results']
+    cli(copy, 'research', 'diff-search', 'reviewers', reject=b'integrity mismatch')
+    path.write_bytes(originals['sample'])
     assert file_hashes(copy) == before
     # A failure partway through capture cannot publish a partial selection.
     path = copy / 'originals-v1' / sha(originals['plan'])
