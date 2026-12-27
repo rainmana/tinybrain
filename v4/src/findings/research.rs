@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::Path};
 
+pub(crate) mod saved;
+
 const FORMAT: &str = "tinybrain.research.search.v1";
 
 #[derive(Subcommand)]
@@ -20,13 +22,28 @@ pub(crate) enum Command {
     Search(Search),
     /// Recheck a saved research reference, even after later reviews.
     Verify(Verify),
+    /// Capture every matching reference under a new, immutable name.
+    SaveSearch(saved::Save),
+    /// List saved names, filters and counts without opening their evidence.
+    ListSearches(subjects::Page),
+    /// Verify and page through the references captured at save time.
+    ShowSearch(saved::Read),
+    /// Compare the complete saved set with the current engagement.
+    DiffSearch(saved::Read),
 }
 
 impl Command {
+    pub(crate) fn writes(&self) -> bool {
+        matches!(self, Self::SaveSearch(_))
+    }
+
     pub(crate) fn validate(&self) -> Result<()> {
         match self {
             Self::Search(input) => input.validate(),
             Self::Verify(input) => input.validate(),
+            Self::SaveSearch(input) => input.validate(),
+            Self::ListSearches(input) => input.validate(),
+            Self::ShowSearch(input) | Self::DiffSearch(input) => input.validate(),
         }
     }
 
@@ -34,6 +51,10 @@ impl Command {
         match self {
             Self::Search(input) => input.apply(root, client, owner).await,
             Self::Verify(input) => input.apply(root, client, owner).await,
+            Self::SaveSearch(input) => Box::pin(input.save(root, client, owner)).await,
+            Self::ListSearches(input) => saved::list(client, owner, input).await,
+            Self::ShowSearch(input) => Box::pin(input.show(root, client, owner)).await,
+            Self::DiffSearch(input) => Box::pin(input.diff(root, client, owner)).await,
         }
     }
 }
@@ -64,9 +85,9 @@ impl Kind {
     }
 }
 
-#[derive(Default, Args, Deserialize, JsonSchema)]
+#[derive(Clone, Default, PartialEq, Eq, Args, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Search {
+struct Query {
     /// One record type. By default scan findings, hypotheses, reports and observations in that order.
     #[arg(long, value_enum)]
     kind: Option<Kind>,
@@ -79,6 +100,14 @@ pub(crate) struct Search {
     /// Self-reported role of that author. Excludes observations.
     #[arg(long, value_enum)]
     role: Option<Role>,
+}
+
+#[derive(Default, Args, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Search {
+    #[command(flatten)]
+    #[serde(flatten)]
+    query: Query,
     /// Continue with the same filters, even on an empty page.
     #[arg(long)]
     after: Option<String>,
@@ -108,7 +137,7 @@ impl Filters {
     }
 }
 
-impl Search {
+impl Query {
     fn validate(&self) -> Result<()> {
         if let Some(text) = &self.text {
             store::validate_source(text)?;
@@ -116,6 +145,13 @@ impl Search {
         if let Some(author) = &self.author {
             validate_author(author)?;
         }
+        Ok(())
+    }
+}
+
+impl Search {
+    fn validate(&self) -> Result<()> {
+        self.query.validate()?;
         ensure!(
             self.limit.is_none_or(|n| (1..=20).contains(&n)),
             "research search limit must be 1 to 20"
@@ -128,8 +164,8 @@ impl Search {
     }
 
     fn includes(&self, kind: Kind) -> bool {
-        self.kind.is_none_or(|selected| kind == selected)
-            && (kind != Kind::Observation || (self.author.is_none() && self.role.is_none()))
+        self.query.kind.is_none_or(|selected| kind == selected)
+            && (kind != Kind::Observation || (self.query.author.is_none() && self.query.role.is_none()))
     }
 
     fn token(&self, owner: &str, kind: Kind, id: &str) -> Result<String> {
@@ -138,10 +174,10 @@ impl Search {
             owner,
             kind,
             id,
-            self.kind,
-            &self.text,
-            &self.author,
-            self.role,
+            self.query.kind,
+            &self.query.text,
+            &self.query.author,
+            self.query.role,
         ))?;
         let name = kind.to_possible_value().context("missing research kind")?;
         Ok(format!(
@@ -215,11 +251,24 @@ impl Search {
     }
 
     async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Value> {
+        let (scanned, results, next_after) = self.page(root, client, owner).await?;
+        Ok(
+            json!({"format":FORMAT,"engagement_id":owner,"scanned":scanned,"results":results,"next_after":next_after}),
+        )
+    }
+
+    // Baselines use the same bounded, evidence-checked pages as interactive search.
+    async fn page(
+        &self,
+        root: &Path,
+        client: &Client,
+        owner: &str,
+    ) -> Result<(usize, Vec<Value>, Option<String>)> {
         let (ids, next_after) = self.candidates(client, owner).await?;
         let filters = Filters {
-            text: self.text.as_deref().map(str::to_lowercase),
-            author: self.author,
-            role: self.role,
+            text: self.query.text.as_deref().map(str::to_lowercase),
+            author: self.query.author.clone(),
+            role: self.query.role,
         };
         let mut originals = BTreeMap::new();
         let mut results = Vec::new();
@@ -258,9 +307,7 @@ impl Search {
                 results.push(row);
             }
         }
-        Ok(
-            json!({"format":FORMAT,"engagement_id":owner,"scanned":ids.len(),"results":results,"next_after":next_after}),
-        )
+        Ok((ids.len(), results, next_after))
     }
 }
 
@@ -279,7 +326,7 @@ fn observation_digest(owner: &str, id: &str, original: &store::Original) -> Resu
     )
 }
 
-#[derive(Args, Deserialize, Serialize, JsonSchema)]
+#[derive(Clone, PartialEq, Eq, Args, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Verify {
     /// Target in the saved research object.
@@ -323,14 +370,19 @@ impl Verify {
     }
 
     async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Value> {
+        self.check(root, client, owner).await?;
+        Ok(
+            json!({"format":"tinybrain.research.verify.v1","engagement_id":owner,"verified":true,"research":self}),
+        )
+    }
+
+    async fn check(&self, root: &Path, client: &Client, owner: &str) -> Result<()> {
         let digest = match self.request() {
             Some(request) => Box::pin(request.digest(root, client, owner)).await?,
             None => observation_digest(owner, &self.id, &observation(client, &self.id).await?)?,
         };
         ensure!(digest == self.sha256, "research digest mismatch");
-        Ok(
-            json!({"format":"tinybrain.research.verify.v1","engagement_id":owner,"verified":true,"research":self}),
-        )
+        Ok(())
     }
 }
 

@@ -106,6 +106,7 @@ impl Action {
             Self::Annotate(_) | Self::PinNvd(_) | Self::SearchWrite(_) | Self::Subscription(_) => {
                 Some(WriteKind::Change)
             }
+            Self::Research(cmd) => cmd.writes().then_some(WriteKind::Create),
             Self::Finding(cmd) => cmd.writes().then_some(WriteKind::Change),
             Self::Template(cmd) => cmd.writes().then_some(WriteKind::Change),
             Self::Report(cmd) => cmd.writes().then_some(WriteKind::Change),
@@ -113,7 +114,6 @@ impl Action {
             Self::Hypothesis(cmd) => cmd.writes().then_some(WriteKind::Change),
             Self::Datasets(_)
             | Self::Kev(_)
-            | Self::Research(_)
             | Self::Doctor
             | Self::TaskHistory(_)
             | Self::ListObservations(_)

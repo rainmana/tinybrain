@@ -5,12 +5,23 @@ on:
 permissions:
   contents: read
 jobs:
-  audit:
+  receipts:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [debug, release]
     defaults:
       run:
         working-directory: v4
+        shell: bash
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_BUILD_JOBS: 3
+      PROFILE: ${{ matrix.profile }}
+      TARGET: x86_64-unknown-linux-gnu
     steps:
       - uses: actions/checkout@v6
         with:
@@ -18,17 +29,84 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      - name: Prepare embedded dependencies
+      - name: Prepare Linux runner
         run: |
-          rustup toolchain install 1.97.1 --profile minimal
+          channel=$(python -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml","rb"))["toolchain"]["channel"])')
+          rustup toolchain install "$channel" --profile minimal --component rustfmt --component clippy
           python scripts/prepare-helix.py
-          cargo fetch --locked
-      - name: Verify dependencies
+          sources=/etc/apt/sources.list.d/ubuntu.sources
+          if [[ ! -s "$sources" ]]; then sources=/etc/apt/sources.list; fi
+          empty=$(mktemp -d)
+          ubuntu=(-o "Dir::Etc::sourcelist=$sources" -o "Dir::Etc::sourceparts=$empty")
+          sudo apt-get "${ubuntu[@]}" update -qq
+          sudo apt-get "${ubuntu[@]}" install -y --no-install-recommends strace libseccomp2
+      - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a
+        with:
+          workspaces: v4
+          key: research-receipts-${{ matrix.profile }}
+          cache-on-failure: true
+      - name: Format and prepare exact sources
         run: |
-          cargo install cargo-audit --version 0.23.0 --locked --debug --quiet
-          git clone --depth=1 https://github.com/RustSec/advisory-db.git "$RUNNER_TEMP/advisory-db"
-          python scripts/audit-dependencies.py "$RUNNER_TEMP/advisory-db"
+          rustfmt --edition 2024 src/main.rs
+          rustfmt --edition 2024 --check src/main.rs
+          python - <<'PY'
+          import pathlib,subprocess,json
+          for name in subprocess.check_output(['git','diff','--name-only','--relative','--','src'],text=True).splitlines():
+              print('FORMATTED',name,json.dumps(pathlib.Path(name).read_text()))
+          PY
+          cargo fetch -q --locked
+      - name: Check Rust and run offline saved search tests
+        run: |
+          flags=()
+          if [[ "$PROFILE" == release ]]; then flags+=(--release); fi
+          cargo build --offline --locked --quiet "${flags[@]}"
+          cargo test --offline --locked --quiet "${flags[@]}" --bin tinybrain
+          python ../docs/v4/tools/deny_network.py python scripts/rehearse-research-search.py --binary "target/$PROFILE/tinybrain" --receipt "$RUNNER_TEMP/research.json"
+          if [[ "$PROFILE" == debug ]]; then
+            cargo clippy --offline --locked --quiet --bin tinybrain --tests -- -D warnings
+          fi
+      - name: Verify full notebook and offline evidence
+        run: |
+          flags=()
+          if [[ "$PROFILE" == release ]]; then flags+=(--release); fi
+          bash scripts/verify-local "${flags[@]}"
+          python - <<'PY'
+          import os, pathlib, json
+          for name in ('linux-'+os.environ['PROFILE']+'.json','dependencies.tsv'):
+              print('RECEIPT',name,json.dumps((pathlib.Path('evidence')/name).read_text()))
+          PY
+      - name: Rehearse upgrades and replay evidence
+        if: matrix.profile == 'release'
+        run: |
+          bin="$PWD/target/release/tinybrain"
+          run=(python ../docs/v4/tools/deny_network.py python)
+          for edition in beta.1 beta.2 beta.3 beta.4 beta.5 beta.6 alpha.4; do
+            curl -fLsS --retry 3 -o "$RUNNER_TEMP/$edition.zip" "https://github.com/rainmana/tinybrain/releases/download/v4.0.0-$edition/tinybrain-$TARGET.zip"
+          done
+          check() {
+            "${run[@]}" "scripts/$2.py" "$TARGET" "$RUNNER_TEMP/$1.zip" "$bin" --built-binary --receipt "evidence/$3.json"
+          }
+          check beta.1 test-beta1-upgrade linux-beta1-upgrade
+          check beta.2 test-beta2-storage linux-beta2-upgrade
+          check beta.3 test-beta3-upgrade linux-beta3-upgrade
+          check alpha.4 rehearse-recovery linux-recovery-rehearsal
+          replay() {
+            "${run[@]}" "scripts/rehearse-$2.py" "$TARGET" --binary "$bin" "--beta$1" "$RUNNER_TEMP/beta.$1.zip" --receipt "evidence/linux-beta$1-upgrade.json"
+          }
+          replay 4 across
+          replay 5 inbox-links
+          replay 6 reassessment
+          ver="4.0.0-beta.8.dev.4"
+          mkdir -p "evidence/"{research,findings,inbox}"/$ver"
+          cp "$RUNNER_TEMP/research.json" "evidence/research/$ver/search.json"
+          "${run[@]}" scripts/rehearse-finding-search.py --binary "$bin" --receipt "evidence/findings/$ver/search.json"
+          for test in inbox-impact reassessment cross-query; do
+            "${run[@]}" "scripts/rehearse-$test.py" --binary "$bin" --receipt "evidence/inbox/$ver/${test#inbox-}.json"
+          done
           python - <<'PY'
           import json, pathlib
-          print('RECEIPT', 'rustsec.json', json.dumps(pathlib.Path('evidence/rustsec.json').read_text()))
+          root=pathlib.Path('evidence')
+          paths=[*root.glob('linux-beta*-upgrade.json'),root/'linux-recovery-rehearsal.json',*root.glob('*/4.0.0-beta.8.dev.4/*.json')]
+          for path in paths:
+              print('RECEIPT',path.relative_to(root),json.dumps(path.read_text()))
           PY
