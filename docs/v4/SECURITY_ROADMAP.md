@@ -13,6 +13,10 @@ The intended audience includes individuals and enterprise security teams. Penetr
 
 Original files, backups and reports can contain plaintext. Keep irreplaceable originals separately and test restoration on a copy.
 
+## In development after Beta 7
+
+[Find and verify a decision](../../v4/README.md#find-and-verify-a-decision) by asset, opening confidence, current state, latest actor, time or text. Keep its research digest to check that revision after closure. The [parity guide](PARITY_STATUS.md) separates the shipped features from remaining work across the original specification.
+
 ## Local priorities
 
 1. **Expand intelligence, search and feature parity.** Build on [edition comparisons and explicit mappings](../../v4/README.md#import-custom-reference-data) for [versioned local datasets](https://github.com/rainmana/tinybrain/issues/9) and [reproducible searches](https://github.com/rainmana/tinybrain/issues/8). Keep offline use independent of a hosted service. Extend the documented [CLI and MCP workflows](https://github.com/rainmana/tinybrain/issues/7) and [report imports](https://github.com/rainmana/tinybrain/issues/10).

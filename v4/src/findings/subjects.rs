@@ -18,7 +18,7 @@ use std::{
 pub(crate) struct Page {
     /// Continue strictly after the last returned ID.
     #[arg(long, allow_hyphen_values = true)]
-    after: Option<String>,
+    pub(super) after: Option<String>,
     #[arg(long, default_value_t=default_limit())]
     #[serde(default = "default_limit")]
     #[schemars(range(min = 1, max = 100))]
@@ -268,6 +268,23 @@ pub(super) fn split_page(
 }
 
 pub(super) async fn findings(client: &Client, owner: &str, page: Page) -> Result<Value> {
+    let (findings, next) = finding_heads(client, owner, page).await?;
+    Ok(json!({"engagement_id":owner,"findings":findings,"next_after":next}))
+}
+
+#[derive(Serialize, Deserialize)]
+pub(super) struct Head {
+    #[serde(rename(deserialize = "key"))]
+    pub finding_id: String,
+    #[serde(rename(deserialize = "revision"))]
+    pub latest_revision: u32,
+}
+
+pub(super) async fn finding_heads(
+    client: &Client,
+    owner: &str,
+    page: Page,
+) -> Result<(Vec<Head>, Option<String>)> {
     let nodes = g()
         .n(NodeRef::var("owner"))
         .out(Some("HAS_FINDING"))
@@ -281,11 +298,11 @@ pub(super) async fn findings(client: &Client, owner: &str, page: Page) -> Result
         .returning(["rows"]);
     let mut result: Value = client.query(QueryRequest::read(query)).send().await?;
     let (rows, next) = split_page(&mut result, "key", page.limit)?;
-    let findings: Vec<_> = rows
-        .iter()
-        .map(|row| json!({"finding_id":row["key"],"latest_revision":row["revision"]}))
-        .collect();
-    Ok(json!({"engagement_id":owner,"findings":findings,"next_after":next}))
+    let heads = rows
+        .into_iter()
+        .map(serde_json::from_value)
+        .collect::<Result<_, _>>()?;
+    Ok((heads, next))
 }
 
 impl Subjects {

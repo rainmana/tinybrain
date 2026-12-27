@@ -2,6 +2,7 @@
 pub(crate) mod assessments;
 pub(crate) mod hypotheses;
 pub(crate) mod links;
+pub(crate) mod search;
 pub(crate) mod subjects;
 pub(crate) mod timeline;
 use crate::{artifacts, store};
@@ -60,7 +61,22 @@ impl Reference {
                 self.finding_id, self.revision
             )
         })?;
-        let id = &event.entry.evidence_id;
+        event
+            .verify_original(root, client, owner, originals)
+            .await?;
+        Ok(event)
+    }
+}
+
+impl Event {
+    async fn verify_original(
+        &self,
+        root: &Path,
+        client: &Client,
+        owner: &str,
+        originals: &mut BTreeMap<String, String>,
+    ) -> Result<()> {
+        let id = &self.entry.evidence_id;
         if !originals.contains_key(id) {
             let (original, _) = artifacts::open_verified(root, client, owner, id).await?;
             originals.insert(
@@ -72,10 +88,10 @@ impl Reference {
             );
         }
         ensure!(
-            originals[id] == event.entry.evidence_sha256,
+            originals[id] == self.entry.evidence_sha256,
             "finding evidence digest mismatch"
         );
-        Ok(event)
+        Ok(())
     }
 }
 
@@ -122,6 +138,10 @@ pub(crate) enum Confidence {
 pub(crate) enum Command {
     /// List all finding IDs and their current lifecycle revisions.
     List(subjects::Page),
+    /// Search finding summaries and check opening and latest decision evidence.
+    Search(search::Search),
+    /// Verify one immutable decision and its original, optionally against a saved digest.
+    Verify(search::Verify),
     /// Link a finding to lines in a verified original at a pinned repository revision.
     Locate(Box<subjects::code::Locate>),
     /// List engagement-local repository identities in ID order.
@@ -221,6 +241,8 @@ impl Command {
             Self::History(_)
                 | Self::Assessments(_)
                 | Self::List(_)
+                | Self::Search(_)
+                | Self::Verify(_)
                 | Self::Repositories(_)
                 | Self::Source(_)
                 | Self::Subjects(_)
@@ -231,6 +253,8 @@ impl Command {
     pub(crate) fn validate(&self) -> Result<()> {
         match self {
             Self::List(input) | Self::Repositories(input) => input.validate(),
+            Self::Search(input) => input.validate(),
+            Self::Verify(input) => input.validate(),
             Self::Source(input) => input.validate(),
             Self::Locate(input) => input.validate(),
             Self::Subjects(input) => input.validate(),
@@ -483,6 +507,8 @@ pub(crate) async fn apply(
 ) -> Result<Value> {
     let (decision, action, citation) = match cmd {
         Command::List(input) => return subjects::findings(client, owner, input).await,
+        Command::Search(input) => return input.apply(root, client, owner).await,
+        Command::Verify(input) => return input.apply(root, client, owner).await,
         Command::Repositories(input) => {
             return subjects::code::repositories(client, owner, input).await;
         }

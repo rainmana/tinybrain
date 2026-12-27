@@ -338,6 +338,12 @@ The result groups both changes under `reviewer-field` revision 1. Alex can repla
 
 The queue runs offline in the CLI and read-only MCP. A match suggests what to check. The reviewer decides whether the evidence changes the conclusion.
 
+## In development after Beta 7
+
+[Find the decisions that need attention](v4/README.md#find-and-verify-a-decision). In a build from this checkout, `tinybrain finding search --state retest-passed` shows which findings passed a retest and still await closure. Keep the research digest to [verify the same decision](v4/README.md#find-and-verify-a-decision) later, even after someone closes it. The CLI and read-only MCP both check the cited evidence.
+
+See the [feature parity guide](docs/v4/PARITY_STATUS.md) for the workflows covered by the current tests and the remaining work across all 38 feature areas.
+
 ## Still planned
 
 TinyBrain v4 currently assumes one trusted OS account.

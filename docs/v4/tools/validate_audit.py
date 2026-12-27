@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check audit traceability and real diagnostic receipt consistency, offline."""
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -19,6 +20,12 @@ def unique(rows,key='id'):
     return set(values)
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--product-status', action='store_true',
+                        help='Print current acceptance links without updating the historical audit receipt.')
+    args = parser.parse_args()
+    if not __debug__:
+        parser.error('run without Python optimization to enable validation')
     for name in PRIMARY:assert (ROOT/f'{name}.md').is_file(),name
     sources=read('source-index.json'); source_ids=unique(sources)
     reqs=read('requirements.json'); req_ids=unique(reqs)
@@ -106,6 +113,20 @@ def main():
             local=target.split('#',1)[0]
             if not (p.parent/local).exists():broken.append((p.name,target))
     assert not broken,broken
+    if args.product_status:
+        # A case may exercise only part of a contract. Do not promote the
+        # historical claim states or infer a completion rate from these links.
+        linked = [case for case in cases if case['implementation']]
+        print(json.dumps({
+            'scope': 'Acceptance links checked. Tests were not rerun.',
+            'cases': len(cases),
+            'cases_with_scripts_and_evidence': len(linked),
+            'cases_without_evidence': [case['case'] for case in cases if not case['evidence']],
+            'contracts_referenced_by_linked_cases': sorted({key for case in linked for key in case['contracts']}),
+            'historical_contracts': len(tests),
+            'feature_profiles': len(profiles),
+        }, indent=2))
+        return
     report=dict(status='passed',scope='Audit consistency and retained receipts, not v4 acceptance',
         published_sources=len(live),total_sources=len(sources),sections=len(sections),
         claim_rows=len(reqs),profiles=len(profiles),proposed_test_contracts=len(tests),
