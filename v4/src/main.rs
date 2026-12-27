@@ -61,6 +61,11 @@ enum Command {
         #[command(subcommand)]
         command: findings::hypotheses::Command,
     },
+    /// Find and recheck records across one engagement.
+    Research {
+        #[command(subcommand)]
+        command: findings::research::Command,
+    },
     /// Record and review an evidence-linked finding.
     Finding {
         #[command(subcommand)]
@@ -417,6 +422,7 @@ async fn run(cli: Cli) -> Result<()> {
                 }
                 Command::Timeline { command } => store::Action::Timeline(command),
                 Command::Hypothesis { command } => store::Action::Hypothesis(command),
+                Command::Research { command } => store::Action::Research(command),
                 Command::Finding { command } => store::Action::Finding(command),
                 Command::Doctor => store::Action::Doctor,
                 Command::TaskProgress {

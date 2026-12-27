@@ -2,6 +2,7 @@
 pub(crate) mod assessments;
 pub(crate) mod hypotheses;
 pub(crate) mod links;
+pub(crate) mod research;
 pub(crate) mod search;
 pub(crate) mod subjects;
 pub(crate) mod timeline;
@@ -310,11 +311,14 @@ fn owner_node(owner: &str) -> Traversal<OnNodes, ReadOnly> {
     g().n_with_label_where("TinybrainEngagement", SourcePredicate::eq("id", owner))
 }
 
-fn finding(id: &str) -> Traversal<OnNodes, ReadOnly> {
+fn finding_nodes() -> Traversal<OnNodes, ReadOnly> {
     g().n(NodeRef::var("owner"))
         .out(Some("HAS_FINDING"))
         .has_label("FindingV1")
-        .has("key", id)
+}
+
+fn finding(id: &str) -> Traversal<OnNodes, ReadOnly> {
+    finding_nodes().has("key", id)
 }
 
 async fn page(

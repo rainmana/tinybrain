@@ -6,7 +6,7 @@ use super::{
     visible,
 };
 use crate::{
-    findings::{Role, subjects, validate_author},
+    findings::{Role, research::Filters, subjects, validate_author},
     migration::files::is_digest,
     store,
 };
@@ -279,13 +279,47 @@ impl Report {
         );
         Ok(())
     }
+
+    async fn rebuild(
+        &self,
+        root: &Path,
+        client: &Client,
+        owner: &str,
+        recipe: &Recipe,
+    ) -> Result<Self> {
+        let regenerated = generate(root, client, owner, recipe).await?;
+        self.check(&regenerated)?;
+        Ok(regenerated)
+    }
 }
 
 async fn reproduce(root: &Path, client: &Client, owner: &str, id: &str) -> Result<Report> {
     let saved = load(client, owner, id).await?.context("report not found")?;
-    let regenerated = generate(root, client, owner, &saved.recipe()?).await?;
-    saved.check(&regenerated)?;
-    Ok(regenerated)
+    saved.rebuild(root, client, owner, &saved.recipe()?).await
+}
+
+pub(in crate::findings) async fn search(
+    root: &Path,
+    client: &Client,
+    owner: &str,
+    id: &str,
+    filters: &Filters,
+) -> Result<Option<Value>> {
+    // Match the saved selection, even if its events have since been withdrawn.
+    // Open originals only for hits and require the same replay as report verify.
+    let saved = load(client, owner, id).await?.context("report not found")?;
+    let recipe = saved.recipe()?;
+    let mut fields = vec![id, recipe.title.as_str()];
+    fields.extend(recipe.event_ids.iter().map(String::as_str));
+    if !filters.actor(&recipe.author, recipe.role) || !filters.text(&fields) {
+        return Ok(None);
+    }
+    let verified = saved.rebuild(root, client, owner, &recipe).await?;
+    Ok(Some(json!({
+        "title":recipe.title, "author":recipe.author, "role":recipe.role,
+        "as_of":recipe.as_of, "event_ids":recipe.event_ids,
+        "research":{"target":"report","id":id,"sha256":verified.sha256},
+    })))
 }
 
 pub(in crate::findings) async fn verified_digest(

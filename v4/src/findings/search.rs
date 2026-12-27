@@ -147,63 +147,21 @@ impl Search {
         let text = self.text.as_deref().map(str::to_lowercase);
         let mut originals = BTreeMap::new();
         let mut findings = Vec::new();
+        let selection = Selection::Finding(&self, text.as_deref());
         for head in heads {
-            let id = head.finding_id;
-            let revision = head.latest_revision;
-            let opening = decision(client, owner, &id, 1, revision).await?;
-            let Action::Open {
-                asset,
-                title,
-                confidence,
-                location,
-            } = &opening.entry.action
-            else {
-                anyhow::bail!("missing opening decision");
-            };
-            if self.asset.as_ref().is_some_and(|a| a != asset)
-                || self.confidence.is_some_and(|c| c != *confidence)
+            if let Some(hit) = selection
+                .hit(
+                    root,
+                    client,
+                    owner,
+                    &head.finding_id,
+                    Some(head.latest_revision),
+                    &mut originals,
+                )
+                .await?
             {
-                continue;
+                findings.push(hit);
             }
-            let current;
-            let latest = if revision == 1 {
-                &opening
-            } else {
-                current = decision(client, owner, &id, revision, revision).await?;
-                ensure!(
-                    !matches!(current.entry.action, Action::Open { .. }),
-                    "unexpected opening decision"
-                );
-                &current
-            };
-            if !self.matches_latest(latest) {
-                continue;
-            }
-            if let Some(needle) = &text
-                && ![Some(title), location.as_ref(), Some(&latest.entry.note)]
-                    .into_iter()
-                    .flatten()
-                    .any(|field| field.to_lowercase().contains(needle))
-            {
-                continue;
-            }
-
-            // Metadata filtering precedes disk reads. A failing hit aborts
-            // the entire page, even if earlier hits were already verified.
-            opening
-                .verify_original(root, client, owner, &mut originals)
-                .await?;
-            if revision > 1 {
-                latest
-                    .verify_original(root, client, owner, &mut originals)
-                    .await?;
-            }
-            findings.push(json!({
-                "finding_id":id, "asset":asset, "title":title, "location":location,
-                "confidence":confidence, "state":State::of(&latest.entry.action),
-                "latest_revision":revision, "opening":summary(&opening), "latest":summary(latest),
-                "research":research(owner, &id, latest)?,
-            }));
         }
         let next_after = next.map(|id| self.token(owner, &id)).transpose()?;
         Ok(
@@ -213,18 +171,102 @@ impl Search {
     }
 }
 
-async fn decision(
-    client: &Client,
-    owner: &str,
-    id: &str,
-    revision: u32,
-    expected_head: u32,
-) -> Result<Event> {
+// Keep the finding-only filters and response compatible with earlier clients.
+// Both searches use the same decision reads and evidence checks.
+pub(super) enum Selection<'a> {
+    Finding(&'a Search, Option<&'a str>),
+    Research(&'a super::research::Filters),
+}
+
+impl Selection<'_> {
+    pub(super) async fn hit(
+        &self,
+        root: &Path,
+        client: &Client,
+        owner: &str,
+        id: &str,
+        expected_head: Option<u32>,
+        originals: &mut BTreeMap<String, String>,
+    ) -> Result<Option<Value>> {
+        let (revision, mut rows) = page(client, owner, id, 0, 1).await?;
+        ensure!(
+            expected_head.is_none_or(|r| r == revision),
+            "inconsistent finding header"
+        );
+        let opening = rows.pop().context("missing opening decision")?;
+        let Action::Open {
+            asset,
+            title,
+            confidence,
+            location,
+        } = &opening.entry.action
+        else {
+            anyhow::bail!("missing opening decision");
+        };
+
+        if let Self::Finding(search, _) = self
+            && (search.asset.as_ref().is_some_and(|a| a != asset)
+                || search.confidence.is_some_and(|c| c != *confidence))
+        {
+            return Ok(None);
+        }
+        let current;
+        let latest = if revision == 1 {
+            &opening
+        } else {
+            current = latest_decision(client, owner, id, revision).await?;
+            ensure!(
+                !matches!(current.entry.action, Action::Open { .. }),
+                "unexpected opening decision"
+            );
+            &current
+        };
+
+        let entry = &latest.entry;
+        let location_text = location.as_deref().unwrap_or_default();
+        let matches = match self {
+            Self::Finding(query, text) => {
+                query.matches_latest(latest)
+                    && text.is_none_or(|needle| {
+                        [title.as_str(), location_text, &entry.note]
+                            .into_iter()
+                            .any(|field| field.to_lowercase().contains(needle))
+                    })
+            }
+            Self::Research(filters) => {
+                filters.actor(&entry.author, entry.role)
+                    && filters.text(&[id, asset, title, location_text, &entry.note])
+            }
+        };
+        if !matches {
+            return Ok(None);
+        }
+
+        // Metadata filtering precedes disk reads. A failing hit aborts
+        // the entire page, even if earlier hits were already verified.
+        opening
+            .verify_original(root, client, owner, originals)
+            .await?;
+        if revision > 1 {
+            latest
+                .verify_original(root, client, owner, originals)
+                .await?;
+        }
+        Ok(Some(json!({
+            "finding_id":id, "asset":asset, "title":title, "location":location,
+            "confidence":confidence, "state":State::of(&latest.entry.action),
+            "latest_revision":revision, "opening":summary(&opening), "latest":summary(latest),
+            "research":research(owner, id, latest)?,
+        })))
+    }
+}
+
+async fn latest_decision(client: &Client, owner: &str, id: &str, revision: u32) -> Result<Event> {
     let after = revision
         .checked_sub(1)
         .context("invalid finding revision")?;
     let (head, mut events) = page(client, owner, id, after, 1).await?;
-    ensure!(head == expected_head, "inconsistent finding header");
+    ensure!(head == revision, "inconsistent finding header");
     events.pop().context("missing finding decision")
 }
 

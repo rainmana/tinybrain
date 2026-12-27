@@ -340,6 +340,10 @@ The queue runs offline in the CLI and read-only MCP. A match suggests what to ch
 
 ## In development after Beta 7
 
+**Did we test the same build?** A model sees matching report titles. The tester checks the originals and finds two different build numbers. [Search an engagement and verify the handoff](v4/README.md#search-an-engagement-and-verify-a-handoff) shows how a second reviewer can recover both opinions, follow the supporting and contradicting citations and check the exact review after another model weighs in.
+
+`tinybrain research search --text "Build 17"` searches findings, hypotheses, timeline reports and inline observations in one notebook. Save a result’s `research` object and pass it to `verify_research` in read-only MCP. Keep a separate notebook per engagement and use only clients approved to read all of it.
+
 [Find the decisions that need attention](v4/README.md#find-and-verify-a-decision). In a build from this checkout, `tinybrain finding search --state retest-passed` shows which findings passed a retest and still await closure. Keep the research digest to [verify the same decision](v4/README.md#find-and-verify-a-decision) later, even after someone closes it. The CLI and read-only MCP both check the cited evidence.
 
 See the [feature parity guide](docs/v4/PARITY_STATUS.md) for the workflows covered by the current tests and the remaining work across all 38 feature areas.

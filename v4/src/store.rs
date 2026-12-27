@@ -36,6 +36,7 @@ pub enum Action {
     PinNvd(crate::datasets::NvdPin),
     Kev(crate::kev::Read),
     Finding(crate::findings::Command),
+    Research(crate::findings::research::Command),
     Template(crate::findings::templates::Command),
     Report(crate::findings::reports::Command),
     Timeline(crate::findings::timeline::Command),
@@ -112,6 +113,7 @@ impl Action {
             Self::Hypothesis(cmd) => cmd.writes().then_some(WriteKind::Change),
             Self::Datasets(_)
             | Self::Kev(_)
+            | Self::Research(_)
             | Self::Doctor
             | Self::TaskHistory(_)
             | Self::ListObservations(_)
@@ -135,6 +137,7 @@ impl Action {
 
     fn validate(&self) -> Result<()> {
         match self {
+            Self::Research(command) => command.validate(),
             Self::Finding(command) => command.validate(),
             Self::Template(command) => command.validate(),
             Self::Report(command) => command.validate(),
@@ -529,6 +532,7 @@ fn run_action<'a>(
         Action::Report(command) => Box::pin(command.apply(root, client, engagement_id)),
         Action::Timeline(command) => encode(command.apply(root, client, engagement_id)),
         Action::Hypothesis(command) => encode(command.apply(root, client, engagement_id)),
+        Action::Research(command) => encode(command.apply(root, client, engagement_id)),
         Action::Finding(command) => {
             encode(crate::findings::apply(root, client, engagement_id, command))
         }
@@ -670,11 +674,11 @@ pub(crate) async fn observation_digest(client: &Client, id: &str) -> Result<Stri
         .sha256)
 }
 
-struct Original {
-    bytes: Vec<u8>,
-    source: String,
-    sha256: String,
-    ingested_unix_ms: u64,
+pub(crate) struct Original {
+    pub(crate) bytes: Vec<u8>,
+    pub(crate) source: String,
+    pub(crate) sha256: String,
+    pub(crate) ingested_unix_ms: u64,
 }
 
 impl Original {
@@ -687,7 +691,7 @@ impl Original {
     }
 }
 
-async fn retrieve(client: &Client, id: &str) -> Result<Option<Original>> {
+pub(crate) async fn retrieve(client: &Client, id: &str) -> Result<Option<Original>> {
     let query = QueryRequest::read(
         read_batch()
             .var_as(

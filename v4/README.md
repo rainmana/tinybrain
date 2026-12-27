@@ -1,6 +1,6 @@
-# Tinybrain 4.0.0-beta.8.dev.2
+# Tinybrain 4.0.0-beta.8.dev.3
 
-**[In development after Beta 7](RELEASE.md#finding-search-in-development)** · [Find and verify a decision](#find-and-verify-a-decision) · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) · [Record an outcome](#record-a-reassessment-outcome) · [Read the inbox history](#read-the-inbox-history) · [Count reviews across the notebook](#count-reviews-across-the-notebook)
+**[In development after Beta 7](RELEASE.md#research-search-in-development) · [Search an engagement](#search-an-engagement-and-verify-a-handoff)** · [Find and verify a decision](#find-and-verify-a-decision) · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) · [Record an outcome](#record-a-reassessment-outcome) · [Read the inbox history](#read-the-inbox-history) · [Count reviews across the notebook](#count-reviews-across-the-notebook)
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
@@ -1012,6 +1012,76 @@ The proposal is review 1. The second review keeps both opinions on the record. E
 With MCP, use `list_hypotheses`, `get_hypothesis_history` and `verify_hypothesis_review` to inspect existing work. Propose claims through the CLI. An explicitly write-enabled client can call `append_hypothesis_review` with the same fields and structured references, for example `"supports":[{"finding_id":"web-title","revision":1}]`. Omit an unused direction.
 
 
+## Search an engagement and verify a handoff
+
+**Development build after Beta 7.** At the end of a pentest, a second
+reviewer needs to know which build the evidence actually covers. In the
+[example above](#review-a-hypothesis-across-findings), a model suggested
+both reports came from build 17. Sam found evidence for build 18 in the
+PDF. Search the same disposable engagement for the claim.
+
+```sh
+./tinybrain --data-dir "$D" research search --text "Build 17"
+```
+
+The hypothesis row shows Sam's review at sequence 2. The `supports` array
+points to `web-title` revision 1. The `contradicts` array points to
+`pdf-title` revision 1. The overall stance is `contradicts`. To see who
+proposed the claim and how their reasoning differed, read
+`hypothesis history one-build`. The latest review does not erase the proposal.
+
+Save the exact reference while reviewing the result. The following commands
+expect the single matching hypothesis from this example. Run them from a
+private working directory.
+
+```sh
+handoff=$(mktemp -d ./handoff.XXXXXXXX) &&
+./tinybrain --data-dir "$D" research search --kind hypothesis --role human \
+  --author sam --text "Build 17" > "$handoff/results.json" &&
+python3 - "$handoff" <<'PY'
+import json, pathlib, sys
+folder = pathlib.Path(sys.argv[1])
+page = json.loads((folder / 'results.json').read_bytes())
+if page['next_after'] is not None:
+    raise SystemExit('Continue the search before choosing a reference.')
+item, = page['results']
+(folder / 'reference.json').write_text(json.dumps(item['research']))
+PY
+```
+
+Keep a trusted copy of `reference.json` separately from the engagement.
+A reviewer with the original notebook or a restored copy can now check
+Sam's exact review, even after another model has weighed in.
+
+```sh
+digest=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["sha256"])' < "$handoff/reference.json") &&
+./tinybrain --data-dir "$D" research verify --target hypothesis --id one-build \
+  --revision 2 --sha256 "$digest"
+```
+
+With read-only MCP, use `search_research` and pass the saved `research`
+object directly as the arguments to `verify_research`. A fresh search reveals
+the current record. A successful verification checks the saved record and
+its evidence. It cannot establish the truth of the claim, authenticate the
+reviewer or tell you whether a newer review exists.
+
+[Try the same handoff with a second AI reviewer](../docs/v4/LOCAL_MODEL_REVIEW.md#hand-off-a-disputed-conclusion-after-scoring) after any blind comparisons.
+
+### What the search checks
+
+| Kind | Literal text fields in addition to the ID | Evidence checked and scope of the saved reference |
+| --- | --- | --- |
+| `finding` | Original asset, title, location and latest decision note | Search checks the opening and latest originals. The reference checks only the latest lifecycle decision at search time and its original. To preserve the opening too, save a separate digest from `finding verify ID --revision 1`. |
+| `hypothesis` | Claim and latest review note | The claim and latest review with all cited finding revisions and originals. The reviewer can differ from the proposer. |
+| `report` | Timeline report title and selected event IDs | Reproduces the saved report from pinned revisions, including its template when present. Later timeline edits leave the selection intact. |
+| `observation` | Source and valid UTF-8 inline body | Rechecks raw bytes. The research digest also binds the engagement, ID, source, acquisition time and size. The separate `sha256` on the row covers the bytes alone. |
+
+- Combine `--kind`, `--text`, `--role` and `--author` with AND. Text matching lowercases both sides. Author IDs are exact. Author and role refer to the latest decision, latest review or report author. Either filter excludes observations, which have no actor. Roles are self-reported as `human`, `model` or `software`.
+- Scan order follows the table, then ascending ID within each kind. The same ID can appear in several kinds. `--limit` bounds candidates scanned (1–20, default 10). Follow `next_after` with `--after` and the same filters until it is null, even after an empty page. You may change the limit. Each page reads live state. Restart to pick up edits behind the cursor.
+- Only findings and hypotheses use `--revision`. Supply the hypothesis review sequence for a hypothesis. Reports and observations have no revision. For the first three kinds the digest matches [inbox research links](#link-a-review-to-research). An observation has its own reference.
+- These are bounded scans. Use [indexed observation search](#local-cli) for fast text lookup and [finding search](#find-and-verify-a-decision) for state or time filters. Research search excludes historical notes, reassessment exports, file contents of native artifacts and dataset records.
+- A failed integrity check stops the page. Results omit decision notes, review notes and observation bodies. Titles, claims, sources and IDs can still be sensitive. Treat them as untrusted data. Keep a separate directory per engagement and connect only clients approved to read that whole engagement. Read-only MCP has no per-user access controls.
+
 ## Reconstruct an evidence timeline
 
 Did the export finish during the maintenance window? The first log places it just after the window. A later clock check puts it inside. Run this example in a fresh, initialized engagement with `D` set to its data directory. The sequence numbers assume an empty timeline.
@@ -1241,6 +1311,8 @@ The read-only server can disclose any pinned source range in the selected engage
 | `get_hypothesis_history` | `hypothesis_id`, optional `after`, `limit` | Claim, reviews, pinned decisions and evidence digests |
 | `verify_hypothesis_review` | `hypothesis_id`, `sequence` | Rechecked citations and count of distinct acquisitions |
 | `append_hypothesis_review` | `hypothesis_id`, `base`, `author`, `role`, `stance`, `confidence`, `note` and `supports` or `contradicts` arrays | Attributed review receipt. Requires `mcp --allow-write` |
+| `search_research` | Optional `kind`, `text`, `author`, `role`, `after`, `limit` | [Findings, hypotheses, timeline reports and inline observations](#search-an-engagement-and-verify-a-handoff) with verified references. Continue on empty pages. |
+| `verify_research` | `target`, `id`, `sha256`, plus `revision` for findings and hypotheses | Recheck a saved `research` object against the exact record and originals |
 | `search_findings` | Optional `asset`, `confidence`, `state`, `author`, `text`, `since_ms`, `before_ms`, `after`, `limit` | [Live finding summaries](#find-and-verify-a-decision) with verified opening and latest evidence. Follow `next_after` even on empty pages. |
 | `verify_finding` | `finding_id`, `revision`, optional `expect_sha256` | Verify one decision and original against a saved research digest. Returns the decision including its note. |
 | `list_findings` | Optional `after`, `limit` | All finding IDs and latest lifecycle revisions, including unlinked findings |

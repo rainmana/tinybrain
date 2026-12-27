@@ -285,10 +285,7 @@ pub(super) async fn finding_heads(
     owner: &str,
     page: Page,
 ) -> Result<(Vec<Head>, Option<String>)> {
-    let nodes = g()
-        .n(NodeRef::var("owner"))
-        .out(Some("HAS_FINDING"))
-        .has_label("FindingV1");
+    let nodes = super::finding_nodes();
     let query = read_batch()
         .var_as("owner", owner_node(owner))
         .var_as(

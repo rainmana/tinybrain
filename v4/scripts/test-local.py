@@ -45,6 +45,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
                               'list_reports','get_report','verify_report',
                               'list_timeline_events','get_timeline_event_history','compare_timeline_events','verify_timeline_event',
                               'list_hypotheses','get_hypothesis_history','verify_hypothesis_review',
+                              'search_research','verify_research',
                               'list_findings','search_findings','verify_finding','list_finding_subjects',
                               'list_finding_links','get_finding_link_history'}
         assert all(t['annotations']['readOnlyHint'] for t in tools.values())
