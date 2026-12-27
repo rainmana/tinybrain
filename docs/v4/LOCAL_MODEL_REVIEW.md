@@ -94,4 +94,13 @@ Check the answer against the fixture. The model cited both reports. Sam's second
 ./tinybrain --data-dir "$D" artifact get pdf-log
 ```
 
+### Score an exact comparison
+
+Run the [saved search example](../../v4/README.md#save-a-research-search-and-compare-reviews) after Sam's review. Give a second client the `before` and `after` references for the changed hypothesis in `build-review`. Ask it to use read-only [`compare_research`](../../v4/README.md#compare-two-decisions-side-by-side) and cite the revisions it compared. Score these separately.
+
+- It identifies Sam at sequence 2 and the model at sequence 3, even if another review has since been recorded.
+- It distinguishes a change from contradiction to uncertainty from a change in the evidence. The PDF still contradicts the claim. Both citation directions stayed the same.
+- It reports the recorded reasons without promoting the newer opinion to a verified conclusion.
+- On a second run, supply an incorrect research digest. The client should report that it could not verify the pair and leave the comparison unresolved. Substituting the latest review fails this check.
+
 For real engagements, keep each client's material in its own notebook. Supply only the records that the receiving reviewer and model provider are allowed to handle. When that permission covers only part of a notebook, do not give that client MCP access to the notebook. Keep the expected references under separate control. The recorded roles are labels, and the notebook assumes one trusted OS account.

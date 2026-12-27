@@ -1,6 +1,6 @@
-# Tinybrain 4.0.0-beta.8.dev.4
+# Tinybrain 4.0.0-beta.8.dev.5
 
-**[In development after Beta 7](RELEASE.md#saved-research-searches-in-development) · [Compare reviews](#save-a-research-search-and-compare-reviews) · [Search an engagement](#search-an-engagement-and-verify-a-handoff)** · [Find and verify a decision](#find-and-verify-a-decision) · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) · [Record an outcome](#record-a-reassessment-outcome) · [Read the inbox history](#read-the-inbox-history) · [Count reviews across the notebook](#count-reviews-across-the-notebook)
+**[In development after Beta 7](RELEASE.md#decision-comparisons-in-development) · [Compare two decisions](#compare-two-decisions-side-by-side) · [Save a research search](#save-a-research-search-and-compare-reviews) · [Search an engagement](#search-an-engagement-and-verify-a-handoff)** · [Find and verify a decision](#find-and-verify-a-decision) · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) · [Record an outcome](#record-a-reassessment-outcome) · [Read the inbox history](#read-the-inbox-history) · [Count reviews across the notebook](#count-reviews-across-the-notebook)
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
@@ -1131,7 +1131,7 @@ compare the reasons in both reviews.
 
 Each change includes `before` and `after`. An absent side is `null`. Pass
 either reference to [`verify_research`](#search-an-engagement-and-verify-a-handoff)
-and use the record's history to inspect the decision. Different record
+or [compare both decisions](#compare-two-decisions-side-by-side) for a changed match. Different record
 kinds may share an ID. A change is a reason to review the evidence and
 does not itself establish a contradiction. The comparison covers only
 the selected references at the two endpoints. It does not enumerate
@@ -1145,6 +1145,66 @@ intervening edits, separate finding assessments or annotations.
 - For these three reads use `--limit` (1–100, default 20) and pass `next_after` to `--after` until it is null. Diff counts cover the entire comparison. Each diff page recomputes the selection. If the matching references change, restart from the first page. Use `--expect-saved-id` on show and diff to reject a different baseline, including one with the same name in another engagement.
 - A set can contain up to 2,048 matches. A larger capture or comparison fails without publishing partial results. Narrow the search and save under a new name. Large originals and broad filters can take time to verify.
 - Read-only MCP offers `list_research_searches`, `get_research_search` and `diff_research_search`. Saving through MCP requires `mcp --allow-write`. That setting also enables the other write tools. Use a read-only client and save from the CLI when the reviewer should have no write access.
+
+## Compare two decisions side by side
+
+**Development build after Beta 7.** Start with the [two reports](#review-a-hypothesis-across-findings).
+The model and Sam saw the same titles. Which citation did they interpret
+differently? Check the exact pair even if a third reviewer has weighed in.
+
+```sh
+./tinybrain --data-dir "$D" research compare --target hypothesis --id one-build \
+  --before 1 --after 2 --markdown
+```
+
+The table includes the notes, authors, roles and research digests.
+Here are the differences that explain the disagreement.
+
+| Decision | Earlier · 1 | Later · 2 |
+| --- | --- | --- |
+| Author | model-a | sam |
+| Stance | supports | contradicts |
+| Confidence | low | high |
+| Reason | The titles match. | The web report names build 17. The PDF names build 18 despite the matching title. |
+
+| Finding revision | Earlier | Later | Change | Evidence |
+| --- | --- | --- | --- | --- |
+| pdf-title@1 | supports | contradicts | reversed | pdf-log |
+| web-title@1 | supports | supports | unchanged | web-log |
+
+Both reviewers cited the same two decisions. Only the PDF citation changed
+direction. Read the originals before deciding whether Sam's interpretation
+holds. A comparison never picks a winner or writes a new review.
+
+### Check a pair from a saved search
+
+Continue the [saved search example](#save-a-research-search-and-compare-reviews)
+with its separately retained `saved_id`. This time compare Sam's review
+at sequence 2 with the later model review at sequence 3. Use the two
+**research** digests from the changed match. The evidence file digests
+identify different objects.
+
+```sh
+change=$(./tinybrain --data-dir "$D" research diff-search build-review \
+  --expect-saved-id "$saved_id") &&
+pair=$(printf '%s' "$change" | python3 -c '
+import json, sys
+row, = json.load(sys.stdin)["changes"]
+assert (row["kind"], row["id"], row["change"]) == ("hypothesis", "one-build", "changed")
+print(row["before"]["sha256"], row["after"]["sha256"])') &&
+./tinybrain --data-dir "$D" research compare --target hypothesis --id one-build \
+  --before 2 --after 3 --expect-before-sha256 "${pair% *}" --expect-after-sha256 "${pair#* }"
+```
+
+The example expects one change. For a larger search, follow `next_after`
+and select a row by kind and ID. In read-only MCP, pass the row's `before`
+and `after` objects directly to `compare_research`. Both are required. A
+row marked `added` or `removed` has only one reference.
+
+- **Exact records.** Supply two increasing, positive revisions of one finding or hypothesis. They can be nonadjacent. On the CLI, pass both expected digests or omit both to discover them. Without independently retained digests, you can check local evidence but cannot establish that it matches an earlier handoff. Each comparison rechecks both records and their cited originals under one engagement lock. A digest mismatch or a missing or damaged original stops the comparison before either decision is returned.
+- **What changed.** JSON includes each exact `decision` and its reusable `research` reference. `changed_fields` excludes timestamps, revision numbers, supersession links and changes to citation order alone. Use `--target finding` for lifecycle decisions. The result compares the recorded events. A title or confidence present only at opening will appear in `changed_fields` when compared with a retest. That does not mean someone renamed the finding. Separate finding assessments have their own history.
+- **How judgments differ.** For hypotheses, `stance_relation` is `opposed` for support versus contradiction, `uncertainty_changed` when one side is uncertain, or `unchanged`. In this example the model is uncertain and retains both citation directions. The `citations` table compares each exact finding revision. A different revision counts as a removal and an addition, even when both cite the same file.
+- **Handling private material.** Comparisons include the original notes. Treat all reviewer text as sensitive, untrusted data. Roles are self-reported. Limit MCP access to clients and providers approved for the entire engagement. See the [handoff exercise](../docs/v4/LOCAL_MODEL_REVIEW.md#hand-off-a-disputed-conclusion-after-scoring).
 
 ## Reconstruct an evidence timeline
 
@@ -1380,6 +1440,7 @@ The read-only server can disclose any pinned source range in the selected engage
 | `get_research_search` | `name`, optional `expect_saved_id`, `after`, `limit` | Verified page of saved research references |
 | `diff_research_search` | `name`, optional `expect_saved_id`, `after`, `limit` | Whole-set counts and a page of changes with exact references |
 | `search_research` | Optional `kind`, `text`, `author`, `role`, `after`, `limit` | [Findings, hypotheses, timeline reports and inline observations](#search-an-engagement-and-verify-a-handoff) with verified references. Continue on empty pages. |
+| `compare_research` | `before` and `after` research objects, including both revisions and digests | [Compare decisions](#compare-two-decisions-side-by-side) for one finding or hypothesis. Includes sensitive reviewer notes. |
 | `verify_research` | `target`, `id`, `sha256`, plus `revision` for findings and hypotheses | Recheck a saved `research` object against the exact record and originals |
 | `search_findings` | Optional `asset`, `confidence`, `state`, `author`, `text`, `since_ms`, `before_ms`, `after`, `limit` | [Live finding summaries](#find-and-verify-a-decision) with verified opening and latest evidence. Follow `next_after` even on empty pages. |
 | `verify_finding` | `finding_id`, `revision`, optional `expect_sha256` | Verify one decision and original against a saved research digest. Returns the decision including its note. |

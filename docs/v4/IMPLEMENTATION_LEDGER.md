@@ -943,3 +943,11 @@ In `4.0.0-beta.8.dev.4`, [saving a search](../../v4/README.md#save-a-research-se
 The [rehearsal](../../v4/scripts/rehearse-research-search.py) and [Linux x64 result](../../v4/evidence/research/4.0.0-beta.8.dev.4/search.json) cover matching IDs in four record types. A query spanning 23 observations found its only hit after an empty first page. After a handoff, four initial matches became six. Two changed, two stayed the same and two were added. A separate human-only search lost a match when a model reviewed the same hypothesis. Both earlier and current references remained available for verification. A saved query with no initial matches detected its first result.
 
 The CLI and read-only MCP returned the same comparisons after backup and restore. The test rejected stale pagination, mismatched saved IDs, a partial save and damage to evidence behind a changed or removed result. The test uses synthetic records in one trusted OS account. It does not verify shared access grants, authenticate actors or certify the underlying conclusions.
+
+## Comparing two exact decisions
+
+The [comparison guide](../../v4/README.md#compare-two-decisions-side-by-side) uses a fixed claim and two reports. Both reviewers cite the same decisions, yet only one treats the PDF as contradicting the claim. A third review moves from contradiction to uncertainty while retaining the same citation directions as the second. The CLI can print a side-by-side Markdown table or return JSON. Read-only MCP accepts the earlier and later references from a changed match.
+
+The [offline rehearsal](../../v4/scripts/rehearse-research-search.py) for `4.0.0-beta.8.dev.5` checks exact finding events and hypothesis reviews against history and against [restored MCP results](../../v4/evidence/research/4.0.0-beta.8.dev.5/search.json). It keeps separate revisions and distinct findings that cite the same original. A reviewer reverses one citation while remaining uncertain. A later review leaves the earlier comparison reproducible. A mismatched digest or a damaged original on either side stops the comparison.
+
+These checks cover the records and original bytes in one engagement. Names and roles are self-reported. The result cannot authenticate reviewers or decide which interpretation is correct.
