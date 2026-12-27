@@ -19,6 +19,140 @@ def pin(**document):
     return sha((text + '\n').encode())
 
 
+def check_saved(binary, work, cli, db, other, pins, originals):
+    """Take an immutable baseline, change membership, and check both sides after restore."""
+    def command(action, *args, **options):
+        return cli(db, 'research', action, *args, **options)
+
+    def save(name, *args, **options):
+        return command('save-search', '--name', name, *args, **options)
+
+    def verify(pin):
+        args = ['--target', pin['target'], '--id', pin['id'], '--sha256', pin['sha256']]
+        if 'revision' in pin:
+            args += ['--revision', str(pin['revision'])]
+        assert command('verify', *args)['research'] == pin
+
+    query = ('--text', '[qa]*')
+    base = save('all', *query)
+    assert base['created'] and base['scanned'] == 6 and base['matched'] == 4
+    saved_id = base['saved_id']
+    guard = ('--expect-saved-id', saved_id)
+    original = command('show-search', 'all', *guard)
+    assert original['results'] == pins and original['next_after'] is None
+    assert command('diff-search', 'all')['counts'] == dict(added=0, changed=0, removed=0, unchanged=4)
+    assert save('human', *query, '--role', 'human')['matched'] == 3
+    assert save('reviewers', '--kind', 'hypothesis', '--role', 'human')['matched'] == 1
+    save('all', '--author', 'sam', reject=b'already exists')
+    command('show-search', 'all', '--expect-saved-id', '0' * 64, reject=b'ID mismatch')
+    other_base = cli(other, 'research', 'save-search', '--name', 'all', *query)
+    assert other_base['saved_id'] != saved_id
+    cli(other, 'research', 'diff-search', 'all', *guard, reject=b'ID mismatch')
+
+    # The first internal page can be completely empty after filtering.
+    for i in range(21):
+        cli(db, 'observation', 'put', f'z-{i:02}', '--source', 'Synthetic',
+            body=b'End marker' if i == 20 else b'Ordinary entry')
+    late = save('late', '--kind', 'observation', '--text', 'end marker')
+    assert late['scanned'] == 23 and late['matched'] == 1
+    assert command('show-search', 'late')['results'][0]['id'] == 'z-20'
+    with mcp_client(binary, db, dict(os.environ), allow_write=True) as write:
+        args = dict(name='new', text='not present yet')
+        answer = write('tools/call', dict(name='save_research_search', arguments=args))
+        saved = answer['result']['structuredContent']
+        assert saved['created'] and saved['matched'] == 0
+
+    # One new matching finding, two new revisions, and a review leaving the human filter.
+    cli(db, 'artifact', 'put', 'other-change', '--source', 'Synthetic', body=b'Separate change')
+    cli(db, 'finding', 'remediate', 'control', '--base', '1', '--author', 'sam',
+        '--evidence', 'other-change', '--note', 'Private [QA]*')
+    cli(db, 'finding', 'retest', 'review', '--base', '2', '--author', 'tester',
+        '--evidence', 'sample', '--outcome', 'passed', '--note', 'Private retest')
+    cli(db, 'hypothesis', 'review', 'review', '--base', '2', '--author', 'model-b',
+        '--role', 'model', '--stance', 'uncertain', '--confidence', 'low',
+        '--note', 'Private follow-up', '--supports', 'review@3')
+    assert save('all', *query) == dict(base, created=False)
+    assert command('show-search', 'all', *guard) == original
+    first = command('diff-search', 'all', *guard, '--limit', '1')
+    assert first['counts'] == dict(added=1, changed=2, removed=0, unchanged=2)
+    cli(db, 'observation', 'put', 'later', '--source', 'Synthetic', body=b'[qa]* not present yet')
+    command('diff-search', 'all', '--after', first['next_after'], reject=b'cursor does not match')
+    assert command('diff-search', 'new')['counts']['added'] == 1
+
+    before = file_hashes(db)
+    diff = command('diff-search', 'all', *guard)
+    assert diff['counts'] == dict(added=2, changed=2, removed=0, unchanged=2)
+    assert diff['baseline_matches'] == 4 and diff['current_matches'] == 6
+    assert diff['comparison_id'] != first['comparison_id'] and 'Private' not in json.dumps(diff)
+    rows = diff['changes']
+    assert [(r['change'], r['kind'], r['id']) for r in rows] == [
+        ('added', 'finding', 'control'), ('changed', 'finding', 'review'),
+        ('changed', 'hypothesis', 'review'), ('added', 'observation', 'later')]
+    assert rows[1]['before'] == pins[0] and rows[2]['before'] == pins[1]
+    assert rows[0]['before'] is None and rows[3]['before'] is None
+    for row in rows:
+        verify(row['after'])
+    human = command('diff-search', 'human')
+    assert human['counts'] == dict(added=1, changed=1, removed=1, unchanged=1)
+    assert human['changes'][-1] == dict(change='removed', kind='hypothesis',
+                                        id='review', before=pins[1], after=None)
+    page = command('diff-search', 'all', '--limit', '2')
+    saved_page = command('show-search', 'all', '--limit', '1')
+    command('diff-search', 'all', '--after', saved_page['next_after'], reject=b'cursor does not match')
+    names = command('list-searches', '--limit', '2')
+    assert [r['name'] for r in names['searches']] == ['all', 'human']
+    assert command('list-searches', '--after', names['next_after'])['searches'][0]['name'] == 'late'
+    assert file_hashes(db) == before
+
+    archive, copy = work / 'saved-backup', work / 'saved-copy'
+    backup = cli(db, 'backup', '--into', archive)
+    assert cli(copy, 'restore', '--from', archive) == backup
+    before = file_hashes(copy)
+    with mcp_client(binary, copy, dict(os.environ)) as request:
+        def call(tool, **args):
+            return request('tools/call', dict(name=tool, arguments=args))['result']['structuredContent']
+
+        tools = {t['name']: t for t in request('tools/list')['result']['tools']}
+        assert 'save_research_search' not in tools
+        for name in ('list_research_searches', 'get_research_search', 'diff_research_search'):
+            assert tools[name]['annotations']['readOnlyHint']
+        assert call('list_research_searches', limit=2) == names
+        assert call('get_research_search', name='all', expect_saved_id=saved_id) == original
+        assert call('get_research_search', name='all', after=saved_page['next_after'])['results'] == pins[1:]
+        assert call('diff_research_search', name='all', expect_saved_id=saved_id) == diff
+        last = call('diff_research_search', name='all', after=page['next_after'], limit=3)
+        assert last['next_after'] is None and last['comparison_id'] == diff['comparison_id']
+        assert page['changes'] + last['changes'] == rows
+        for tool, args in [('save_research_search', dict(name='denied')),
+                           ('diff_research_search', dict(name='all', data_dir=str(other))),
+                           ('get_research_search', dict(name='all', expect_saved_id='0' * 64))]:
+            response = request('tools/call', dict(name=tool, arguments=args))
+            assert 'error' in response or response['result']['isError']
+    assert file_hashes(copy) == before
+    # Only the historical finding revision cites this file. The live result still verifies.
+    old = originals['change']
+    path = copy / 'originals-v1' / sha(old)
+    path.write_bytes(old.swapcase())
+    assert cli(copy, 'research', 'search', *query)['results']
+    cli(copy, 'research', 'diff-search', 'all', '--limit', '1', reject=b'integrity mismatch')
+    cli(copy, 'research', 'show-search', 'all', reject=b'integrity mismatch')
+    path.write_bytes(old)
+    assert file_hashes(copy) == before
+    # A filtered departure is still a citation. Losing it must fail the comparison.
+    path = copy / 'originals-v1' / sha(originals['sample'])
+    path.write_bytes(originals['sample'].swapcase())
+    assert not cli(copy, 'research', 'search', '--kind', 'hypothesis', '--role', 'human')['results']
+    cli(copy, 'research', 'diff-search', 'reviewers', reject=b'integrity mismatch')
+    path.write_bytes(originals['sample'])
+    assert file_hashes(copy) == before
+    # A failure partway through capture cannot publish a partial selection.
+    path = copy / 'originals-v1' / sha(originals['plan'])
+    path.write_bytes(originals['plan'].swapcase())
+    cli(copy, 'research', 'save-search', '--name', 'partial', *query, reject=b'integrity mismatch')
+    path.write_bytes(originals['plan'])
+    cli(copy, 'research', 'show-search', 'partial', reject=b'not found')
+
+
 def exercise(binary, work):
     live, other, backup, restored = (work / name for name in ('live', 'other', 'backup', 'restored'))
 
@@ -183,7 +317,10 @@ def exercise(binary, work):
         assert research(restored, 'search', dict(**query, kind='observation'))['results'] == [memo]
         path.write_bytes(original)
     assert research(restored, 'search', query) == full and file_hashes(restored) == before
+    check_saved(binary, work, cli, restored, other, pins, originals)
     return dict(version=VERSION, synthetic=True, binary_sha256=digest(binary), rehearsal_sha256=digest(Path(__file__)),
+                saved_search_verified=True, saved_changes_verified=True, baseline_survived_restore=True,
+                stale_comparison_rejected=True, historical_damage_rejected=True, incomplete_save_rejected=True,
                 kinds=[p['target'] for p in pins], pins_checked=len(pins), historical_review_verified=True,
                 opposing_citations_replayed=True,
                 empty_page_continued=True, foreign_cursor_rejected=True, restored_mcp_matches_cli=True,
@@ -206,7 +343,7 @@ def main():
         with args.receipt.open('x', encoding='utf-8') as stream:
             json.dump(report, stream, indent=2, sort_keys=True)
             stream.write('\n')
-    print('Passed research search, exact citations, isolation, paging and restored MCP reads.')
+    print('Passed research search, saved comparisons, exact citations, paging and restored MCP reads.')
 
 
 if __name__ == '__main__':

@@ -340,6 +340,16 @@ The queue runs offline in the CLI and read-only MCP. A match suggests what to ch
 
 ## In development after Beta 7
 
+**What changed since the handoff?** Save the conclusions you reviewed before switching tasks. Later, you or an AI reviewer can [compare the same search](v4/README.md#save-a-research-search-and-compare-reviews) with the current notebook and verify the evidence on either side of each change.
+
+```sh
+tinybrain research save-search --name handoff --kind hypothesis
+# After a teammate or model has recorded another review in the notebook
+tinybrain research diff-search handoff
+```
+
+A result can leave a filter without being resolved. For example, a hypothesis leaves a human-only search when its latest review comes from a model. The earlier human review remains verifiable.
+
 **Did we test the same build?** A model sees matching report titles. The tester checks the originals and finds two different build numbers. [Search an engagement and verify the handoff](v4/README.md#search-an-engagement-and-verify-a-handoff) shows how a second reviewer can recover both opinions, follow the supporting and contradicting citations and check the exact review after another model weighs in.
 
 `tinybrain research search --text "Build 17"` searches findings, hypotheses, timeline reports and inline observations in one notebook. Save a result’s `research` object and pass it to `verify_research` in read-only MCP. Keep a separate notebook per engagement and use only clients approved to read all of it.

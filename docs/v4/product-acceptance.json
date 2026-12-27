@@ -63,7 +63,7 @@
       "contracts": ["AT-SEARCH", "AT-HISTORY", "AT-INTEL", "AT-MCP", "AT-BACKUP"],
       "scope": "Find exact assets and current decisions using literal text and time filters. Check stable ID order, empty pages, engagement isolation and CLI and read-only MCP agreement after restore. Verify an earlier decision against its retained digest after closure and reject damaged originals.",
       "implementation": "v4/scripts/rehearse-finding-search.py",
-      "evidence": ["v4/evidence/findings/4.0.0-beta.8.dev.3/search.json"]
+      "evidence": ["v4/evidence/findings/4.0.0-beta.8.dev.4/search.json"]
     },
     {
       "case": "search-and-verify-an-engagement-handoff",
@@ -71,7 +71,15 @@
       "contracts": ["AT-SEARCH", "AT-HISTORY", "AT-GRAPH", "AT-MEM", "AT-MCP", "AT-BACKUP"],
       "scope": "Search current findings, hypotheses, timeline reports and inline observations within one local engagement. Separate the latest reviewer from the proposer, follow opposing citations and verify saved references after changes and restore. Reject mismatched digests, foreign cursors and damaged evidence.",
       "implementation": "v4/scripts/rehearse-research-search.py",
-      "evidence": ["v4/evidence/research/4.0.0-beta.8.dev.3/search.json"]
+      "evidence": ["v4/evidence/research/4.0.0-beta.8.dev.4/search.json"]
+    },
+    {
+      "case": "compare-saved-research",
+      "requirements": ["TB4-SAVED-9B577D6F57", "TB4-SEARCH-2ACDE81050", "TB4-SEARCH-50652130D3", "TB4-SEARCH-CF2C8F6DC0"],
+      "contracts": ["AT-SAVED", "AT-SEARCH", "AT-HISTORY", "AT-MCP", "AT-BACKUP"],
+      "scope": "Save all matches under an engagement-local name, including across empty pages. Compare exact references after decisions and reviewer changes. Reject stale comparisons and damaged historical evidence. Recheck the saved set after restore with read-only MCP.",
+      "implementation": "v4/scripts/rehearse-research-search.py",
+      "evidence": ["v4/evidence/research/4.0.0-beta.8.dev.4/search.json"]
     },
     {
       "case": "review-a-contested-finding",
@@ -286,7 +294,7 @@
       "contracts": ["AT-GRAPH", "AT-HISTORY", "AT-INTEL", "AT-BACKUP"],
       "scope": "Find research cited on prior changes to the same saved query. Replay exact overlaps for records, trace starts and edges. Verify restored read-only MCP results, pagination, late reviews and damaged originals.",
       "implementation": "v4/scripts/rehearse-inbox-impact.py",
-      "evidence": ["v4/evidence/inbox/4.0.0-beta.8.dev.3/impact.json"]
+      "evidence": ["v4/evidence/inbox/4.0.0-beta.8.dev.4/impact.json"]
     },
     {
       "case": "inbox-cross-query-impact",
@@ -294,7 +302,7 @@
       "contracts": ["AT-GRAPH", "AT-HISTORY", "AT-INTEL", "AT-BACKUP"],
       "scope": "Find earlier research across different saved searches using exact snapshot records. Replay both citations and exclude lookalikes, unresolved references and pairs of indirect references. Verify cursor scope, restored read-only MCP and rejection of damaged originals.",
       "implementation": "v4/scripts/rehearse-cross-query.py",
-      "evidence": ["v4/evidence/inbox/4.0.0-beta.8.dev.3/cross-query.json"]
+      "evidence": ["v4/evidence/inbox/4.0.0-beta.8.dev.4/cross-query.json"]
     },
     {
       "case": "inbox-reassessment-queue",
@@ -302,7 +310,7 @@
       "contracts": ["AT-GRAPH", "AT-HISTORY", "AT-INTEL", "AT-BACKUP"],
       "scope": "Group earlier research by exact decision across open changes. Verify both comparison types, guarded triage, continuation after closure, restored read-only MCP, evidence replay and rejection of damaged originals.",
       "implementation": "v4/scripts/rehearse-reassessment.py",
-      "evidence": ["v4/evidence/inbox/4.0.0-beta.8.dev.3/reassessment.json", "v4/evidence/linux-beta6-upgrade.json"]
+      "evidence": ["v4/evidence/inbox/4.0.0-beta.8.dev.4/reassessment.json", "v4/evidence/linux-beta6-upgrade.json"]
     },
     {
       "case": "inbox-reassessment-report",
@@ -310,7 +318,7 @@
       "contracts": ["AT-GRAPH", "AT-HISTORY", "AT-INTEL", "AT-BACKUP"],
       "scope": "Export one decision's reasons with original byte ranges. Replay exact inbox revisions after restore and closure. Reject altered evidence, including rehashed edits, deleted history and a different engagement.",
       "implementation": "v4/scripts/rehearse-reassessment.py",
-      "evidence": ["v4/evidence/inbox/4.0.0-beta.8.dev.3/reassessment.json", "v4/evidence/linux-beta6-upgrade.json"]
+      "evidence": ["v4/evidence/inbox/4.0.0-beta.8.dev.4/reassessment.json", "v4/evidence/linux-beta6-upgrade.json"]
     },
     {
       "case": "inbox-reassessment-outcome",
@@ -318,7 +326,7 @@
       "contracts": ["AT-GRAPH", "AT-HISTORY", "AT-INTEL", "AT-BACKUP"],
       "scope": "Record a conclusion on one verified current item. Reject stale revisions, conflicting selectors and altered reports. Preserve exact retries, historical outcomes and reverse research links after restore.",
       "implementation": "v4/scripts/rehearse-reassessment.py",
-      "evidence": ["v4/evidence/inbox/4.0.0-beta.8.dev.3/reassessment.json", "v4/evidence/linux-beta6-upgrade.json"]
+      "evidence": ["v4/evidence/inbox/4.0.0-beta.8.dev.4/reassessment.json", "v4/evidence/linux-beta6-upgrade.json"]
     },
     {
       "case": "inbox-history",
@@ -326,7 +334,7 @@
       "contracts": ["AT-GRAPH", "AT-HISTORY", "AT-INTEL", "AT-BACKUP"],
       "scope": "Verify retained changes and linked evidence. Separate current status from historical outcomes, filter within each review and preserve review numbers, pagination and CLI and MCP agreement after restore.",
       "implementation": "v4/scripts/rehearse-reassessment.py",
-      "evidence": ["v4/evidence/inbox/4.0.0-beta.8.dev.3/reassessment.json", "v4/evidence/linux-beta6-upgrade.json"]
+      "evidence": ["v4/evidence/inbox/4.0.0-beta.8.dev.4/reassessment.json", "v4/evidence/linux-beta6-upgrade.json"]
     },
     {
       "case": "source-backed-security-knowledge",

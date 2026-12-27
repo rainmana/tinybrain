@@ -1,0 +1,26 @@
+{
+  "baseline_survived_restore": true,
+  "binary_sha256": "9c5b48b61dc488b997da6640fb3f2a39a0ecbf8cfc6564a00b217f25ccabbc5f",
+  "damaged_originals_rejected": 3,
+  "empty_page_continued": true,
+  "foreign_cursor_rejected": true,
+  "historical_damage_rejected": true,
+  "historical_review_verified": true,
+  "incomplete_save_rejected": true,
+  "kinds": [
+    "finding",
+    "hypothesis",
+    "report",
+    "observation"
+  ],
+  "opposing_citations_replayed": true,
+  "pins_checked": 4,
+  "reads_preserved_files": true,
+  "rehearsal_sha256": "d1fbf72e1f2a8a6c242cc728ed0f22c5cfb9076d83bb7e818f62247d247e6905",
+  "restored_mcp_matches_cli": true,
+  "saved_changes_verified": true,
+  "saved_search_verified": true,
+  "stale_comparison_rejected": true,
+  "synthetic": true,
+  "version": "4.0.0-beta.8.dev.4"
+}
