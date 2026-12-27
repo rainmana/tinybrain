@@ -2,14 +2,14 @@
   "format": "tinybrain.recovery-rehearsal.v1",
   "target": "x86_64-unknown-linux-gnu",
   "previous_binary_sha256": "0d5fdde3c981fd99d84ccabdbbd29fffbbde31cf89bf713692cbc55cf4169355",
-  "candidate_binary_sha256": "c1312d4579b06087ca8c714630a9140273a25b35ee25e650712f66bb39c64527",
+  "candidate_binary_sha256": "9c5b48b61dc488b997da6640fb3f2a39a0ecbf8cfc6564a00b217f25ccabbc5f",
   "rehearsal_sha256": "4fc7b0517028d718d167a5cfc668ab273de02d40b8813e746c984afd42f6fde1",
   "cases": [
     {
       "layout": "sqlite",
       "fixture": "baf594f-v3-task-progress.sqlite.gz",
       "fixture_sha256": "1c09dfc9fb70505767cdda5324793b7523a47f19f6493a183e7eafe5f01859bc",
-      "source_sha256": "d7682d3cf0381b0ec4cb2ed4251ec48c50c36d5ceb312c9ee3867d0f15318a03",
+      "source_sha256": "625274cde3f6cf07f7840b59bda1b9b27af02f300608bf240fba3941ac8080fd",
       "compared_rows": {
         "sessions": 2,
         "memory_entries": 2,
@@ -29,7 +29,7 @@
       "layout": "pocketbase",
       "fixture": "ff724f1-pb022-entry-files.zip",
       "fixture_sha256": "36a946f74d109e8f914d97cc318caff961aed77f27d03f0d383e42eb5a4522a5",
-      "source_sha256": "2ce9aeb82c63c676922bf026cff3acbcdacde6f8dd068b4691e711029c7d6848",
+      "source_sha256": "592e4cd0fd2824e06e86c52444ce5dba61385942f7e1f11855f2af1b06d58caf",
       "compared_rows": {
         "sessions": 2,
         "memory_entries": 2,

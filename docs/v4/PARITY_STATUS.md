@@ -2,7 +2,7 @@
 
 **[Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) supports a local notebook under one trusted OS account.** You can preserve original files, review a finding, track changes in reference data and [replay the evidence behind a decision](../../v4/README.md#save-and-verify-a-reassessment-report). Keep a verified backup and test upgrades on a copy. Shared access, the v4 dashboard and full compatibility with earlier clients remain open.
 
-The baseline here is [`main` after #92 at `6a93c00`](https://github.com/rainmana/tinybrain/commit/6a93c001b54148dd438e87056b3e8735aededcec). That build adds [finding search and historical verification](IMPLEMENTATION_LEDGER.md#finding-search-and-historical-verification) and [reduces repeated reads during reassessment](IMPLEMENTATION_LEDGER.md#replaying-citations-across-a-report).
+The baseline here is [`main` after #92 at `6a93c00`](https://github.com/rainmana/tinybrain/commit/6a93c001b54148dd438e87056b3e8735aededcec). That build adds [search and verification across record types](IMPLEMENTATION_LEDGER.md#searching-an-engagement-and-verifying-a-handoff).
 
 ## How much is left?
 
@@ -36,7 +36,7 @@ Each row groups related [profiles](profiles.json) from the original specificatio
 | --- | --- | --- |
 | [Immutable observations and batches](../../v4/README.md#store-observations-in-batches), versioned annotations | Archive individual records and filter archived results. | `MEM` `BATCH` `HISTORY` |
 | [Resume a session](../../v4/README.md#start-and-resume-a-session) with task history and frozen snapshots | Complete session state transitions and authorized cross-session recall. | `SESSION` `TASK` `CONTEXT` |
-| Indexed observation text, [finding search](../../v4/README.md#find-and-verify-a-decision) and [saved dataset queries](../../v4/README.md#save-a-search-and-check-for-changes) | Extend saved searches, time filters and Boolean queries across the notebook. | `SEARCH` `SAVED` |
+| Indexed observation text, [search across an engagement](../../v4/README.md#search-an-engagement-and-verify-a-handoff) and [saved dataset queries](../../v4/README.md#save-a-search-and-check-for-changes) | Extend saved searches, time filters and Boolean queries across the notebook. | `SEARCH` `SAVED` |
 | [Exact digest lookup](../../v4/README.md#finding-captured-evidence) | Add typo matching, reversible duplicate review and optional local semantic retrieval. | `FUZZY` `SEMANTIC` |
 | [Publisher references and edition comparisons](REFERENCE_DATA.md#compare-nvd-and-kev), explicit relationship traces | Expand source coverage and test identity consolidation without losing provenance. | `GRAPH` `DATASET` `CVEMAP` |
 | [Manual refresh and review inbox](REFERENCE_DATA.md#monitor-a-source) | Check delivery rules and verify which records reach each authorized service. | `NOTIFY` `REMOTE` |

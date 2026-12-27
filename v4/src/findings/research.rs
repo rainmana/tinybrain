@@ -165,7 +165,8 @@ impl Search {
 
     fn includes(&self, kind: Kind) -> bool {
         self.query.kind.is_none_or(|selected| kind == selected)
-            && (kind != Kind::Observation || (self.query.author.is_none() && self.query.role.is_none()))
+            && (kind != Kind::Observation
+                || (self.query.author.is_none() && self.query.role.is_none()))
     }
 
     fn token(&self, owner: &str, kind: Kind, id: &str) -> Result<String> {
