@@ -1,0 +1,34 @@
+name: Record research search checks
+on:
+  push:
+    branches: [feature/saved-research]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: v4
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Prepare embedded dependencies
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal
+          python scripts/prepare-helix.py
+          cargo fetch --locked
+      - name: Verify dependencies
+        run: |
+          cargo install cargo-audit --version 0.23.0 --locked --debug --quiet
+          git clone --depth=1 https://github.com/RustSec/advisory-db.git "$RUNNER_TEMP/advisory-db"
+          python scripts/audit-dependencies.py "$RUNNER_TEMP/advisory-db"
+          python - <<'PY'
+          import json, pathlib
+          print('RECEIPT', 'rustsec.json', json.dumps(pathlib.Path('evidence/rustsec.json').read_text()))
+          PY
