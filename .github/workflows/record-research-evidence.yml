@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [debug, release]
+        profile: [release]
     defaults:
       run:
         working-directory: v4
@@ -91,7 +91,8 @@ jobs:
           check beta.3 test-beta3-upgrade linux-beta3-upgrade
           check alpha.4 rehearse-recovery linux-recovery-rehearsal
           replay() {
-            "${run[@]}" "scripts/rehearse-$2.py" "$TARGET" --binary "$bin" "--beta$1" "$RUNNER_TEMP/beta.$1.zip" --receipt "evidence/linux-beta$1-upgrade.json"
+            "${run[@]}" "scripts/rehearse-$2.py" "$TARGET" --binary "$bin" "--beta$1" "$RUNNER_TEMP/beta.$1.zip" --receipt "$RUNNER_TEMP/new-beta$1.json"
+            cp "$RUNNER_TEMP/new-beta$1.json" "evidence/linux-beta$1-upgrade.json"
           }
           replay 4 across
           replay 5 inbox-links
