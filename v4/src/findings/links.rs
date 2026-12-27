@@ -6,7 +6,7 @@ use anyhow::{Context, Result, ensure};
 use helix_db::{Client, dsl::prelude::*};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::Path};
 
 #[derive(
@@ -109,7 +109,7 @@ impl Request {
     /// Check the original evidence even when re-reading an existing pin.
     pub(crate) async fn digest(&self, root: &Path, client: &Client, owner: &str) -> Result<String> {
         self.validate()?;
-        let mut document = match self.target {
+        let document = match self.target {
             Target::Finding => {
                 let target = Reference {
                     finding_id: self.id.clone(),
@@ -118,8 +118,7 @@ impl Request {
                 let event = target
                     .verify(root, client, owner, &mut BTreeMap::new())
                     .await?;
-                json!({"format":"tinybrain.finding.pin.v1","engagement_id":owner,
-                    "finding_id":self.id,"event":event})
+                return finding_digest(owner, &self.id, &event);
             }
             Target::Hypothesis => {
                 let sequence = self
@@ -134,12 +133,24 @@ impl Request {
                 return Box::pin(reports::verified_digest(root, client, owner, &self.id)).await;
             }
         };
-        // Match the deterministic encoding used by report export.
-        document.sort_all_objects();
-        let mut bytes = serde_json::to_vec(&document)?;
-        bytes.push(b'\n');
-        Ok(store::sha256_hex(&bytes))
+        digest_document(document)
     }
+}
+
+// All readers use the same engagement-bound encoding as the inbox.
+pub(super) fn finding_digest(owner: &str, id: &str, event: &super::Event) -> Result<String> {
+    digest_document(
+        json!({"format":"tinybrain.finding.pin.v1","engagement_id":owner,
+        "finding_id":id,"event":event}),
+    )
+}
+
+fn digest_document(mut document: Value) -> Result<String> {
+    // Match the deterministic encoding used by report export.
+    document.sort_all_objects();
+    let mut bytes = serde_json::to_vec(&document)?;
+    bytes.push(b'\n');
+    Ok(store::sha256_hex(&bytes))
 }
 
 #[cfg(test)]

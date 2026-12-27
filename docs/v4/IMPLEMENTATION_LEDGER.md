@@ -919,3 +919,11 @@ A separate offline Linux x64 comparison used the tagged Beta 7 executable and a 
 | Synthetic reviews of ATT&CK ICS 20.0 and 20.1 with four reasons across two queries | 48 | 32 | 12.14 s | 8.81 s |
 
 The counts come from tracing opens of the original files by their SHA-256 names during one CLI export. Timings use three additional untraced exports per executable in alternating order. Other tests ran concurrently, so timings can vary. Large selections still need to parse the originals when finding overlaps.
+
+## Finding search and historical verification
+
+In `4.0.0-beta.8.dev.2`, [finding search](../../v4/README.md#find-and-verify-a-decision) checks the opening and latest decision evidence for each matching finding. A passed retest remains distinct from a human closure. The cursor binds the engagement, filters and last scanned ID. A page can be empty while more IDs remain. Each page reads live state. A saved research digest binds one specific decision and can be checked with `finding verify` even after later decisions. Both operations are read-only in the CLI and MCP.
+
+The [offline rehearsal](../../v4/scripts/rehearse-finding-search.py) and [Linux x64 receipt](../../v4/evidence/findings/4.0.0-beta.8.dev.2/search.json) cover all five lifecycle states, time boundaries and distinct engagements with the same finding ID. After closure and restore, revision 5 still verified against the earlier digest. A changed opening or latest original blocked the matching page. Unrelated findings remained searchable. A separate rehearsal restored 41 findings created with the published Beta 7 executable. With scan limits of 1, 20 and 20, CLI and MCP returned the same IDs, including the same 14 Unicode substring matches. The restored copy reproduced the digest from a Beta 7 inbox review.
+
+This [acceptance case](product-acceptance.json) covers part of [search and retrieval](SPECIFICATION.md#search-and-retrieval). It does not search all historical notes or provide a frozen result set. The [parity guide](PARITY_STATUS.md) lists the remaining work. Run `python3 docs/v4/tools/validate_audit.py --product-status` at the repository root to check current links to test scripts and evidence without updating the phase-zero receipt.

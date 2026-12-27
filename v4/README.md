@@ -1,6 +1,6 @@
-# Tinybrain 4.0.0-beta.8.dev.1
+# Tinybrain 4.0.0-beta.8.dev.2
 
-**[In development after Beta 7](RELEASE.md#citation-replay-in-development)** · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) · [Record an outcome](#record-a-reassessment-outcome) · [Read the inbox history](#read-the-inbox-history) · [Count reviews across the notebook](#count-reviews-across-the-notebook)
+**[In development after Beta 7](RELEASE.md#finding-search-in-development)** · [Find and verify a decision](#find-and-verify-a-decision) · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) · [Record an outcome](#record-a-reassessment-outcome) · [Read the inbox history](#read-the-inbox-history) · [Count reviews across the notebook](#count-reviews-across-the-notebook)
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
@@ -853,6 +853,59 @@ For a disposable example, initialize a new engagement and acquire three supplied
 
 Set `--role model` or `--role software` for those contributors. The default is human. Opening a finding accepts an optional `--location` such as a file and line. The retester must have a different actor ID from the remediator and cite an acquisition previously unused by this finding. A failed retest requires another remediation before another retest. Closure requires a human reviewer with a third actor ID and re-verifies the passed retest's original. Local actor labels do not authenticate a person. Use `history --after N --limit COUNT` to page through decisions. Retrying the same decision at its original base returns the existing event. Findings travel with the engagement's backup. Cross-engagement grants, shared principals and arbitrary claim relationships remain open work.
 
+### Find and verify a decision
+
+**Which findings are waiting for a reviewer?** A passed retest and a human
+closure are separate decisions. To list findings that passed their latest
+retest and still need closure, run this with the development build after
+Beta 7.
+
+```sh
+./tinybrain --data-dir "$D" finding search --state retest-passed
+```
+
+In the disposable example above, the reviewer already closed
+`report-header`. The first command returns no matching findings. Search
+the closed items, save the result privately and check the exact decision
+using its research digest.
+
+```sh
+review=$(mktemp -d ./finding-review.XXXXXXXX) &&
+./tinybrain --data-dir "$D" finding search --asset atlas/report \
+  --state closed --confidence high --text 'cache policy' > "$review/results.json" &&
+digest=$(python3 -c 'import json, sys; hit, = json.load(sys.stdin)["findings"]; print(hit["research"]["sha256"])' < "$review/results.json") &&
+./tinybrain --data-dir "$D" finding verify report-header --revision 4 --expect-sha256 "$digest"
+```
+
+The result includes the closure event. To inspect the earlier retest, run
+`finding verify report-header --revision 3`. If you saved its research digest
+when it was current, you can supply it now. Each digest covers one decision,
+its finding ID and its engagement. The digest is the same one used by
+[inbox research links](#link-a-review-to-research). Keep a trusted copy
+separately from the notebook. The original file has its own
+`evidence_sha256` digest.
+
+| Filter | Meaning |
+| --- | --- |
+| `--asset`, `--confidence` | Exact, case-sensitive asset and original confidence (`low`, `medium`, `high`) at opening. Later assessments do not change these fields. |
+| `--state` | Current state. Choose `open`, `remediated`, `retest-failed`, `retest-passed` or `closed`. A remediated finding awaits a retest. |
+| `--author` | Actor ID on the latest lifecycle decision. |
+| `--since-ms`, `--before-ms` | Time Tinybrain recorded that decision, in Unix milliseconds. Include the lower bound and exclude the upper bound. |
+| `--text` | Literal substring in the opening title, location or most recent decision note. Both sides are lowercased. Punctuation is literal. |
+
+Filters combine with AND. The response lists IDs in ascending order and
+omits note text. Each matching row includes the opening and latest authors,
+roles, timestamps and evidence references. Both originals must verify or
+the whole page fails. Other historical decisions are checked individually
+with `finding verify`, which returns the note. Verification checks the
+record and bytes. Actor labels and the underlying claims still need review.
+
+**Follow `next_after` even on empty pages.** Repeat the filters with
+`--after TOKEN` until `next_after` is null. The `--limit` value bounds IDs
+scanned (1–20, default 10). Reduce it for large evidence files. You may
+change it between pages. Each page reflects the live notebook. Restart
+the search to include changes to IDs already scanned.
+
 ### Link findings to assets and components
 
 A **subject** is an engagement-local asset, software component or code location with a stable ID. The original `--asset` label on each finding stays in its opening decision. A reviewer can link findings with different labels to the same subject after checking the source evidence. Two subjects named Atlas can represent different services or builds.
@@ -1188,6 +1241,8 @@ The read-only server can disclose any pinned source range in the selected engage
 | `get_hypothesis_history` | `hypothesis_id`, optional `after`, `limit` | Claim, reviews, pinned decisions and evidence digests |
 | `verify_hypothesis_review` | `hypothesis_id`, `sequence` | Rechecked citations and count of distinct acquisitions |
 | `append_hypothesis_review` | `hypothesis_id`, `base`, `author`, `role`, `stance`, `confidence`, `note` and `supports` or `contradicts` arrays | Attributed review receipt. Requires `mcp --allow-write` |
+| `search_findings` | Optional `asset`, `confidence`, `state`, `author`, `text`, `since_ms`, `before_ms`, `after`, `limit` | [Live finding summaries](#find-and-verify-a-decision) with verified opening and latest evidence. Follow `next_after` even on empty pages. |
+| `verify_finding` | `finding_id`, `revision`, optional `expect_sha256` | Verify one decision and original against a saved research digest. Returns the decision including its note. |
 | `list_findings` | Optional `after`, `limit` | All finding IDs and latest lifecycle revisions, including unlinked findings |
 | `list_finding_repositories` | Optional `after`, `limit` | Repositories in ID order |
 | `list_finding_subjects` | Optional `kind` (`asset`, `component`, `code`), `after`, `limit`. Code filters include `repository_id`, `commit`, `path`, `symbol` | Subject IDs and identity fields, including coordinates and digests for code |
