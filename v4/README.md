@@ -1,4 +1,4 @@
-# Tinybrain 4.0.0-beta.8.dev.3
+# Tinybrain 4.0.0-beta.8.dev.4
 
 **[In development after Beta 7](RELEASE.md#research-search-in-development) · [Search an engagement](#search-an-engagement-and-verify-a-handoff)** · [Find and verify a decision](#find-and-verify-a-decision) · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) · [Record an outcome](#record-a-reassessment-outcome) · [Read the inbox history](#read-the-inbox-history) · [Count reviews across the notebook](#count-reviews-across-the-notebook)
 
