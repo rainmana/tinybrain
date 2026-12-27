@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::path::Path;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Change {
     engagement_id: String,
@@ -190,33 +190,37 @@ impl Item {
     ) -> Result<Value> {
         // Bound to this change, independent of subsequent review decisions.
         let offset = selection::offset(self.id(), after)?;
-        let mut report = self.compare(root, client, Page::new(offset, limit)).await?;
+        let mut report = self
+            .change
+            .compare(root, client, Page::new(offset, limit))
+            .await?;
         finish_page(&mut report, self.id(), offset)?;
         report["engagement_id"] = json!(self.change.engagement_id);
         report["pin"] = json!({"item_id": self.item_id});
         Ok(report)
     }
+}
 
+impl Change {
     async fn compare(&self, root: &Path, client: &Client, page: Page<'_, '_>) -> Result<Value> {
-        let c = &self.change;
-        let (query, slot) = c.query()?;
+        let (query, slot) = self.query()?;
         let mut target = query.ids().to_vec();
-        target[slot] = c.to.snapshot_id.clone();
+        target[slot] = self.to.snapshot_id.clone();
         let report = query
-            .compare(root, client, &c.engagement_id, target, page)
+            .compare(root, client, &self.engagement_id, target, page)
             .await?;
-        let (before, from) = Origin::identify(&report["before"], slot, &c.from.snapshot_id)?;
-        let (after, to) = Origin::identify(&report["after"], slot, &c.to.snapshot_id)?;
+        let (before, from) = Origin::identify(&report["before"], slot, &self.from.snapshot_id)?;
+        let (after, to) = Origin::identify(&report["after"], slot, &self.to.snapshot_id)?;
         let watch = Watch {
-            name: c.result.name.clone(),
-            saved_id: c.result.saved_id.clone(),
+            name: self.result.name.clone(),
+            saved_id: self.result.saved_id.clone(),
         };
         ensure!(
-            before == c.origin
-                && after == c.origin
-                && from == c.from
-                && to == c.to
-                && Summary::new(&watch, &report)? == c.result,
+            before == self.origin
+                && after == self.origin
+                && from == self.from
+                && to == self.to
+                && Summary::new(&watch, &report)? == self.result,
             "inbox comparison changed"
         );
         Ok(report)

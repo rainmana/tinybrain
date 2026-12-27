@@ -196,7 +196,7 @@ impl QueuePage {
                 Some(index) => index,
                 None => slot.insert(current.index_changes(root, client, across).await?),
             };
-            let (count, mut examples) = current.overlap(root, client, earlier, index).await?;
+            let (count, examples) = current.overlap(root, client, earlier, index).await?;
             self.compared += 1;
             if count == 0 {
                 continue;
@@ -207,9 +207,8 @@ impl QueuePage {
                 "same_query"
             };
             if let Some(evidence) = &mut self.evidence {
-                evidence
-                    .cite(root, client, current, earlier, &mut examples)
-                    .await?;
+                evidence.remember(current);
+                evidence.remember(earlier);
             }
             let now = current.queue_summary(self.evidence.is_some())?;
             let prior = earlier.queue_summary(self.evidence.is_some())?;

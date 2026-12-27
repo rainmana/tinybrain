@@ -13,27 +13,23 @@ use std::{
 
 /// Usually only the returned page needs evidence. Impact analysis also
 /// visits all changed keys, without rendering any of their rows or edges.
-pub(super) struct Page<'a, 'index> {
-    offset: usize,
-    limit: usize,
-    pub(super) identities: Option<&'a mut Identities<'index>>,
+pub(super) enum Page<'a, 'index> {
+    Window {
+        offset: usize,
+        limit: usize,
+    },
+    Collect(&'a mut Identities<'index>),
+    /// Reproduce only the cited changes, in their original comparison order.
+    Selected(&'a BTreeSet<usize>),
 }
 
 impl<'a, 'index> Page<'a, 'index> {
     pub(super) fn new(offset: usize, limit: usize) -> Self {
-        Self {
-            offset,
-            limit,
-            identities: None,
-        }
+        Self::Window { offset, limit }
     }
 
     pub(super) fn collect(identities: &'a mut Identities<'index>) -> Self {
-        Self {
-            offset: 0,
-            limit: 0,
-            identities: Some(identities),
-        }
+        Self::Collect(identities)
     }
 }
 
@@ -235,14 +231,9 @@ type Results<K> = (Value, Vec<(K, &'static str)>);
 pub(super) fn page<K: Ord + Clone, V: PartialEq>(
     before: &BTreeMap<K, V>,
     after: &BTreeMap<K, V>,
-    window: Page<'_, '_>,
+    mut window: Page<'_, '_>,
     mut visit: impl FnMut(&mut Identities<'_>, &K, &'static str, usize) -> Result<()>,
 ) -> Result<Results<K>> {
-    let Page {
-        offset,
-        limit,
-        mut identities,
-    } = window;
     let (mut left, mut right) = (before.iter().peekable(), after.iter().peekable());
     let (mut added, mut removed, mut changed, mut unchanged) = (0, 0, 0, 0usize);
     let mut keys = Vec::new();
@@ -273,17 +264,29 @@ pub(super) fn page<K: Ord + Clone, V: PartialEq>(
             }
         };
         let ordinal = added + removed + changed - 1;
-        if let Some(index) = identities.as_deref_mut() {
-            visit(index, key, kind, ordinal)?;
-        }
-        if ordinal >= offset && keys.len() < limit {
+        let render = match &mut window {
+            Page::Window { offset, limit } => ordinal >= *offset && keys.len() < *limit,
+            Page::Selected(ordinals) => ordinals.contains(&ordinal),
+            Page::Collect(index) => {
+                visit(index, key, kind, ordinal)?;
+                false
+            }
+        };
+        if render {
             keys.push((key.clone(), kind));
         }
     }
-    ensure!(
-        offset == 0 || !keys.is_empty(),
-        "comparison cursor beyond last change"
-    );
+    match window {
+        Page::Window { offset, .. } => ensure!(
+            offset == 0 || !keys.is_empty(),
+            "comparison cursor beyond last change"
+        ),
+        Page::Selected(ordinals) => ensure!(
+            keys.len() == ordinals.len(),
+            "missing cited comparison change"
+        ),
+        Page::Collect(_) => {}
+    }
     let counts = json!({"added":added,"removed":removed,"changed":changed,"unchanged":unchanged});
     Ok((counts, keys))
 }
@@ -309,6 +312,35 @@ mod tests {
         );
         assert!(plain(&before, &after, 5, 1).is_err());
         assert!(plain(&before, &before, 0, 1)?.1.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn selected_changes_match_separate_replays_including_gaps() -> Result<()> {
+        let before = BTreeMap::from([(1, 0), (2, 1), (4, 1), (7, 1)]);
+        let after = BTreeMap::from([(1, 1), (2, 1), (3, 1), (8, 1)]);
+        let select = |ordinals: &BTreeSet<usize>| {
+            page(
+                &before,
+                &after,
+                Page::Selected(ordinals),
+                |_, _, _, _| unreachable!(),
+            )
+        };
+        let (counts, keys) = select(&BTreeSet::from([4, 0, 2, 2]))?;
+        assert_eq!(keys, [(1, "changed"), (4, "removed"), (8, "added")]);
+        for (i, ordinal) in [0, 2, 4].into_iter().enumerate() {
+            let (summary, single) = page(
+                &before,
+                &after,
+                Page::new(ordinal, 1),
+                |_, _, _, _| unreachable!(),
+            )?;
+            assert_eq!(summary, counts);
+            assert_eq!(single, [keys[i]]);
+        }
+        assert_eq!(select(&BTreeSet::new())?, (counts, vec![]));
+        assert!(select(&BTreeSet::from([0, 5])).is_err());
         Ok(())
     }
 }

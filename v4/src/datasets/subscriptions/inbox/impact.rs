@@ -138,7 +138,8 @@ impl Item {
         across: bool,
     ) -> Result<Identities<'static>> {
         let mut index = Identities::new(across);
-        self.compare(root, client, Page::collect(&mut index))
+        self.change
+            .compare(root, client, Page::collect(&mut index))
             .await?;
         Ok(index)
     }
@@ -153,6 +154,7 @@ impl Item {
         let mut shared = current.intersect();
         earlier.verify_links(root, client).await?;
         earlier
+            .change
             .compare(root, client, Page::collect(&mut shared))
             .await?;
         Ok((

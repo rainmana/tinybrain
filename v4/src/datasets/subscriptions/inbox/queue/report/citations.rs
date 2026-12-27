@@ -1,4 +1,4 @@
-//! Extract byte ranges from a verified single-change replay. Project only the
+//! Extract byte ranges from one row of a verified comparison. Project only the
 //! fields needed to find each range, never publisher text or query details.
 use crate::datasets::is_digest;
 use anyhow::{Context, Result, ensure};
@@ -43,7 +43,7 @@ fn secondary<'a>(row: &'a Value, other: &Value) -> Vec<(&'static str, &'a Value,
 
 // A shared record's witness role distinguishes the start from the first
 // changed edge. Both can have ordinal zero in exactly the same replay.
-pub(super) fn collect(replay: &Value, role: &str) -> Result<Value> {
+pub(super) fn collect(replay: &Value, row: &Value, role: &str) -> Result<Value> {
     let mut ranges = Vec::new();
     for (side, opposite) in [("before", "after"), ("after", "before")] {
         let range = |role: &str, row: &Value, cite: &Value| -> Result<Value> {
@@ -83,8 +83,8 @@ pub(super) fn collect(replay: &Value, role: &str) -> Result<Value> {
             }
             Ok(())
         };
-        let change = &replay["changes"][0][side];
-        let other = &replay["changes"][0][opposite];
+        let change = &row[side];
+        let other = &row[opposite];
         match role {
             "start" => {
                 let start = &replay[side]["start"];
@@ -143,16 +143,16 @@ mod tests {
         let mut replay = json!({"before":{"snapshots":[{"snapshot":snapshot()}]},
             "changes":[{"before":row(41), "after":null}]});
         assert_eq!(
-            collect(&replay, "record")?,
+            collect(&replay, &replay["changes"][0], "record")?,
             json!([{"role":"record","side":"before",
             "snapshot_id":"feb","snapshot_sha256":"a".repeat(64),"offset":41,
             "bytes":1,"sha256":"b".repeat(64)}])
         );
         let citation = &mut replay["changes"][0]["before"]["citation"];
         citation["offset"] = json!(42);
-        assert!(collect(&replay, "record").is_err());
+        assert!(collect(&replay, &replay["changes"][0], "record").is_err());
         replay["changes"][0]["before"]["citation"]["bytes"] = json!(0);
-        assert!(collect(&replay, "record").is_ok());
+        assert!(collect(&replay, &replay["changes"][0], "record").is_ok());
         Ok(())
     }
 
@@ -168,7 +168,7 @@ mod tests {
         after["previous_versions"] = json!([version(3, "a"), version(6, "d"), version(9, "e")]);
         let replay = json!({"before":{"snapshots":[snapshot()]}, "after":{"snapshots":[snapshot()]},
             "changes":[{"before":before, "after":after}]});
-        let ranges = collect(&replay, "record")?;
+        let ranges = collect(&replay, &replay["changes"][0], "record")?;
         assert_eq!(ranges.as_array().unwrap().len(), 4);
         assert_eq!(ranges[0]["sha256"], ranges[2]["sha256"]);
         for (i, offset) in [(1, 5), (3, 6)] {
@@ -188,7 +188,7 @@ mod tests {
             json!([{"citation":row(5)["citation"], "element_citation":row(6)["citation"]}]);
         let replay = json!({"after":{"snapshots":[snapshot()]}, "changes":[{"before":null,
             "after":{"claim":row(7), "target":target, "source":{"present":false}}}]});
-        let ranges = collect(&replay, "edge")?;
+        let ranges = collect(&replay, &replay["changes"][0], "edge")?;
         for (i, role) in [
             "withdrawal",
             "withdrawal_projection",
@@ -213,18 +213,18 @@ mod tests {
             "changes":[{"before":null, "after":{"claim":row(5),"source":row(8),
                 "target":{"present":false}, "link":{"citation":row(6)["citation"],
                     "element_citation": row(9)["citation"]}}}]});
-        let start = collect(&replay, "start")?;
+        let start = collect(&replay, &replay["changes"][0], "start")?;
         assert_eq!(start.as_array().unwrap().len(), 1);
         assert_eq!(start[0]["offset"], 8);
-        let edge = collect(&replay, "source")?;
-        assert_eq!(edge, collect(&replay, "edge")?);
+        let edge = collect(&replay, &replay["changes"][0], "source")?;
+        assert_eq!(edge, collect(&replay, &replay["changes"][0], "edge")?);
         assert_eq!(edge.as_array().unwrap().len(), 4);
         assert_eq!(edge[0]["role"], "claim");
         assert_eq!(edge[1]["role"], "source");
         assert_eq!(edge[2]["role"], "link");
         assert_eq!(edge[3]["role"], "link_element");
-        assert!(collect(&replay, "shared_record").is_err());
-        assert!(collect(&json!({"changes":[]}), "record").is_err());
+        assert!(collect(&replay, &replay["changes"][0], "shared_record").is_err());
+        assert!(collect(&json!({"changes":[]}), &Value::Null, "record").is_err());
         Ok(())
     }
 }

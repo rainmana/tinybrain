@@ -270,7 +270,7 @@ pub(in crate::datasets) async fn diff(
     };
     // The start can change without any edge changes. Every diff page includes it.
     if start_change != "unchanged"
-        && let Some(keys) = window.identities.as_deref_mut()
+        && let Page::Collect(keys) = &mut window
     {
         if keys.across_queries {
             shared_members(
@@ -293,7 +293,7 @@ pub(in crate::datasets) async fn diff(
     }
     let left = old.observe(&before)?;
     let right = new.observe(&after)?;
-    let impact = window.identities.is_some();
+    let impact = matches!(window, Page::Collect(_));
     let (counts, keys) = page(&left, &right, window, |keys, edge, change, ordinal| {
         if keys.across_queries {
             shared_members(
