@@ -4,7 +4,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from upgrade_evidence import check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade, check_beta4_upgrade, check_beta5_upgrade
+from upgrade_evidence import (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade,
+                              check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade)
 from upgrade_packages import ROOT
 
 TARGET = 'x86_64-unknown-linux-gnu'
@@ -14,7 +15,8 @@ BUILD = (TARGET, RELEASE['cli_version'], RELEASE['binary_sha256'])
 
 class UpgradeEvidenceTests(unittest.TestCase):
     def test_release_requires_matching_zip_and_scenario(self):
-        checks = (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade, check_beta4_upgrade, check_beta5_upgrade)
+        checks = (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade,
+                  check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade)
         for number, check in enumerate(checks, 1):
             source = ROOT / f'evidence/linux-beta{number}-upgrade.json'
             check(source, *BUILD, None)
@@ -36,6 +38,25 @@ class UpgradeEvidenceTests(unittest.TestCase):
                         path.write_text(json.dumps({**data, field: None}))
                         with self.assertRaises(ValueError):
                             check(path, *BUILD, archive)
+
+    def test_beta6_requires_complete_rehearsal(self):
+        data = json.loads((ROOT / 'evidence/linux-beta6-upgrade.json').read_bytes())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'receipt.json'
+            for field in ('beta6_upgrade_and_rollback', 'reads_preserved_files', 'restored_mcp_matches_cli',
+                          'rehearsal_sha256', 'repeated_citation_grouped', 'guarded_triage_verified',
+                          'cursor_isolation_verified', 'closed_during_pagination', 'empty_page_continued',
+                          'report_bytes_verified', 'report_replay_after_closure', 'rehashed_tampering_rejected',
+                          'deleted_history_rejected', 'report_matches_restored_mcp', 'guarded_outcome_retry_verified',
+                          'outcomes_per_current_item_verified', 'historical_outcomes_preserved',
+                          'outcome_links_match_restored_mcp', 'inbox_history_verified',
+                          'history_filters_and_paging_verified', 'history_matches_restored_mcp',
+                          'history_rejects_damaged_evidence', 'grouped_decisions', 'reasons_per_decision',
+                          'replayed_example_pairs', 'damaged_originals_rejected'):
+                with self.subTest(field=field):
+                    path.write_text(json.dumps({**data, field: False}))
+                    with self.assertRaisesRegex(ValueError, 'Incomplete Beta 6'):
+                        check_beta6_upgrade(path, *BUILD, None)
 
     def test_beta5_requires_complete_rehearsal(self):
         data = json.loads((ROOT / 'evidence/linux-beta5-upgrade.json').read_bytes())

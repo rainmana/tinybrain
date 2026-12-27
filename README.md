@@ -14,12 +14,12 @@
 
 <p align="center">
   <a href="https://github.com/rainmana/tinybrain/releases/latest"><img alt="Download the stable release" src="https://img.shields.io/github/v/release/rainmana/tinybrain?style=for-the-badge&amp;label=Stable&amp;color=237565"></a>
-  <a href="#try-the-v4-beta"><img alt="Try v4 beta.6" src="https://img.shields.io/badge/v4_preview-beta.6-394979?style=for-the-badge"></a>
+  <a href="#try-the-v4-beta"><img alt="Try v4 beta.7" src="https://img.shields.io/badge/v4_preview-beta.7-394979?style=for-the-badge"></a>
 </p>
 
-<p align="center"><a href="#try-the-v4-beta">Download Beta 6</a> · <a href="#new-in-beta-6">What’s new</a> · <a href="#workflows-you-can-replay">Workflows</a> · <a href="#project-checklist">Features</a> · <a href="#connect-an-ai-client">Codex &amp; Claude Code</a> · <a href="#offline-reference-data">Reference data</a> · <a href="#star-history">Star history</a></p>
+<p align="center"><a href="#try-the-v4-beta">Download Beta 7</a> · <a href="#new-in-beta-7">What’s new</a> · <a href="#workflows-you-can-replay">Workflows</a> · <a href="#project-checklist">Features</a> · <a href="#connect-an-ai-client">Codex &amp; Claude Code</a> · <a href="#offline-reference-data">Reference data</a> · <a href="#star-history">Star history</a></p>
 
-**A requirement changed. Which findings did you base on the old wording?** TinyBrain keeps original files, review notes and the exact decisions they cite. In Beta 6, the [reassessment queue](#new-in-beta-6) brings the earlier decision and both versions of the evidence back together.
+**A checklist changed. Does the finding still stand?** TinyBrain connects a change in your reference material to the finding you cited last time. Check the exact wording and record why your conclusion changed or stayed the same. [Follow a review from the first alert to the handoff](#new-in-beta-7).
 
 Work offline from a terminal or connect an AI client over [MCP](#connect-an-ai-client). The v4 notebook runs locally with embedded HelixDB. No account, model or separate database server is required.
 
@@ -29,27 +29,34 @@ TinyBrain is free to use and modify under the [MIT license](LICENSE). Imported d
 
 | Version | Best for | Get started |
 | --- | --- | --- |
-| **[Beta 6](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.6)** · v4 prerelease | The local HelixDB notebook with [offline reference data](#offline-reference-data), [subscriptions](#new-in-beta-5), [research reviews](#new-in-beta-6), a CLI and a stdio MCP server. | [Six native downloads](#try-the-v4-beta) · [Beta 6 guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md) |
+| **[Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7)** · v4 prerelease | A local HelixDB notebook with [offline reference data](#offline-reference-data), [subscriptions](#new-in-beta-5), [evidence-backed reviews](#new-in-beta-7), a CLI and a stdio MCP server. | [Six native downloads](#try-the-v4-beta) · [Beta 7 guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md) |
 | **[v3.0.1](https://github.com/rainmana/tinybrain/releases/tag/v3.0.1)** · stable | The Go and SQLite application with its dashboard, HTTP API and MCP tools. | [Run v3](#run-stable-v3) · [v3 guide](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md) |
 
 > [!IMPORTANT]
-> **Upgrading?** Keep the original notebook and executable. Make and verify a backup with your current version, then [restore a working copy with Beta 6](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/RELEASE.md#restore-a-working-copy). Use only Beta 6 on the updated copy. For rollback, reopen the untouched original or restore the previous backup with the old executable.
+> **Upgrading?** Keep the original notebook and executable. Make and verify a backup with your current version, then [restore a working copy with Beta 7](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#restore-a-working-copy). For rollback, reopen the untouched original or restore the previous backup with the old executable.
 >
-> **[Coming from Beta 5?](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/RELEASE.md#upgrade-from-beta5)** Check an existing inbox item and its revision on both copies before adding research links. Beta 5 cannot read a review with a new research link and can reject a whole inbox page containing one.
->
-> [Beta 4](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/RELEASE.md#upgrade-from-beta4) datasets are ready to search on the restored copy. The old executable cannot manage saved searches, subscriptions or inbox items.
->
-> [Beta 3](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/RELEASE.md#upgrade-from-beta3) notebooks open without conversion. Coming from [Beta 2](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/RELEASE.md#upgrade-from-beta2)? Leave compression off for the first comparison. For [Beta 1](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/RELEASE.md#upgrade-from-beta1), saving the first native original advances that copy to schema 2, which Beta 1 cannot open. A dataset import can trigger this change before indexing finishes.
+> **[Coming from Beta 6?](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#upgrade-from-beta6)** Check your inbox history on the restored copy before recording outcomes. Beta 6 cannot read inbox reviews that contain a new outcome. Keep exported reports separately from the notebook backup.
+
+<details>
+<summary><strong>Upgrading from an earlier beta</strong></summary>
+
+- [Beta 5](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#upgrade-from-beta5) cannot read a review with a research link and can reject an entire page containing one. Check an existing item and its revision on both copies before adding links.
+- [Beta 4](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#upgrade-from-beta4) datasets are ready to search on the restored copy. The old executable cannot manage saved searches, subscriptions or inbox items.
+- [Beta 3](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#upgrade-from-beta3) notebooks open without conversion.
+- [Beta 2](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#upgrade-from-beta2) users should leave compression off for the first comparison.
+- [Beta 1](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#upgrade-from-beta1) cannot open schema 2. Saving the first native original advances the working copy to that schema. A dataset import can trigger this change before indexing finishes.
+
+</details>
 
 ## Try the v4 beta
 
-Choose a ZIP, check its SHA-256 and extract it. The CLI and the MCP server share one executable. The version check below should print `tinybrain 4.0.0-beta.6`. [Checksums](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.6/SHA256SUMS) · [System requirements](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/RELEASE.md#installation-requirements) · [Known warnings](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/RELEASE.md#package-inventory-and-remaining-warnings)
+Choose a ZIP, check its SHA-256 and extract it. The CLI and the MCP server share one executable. The version check below should print `tinybrain 4.0.0-beta.7`. [Checksums](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.7/SHA256SUMS) · [System requirements](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#installation-requirements) · [Known warnings](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#package-inventory-and-remaining-warnings)
 
 | System | Intel or AMD x64 | ARM64 |
 | --- | --- | --- |
-| Linux | [Linux x64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.6/tinybrain-x86_64-unknown-linux-gnu.zip) | [Linux ARM64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.6/tinybrain-aarch64-unknown-linux-gnu.zip) |
-| macOS | [Intel Mac ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.6/tinybrain-x86_64-apple-darwin.zip) | [Apple silicon ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.6/tinybrain-aarch64-apple-darwin.zip) |
-| Windows | [Windows x64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.6/tinybrain-x86_64-pc-windows-msvc.zip) | [Windows ARM64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.6/tinybrain-aarch64-pc-windows-msvc.zip) |
+| Linux | [Linux x64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.7/tinybrain-x86_64-unknown-linux-gnu.zip) | [Linux ARM64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.7/tinybrain-aarch64-unknown-linux-gnu.zip) |
+| macOS | [Intel Mac ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.7/tinybrain-x86_64-apple-darwin.zip) | [Apple silicon ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.7/tinybrain-aarch64-apple-darwin.zip) |
+| Windows | [Windows x64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.7/tinybrain-x86_64-pc-windows-msvc.zip) | [Windows ARM64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.7/tinybrain-aarch64-pc-windows-msvc.zip) |
 
 ### Save a note and find it again
 
@@ -104,40 +111,48 @@ SESSION_ID=$(./tinybrain --data-dir "$D" session create --name "Export timing" -
 ./tinybrain --data-dir "$D-restored" session resume "$SESSION_ID"
 ```
 
-The restored session includes the **Shift change** snapshot. A snapshot captures selected work. A portable backup copies the whole notebook, including stored original files. [Backup guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#backup-and-restore)
+The restored session includes the **Shift change** snapshot. A snapshot captures selected work. A portable backup copies the whole notebook, including stored original files. [Backup guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#backup-and-restore)
 
 </details>
 
-## New in Beta 6
+<a id="in-development"></a>
+<a id="in-the-current-source-build"></a>
+<a id="in-development-after-beta-6"></a>
 
-**One finding, two reasons to look again.** In the [offline checklist walkthrough](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#import-custom-reference-data), February adds “Record the reviewer”. Alex finds a restore log with no reviewer field and links the finding to the February review. March drops the requirement. Two saved searches pick up the removal.
+## New in Beta 7
 
-Run this in the walkthrough notebook after the [second search changes](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#check-other-saved-searches). The walkthrough uses the native ZIP, a POSIX shell and Python 3.
+**Close the alert and keep the finding open.** In the [offline checklist walkthrough](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#import-custom-reference-data), February adds “Record the reviewer”. Alex finds a restore log with no reviewer field. In March, two saved searches flag the removal of that requirement. Alex closes the duplicate alert. Sam checks the original log and confirms the field is still missing.
+
+- [x] **[Save the evidence](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#save-and-verify-a-reassessment-report)** · Export one page from the [reassessment queue](#new-in-beta-6) with `datasets reassessment-report` or read-only MCP `reassessment_report`. Both comparisons point to the same 19 bytes in February’s checklist. Save the private JSON and keep its digest separately.
+- [x] **[Record a conclusion](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#record-a-reassessment-outcome)** · With `datasets review-inbox-item`, choose `unchanged`, `revise` or `inconclusive`. TinyBrain checks the evidence and item revision before saving the review. Sam records `unchanged` and resolves the remaining March alert. The finding keeps its original revision.
+- [x] **[Recheck a saved report](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#verify-the-evidence-behind-a-reassessment)** · Run `datasets verify-reassessment-report` against the retained notebook or a restored copy. Use `--text` for the cited byte ranges or `--outcomes` to see which items have a decision and which still need attention.
+- [x] **[Review the history](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#read-the-inbox-history)** · Find the original numbered reviews by author, conclusion, research record or report digest. TinyBrain verifies the comparisons and evidence links for each result. The summary omits notes and search terms.
+
+Run this in the same shell at the end of the walkthrough. Both March alerts are closed. The February investigation still needs attention.
 
 ```sh
-"$TB" --data-dir "$D" datasets reassessment-queue
+"$TB" --data-dir "$D" datasets inbox-history --text
 ```
 
-The result groups both changes under `reviewer-field` revision 1. Alex can replay the original addition and the later removal, resolve one inbox item and leave the other open. The finding stays unchanged.
+```text
+This page | 3 scanned | 3 items | 1 open | 0 unreviewed | 4 reviews
+Outcomes | 1 unchanged | 0 revise | 0 inconclusive
+```
 
-- [x] **[Cite a decision](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#link-a-review-to-research)** · Link an inbox note to a finding revision, hypothesis review or saved timeline report. Start from that decision to find earlier reviews, including closed ones.
-- [x] **[Check a recurring change](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#find-decisions-to-revisit)** · Use `datasets inbox-impact` to find earlier changes to the same record or relationship in a saved query. Each example includes instructions to replay both comparisons.
-- [x] **[Look across searches](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#check-other-saved-searches)** · Add `--across-queries` to connect a changed relationship to an earlier review of the record it references. TinyBrain requires the exact record in the same imported snapshot. Two unrelated changes that only point to a common unchanged record cannot trigger a match.
-- [x] **[Review the queue](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#reassess-earlier-decisions)** · Start from all open changes or filter by subscription, search or decision. Each page groups its reasons by the exact research record. Follow `next_after` until it is null, even on an empty page. A decision can have more reasons on later pages.
-
-The queue runs offline in the CLI and read-only MCP. A match suggests what to check. The reviewer decides whether the evidence changes the conclusion.
+Counts cover one page. For a handoff, [count reviews across the notebook](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#count-reviews-across-the-notebook) on a quiet notebook or a restored copy. Keep each report export, its digest and the underlying evidence if you need to verify the selection later.
 
 ## Workflows you can replay
 
-| Question | Try this in Beta 6 |
+| Question | Try this in Beta 7 |
 | --- | --- |
-| **Did the export really miss the maintenance window?** | The log says 12:11. The window ended at 12:10. A later clock check puts the export at 12:09. [Compare the two timelines](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#reconstruct-an-evidence-timeline), then [reproduce the original report](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#reproduce-a-timeline-report) with the evidence available at the time. |
-| **What if a model disagrees with a human retest?** | [Record both assessments](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#record-competing-assessments) on the same finding revision. Compare the captures, confidence and reasoning side by side. The original retest and any later closure remain in the history. |
-| **Can I still check a citation after the code moves?** | [Pin a source range](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#pin-a-finding-to-source-lines) to a commit and a saved copy of the file. Recover the cited lines after a refactor. TinyBrain verifies the whole file and the selected bytes. |
-| **Which version of the guidance did we use?** | [Compare NVD and CISA KEV](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#compare-a-cve-across-sources) by CVE ID, check the cited [CWE definitions](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#check-an-id-against-a-cwe-edition) and save the lookup pin. Replay it against those same editions after a refresh. |
-| **Can another reviewer pick up where I stopped?** | [Save a handoff](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#capture-a-context-snapshot) with evidence hashes, the next check and explicit omissions. [Resume the session](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#start-and-resume-a-session) from a verified backup, including outstanding tasks. |
+| **Was the review finished before handoff?** | [Find every decision for a report](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#read-the-inbox-history) by its SHA-256 digest. Check the status at review time alongside the current status. An inconclusive review may have led to a later resolution. |
+| **Did the export really miss the maintenance window?** | The log says 12:11. The window ended at 12:10. A later clock check puts the export at 12:09. [Compare the two timelines](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#reconstruct-an-evidence-timeline), then [reproduce the original report](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#reproduce-a-timeline-report) with the evidence available at the time. |
+| **What if a model disagrees with a human retest?** | [Record both assessments](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#record-competing-assessments) on the same finding revision. Compare the captures, confidence and reasoning side by side. The original retest and any later closure remain in the history. |
+| **Can I still check a citation after the code moves?** | [Pin a source range](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#pin-a-finding-to-source-lines) to a commit and a saved copy of the file. Recover the cited lines after a refactor. TinyBrain verifies the whole file and the selected bytes. |
+| **Which version of the guidance did we use?** | [Compare NVD and CISA KEV](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#compare-a-cve-across-sources) by CVE ID, check the cited [CWE definitions](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#check-an-id-against-a-cwe-edition) and save the lookup pin. Replay it against those same editions after a refresh. |
+| **Can another reviewer pick up where I stopped?** | [Save a handoff](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#capture-a-context-snapshot) with evidence hashes, the next check and explicit omissions. [Resume the session](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#start-and-resume-a-session) from a verified backup, including outstanding tasks. |
 
-**What survives a restore?** In a [Linux rehearsal](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/IMPLEMENTATION_LEDGER.md#reassess-earlier-decisions-across-open-inbox-changes), synthetic reviews of ATT&CK ICS 20.0 and 20.1 cited a finding, a hypothesis and a report. After a restore, the test reversed the editions and removed the subscription and saved searches. The retained inbox history still gave four reasons to revisit each decision.
+**What survives a restore?** In a [Linux rehearsal](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/IMPLEMENTATION_LEDGER.md#read-the-inbox-history-across-a-notebook), synthetic reviews of ATT&CK ICS 20.0 and 20.1 produced two decisions on one report. The test restored the notebook and removed the subscription, saved searches and exported file. Both the CLI and MCP still found the decisions by report digest. One was `unchanged` and one was `inconclusive`.
 
 ## Connect an AI client
 
@@ -155,18 +170,18 @@ Try this question with the demo notebook.
 
 > Find the note about the nightly export. Quote the original line, give me its source and SHA-256, and tell me what we still need to verify.
 
-For a client connected to the [checklist notebook](#new-in-beta-6), try a review with a verifiable answer.
+With a client connected to the completed [checklist walkthrough](#new-in-beta-7) notebook, try this handoff.
 
-> Read the reassessment queue. For each reason to revisit the reviewer-field finding, replay both comparisons with `diff_inbox_item`. Quote the instruction and cite the editions where it appeared and disappeared. Explain what still needs human review.
+> Use `inbox_history` to find the reviews that cited revision 1 of the `reviewer-field` finding. Follow every page, including empty ones. Who reviewed it, what did they conclude and which investigation is still open? Cite each item ID and review number. Replay the checklist changes with `diff_inbox_item` before quoting the wording.
 
-Use `--allow-write` only when you want the client to store observations or update work. Inbox decisions stay in the CLI. [MCP setup and tool reference](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#mcp-stdio) · [Compare reviews on synthetic evidence](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/LOCAL_MODEL_REVIEW.md)
+Use `--allow-write` only when you want the client to store observations or update work. Inbox decisions stay in the CLI. [MCP setup and tool reference](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#mcp-stdio) · [Compare reviews on synthetic evidence](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/LOCAL_MODEL_REVIEW.md)
 
 > [!WARNING]
 > Notebooks, backups and reports contain plaintext. Use private, encrypted storage and keep independent copies of originals. Read-only access still lets a client send retrieved data to its provider. Use a separate notebook for material you have approved for that client.
 
 ## Project checklist
 
-[Research reviews](#new-in-beta-6) · [Searches and subscriptions](#new-in-beta-5) · [Reference data](#offline-reference-data) · [Storage](#new-in-beta-3) · [Findings and reports](#new-in-beta-2) · [Roadmap](#still-planned)
+[Reports and review history](#new-in-beta-7) · [Reassessment queue](#new-in-beta-6) · [Searches and subscriptions](#new-in-beta-5) · [Reference data](#offline-reference-data) · [Storage](#new-in-beta-3) · [Findings and reports](#new-in-beta-2) · [Roadmap](#still-planned)
 
 <a id="core-features-in-v4-beta2"></a>
 
@@ -176,32 +191,34 @@ Use `--allow-write` only when you want the client to store observations or updat
 
 <a id="core-features-in-v4-beta5"></a>
 
-### Core features in v4 beta.6
+<a id="core-features-in-v4-beta6"></a>
 
-- [x] **Sessions and tasks** · Start and resume sessions, update tasks and reopen previous revisions. [Save a handoff](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#capture-a-context-snapshot) with evidence hashes and explicit omissions.
-- [x] **Search and history** · Find text or binary observations, check their provenance and [append attributed notes](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#attributed-annotations) without losing earlier interpretations.
+### Core features in v4 beta.7
+
+- [x] **Sessions and tasks** · Start and resume sessions, update tasks and reopen previous revisions. [Save a handoff](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#capture-a-context-snapshot) with evidence hashes and explicit omissions.
+- [x] **Search and history** · Find text or binary observations, check their provenance and [append attributed notes](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#attributed-annotations) without losing earlier interpretations.
 - [x] **Backup and recovery** · Verify every file against a SHA-256 manifest and restore into a new directory.
-- [x] **Legacy import** · [Bring over supported records](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#import-legacy-sessions-into-helixdb) from closed v3 SQLite and v2 PocketBase databases, including sessions, entries, relationships, snapshots, task progress and supported local attachments.
+- [x] **Legacy import** · [Bring over supported records](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#import-legacy-sessions-into-helixdb) from closed v3 SQLite and v2 PocketBase databases, including sessions, entries, relationships, snapshots, task progress and supported local attachments.
 - [x] **Offline operation** · Work with local files and HelixDB using the CLI. Native CI exercises Linux, macOS and Windows on both x64 and ARM64.
 
 ### New in Beta 2
 
-- [x] [Batch capture](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#store-observations-in-batches) stores up to 32 observations in a single request, with a 1 MiB combined limit. Retry an interrupted submission using the original IDs.
-- [x] [Original files](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#store-a-native-original-file) stream from a path or stdin. Verify a file, recover its bytes or check the notebook for missing and unreferenced files.
-- [x] [Findings and retests](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#track-an-evidence-linked-finding) preserve the evidence behind each decision. [Competing assessments](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#record-competing-assessments) keep each reviewer's attribution, confidence and citations.
-- [x] [Assets and components](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#link-findings-to-assets-and-components) connect findings to affected versions. [Source citations](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#pin-a-finding-to-source-lines) pin a revision, path, line range and optional symbol.
-- [x] [Hypothesis reviews](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#review-a-hypothesis-across-findings) compare supporting and contradicting evidence across findings.
-- [x] [Evidence timelines](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#reconstruct-an-evidence-timeline) retain late arrivals, corrections and withdrawals. Inspect the event order at an earlier revision.
-- [x] [Reproducible reports](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#reproduce-a-timeline-report) preserve the selected events and original JSON. [Versioned templates](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#edit-and-pin-a-report-template) reproduce the text of an earlier handoff or evidence register.
+- [x] [Batch capture](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#store-observations-in-batches) stores up to 32 observations in a single request, with a 1 MiB combined limit. Retry an interrupted submission using the original IDs.
+- [x] [Original files](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#store-a-native-original-file) stream from a path or stdin. Verify a file, recover its bytes or check the notebook for missing and unreferenced files.
+- [x] [Findings and retests](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#track-an-evidence-linked-finding) preserve the evidence behind each decision. [Competing assessments](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#record-competing-assessments) keep each reviewer's attribution, confidence and citations.
+- [x] [Assets and components](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#link-findings-to-assets-and-components) connect findings to affected versions. [Source citations](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#pin-a-finding-to-source-lines) pin a revision, path, line range and optional symbol.
+- [x] [Hypothesis reviews](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#review-a-hypothesis-across-findings) compare supporting and contradicting evidence across findings.
+- [x] [Evidence timelines](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#reconstruct-an-evidence-timeline) retain late arrivals, corrections and withdrawals. Inspect the event order at an earlier revision.
+- [x] [Reproducible reports](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#reproduce-a-timeline-report) preserve the selected events and original JSON. [Versioned templates](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#edit-and-pin-a-report-template) reproduce the text of an earlier handoff or evidence register.
 - [x] **Faster backup copies** · Four workers sync files concurrently. TinyBrain checks the staged copy before publishing it.
 
 ### New in Beta 3
 
-- [x] **[Review without growing the notebook](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#compare-individual-and-batched-reads)** · Look up a note, search from an MCP client or make a backup. Readers keep checkpoints in memory and leave the notebook files unchanged.
-- [x] **[Read up to 32 originals at once](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#read-observations-in-batches)** · Use `observation get-batch` or the read-only MCP tool `read_artifacts` for up to 1 MiB of inline originals. Get verified bytes in request order. A missing or invalid entry fails the whole request.
-- [x] **[Check a write after a timeout](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#check-a-write-after-a-query-deadline)** · A write can finish before its confirmation arrives. The CLI and MCP explain how to check what was saved before retrying. [Storage errors](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#recover-from-a-storage-error) also identify the affected component.
-- [x] **[Resume interrupted storage work](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#resume-an-interrupted-write)** · When TinyBrain combines storage tables, it saves progress in smaller steps. The next writer can reuse completed tables after checking that the work is still valid.
-- [x] **[See where disk space goes](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#measure-backup-storage-and-try-compression)** · Run `verify-backup PATH --storage` to inspect tables, logs, metadata and originals. Opt into Zstandard for new tables and write-ahead logs. Original files keep their exact bytes. Compression is off by default.
+- [x] **[Review without growing the notebook](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#compare-individual-and-batched-reads)** · Look up a note, search from an MCP client or make a backup. Readers keep checkpoints in memory and leave the notebook files unchanged.
+- [x] **[Read up to 32 originals at once](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#read-observations-in-batches)** · Use `observation get-batch` or the read-only MCP tool `read_artifacts` for up to 1 MiB of inline originals. Get verified bytes in request order. A missing or invalid entry fails the whole request.
+- [x] **[Check a write after a timeout](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#check-a-write-after-a-query-deadline)** · A write can finish before its confirmation arrives. The CLI and MCP explain how to check what was saved before retrying. [Storage errors](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#recover-from-a-storage-error) also identify the affected component.
+- [x] **[Resume interrupted storage work](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#resume-an-interrupted-write)** · When TinyBrain combines storage tables, it saves progress in smaller steps. The next writer can reuse completed tables after checking that the work is still valid.
+- [x] **[See where disk space goes](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#measure-backup-storage-and-try-compression)** · Run `verify-backup PATH --storage` to inspect tables, logs, metadata and originals. Opt into Zstandard for new tables and write-ahead logs. Original files keep their exact bytes. Compression is off by default.
 
 <details>
 <summary><strong>What changed on disk? Linux measurements from development builds</strong></summary>
@@ -215,7 +232,7 @@ Use `--allow-write` only when you want the client to store observations or updat
 | 320 individual requests | 640 | 0 |
 | 10 requests of 32 notes | 20 | 0 |
 
-Batching still saves round trips. Each request sees a fresh snapshot, so another process can add a note between calls. [Repeat the comparison](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#compare-individual-and-batched-reads)
+Batching still saves round trips. Each request sees a fresh snapshot, so another process can add a note between calls. [Repeat the comparison](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#compare-individual-and-batched-reads)
 
 **How much space does compression save?** In a shared Linux test, each notebook held 4,096 synthetic observations of 256 bytes each. These are measured backup sizes from one run per setting.
 
@@ -227,7 +244,7 @@ Batching still saves round trips. Each request sees a fresh snapshot, so another
 
 In the mixed test, median read time rose from 49.7 ms to 77.6 ms. Compression stays optional. A separate [100,000-record exercise](https://github.com/rainmana/tinybrain/pull/51) verified backups and restored samples at five milestones. Backup size varied as the engine reclaimed files. [Method and limits](docs/v4/IMPLEMENTATION_LEDGER.md#storage-accounting-and-table-compression-after-beta-2)
 
-**How much room does a backup need?** Two [paced runs](docs/v4/IMPLEMENTATION_LEDGER.md#paced-ingestion-and-backup-headroom) stored the same 19,200 originals on Linux x64. Both ended with 71 active tables. The final backups held 6,880 payload files at 8 records/s and 12,030 at 16 records/s. Checkpoints still referenced many older tables. Use [`verify-backup --storage`](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#measure-backup-storage-and-try-compression) to check the remaining file and manifest limits on your own backup.
+**How much room does a backup need?** Two [paced runs](docs/v4/IMPLEMENTATION_LEDGER.md#paced-ingestion-and-backup-headroom) stored the same 19,200 originals on Linux x64. Both ended with 71 active tables. The final backups held 6,880 payload files at 8 records/s and 12,030 at 16 records/s. Checkpoints still referenced many older tables. Use [`verify-backup --storage`](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#measure-backup-storage-and-try-compression) to check the remaining file and manifest limits on your own backup.
 
 </details>
 
@@ -240,89 +257,86 @@ In the mixed test, median read time rose from 49.7 ms to 77.6 ms. Compression st
 **In every ZIP** · Import local files, verify their digests, search records and compare editions. Check the origin of each file separately. Treat imported text as untrusted and review explicit links before drawing conclusions.
 
 - [x] Preview an import without opening a notebook. List, search and compare snapshots from the CLI or a read-only MCP client.
-- [x] [Compare NVD and KEV by CVE ID](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#compare-a-cve-across-sources). Keep historical claims, disagreements and byte citations together.
-- [x] [Review an NVD update](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#preview-an-nvd-refresh) in the CLI or MCP. Use the review ID to prevent publishing a different selection.
-- [x] [Check CWE definitions against a specific edition](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#check-an-id-against-a-cwe-edition). Follow explicit relationships and replay a lookup across NVD, KEV and CWE after an update.
-- [x] [Read OWASP Top 10 2025](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#import-owasp-top-10-2025) and follow each explicit CWE link to its cited definition in a selected MITRE edition.
-- [x] [Import NIST CSF 2.0](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#import-nist-csf-20) and follow the hierarchy, implementation examples and withdrawal history.
-- [x] [Bring your own control mappings](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#map-internal-controls) in JSON. Search explicit claims from either end in the CLI and read-only MCP.
-- [x] [Import local STIX 2.1](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#import-a-stix-bundle) for ATT&CK Enterprise, Mobile, ICS or custom collections. Inspect markings, revocations, earlier versions and missing references.
-- [x] [Import RSS 2.0 notifications](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#import-an-rss-feed) with publisher dates, source links and byte citations.
-- [x] Resume NVD or [custom JSON Lines](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#define-a-local-catalog) imports from verified checkpoints, even after restoring a backup.
-- [x] [Import a plain-text collection](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#import-a-literal-text-collection) with the Big List of Naughty Strings example.
+- [x] [Compare NVD and KEV by CVE ID](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#compare-a-cve-across-sources). Keep historical claims, disagreements and byte citations together.
+- [x] [Review an NVD update](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#preview-an-nvd-refresh) in the CLI or MCP. Use the review ID to prevent publishing a different selection.
+- [x] [Check CWE definitions against a specific edition](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#check-an-id-against-a-cwe-edition). Follow explicit relationships and replay a lookup across NVD, KEV and CWE after an update.
+- [x] [Read OWASP Top 10 2025](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#import-owasp-top-10-2025) and follow each explicit CWE link to its cited definition in a selected MITRE edition.
+- [x] [Import NIST CSF 2.0](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#import-nist-csf-20) and follow the hierarchy, implementation examples and withdrawal history.
+- [x] [Bring your own control mappings](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#map-internal-controls) in JSON. Search explicit claims from either end in the CLI and read-only MCP.
+- [x] [Import local STIX 2.1](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#import-a-stix-bundle) for ATT&CK Enterprise, Mobile, ICS or custom collections. Inspect markings, revocations, earlier versions and missing references.
+- [x] [Import RSS 2.0 notifications](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#import-an-rss-feed) with publisher dates, source links and byte citations.
+- [x] Resume NVD or [custom JSON Lines](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#define-a-local-catalog) imports from verified checkpoints, even after restoring a backup.
+- [x] [Import a plain-text collection](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#import-a-literal-text-collection) with the Big List of Naughty Strings example.
 
-**Optional tools** · The [Beta 6 source tree](https://github.com/rainmana/tinybrain/tree/v4.0.0-beta.6/v4/scripts) includes [Python 3.11+ helpers](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md) for NVD, TAXII and RSS downloads and for converting OWASP ASVS and control mapping CSVs. These scripts are separate from the native ZIPs. Only an explicit `--fetch` enables network requests in the feed helpers.
+**Optional tools** · The [Beta 7 source tree](https://github.com/rainmana/tinybrain/tree/v4.0.0-beta.7/v4/scripts) includes [Python 3.11+ helpers](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md) for NVD, TAXII and RSS downloads and for converting OWASP ASVS and control mapping CSVs. These scripts are separate from the native ZIPs. Only an explicit `--fetch` enables network requests in the feed helpers.
 
-- [x] [Check NVD freshness and sync modified records](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#check-for-updates). Review conflicting timestamps and compare with the previous selection.
-- [x] [Stage TAXII 2.1 updates](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#apply-later-additions) from a selected HTTPS collection. Keep the original object bytes and compare observed versions.
-- [x] [Check an RSS feed for updates](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#check-for-a-new-rss-edition) with HTTP validators and review the result offline.
-- [x] [Convert OWASP ASVS 5.0.0](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#convert-owasp-asvs-500) from its English CSV and look up requirements by level or section.
-- [x] [Convert control mapping CSVs](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#prepare-a-mapping-csv) into JSON and check the source and target IDs against your chosen editions.
+- [x] [Check NVD freshness and sync modified records](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#check-for-updates). Review conflicting timestamps and compare with the previous selection.
+- [x] [Stage TAXII 2.1 updates](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#apply-later-additions) from a selected HTTPS collection. Keep the original object bytes and compare observed versions.
+- [x] [Check an RSS feed for updates](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#check-for-a-new-rss-edition) with HTTP validators and review the result offline.
+- [x] [Convert OWASP ASVS 5.0.0](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#convert-owasp-asvs-500) from its English CSV and look up requirements by level or section.
+- [x] [Convert control mapping CSVs](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#prepare-a-mapping-csv) into JSON and check the source and target IDs against your chosen editions.
 
 <details>
 <summary><strong>Examples and answers for working with reference data</strong></summary>
 
-**Can I import the whole CVE history?** [Load NVD CVE JSON 2.0 by year](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#import-resumable-feeds). If an import stops, completed years remain searchable. Every result points to the original bytes and keeps the publisher’s status, available CVSS scores and explicit CWE links. The [Linux rehearsal](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#check-a-complete-import) imported 450,194 records from 25 annual files. Counts change as NIST revises the files.
+**Can I import the whole CVE history?** [Load NVD CVE JSON 2.0 by year](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#import-resumable-feeds). If an import stops, completed years remain searchable. Every result points to the original bytes and keeps the publisher’s status, available CVSS scores and explicit CWE links. The [Linux rehearsal](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#check-a-complete-import) imported 450,194 records from 25 annual files. Counts change as NIST revises the files.
 
-**What would an update change?** [Preview an NVD refresh](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#preview-an-nvd-refresh) before switching editions. See which CVEs would disappear, roll back or show conflicting versions. Check the original bytes on both sides and use the review ID to publish only the selection you reviewed.
+**What would an update change?** [Preview an NVD refresh](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#preview-an-nvd-refresh) before switching editions. See which CVEs would disappear, roll back or show conflicting versions. Check the original bytes on both sides and use the review ID to publish only the selection you reviewed.
 
-**Do NVD and CISA cite the same weakness?** [Compare both editions in one lookup](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#compare-nvd-and-kev) with `datasets lookup-cve CVE-2026-152070` or the read-only MCP tool `lookup_cve`. Follow each CWE reference back to the exact record. Save the returned `pin` to replay both sides after an update. A missing source and a checked catalog with no match give different answers.
+**Do NVD and CISA cite the same weakness?** [Compare both editions in one lookup](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#compare-nvd-and-kev) with `datasets lookup-cve CVE-2026-152070` or the read-only MCP tool `lookup_cve`. Follow each CWE reference back to the exact record. Save the returned `pin` to replay both sides after an update. A missing source and a checked catalog with no match give different answers.
 
-**What did that CWE mean in the edition I used?** [Import a MITRE CWE catalog](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#check-an-id-against-a-cwe-edition) and add `--cwe-snapshot-id cwe-5.1` to the lookup. Each cited ID gets its definition, status and mapping guidance when available. A retired ID keeps its original entry. A missing ID stays unresolved.
+**What did that CWE mean in the edition I used?** [Import a MITRE CWE catalog](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#check-an-id-against-a-cwe-edition) and add `--cwe-snapshot-id cwe-5.1` to the lookup. Each cited ID gets its definition, status and mapping guidance when available. A retired ID keeps its original entry. A missing ID stays unresolved.
 
-**Did OWASP actually map that CWE?** [Check the 2025 Top 10](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#check-owasp-top-10-mappings) in either direction. A03 mentions CWE-477 in its overview, but its explicit list links to CWE-447 using a label MITRE assigns to CWE-477. TinyBrain preserves the published link and both labels so you can inspect the disagreement.
+**Did OWASP actually map that CWE?** [Check the 2025 Top 10](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#check-owasp-top-10-mappings) in either direction. A03 mentions CWE-477 in its overview, but its explicit list links to CWE-447 using a label MITRE assigns to CWE-477. TinyBrain preserves the published link and both labels so you can inspect the disagreement.
 
-**Who linked this control to a framework outcome?** [Check a mapping](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#check-a-control-against-nist-csf) to read the original control, the NIST CSF outcome and the reviewer's explanation together. Each has its own citation. Missing IDs stay visible, and updating the framework leaves earlier answers reproducible.
+**Who linked this control to a framework outcome?** [Check a mapping](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#check-a-control-against-nist-csf) to read the original control, the NIST CSF outcome and the reviewer's explanation together. Each has its own citation. Missing IDs stay visible, and updating the framework leaves earlier answers reproducible.
 
-**Did the publisher change that notice?** [Compare two RSS snapshots](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#compare-two-local-feeds). The example follows a maintenance notice through a change of date, headline and URL. Search by category or publication time and check the exact XML behind either version. Older items stay available even after they fall off the feed.
+**Did the publisher change that notice?** [Compare two RSS snapshots](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#compare-two-local-feeds). The example follows a maintenance notice through a change of date, headline and URL. Search by category or publication time and check the exact XML behind either version. Older items stay available even after they fall off the feed.
 
-**What changed in ATT&CK?** [Compare two ATT&CK editions](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#check-a-published-edition) or [try a custom STIX bundle](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#try-a-custom-bundle). In the ICS 20.0 snapshot, `--unresolved-only` finds 12 records pointing to four missing objects. In 20.1, all 12 resolve. TinyBrain keeps both editions so you can see what was available when a decision was made.
+**What changed in ATT&CK?** [Compare two ATT&CK editions](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#check-a-published-edition) or [try a custom STIX bundle](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#try-a-custom-bundle). In the ICS 20.0 snapshot, `--unresolved-only` finds 12 records pointing to four missing objects. In 20.1, all 12 resolve. TinyBrain keeps both editions so you can see what was available when a decision was made.
 
-**What if a TAXII download stops halfway through?** [Resume a TAXII 2.1 collection](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#resume-a-taxii-collection) at the last verified page. Review the bundle offline, then import only the bytes you approved. When an update revokes an object, you can still read the version that informed the earlier decision. [Try a local example](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#try-it-offline) without a server.
+**What if a TAXII download stops halfway through?** [Resume a TAXII 2.1 collection](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#resume-a-taxii-collection) at the last verified page. Review the bundle offline, then import only the bytes you approved. When an update revokes an object, you can still read the version that informed the earlier decision. [Try a local example](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#try-it-offline) without a server.
 
-**Can I reproduce an answer after an update?** [Pin your NVD files](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#keep-an-nvd-lookup-reproducible) and ask `datasets lookup-nvd CVE-1999-0001` or the read-only MCP tool `lookup_nvd`. TinyBrain checks the relevant year and subsequent modified files. Save the returned `set_id` to repeat the lookup later, even after a correction or rejection.
+**Can I reproduce an answer after an update?** [Pin your NVD files](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#keep-an-nvd-lookup-reproducible) and ask `datasets lookup-nvd CVE-1999-0001` or the read-only MCP tool `lookup_nvd`. TinyBrain checks the relevant year and subsequent modified files. Save the returned `set_id` to repeat the lookup later, even after a correction or rejection.
 
-**Which edition did I check?** [Import a CISA KEV catalog](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#search-a-local-cisa-kev-snapshot) from a local file, then ask the CLI or a read-only MCP client about a CVE. Each result carries the edition, origin and digest. Keep the next edition under a new ID and you can reproduce an earlier lookup after an update or a backup restore. A missing ID means only that the selected file has no matching row.
+**Which edition did I check?** [Import a CISA KEV catalog](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#search-a-local-cisa-kev-snapshot) from a local file, then ask the CLI or a read-only MCP client about a CVE. Each result carries the edition, origin and digest. Keep the next edition under a new ID and you can reproduce an earlier lookup after an update or a backup restore. A missing ID means only that the selected file has no matching row.
 
-From the Beta 6 source tree, try the [three-record sample](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/tests/kev/README.md) from the 2026.12.18 edition or [rehearse a full import](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/tests/kev/README.md#rehearse-the-full-edition) with your own copy of that edition.
+From the Beta 7 source tree, try the [three-record sample](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/tests/kev/README.md) from the 2026.12.18 edition or [rehearse a full import](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/tests/kev/README.md#rehearse-the-full-edition) with your own copy of that edition.
 
-**Can I bring my own standard?** [Import a checklist or a JSON catalog](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#import-custom-reference-data) with your own record IDs, types and named links. For example, find every requirement that references one internal policy. A new edition gets a separate snapshot. `datasets diff` shows which records changed, including across KEV editions.
+**Can I bring my own standard?** [Import a checklist or a JSON catalog](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#import-custom-reference-data) with your own record IDs, types and named links. For example, find every requirement that references one internal policy. A new edition gets a separate snapshot. `datasets diff` shows which records changed, including across KEV editions.
 
 </details>
 
 ## New in Beta 5
 
-**Which relationships changed?** In an [ATT&CK ICS comparison](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/IMPLEMENTATION_LEDGER.md#inbox-replay-with-publisher-data), one course of action changed between 20.0 and 20.1. Thirteen relationships cited that record. TinyBrain could still show both editions and their citations after the reviewer removed the subscription and restored a backup.
+**Which relationships changed?** In an [ATT&CK ICS comparison](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/IMPLEMENTATION_LEDGER.md#inbox-replay-with-publisher-data), one course of action changed between 20.0 and 20.1. Thirteen relationships cited that record. TinyBrain could still show both editions and their citations after the reviewer removed the subscription and restored a backup.
 
-- [x] [Search across up to eight snapshots](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#search-across-editions) with `datasets search-across` or MCP `search_datasets`. Check exact IDs and explicit links separately from text mentions.
-- [x] [Trace a relationship](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#trace-dataset-relationships) with `datasets trace` or MCP `trace_datasets`. Follow up to three steps in either direction. For example, trace an internal control to a NIST CSF outcome and then to its parent category. Check who supplied each link and which records are missing.
-- [x] [Save a search or trace](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#save-a-search-and-check-for-changes). Compare a new edition against the original to see which answers appeared, changed or disappeared. Keep the original query for replay.
-- [x] [Subscribe to a source](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#monitor-a-source) with up to eight saved queries. See which checks are due and refresh explicitly against the last accepted edition. The optional [RSS and TAXII helpers](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#refresh-from-rss-or-taxii) can sync reviewed updates.
-- [x] [Review changes in an inbox](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md#review-an-intelligence-inbox). Add `--inbox` when subscribing to keep one item per changed query. Open a comparison, record a decision and link a local observation. Later refreshes leave the earlier citations intact.
+- [x] [Search across up to eight snapshots](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#search-across-editions) with `datasets search-across` or MCP `search_datasets`. Check exact IDs and explicit links separately from text mentions.
+- [x] [Trace a relationship](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#trace-dataset-relationships) with `datasets trace` or MCP `trace_datasets`. Follow up to three steps in either direction. For example, trace an internal control to a NIST CSF outcome and then to its parent category. Check who supplied each link and which records are missing.
+- [x] [Save a search or trace](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#save-a-search-and-check-for-changes). Compare a new edition against the original to see which answers appeared, changed or disappeared. Keep the original query for replay.
+- [x] [Subscribe to a source](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#monitor-a-source) with up to eight saved queries. See which checks are due and refresh explicitly against the last accepted edition. The optional [RSS and TAXII helpers](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#refresh-from-rss-or-taxii) can sync reviewed updates.
+- [x] [Review changes in an inbox](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#review-an-intelligence-inbox). Add `--inbox` when subscribing to keep one item per changed query. Open a comparison, record a decision and link a local observation. Later refreshes leave the earlier citations intact.
 
-The native tools run offline. You choose when to refresh. An MCP client can list open items with `list_inbox` and replay a comparison with `diff_inbox_item`. Use the CLI to record decisions. [Inbox retention and access](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/docs/v4/REFERENCE_DATA.md#retention-and-access)
+The native tools run offline. You choose when to refresh. An MCP client can list open items with `list_inbox` and replay a comparison with `diff_inbox_item`. Use the CLI to record decisions. [Inbox retention and access](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#retention-and-access)
 
-<a id="in-development"></a>
+## New in Beta 6
 
-<a id="in-the-current-source-build"></a>
+**One finding, two reasons to look again.** In the [offline checklist walkthrough](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#import-custom-reference-data), one search watches the whole checklist and another watches only the reviewer requirement. Both lead back to the finding Alex cited in February.
 
-## In development after Beta 6
+Run this in the walkthrough notebook after the [second search changes](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#check-other-saved-searches). The walkthrough uses the native ZIP, a POSIX shell and Python 3.
 
-**Did the finding change, or just the checklist?** In March the checklist drops its reviewer requirement. The restore log still omits the reviewer. Sam can close the alert, record that the finding stands and show a colleague the exact lines behind that decision a week later.
-
-1. [Save the evidence](v4/README.md#save-and-verify-a-reassessment-report) with `datasets reassessment-report` or read-only MCP `reassessment_report`. Each example cites byte ranges in the original files. Keep the private JSON and its digest separately.
-2. [Record a conclusion](v4/README.md#record-a-reassessment-outcome) with `datasets review-inbox-item`. Choose `unchanged`, `revise` or `inconclusive` for one item. TinyBrain verifies the report and links the review to the exact research record. The finding itself stays intact.
-3. [Check the saved page](docs/v4/REFERENCE_DATA.md#record-a-reassessment-outcome) with `datasets verify-reassessment-report`. Use `--text` for the evidence or `--outcomes` to see which items still need review, even after restoring a backup.
-4. [Read the notebook’s review history](v4/README.md#read-the-inbox-history) with `datasets inbox-history --text` or read-only MCP `inbox_history`. Both March alerts are closed. The February investigation is still open. Filter by the finding to see which reviews cited it, or [count reviews and outcomes across the notebook](v4/README.md#count-reviews-across-the-notebook) for a handoff.
-
-The first two summary lines from the checklist walkthrough show why a resolved alert and a changed conclusion are different things.
-
-```text
-This page | 3 scanned | 3 items | 1 open | 0 unreviewed | 4 reviews
-Outcomes | 1 unchanged | 0 revise | 0 inconclusive
+```sh
+"$TB" --data-dir "$D" datasets reassessment-queue
 ```
 
-These commands require a build from source. Try them on a restored copy and keep your originals. Beta 6 cannot read inbox reviews that contain outcomes.
+The result groups both changes under `reviewer-field` revision 1. Alex can replay the original addition and the later removal, resolve one inbox item and leave the other open. The finding stays unchanged.
+
+- [x] **[Cite a decision](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#link-a-review-to-research)** · Link an inbox note to a finding revision, hypothesis review or saved timeline report. Start from that decision to find earlier reviews, including closed ones.
+- [x] **[Check a recurring change](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#find-decisions-to-revisit)** · Use `datasets inbox-impact` to find earlier changes to the same record or relationship in a saved query. Each example includes instructions to replay both comparisons.
+- [x] **[Look across searches](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#check-other-saved-searches)** · Add `--across-queries` to connect a changed relationship to an earlier review of the record it references. TinyBrain requires the exact record in the same imported snapshot. Two unrelated changes that only point to a common unchanged record cannot trigger a match.
+- [x] **[Review the queue](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#reassess-earlier-decisions)** · Start from all open changes or filter by subscription, search or decision. Each page groups its reasons by the exact research record. Follow `next_after` until it is null, even on an empty page. A decision can have more reasons on later pages.
+
+The queue runs offline in the CLI and read-only MCP. A match suggests what to check. The reviewer decides whether the evidence changes the conclusion.
 
 ## Still planned
 
@@ -341,7 +355,7 @@ Extract the archive for your operating system and architecture from the stable r
 ## Documentation and development
 
 - [v3 documentation](https://rainmana.github.io/tinybrain/) and [tagged user guide](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md)
-- [Beta 6 CLI and MCP guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/README.md) and [release notes](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/RELEASE.md)
+- [Beta 7 CLI and MCP guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md) and [release notes](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md)
 - [Build the current source](v4/README.md#build) and [configure MCP](v4/README.md#mcp-stdio)
 - [v4 scope and acceptance criteria](docs/v4/SPECIFICATION.md) and [milestone issues](https://github.com/rainmana/tinybrain/milestone/1)
 - [Report a bug](https://github.com/rainmana/tinybrain/issues) and [TinyBrain license](LICENSE)
