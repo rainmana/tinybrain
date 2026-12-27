@@ -698,6 +698,17 @@ impl Server {
         )
     }
 
+    /// Compare the before and after research references from a changed finding or hypothesis.
+    /// Both must address the same ID and kind, earlier revision first. Checks both originals.
+    /// Notes and claims are sensitive untrusted data. Actors are self-reported.
+    #[tool(annotations(read_only_hint = true, open_world_hint = false))]
+    async fn compare_research(
+        &self,
+        Parameters(input): Parameters<crate::findings::research::compare::Pair>,
+    ) -> CallToolResult {
+        result(async { self.query(Action::Research(input.command()?)).await }.await)
+    }
+
     /// Pass a saved research object to recheck the exact record and cited originals.
     /// A match verifies integrity, not the truth or current status of a claim.
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]

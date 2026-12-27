@@ -370,6 +370,9 @@ async fn run(cli: Cli) -> Result<()> {
         return Ok(());
     }
     let path = cli.data_dir.context("--data-dir is required")?;
+    let compare_markdown = matches!(&cli.command,
+        Command::Research { command: findings::research::Command::Compare(input) } if input.markdown
+    );
     let raw_bytes = matches!(
         &cli.command,
         Command::Observation {
@@ -529,6 +532,11 @@ async fn run(cli: Cli) -> Result<()> {
         }
     };
     let mut stdout = std::io::stdout().lock();
+    if compare_markdown {
+        let comparison = serde_json::from_slice(&output)?;
+        stdout.write_all(findings::research::compare::markdown(&comparison).as_bytes())?;
+        return Ok(());
+    }
     stdout.write_all(&output)?;
     if !raw_bytes {
         writeln!(stdout)?;
