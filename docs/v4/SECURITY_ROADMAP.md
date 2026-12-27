@@ -15,6 +15,8 @@ Original files, backups and reports can contain plaintext. Keep irreplaceable or
 
 ## In development after Beta 7
 
+[Search an engagement and verify a handoff](../../v4/README.md#search-an-engagement-and-verify-a-handoff) across findings, hypotheses, timeline reports and inline observations. Trace what a human or model recorded to the cited revisions. Keep conflicting evidence visible and recheck the same record after another review. Roles describe attribution within one trusted account.
+
 [Find and verify a decision](../../v4/README.md#find-and-verify-a-decision) by asset, opening confidence, current state, latest actor, time or text. Keep its research digest to check that revision after closure. The [parity guide](PARITY_STATUS.md) separates the shipped features from remaining work across the original specification.
 
 ## Local priorities

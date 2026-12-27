@@ -64,10 +64,10 @@ impl Selector {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Request {
-    target: Target,
-    id: String,
+    pub(super) target: Target,
+    pub(super) id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    revision: Option<u32>,
+    pub(super) revision: Option<u32>,
 }
 
 impl Request {
@@ -109,7 +109,7 @@ impl Request {
     /// Check the original evidence even when re-reading an existing pin.
     pub(crate) async fn digest(&self, root: &Path, client: &Client, owner: &str) -> Result<String> {
         self.validate()?;
-        let document = match self.target {
+        match self.target {
             Target::Finding => {
                 let target = Reference {
                     finding_id: self.id.clone(),
@@ -118,7 +118,7 @@ impl Request {
                 let event = target
                     .verify(root, client, owner, &mut BTreeMap::new())
                     .await?;
-                return finding_digest(owner, &self.id, &event);
+                finding_digest(owner, &self.id, &event)
             }
             Target::Hypothesis => {
                 let sequence = self
@@ -126,14 +126,12 @@ impl Request {
                     .context("missing hypothesis review sequence")?;
                 let (claim, review, _) =
                     hypotheses::verified_review(root, client, owner, &self.id, sequence).await?;
-                json!({"format":"tinybrain.hypothesis.pin.v1","engagement_id":owner,
-                    "hypothesis_id":self.id,"claim":claim,"review":review})
+                hypothesis_digest(owner, &self.id, &claim, &review)
             }
             Target::Report => {
-                return Box::pin(reports::verified_digest(root, client, owner, &self.id)).await;
+                Box::pin(reports::verified_digest(root, client, owner, &self.id)).await
             }
-        };
-        digest_document(document)
+        }
     }
 }
 
@@ -145,7 +143,19 @@ pub(super) fn finding_digest(owner: &str, id: &str, event: &super::Event) -> Res
     )
 }
 
-fn digest_document(mut document: Value) -> Result<String> {
+pub(super) fn hypothesis_digest(
+    owner: &str,
+    id: &str,
+    claim: &str,
+    review: &hypotheses::Review,
+) -> Result<String> {
+    digest_document(
+        json!({"format":"tinybrain.hypothesis.pin.v1","engagement_id":owner,
+        "hypothesis_id":id,"claim":claim,"review":review}),
+    )
+}
+
+pub(super) fn digest_document(mut document: Value) -> Result<String> {
     // Match the deterministic encoding used by report export.
     document.sort_all_objects();
     let mut bytes = serde_json::to_vec(&document)?;

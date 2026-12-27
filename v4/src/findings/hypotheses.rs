@@ -1,8 +1,8 @@
 //! An immutable claim and competing reviews of exact finding decisions.
 //! A review never writes to a finding or changes the status of a claim.
 use super::{
-    Confidence, Reference, Role, default_limit, finding, owner_node, subjects, validate_author,
-    validate_page,
+    Confidence, Reference, Role, default_limit, finding, links, owner_node, research, subjects,
+    validate_author, validate_page,
 };
 use crate::store;
 use anyhow::{Context, Result, bail, ensure};
@@ -216,8 +216,10 @@ impl Command {
                     client,
                     owner,
                     &input.hypothesis_id,
-                    input.after,
-                    input.limit,
+                    Window::History {
+                        after: input.after,
+                        limit: input.limit,
+                    },
                 )
                 .await?;
                 let claim = claim.context("hypothesis not found")?;
@@ -269,6 +271,62 @@ pub(super) struct Review {
     citations: Vec<Citation>,
 }
 
+impl Review {
+    async fn verify_citations(&self, root: &Path, client: &Client, owner: &str) -> Result<usize> {
+        let mut originals = BTreeMap::new();
+        for citation in &self.citations {
+            let verified = resolve(
+                root,
+                client,
+                owner,
+                citation.target.clone(),
+                citation.direction,
+                &mut originals,
+            )
+            .await?;
+            ensure!(verified == *citation, "hypothesis citation mismatch");
+        }
+        Ok(originals.len())
+    }
+
+    fn references(&self, direction: Direction) -> Vec<&Reference> {
+        self.citations
+            .iter()
+            .filter(|citation| citation.direction == direction)
+            .map(|citation| &citation.target)
+            .collect()
+    }
+}
+
+pub(super) async fn search(
+    root: &Path,
+    client: &Client,
+    owner: &str,
+    id: &str,
+    filters: &research::Filters,
+) -> Result<Option<Value>> {
+    let (claim, _, mut rows) = window(client, owner, id, Window::Latest).await?;
+    let claim = claim.context("hypothesis not found")?;
+    let review = rows.pop().context("hypothesis review not found")?;
+    // The latest opinion is attributed to its reviewer. The author on the
+    // hypothesis node is the original proposer and may be a different actor.
+    let opinion = &review.opinion;
+    if !filters.actor(&opinion.author, opinion.role) || !filters.text(&[id, &claim, &opinion.note])
+    {
+        return Ok(None);
+    }
+    review.verify_citations(root, client, owner).await?;
+    let digest = links::hypothesis_digest(owner, id, &claim, &review)?;
+    Ok(Some(json!({
+        "claim":claim, "author":opinion.author, "role":opinion.role,
+        "sequence":review.sequence, "recorded_unix_ms":review.recorded_unix_ms,
+        "stance":opinion.stance, "confidence":opinion.confidence,
+        "supports":review.references(Direction::Supports),
+        "contradicts":review.references(Direction::Contradicts),
+        "research":{"target":"hypothesis","id":id,"revision":review.sequence,"sha256":digest},
+    })))
+}
+
 pub(super) async fn verified_review(
     root: &Path,
     client: &Client,
@@ -279,22 +337,11 @@ pub(super) async fn verified_review(
     let after = sequence
         .checked_sub(1)
         .context("review sequence starts at 1")?;
-    let (claim, _, mut rows) = window(client, owner, id, after, 1).await?;
+    let (claim, _, mut rows) =
+        window(client, owner, id, Window::History { after, limit: 1 }).await?;
     let row = rows.pop().context("hypothesis review not found")?;
-    let mut originals = BTreeMap::new();
-    for citation in &row.citations {
-        let verified = resolve(
-            root,
-            client,
-            owner,
-            citation.target.clone(),
-            citation.direction,
-            &mut originals,
-        )
-        .await?;
-        ensure!(verified == *citation, "hypothesis citation mismatch");
-    }
-    Ok((claim.context("hypothesis not found")?, row, originals.len()))
+    let count = row.verify_citations(root, client, owner).await?;
+    Ok((claim.context("hypothesis not found")?, row, count))
 }
 
 async fn resolve(
@@ -358,13 +405,26 @@ async fn list(client: &Client, owner: &str, input: List) -> Result<Value> {
     )
 }
 
+enum Window {
+    History { after: u32, limit: u32 },
+    Latest,
+}
+
 async fn window(
     client: &Client,
     owner: &str,
     id: &str,
-    after: u32,
-    limit: u32,
+    selection: Window,
 ) -> Result<(Option<String>, u32, Vec<Review>)> {
+    let (selected, limit) = match selection {
+        Window::History { after, limit } => (
+            reviews()
+                .where_(Predicate::gt("sequence", i64::from(after)))
+                .order_by("sequence", Order::Asc),
+            limit,
+        ),
+        Window::Latest => (reviews().order_by("sequence", Order::Desc), 1),
+    };
     let query = read_batch()
         .var_as("owner", owner_node(owner))
         .var_as("hypothesis", hypotheses().has("hypothesis_id", id))
@@ -375,9 +435,7 @@ async fn window(
         )
         .var_as(
             "rows",
-            reviews()
-                .where_(Predicate::gt("sequence", i64::from(after)))
-                .order_by("sequence", Order::Asc)
+            selected
                 .limit(limit as usize)
                 .values(vec!["sequence", "record"]),
         )
@@ -394,6 +452,10 @@ async fn window(
             serde_json::from_value(one["sequence"].clone())?,
         ),
         _ => bail!("duplicate hypothesis ID"),
+    };
+    let after = match selection {
+        Window::History { after, .. } => after,
+        Window::Latest => head.saturating_sub(1),
     };
     let mut rows = Vec::new();
     for row in result["rows"]
@@ -435,7 +497,16 @@ async fn append(
         mut references,
     } = input;
     let id = hypothesis_id.as_str();
-    let (stored, head, mut prior) = window(client, owner, id, base, 1).await?;
+    let (stored, head, mut prior) = window(
+        client,
+        owner,
+        id,
+        Window::History {
+            after: base,
+            limit: 1,
+        },
+    )
+    .await?;
     let claim = match (stored, proposal) {
         (None, Some(claim)) => claim,
         (None, None) => bail!("hypothesis not found"),
