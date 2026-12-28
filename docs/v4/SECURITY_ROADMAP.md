@@ -17,6 +17,8 @@ Original files, backups and reports can contain plaintext. Keep irreplaceable or
 
 [Compare two decisions](../../v4/README.md#compare-two-decisions-side-by-side) to see how an interpretation changed. A reviewer can reverse the direction of a citation while remaining uncertain about the claim. A finding can pass a retest and still await closure. Each side keeps its own cited originals and attributed note.
 
+[Cite the exact source record](../../v4/README.md#cite-a-source-for-a-decision) that supports, contradicts or gives context to a decision. Compare that record with an explicitly selected edition. A reviewer records the relationship separately, so even a later citation leaves the original decision intact. Next, use changed records to find decisions that warrant another look.
+
 [Save the complete research selection](../../v4/README.md#save-a-research-search-and-compare-reviews) before a handoff. Compare it with the same filters later. Keep the original ID so another reviewer can check which baseline was used. A claim can leave a reviewer filter while the underlying finding remains open.
 
 [Search an engagement and verify a handoff](../../v4/README.md#search-an-engagement-and-verify-a-handoff) across findings, hypotheses, timeline reports and inline observations. Trace what a human or model recorded to the cited revisions. Keep conflicting evidence visible and recheck the same record after another review. Roles describe attribution within one trusted account.

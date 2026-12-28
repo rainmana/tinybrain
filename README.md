@@ -340,6 +340,11 @@ The queue runs offline in the CLI and read-only MCP. A match suggests what to ch
 
 ## In development after Beta 7
 
+**Which source did we cite, and has it changed?** A reviewer links the January build register to one hypothesis review. In February the same entry says the build label is under review. [Check the original citation against February](v4/README.md#cite-a-source-for-a-decision) and inspect the exact bytes behind both versions. The original decision stays intact.
+
+- `research cite-source` records who linked a dataset record to a finding revision or hypothesis review, how they interpreted it and why.
+- `research sources` lists citations for that exact decision. `research check-source` rechecks one citation and can compare it with another edition you choose. Both reads are available through MCP.
+
 **Why did the reviewers disagree?** A model and a tester cite the same two reports. The model relies on matching titles. The tester finds different build numbers. [Compare the decisions side by side](v4/README.md#compare-two-decisions-side-by-side) to see their reasons and exactly which citation changed direction. Run this with `D` set to the [two-report example](v4/README.md#review-a-hypothesis-across-findings) notebook.
 
 ```sh

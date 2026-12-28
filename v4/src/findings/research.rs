@@ -14,6 +14,7 @@ use std::{collections::BTreeMap, path::Path};
 
 pub(crate) mod compare;
 pub(crate) mod saved;
+pub(crate) mod sources;
 
 const FORMAT: &str = "tinybrain.research.search.v1";
 
@@ -25,6 +26,12 @@ pub(crate) enum Command {
     Verify(Verify),
     /// Compare two exact revisions of a finding or hypothesis. Includes private notes.
     Compare(compare::Compare),
+    /// Attach a source record and attributed note to an exact decision.
+    CiteSource(sources::Cite),
+    /// List verified source citations for one decision, omitting notes.
+    Sources(sources::List),
+    /// Verify a citation including its private note and optionally compare a local edition.
+    CheckSource(sources::Check),
     /// Capture every matching reference under a new, immutable name.
     SaveSearch(saved::Save),
     /// List saved names, filters and counts without opening their evidence.
@@ -37,7 +44,7 @@ pub(crate) enum Command {
 
 impl Command {
     pub(crate) fn writes(&self) -> bool {
-        matches!(self, Self::SaveSearch(_))
+        matches!(self, Self::SaveSearch(_) | Self::CiteSource(_))
     }
 
     pub(crate) fn validate(&self) -> Result<()> {
@@ -45,6 +52,9 @@ impl Command {
             Self::Search(input) => input.validate(),
             Self::Verify(input) => input.validate(),
             Self::Compare(input) => input.validate(),
+            Self::CheckSource(input) => input.validate(),
+            Self::Sources(input) => input.validate(),
+            Self::CiteSource(input) => input.validate(),
             Self::SaveSearch(input) => input.validate(),
             Self::ListSearches(input) => input.validate(),
             Self::ShowSearch(input) | Self::DiffSearch(input) => input.validate(),
@@ -56,11 +66,64 @@ impl Command {
             Self::Search(input) => input.apply(root, client, owner).await,
             Self::Verify(input) => input.apply(root, client, owner).await,
             Self::Compare(input) => Box::pin(input.apply(root, client, owner)).await,
+            Self::CheckSource(input) => Box::pin(input.apply(root, client, owner)).await,
+            Self::Sources(input) => Box::pin(input.apply(root, client, owner)).await,
+            Self::CiteSource(input) => Box::pin(input.apply(root, client, owner)).await,
             Self::SaveSearch(input) => Box::pin(input.save(root, client, owner)).await,
             Self::ListSearches(input) => saved::list(client, owner, input).await,
             Self::ShowSearch(input) => Box::pin(input.show(root, client, owner)).await,
             Self::DiffSearch(input) => Box::pin(input.diff(root, client, owner)).await,
         }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+enum DecisionTarget {
+    Finding,
+    Hypothesis,
+}
+
+// Only findings and hypothesis reviews have decisions with numbered revisions.
+#[derive(Clone, PartialEq, Eq, Args, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct DecisionRef {
+    #[arg(long, value_enum)]
+    target: DecisionTarget,
+    #[arg(long, allow_hyphen_values = true)]
+    id: String,
+    /// Finding revision or hypothesis review sequence.
+    #[arg(long)]
+    #[schemars(range(min = 1))]
+    revision: u32,
+    /// Exact research SHA-256 returned by search or compare.
+    #[arg(long)]
+    sha256: String,
+}
+
+impl DecisionRef {
+    fn request(&self) -> links::Request {
+        links::Request {
+            target: match self.target {
+                DecisionTarget::Finding => links::Target::Finding,
+                DecisionTarget::Hypothesis => links::Target::Hypothesis,
+            },
+            id: self.id.clone(),
+            revision: Some(self.revision),
+        }
+    }
+
+    fn validate(&self) -> Result<()> {
+        ensure!(is_digest(&self.sha256), "invalid research SHA-256");
+        self.request().validate()
+    }
+
+    async fn check(&self, root: &Path, client: &Client, owner: &str) -> Result<()> {
+        ensure!(
+            Box::pin(self.request().digest(root, client, owner)).await? == self.sha256,
+            "research digest mismatch"
+        );
+        Ok(())
     }
 }
 

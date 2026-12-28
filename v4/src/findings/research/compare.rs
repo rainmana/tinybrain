@@ -1,24 +1,17 @@
 //! Compare two explicitly selected decisions under one engagement lock.
 //! Only the CLI may discover the digests instead of supplying saved ones.
-use super::{Command, hypotheses, is_digest, links};
+use super::{Command, DecisionRef, DecisionTarget as Target, hypotheses, is_digest, links};
 use crate::{findings::Reference, store};
 use anyhow::{Result, ensure};
-use clap::{Args, ValueEnum};
+use clap::Args;
 use helix_db::Client;
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::Path};
 
 mod render;
 pub(crate) use render::markdown;
-
-#[derive(Clone, Copy, PartialEq, Eq, ValueEnum, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
-enum Target {
-    Finding,
-    Hypothesis,
-}
 
 #[derive(Args)]
 pub(crate) struct Compare {
@@ -40,18 +33,6 @@ pub(crate) struct Compare {
     /// Print a side-by-side Markdown table instead of JSON.
     #[arg(long)]
     pub(crate) markdown: bool,
-}
-
-// The wire shape matches Verify. Narrow its schema for clients so a report,
-// observation or missing revision is rejected before opening the notebook.
-#[derive(Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct DecisionRef {
-    target: Target,
-    id: String,
-    #[schemars(range(min = 1))]
-    revision: u32,
-    sha256: String,
 }
 
 #[derive(Deserialize, JsonSchema)]

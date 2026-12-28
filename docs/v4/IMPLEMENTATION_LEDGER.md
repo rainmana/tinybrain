@@ -951,3 +951,11 @@ The [comparison guide](../../v4/README.md#compare-two-decisions-side-by-side) us
 The [offline rehearsal](../../v4/scripts/rehearse-research-search.py) for `4.0.0-beta.8.dev.5` checks exact finding events and hypothesis reviews against history and against [restored MCP results](../../v4/evidence/research/4.0.0-beta.8.dev.5/search.json). It keeps separate revisions and distinct findings that cite the same original. A reviewer reverses one citation while remaining uncertain. A later review leaves the earlier comparison reproducible. A mismatched digest or a damaged original on either side stops the comparison.
 
 These checks cover the records and original bytes in one engagement. Names and roles are self-reported. The result cannot authenticate reviewers or decide which interpretation is correct.
+
+## Checking a decision against a source edition
+
+The [source citation guide](../../v4/README.md#cite-a-source-for-a-decision) connects a hypothesis review to one record in a build register. A citation belongs to the engagement and links to the selected review or finding event and the imported original. Retrying the same statement returns the existing ID. A different author, relationship or explanation produces a separate citation. The original decision and its digest stay intact.
+
+The [offline rehearsal](../../v4/scripts/rehearse-research-search.py) checks a catalog containing three records. One changes, one moves within the file and one disappears from the next edition. It also pauses a JSONL import after 512 records and resumes before citing the last record. It checks that two interpretations of that record survive a restore. In a STIX bundle, removing a previous version changes the comparison even though the current object keeps the same digest and marking references. [Linux x64 receipt](../../v4/evidence/research/4.0.0-beta.8.dev.6/search.json)
+
+Lists omit private explanations. A detailed check returns the attributed note and replays the exact decision and source originals. The test compares restored MCP results to the CLI and rejects a different namespace, mismatched digests and damage even outside a cited byte range. A caller chooses the comparison snapshot explicitly. The result describes evidence changes and leaves the interpretation to the reviewer.

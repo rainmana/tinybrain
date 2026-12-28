@@ -105,6 +105,15 @@ check_beta5_upgrade(EVIDENCE / 'linux-beta5-upgrade.json', 'x86_64-unknown-linux
 check_beta6_upgrade(EVIDENCE / 'linux-beta6-upgrade.json', 'x86_64-unknown-linux-gnu', version,
                     read('linux-release.json')['binary_sha256'], None)
 
+research = read(f'research/{version}/search.json')
+require(research['version'] == version and research['synthetic'] is True
+        and research['binary_sha256'] == read('linux-release.json')['binary_sha256']
+        and research['rehearsal_sha256'] == digest(ROOT / 'scripts/rehearse-research-search.py'),
+        'research rehearsal covers a different executable or scenario')
+for check in ('decision_sources_verified', 'source_editions_replayed', 'source_damage_rejected',
+              'source_paging_matches_restored_mcp', 'resumed_source_verified', 'stix_source_history_verified'):
+    require(research.get(check) is True, f'missing decision source evidence at {check}')
+
 recovery = read('linux-recovery-rehearsal.json')
 require(recovery['format'] == 'tinybrain.recovery-rehearsal.v1'
         and recovery['target'] == 'x86_64-unknown-linux-gnu'
@@ -139,4 +148,4 @@ for run in engine['runs']:
         results = read(f'engine/helix-{label}.log')
         require(all(results.get(key) is True for key in ('disk_graph', 'filter', 'text', 'vector',
                                                          'rollback', 'read_only')), f'failed engine assertions in {label}')
-print('Linux debug, optimized, Beta 1 through 6 upgrades, engine replay and RustSec receipts match their recorded inputs.')
+print('Linux debug, optimized, Beta 1 through 6 upgrades, decision sources, engine replay and RustSec receipts match their recorded inputs.')
