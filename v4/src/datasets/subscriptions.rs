@@ -22,6 +22,11 @@ use state::{Edition, Origin, State, Summary, Update, Watch, now_ms};
 use std::{collections::BTreeSet, path::Path};
 use uuid::Uuid;
 
+/// Apply the same source identity rules to explicit decision comparisons.
+pub(super) fn same_origin(left: &Value, right: &Value) -> Result<bool> {
+    Ok(Origin::deserialize(left)? == Origin::deserialize(right)?)
+}
+
 #[derive(clap::Args)]
 pub(crate) struct Subscribe {
     name: String,

@@ -2,17 +2,17 @@
 
 **[Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) supports a local notebook under one trusted OS account.** You can preserve original files, review a finding, track changes in reference data and [replay the evidence behind a decision](../../v4/README.md#save-and-verify-a-reassessment-report). Keep a verified backup and test upgrades on a copy. Shared access, the v4 dashboard and full compatibility with earlier clients remain open.
 
-The baseline here is [`main` after #93 at `ab723ec`](https://github.com/rainmana/tinybrain/commit/ab723ec6995017f32cedfbd744e2a11a654d2e9b). That build adds [saved research searches and change detection](IMPLEMENTATION_LEDGER.md#comparing-a-saved-research-search).
+The baseline here is [`main` after #94 at `4c49f73`](https://github.com/rainmana/tinybrain/commit/4c49f7357e066656a0639a5ba4f7072bc8bfe038). That build adds [side-by-side decision comparisons](IMPLEMENTATION_LEDGER.md#comparing-two-exact-decisions).
 
 ## How much is left?
 
-At that commit, **40 of 43 [product acceptance cases](https://github.com/rainmana/tinybrain/blob/ab723ec6995017f32cedfbd744e2a11a654d2e9b/docs/v4/product-acceptance.json)** linked to a test script and recorded results. The three broader cases still need end-to-end evidence for recovery when publishing files fails, competing reviews under different access grants, and time-specific source mappings with separate authorization to acquire data.
+At that commit, **41 of 44 [product acceptance cases](https://github.com/rainmana/tinybrain/blob/4c49f7357e066656a0639a5ba4f7072bc8bfe038/docs/v4/product-acceptance.json)** linked to a test script and recorded results. The three broader cases still need end-to-end evidence for recovery when publishing files fails, competing reviews under different access grants, and time-specific source mappings with separate authorization to acquire data.
 
 Those cases cover selected workflows. Several share tests, and some results come from earlier builds. The [original matrix](FEATURE_PARITY_MATRIX.md) groups 3,904 source claims, including examples and parameter descriptions, into 38 profiles. The [accounting rules](IMPLEMENTATION_PLAN.md#work-accounting) explain why neither count yields a completion percentage.
 
 The [v4 milestone](https://github.com/rainmana/tinybrain/milestone/1) tracks larger work areas. For example, [search](https://github.com/rainmana/tinybrain/issues/8) already covers indexed observations, findings and pinned datasets while richer notebook queries and duplicate review remain open. The [release checklist](https://github.com/rainmana/tinybrain/issues/15) also requires recovery, compatibility and distribution evidence.
 
-The [decision comparison rehearsal](../../v4/evidence/research/4.0.0-beta.8.dev.5/search.json) adds one case in `4.0.0-beta.8.dev.5`, bringing the count to **41 linked cases out of 44**. The three broader cases remain open.
+The [source citation rehearsal](../../v4/evidence/research/4.0.0-beta.8.dev.6/search.json) adds one case in `4.0.0-beta.8.dev.6`, bringing the count to **42 linked cases out of 45**. The three broader cases remain open.
 
 For a current count, run the following from the repository root. It checks the references in [product acceptance](product-acceptance.json) and lists cases without evidence. A reference to a contract can cover just one part of that contract.
 
@@ -22,9 +22,9 @@ python3 docs/v4/tools/validate_audit.py --product-status
 
 ## What to tackle next
 
-The development build [compares two decisions](../../v4/README.md#compare-two-decisions-side-by-side) on one finding or hypothesis. The [offline test](../../v4/scripts/rehearse-research-search.py) distinguishes changes in judgment from changes in citation direction.
+The development build lets you [cite a record from a specific dataset edition](../../v4/README.md#cite-a-source-for-a-decision) on an exact finding decision or hypothesis review. The [offline test](../../v4/scripts/rehearse-research-search.py) checks that the citation survives a restore and remains separate from later decisions.
 
-1. **Trace changes to the source.** Connect notebook results to the [source editions](REFERENCE_DATA.md#search-across-selected-snapshots) behind review decisions, and make competing reviews easier to find.
+1. **Find affected decisions.** Start from a new [source edition](REFERENCE_DATA.md#search-across-selected-snapshots) and list earlier decisions that cited changed or absent records. Show competing interpretations together and leave the decision to the reviewer.
 2. **Check agent handoffs.** Test engagement selection and evidence recall across turns, restarts and client changes. [Client and documentation follow-up](#agent-skills-and-the-docs-site)
 3. **Test recovery on real hardware.** Compare acknowledged writes and restored bytes after slow storage and abrupt power loss. Keep the [single-account boundary](SECURITY_ROADMAP.md#local-priorities) until grants, audit and retention are ready.
 

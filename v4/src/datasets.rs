@@ -28,6 +28,7 @@ mod nvd_sets;
 pub(crate) use nvd_sets::{
     Lookup as NvdLookup, Pin as NvdPin, Preview as NvdPreview, Status as NvdStatus,
 };
+pub(crate) mod provenance;
 mod query;
 mod rss;
 mod selection;

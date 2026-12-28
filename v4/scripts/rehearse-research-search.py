@@ -237,6 +237,165 @@ def check_saved(binary, work, cli, db, other, pins, originals):
     assert file_hashes(copy) == before
 
 
+def check_sources(binary, work, cli, research, db, other, pins, original):
+    """Cite an earlier review directly, without a saved dataset search or inbox."""
+    finding, decision = pins[:2]
+    sources = {}
+    for name, namespace, keys in [('jan', 'policy', 'BAC'), ('feb', 'policy', 'AB'), ('foreign', 'other', 'AB')]:
+        # Moving B changes its byte offset but preserves its content. A changes and C disappears.
+        records = [dict(id=k, kind='control', text='Résumé ' + (name if k == 'A' else k)) for k in keys]
+        raw = json.dumps(dict(format='tinybrain.catalog.v1', namespace=namespace, edition=name,
+                              license='Internal', records=records), ensure_ascii=False).encode()
+        sources[name] = raw
+        path = work / 'policy.json'
+        path.write_bytes(raw)
+        cli(db, 'datasets', 'import', name, '--source', 'Policy', '--file', path, '--sha256', sha(raw))
+        path.unlink()
+
+    def verify_record(source, edition, key):
+        data = sources[edition]
+        snapshot, record = source['snapshot'], source['record']
+        assert snapshot['snapshot_id'] == edition and snapshot['sha256'] == sha(data)
+        citation = record['citation']
+        start = citation['offset']
+        raw = data[start:start + citation['bytes']]
+        assert sha(raw) == citation['sha256'] and json.loads(raw)['id'] == record['id'] == key
+        return citation
+
+    links, checked = {}, {}
+    for key, relation, status in [('A', 'supports', 'changed'), ('B', 'contradicts', 'unchanged'),
+                                  ('C', 'context', 'absent')]:
+        args = {**decision, 'snapshot-id': 'jan', 'record-id': key, 'author': 'sam', 'role': 'human',
+                'relation': relation, 'note': 'Private source note', 'expect-snapshot-sha256': sha(sources['jan'])}
+        if key == 'A':
+            research(db, 'cite-source', dict(args, sha256=finding['sha256']), reject=b'research digest mismatch')
+            research(db, 'cite-source', {**args, 'expect-snapshot-sha256': sha(sources['feb'])}, reject=b'mismatch')
+        saved = research(db, 'cite-source', args)
+        assert saved.pop('created') and saved['research'] == decision and saved['relation'] == relation
+        assert saved['author'] == 'sam' and saved['role'] == 'human' and saved['note'] == args['note']
+        assert research(db, 'cite-source', args) == dict(saved, created=False)
+        cid = saved['citation_id']
+        links[cid] = saved
+        old = verify_record(saved['source'], 'jan', key)
+        result = cli(db, 'research', 'check-source', cid, '--against', 'feb',
+                     '--expect-against-sha256', sha(sources['feb']))
+        checked[cid] = result
+        assert result['source'] == saved['source'] and result['research'] == decision
+        comparison = result['comparison']
+        assert comparison['status'] == status
+        if status == 'absent':
+            assert comparison['record'] is None and comparison['snapshot']['sha256'] == sha(sources['feb'])
+        else:
+            new = verify_record(comparison, 'feb', key)
+            assert old['offset'] != new['offset'] and (old['sha256'] == new['sha256']) == (status == 'unchanged')
+
+    first = research(db, 'sources', dict(decision, limit=1))
+    cursor = first['next_after']
+    assert first['research'] == decision and cursor and len(first['sources']) == 1
+    rest = research(db, 'sources', dict(decision, after=cursor, limit=2))
+    rows = first['sources'] + rest['sources']
+    assert rest['next_after'] is None and len(rows) == len(links) == 3
+    assert {r['citation_id'] for r in rows} == links.keys() and all('note' not in r for r in rows)
+    current, = research(db, 'search', dict(kind='hypothesis'))['results']
+    assert current['research']['revision'] == 3 and not research(db, 'sources', current['research'])['sources']
+    assert not research(db, 'sources', finding)['sources']
+    research(db, 'sources', dict(finding, after=cursor), reject=b'cursor')
+    research(db, 'sources', dict(decision, sha256=finding['sha256']), reject=b'research digest mismatch')
+    cid = next(iter(links))
+    cli(db, 'research', 'check-source', cid, '--against', 'foreign', reject=b'incompatible source')
+    cli(db, 'research', 'check-source', cid, '--against', 'feb', '--expect-against-sha256', sha(sources['jan']),
+        reject=b'mismatch')
+    cli(other, 'research', 'check-source', cid, reject=b'citation not found')
+
+    # A different decision with the same ID and revision can cite a streamed
+    # feed. A paused feed must not be reported as a missing or removed record.
+    feed = b''.join(json.dumps(dict(id=f'item:{n}', kind='control', text='Register')).encode() + b'\n'
+                    for n in range(513))
+    sources['register'] = feed
+    path = work / 'controls.jsonl'
+    path.write_bytes(feed)
+    imported = cli(db, 'datasets', 'import-jsonl', 'register', '--file', path, '--sha256', sha(feed),
+                   '--namespace', 'builds', '--license', 'Internal', '--source', 'Register',
+                   '--edition', '01', '--max-batches', '1')
+    path.unlink()
+    assert not imported['complete']
+    args = {**finding, 'snapshot-id': 'register', 'record-id': 'item:512', 'author': 'model-a',
+            'role': 'model', 'relation': 'context', 'note': 'Review record'}
+    research(db, 'cite-source', args, reject=b'incomplete')
+    assert cli(db, 'datasets', 'resume', 'register')['complete']
+    research(db, 'cite-source', {**args, 'record-id': 'item:513'}, reject=b'record not found')
+    direct = research(db, 'cite-source', args)
+    assert direct.pop('created') and direct['research'] == finding
+    verify_record(direct['source'], 'register', 'item:512')
+    assert research(db, 'cite-source', {**args, 'expect-snapshot-sha256': sha(feed)}) == dict(direct, created=False)
+    rebuttal = research(db, 'cite-source', dict(args, role='human', author='sam', relation='contradicts'))
+    assert rebuttal['created'] and rebuttal['citation_id'] != direct['citation_id']
+    feed_page = research(db, 'sources', finding)
+    assert {r['citation_id'] for r in feed_page['sources']} == {direct['citation_id'], rebuttal['citation_id']}
+    assert all('note' not in r and r['research'] == finding for r in feed_page['sources'])
+    assert research(db, 'sources', dict(decision, limit=1)) == first
+    # The current STIX object is byte-identical, but one edition omits its
+    # prior version. Compare the history and retain the object's markings.
+    bundle = json.loads((Path(__file__).resolve().parents[1] / 'tests/stix/review.json').read_bytes())
+    latest = bundle['objects'][-2]
+    path = work / 'bundle.json'
+    for name in ('full', 'recent'):
+        if name == 'recent':
+            del bundle['objects'][1]
+        sources[name] = json.dumps(bundle).encode()
+        path.write_bytes(sources[name])
+        cli(db, 'datasets', 'import-stix', name, '--file', path, '--sha256', sha(sources[name]),
+            '--source', 'Register', '--namespace', 'review', '--license', 'Internal', '--edition', name)
+        path.unlink()
+    annotated = research(db, 'cite-source', {**args, **current['research'], 'snapshot-id': 'full',
+                                              'record-id': latest['id']})
+    history = cli(db, 'research', 'check-source', annotated['citation_id'], '--against', 'recent')
+    a, b = history['source'], history['comparison']
+    assert b['status'] == 'changed'
+    assert verify_record(a, 'full', latest['id'])['sha256'] == verify_record(b, 'recent', latest['id'])['sha256']
+    assert a['record']['object_marking_refs'] == b['record']['object_marking_refs'] == latest['object_marking_refs']
+    assert len(a['record']['previous_versions']) == 1 and not b['record'].get('previous_versions')
+    assert research(db, 'sources', dict(decision, limit=1)) == first
+
+    archive, copy = work / 'source-backup', work / 'source-copy'
+    receipt = cli(db, 'backup', '--into', archive)
+    assert cli(copy, 'restore', '--from', archive) == receipt
+    before = file_hashes(copy)
+    with mcp_client(binary, copy, dict(os.environ)) as request:
+        def call(tool, **args):
+            return request('tools/call', dict(name=tool, arguments=args))['result']['structuredContent']
+
+        tools = {t['name']: t for t in request('tools/list')['result']['tools']}
+        for name in ('list_research_sources', 'check_research_source'):
+            assert tools[name]['annotations']['readOnlyHint']
+        assert call('check_research_source', citation_id=annotated['citation_id'], against='recent') == history
+        assert call('list_research_sources', **finding) == feed_page
+        assert call('check_research_source', citation_id=direct['citation_id']) == direct
+        assert call('list_research_sources', **decision, limit=1) == first
+        assert call('list_research_sources', **decision, after=cursor, limit=2) == rest
+        for key, expected in checked.items():
+            assert call('check_research_source', citation_id=key, against='feb',
+                        expect_against_sha256=sha(sources['feb'])) == expected
+        for name, args in [('list_research_sources', dict(decision, data_dir=str(db))),
+                           ('check_research_source', dict(citation_id=cid, against='foreign'))]:
+            reply = request('tools/call', dict(name=name, arguments=args))
+            assert 'error' in reply or reply['result']['isError']
+            assert 'Private source note' not in json.dumps(reply)
+    assert cli(copy, 'research', 'check-source', cid) == links[cid]
+    for raw in (sources['jan'], sources['feb'], original):
+        path = copy / 'originals-v1' / sha(raw)
+        assert path.read_bytes() == raw
+        path.write_bytes(raw.swapcase())
+        cli(copy, 'research', 'check-source', cid, '--against', 'feb', reject=b'integrity mismatch')
+        path.write_bytes(raw)
+    # Even damage outside the cited byte range must be detected.
+    path = copy / 'originals-v1' / sha(feed)
+    path.write_bytes(feed.replace(b'Register', b'register', 1))
+    research(copy, 'sources', finding, reject=b'integrity mismatch')
+    path.write_bytes(feed)
+    assert file_hashes(copy) == before
+
+
 def exercise(binary, work):
     live, other, backup, restored = (work / name for name in ('live', 'other', 'backup', 'restored'))
 
@@ -402,7 +561,10 @@ def exercise(binary, work):
         path.write_bytes(original)
     assert research(restored, 'search', query) == full and file_hashes(restored) == before
     check_saved(binary, work, cli, restored, other, pins, originals)
+    check_sources(binary, work, cli, research, restored, other, pins, originals['sample'])
     return dict(version=VERSION, synthetic=True, binary_sha256=digest(binary), rehearsal_sha256=digest(Path(__file__)),
+                decision_sources_verified=True, source_editions_replayed=True, source_damage_rejected=True,
+                source_paging_matches_restored_mcp=True, resumed_source_verified=True, stix_source_history_verified=True,
                 decision_comparisons_verified=True, citation_reversal_verified=True, markdown_verified=True,
                 historical_comparison_preserved=True, comparison_matches_restored_mcp=True,
                 damaged_comparison_rejected=True,
@@ -430,7 +592,7 @@ def main():
         with args.receipt.open('x', encoding='utf-8') as stream:
             json.dump(report, stream, indent=2, sort_keys=True)
             stream.write('\n')
-    print('Passed research search, saved searches, decision comparisons, exact citations, paging and restored MCP reads.')
+    print('Passed research search, saved searches, decision comparisons, source citations, paging and restored MCP reads.')
 
 
 if __name__ == '__main__':
