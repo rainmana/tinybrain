@@ -1,7 +1,7 @@
 {
   "baseline": "4.0.0-beta.6",
   "beta6_upgrade_and_rollback": true,
-  "candidate_binary_sha256": "9c5b48b61dc488b997da6640fb3f2a39a0ecbf8cfc6564a00b217f25ccabbc5f",
+  "candidate_binary_sha256": "9a1ff69a1fab1246594420b0c5bd4774bae7638d1ba726b369b70a6c987f0a78",
   "candidate_zip_sha256": null,
   "closed_during_pagination": true,
   "cursor_isolation_verified": true,
@@ -38,5 +38,5 @@
   },
   "synthetic": true,
   "target": "x86_64-unknown-linux-gnu",
-  "version": "4.0.0-beta.8.dev.4"
+  "version": "4.0.0-beta.8.dev.5"
 }

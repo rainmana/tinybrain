@@ -272,6 +272,44 @@ pub(super) struct Review {
 }
 
 impl Review {
+    // A decision and its interpretation are separate. Distinct revisions
+    // may even cite the same original, so never join on the file digest.
+    pub(super) fn compare(&self, other: &Self) -> Result<(&'static str, Vec<Value>)> {
+        let relation = match (self.opinion.stance, other.opinion.stance) {
+            (a, b) if a == b => "unchanged",
+            (Stance::Uncertain, _) | (_, Stance::Uncertain) => "uncertainty_changed",
+            _ => "opposed",
+        };
+        let mut pairs = BTreeMap::new();
+        for (side, review) in [self, other].into_iter().enumerate() {
+            for citation in &review.citations {
+                let pair = pairs.entry(&citation.target).or_insert([None, None]);
+                ensure!(
+                    pair[side].replace(citation).is_none(),
+                    "duplicate hypothesis citation"
+                );
+            }
+        }
+        let mut rows = Vec::new();
+        for (target, [before, after]) in pairs {
+            let citation = before.or(after).context("missing hypothesis citation")?;
+            let before = before.map(|c| c.direction);
+            let after = after.map(|c| c.direction);
+            let change = match (before, after) {
+                (None, _) => "added",
+                (_, None) => "removed",
+                (Some(a), Some(b)) if a != b => "reversed",
+                _ => "unchanged",
+            };
+            rows.push(json!({
+                "finding_id":target.finding_id, "revision":target.revision,
+                "evidence_id":citation.evidence_id, "evidence_sha256":citation.evidence_sha256,
+                "before":before, "after":after, "change":change
+            }));
+        }
+        Ok((relation, rows))
+    }
+
     async fn verify_citations(&self, root: &Path, client: &Client, owner: &str) -> Result<usize> {
         let mut originals = BTreeMap::new();
         for citation in &self.citations {

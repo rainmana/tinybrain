@@ -19,6 +19,49 @@ def pin(**document):
     return sha((text + '\n').encode())
 
 
+def compare(cli, db, target, before, after, *, pair=None, reject=None):
+    guards = [] if pair is None else [
+        '--expect-before-sha256', pair['before']['sha256'], '--expect-after-sha256', pair['after']['sha256']]
+    return cli(db, 'research', 'compare', '--target', target, '--id', 'review',
+               '--before', str(before), '--after', str(after), *guards, reject=reject)
+
+
+def check_decisions(cli, db, owner, pairs):
+    """Match each side against history independently of the search results."""
+    comparisons = {}
+    for target, pair in pairs.items():
+        history = cli(db, target, 'history', 'review')
+        records = history['events' if target == 'finding' else 'reviews']
+        result = compare(cli, db, target, 2, 3, pair=pair)
+        assert result['format'] == 'tinybrain.research.compare.v1' and result['engagement_id'] == owner
+        assert result['target'] == target and result['id'] == 'review'
+        for side, record in zip(('before', 'after'), records[1:3], strict=True):
+            assert result[side] == dict(research=pair[side], decision=record)
+        assert {'author', 'note'} <= set(result['changed_fields'])
+        if target == 'finding':
+            assert {'action', 'evidence_id'} <= set(result['changed_fields'])
+            assert 'confidence' not in result['changed_fields']
+        else:
+            assert result['claim'] == history['claim'] and result['stance_relation'] == 'uncertainty_changed'
+            assert {'stance', 'confidence', 'role'} <= set(result['changed_fields'])
+            # Two different references share an acquisition, two others share a finding ID.
+            removed, first, third = result['citations']
+            assert [(c['finding_id'], c['revision'], c['change'], c['before'], c['after'])
+                    for c in result['citations']] == [
+                ('control', 1, 'removed', 'contradicts', None),
+                ('review', 1, 'added', None, 'supports'), ('review', 3, 'added', None, 'supports')]
+            assert removed['evidence_id'] == third['evidence_id'] == 'sample'
+            assert removed['evidence_sha256'] == third['evidence_sha256'] != first['evidence_sha256']
+        bad = dict(pair, after=dict(pair['after'], sha256='0' * 64))
+        compare(cli, db, target, 2, 3, pair=bad, reject=b'research digest mismatch')
+        comparisons[target] = result
+    assert compare(cli, db, 'hypothesis', 1, 2)['stance_relation'] == 'opposed'
+    assert compare(cli, db, 'finding', 1, 3)['before']['decision']['confidence'] == 'high'
+    compare(cli, db, 'hypothesis', 2, 4, reject=b'review not found')
+    compare(cli, db, 'finding', 3, 2, reject=b'increasing positive revisions')
+    return comparisons
+
+
 def check_saved(binary, work, cli, db, other, pins, originals):
     """Take an immutable baseline, change membership, and check both sides after restore."""
     def command(action, *args, **options):
@@ -70,7 +113,7 @@ def check_saved(binary, work, cli, db, other, pins, originals):
         '--evidence', 'sample', '--outcome', 'passed', '--note', 'Private retest')
     cli(db, 'hypothesis', 'review', 'review', '--base', '2', '--author', 'model-b',
         '--role', 'model', '--stance', 'uncertain', '--confidence', 'low',
-        '--note', 'Private follow-up', '--supports', 'review@3')
+        '--note', 'Private follow-up', '--supports', 'review@3', '--supports', 'review@1')
     assert save('all', *query) == dict(base, created=False)
     assert command('show-search', 'all', *guard) == original
     first = command('diff-search', 'all', *guard, '--limit', '1')
@@ -90,6 +133,8 @@ def check_saved(binary, work, cli, db, other, pins, originals):
         ('changed', 'hypothesis', 'review'), ('added', 'observation', 'later')]
     assert rows[1]['before'] == pins[0] and rows[2]['before'] == pins[1]
     assert rows[0]['before'] is None and rows[3]['before'] is None
+    pairs = {r['kind']: dict(before=r['before'], after=r['after']) for r in rows if r['change'] == 'changed'}
+    comparisons = check_decisions(cli, db, diff['engagement_id'], pairs)
     for row in rows:
         verify(row['after'])
     human = command('diff-search', 'human')
@@ -114,8 +159,20 @@ def check_saved(binary, work, cli, db, other, pins, originals):
 
         tools = {t['name']: t for t in request('tools/list')['result']['tools']}
         assert 'save_research_search' not in tools
-        for name in ('list_research_searches', 'get_research_search', 'diff_research_search'):
+        for name in ('list_research_searches', 'get_research_search', 'diff_research_search', 'compare_research'):
             assert tools[name]['annotations']['readOnlyHint']
+        for target, pair in pairs.items():
+            assert call('compare_research', **pair) == comparisons[target]
+        left, right = pairs['hypothesis']['before'], pairs['hypothesis']['after']
+        for args in [dict(before=left), dict(before=right, after=left), dict(before=left, after=left),
+                     dict(before=pins[0], after=right), dict(before=pins[2], after=pins[3]),
+                     dict(before=left, after=dict(right, id='control')),
+                     dict(before=dict(left, sha256='0' * 64), after=right),
+                     dict(before=left, after=dict(right, data_dir=str(other))),
+                     dict(before=left, after=right, engagement_id='foreign')]:
+            reply = request('tools/call', dict(name='compare_research', arguments=args))
+            assert 'error' in reply or reply['result']['isError']
+            assert 'Private' not in json.dumps(reply)
         assert call('list_research_searches', limit=2) == names
         assert call('get_research_search', name='all', expect_saved_id=saved_id) == original
         assert call('get_research_search', name='all', after=saved_page['next_after'])['results'] == pins[1:]
@@ -134,6 +191,7 @@ def check_saved(binary, work, cli, db, other, pins, originals):
     path = copy / 'originals-v1' / sha(old)
     path.write_bytes(old.swapcase())
     assert cli(copy, 'research', 'search', *query)['results']
+    compare(cli, copy, 'finding', 2, 3, pair=pairs['finding'], reject=b'integrity mismatch')
     cli(copy, 'research', 'diff-search', 'all', '--limit', '1', reject=b'integrity mismatch')
     cli(copy, 'research', 'show-search', 'all', reject=b'integrity mismatch')
     path.write_bytes(old)
@@ -141,6 +199,8 @@ def check_saved(binary, work, cli, db, other, pins, originals):
     # A filtered departure is still a citation. Losing it must fail the comparison.
     path = copy / 'originals-v1' / sha(originals['sample'])
     path.write_bytes(originals['sample'].swapcase())
+    compare(cli, copy, 'finding', 2, 3, pair=pairs['finding'], reject=b'integrity mismatch')
+    compare(cli, copy, 'hypothesis', 1, 2, reject=b'integrity mismatch')
     assert not cli(copy, 'research', 'search', '--kind', 'hypothesis', '--role', 'human')['results']
     cli(copy, 'research', 'diff-search', 'reviewers', reject=b'integrity mismatch')
     path.write_bytes(originals['sample'])
@@ -151,6 +211,30 @@ def check_saved(binary, work, cli, db, other, pins, originals):
     cli(copy, 'research', 'save-search', '--name', 'partial', *query, reject=b'integrity mismatch')
     path.write_bytes(originals['plan'])
     cli(copy, 'research', 'show-search', 'partial', reject=b'not found')
+
+    # An overall judgment can stand even when the same exact citation changes sides.
+    cli(copy, 'hypothesis', 'review', 'review', '--base', '3', '--author', 'model-b',
+        '--role', 'model', '--stance', 'uncertain', '--confidence', 'low', '--note', 'Reinterpreted',
+        '--supports', 'review@1', '--contradicts', 'review@3')
+    later = compare(cli, copy, 'hypothesis', 3, 4)
+    assert later['stance_relation'] == 'unchanged' and 'stance' not in later['changed_fields']
+    assert [(c['revision'], c['change'], c['before'], c['after']) for c in later['citations']] == [
+        (1, 'unchanged', 'supports', 'supports'), (3, 'reversed', 'supports', 'contradicts')]
+    assert compare(cli, copy, 'hypothesis', 2, 3, pair=pairs['hypothesis']) == comparisons['hypothesis']
+    args = ('--data-dir', copy, 'research', 'compare', '--target', 'hypothesis',
+            '--id', 'review', '--before', '3', '--after', '4', '--markdown')
+    before = file_hashes(copy)
+    table = run(binary, *args).decode()
+    assert '| review@3 | supports | contradicts | reversed | sample |' in table
+    assert '| **Reason** | Private follow-up | Reinterpreted |' in table
+    for side in ('before', 'after'):
+        digest = later[side]['research']['sha256']
+        assert digest in table
+        partial = subprocess.run([binary, *args, f'--expect-{side}-sha256', digest], capture_output=True, timeout=60)
+        assert partial.returncode == 2 and not partial.stdout
+    cli(copy, *args[2:], '--expect-before-sha256', '0' * 64,
+        '--expect-after-sha256', later['after']['research']['sha256'], reject=b'research digest mismatch')
+    assert file_hashes(copy) == before
 
 
 def exercise(binary, work):
@@ -319,6 +403,9 @@ def exercise(binary, work):
     assert research(restored, 'search', query) == full and file_hashes(restored) == before
     check_saved(binary, work, cli, restored, other, pins, originals)
     return dict(version=VERSION, synthetic=True, binary_sha256=digest(binary), rehearsal_sha256=digest(Path(__file__)),
+                decision_comparisons_verified=True, citation_reversal_verified=True, markdown_verified=True,
+                historical_comparison_preserved=True, comparison_matches_restored_mcp=True,
+                damaged_comparison_rejected=True,
                 saved_search_verified=True, saved_changes_verified=True, baseline_survived_restore=True,
                 stale_comparison_rejected=True, historical_damage_rejected=True, incomplete_save_rejected=True,
                 kinds=[p['target'] for p in pins], pins_checked=len(pins), historical_review_verified=True,
@@ -343,7 +430,7 @@ def main():
         with args.receipt.open('x', encoding='utf-8') as stream:
             json.dump(report, stream, indent=2, sort_keys=True)
             stream.write('\n')
-    print('Passed research search, saved comparisons, exact citations, paging and restored MCP reads.')
+    print('Passed research search, saved searches, decision comparisons, exact citations, paging and restored MCP reads.')
 
 
 if __name__ == '__main__':

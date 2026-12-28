@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::Path};
 
+pub(crate) mod compare;
 pub(crate) mod saved;
 
 const FORMAT: &str = "tinybrain.research.search.v1";
@@ -22,6 +23,8 @@ pub(crate) enum Command {
     Search(Search),
     /// Recheck a saved research reference, even after later reviews.
     Verify(Verify),
+    /// Compare two exact revisions of a finding or hypothesis. Includes private notes.
+    Compare(compare::Compare),
     /// Capture every matching reference under a new, immutable name.
     SaveSearch(saved::Save),
     /// List saved names, filters and counts without opening their evidence.
@@ -41,6 +44,7 @@ impl Command {
         match self {
             Self::Search(input) => input.validate(),
             Self::Verify(input) => input.validate(),
+            Self::Compare(input) => input.validate(),
             Self::SaveSearch(input) => input.validate(),
             Self::ListSearches(input) => input.validate(),
             Self::ShowSearch(input) | Self::DiffSearch(input) => input.validate(),
@@ -51,6 +55,7 @@ impl Command {
         match self {
             Self::Search(input) => input.apply(root, client, owner).await,
             Self::Verify(input) => input.apply(root, client, owner).await,
+            Self::Compare(input) => Box::pin(input.apply(root, client, owner)).await,
             Self::SaveSearch(input) => Box::pin(input.save(root, client, owner)).await,
             Self::ListSearches(input) => saved::list(client, owner, input).await,
             Self::ShowSearch(input) => Box::pin(input.show(root, client, owner)).await,

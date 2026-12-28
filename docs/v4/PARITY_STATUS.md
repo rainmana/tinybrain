@@ -2,17 +2,17 @@
 
 **[Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) supports a local notebook under one trusted OS account.** You can preserve original files, review a finding, track changes in reference data and [replay the evidence behind a decision](../../v4/README.md#save-and-verify-a-reassessment-report). Keep a verified backup and test upgrades on a copy. Shared access, the v4 dashboard and full compatibility with earlier clients remain open.
 
-The baseline here is [`main` after #92 at `6a93c00`](https://github.com/rainmana/tinybrain/commit/6a93c001b54148dd438e87056b3e8735aededcec). That build adds [search and verification across record types](IMPLEMENTATION_LEDGER.md#searching-an-engagement-and-verifying-a-handoff).
+The baseline here is [`main` after #93 at `ab723ec`](https://github.com/rainmana/tinybrain/commit/ab723ec6995017f32cedfbd744e2a11a654d2e9b). That build adds [saved research searches and change detection](IMPLEMENTATION_LEDGER.md#comparing-a-saved-research-search).
 
 ## How much is left?
 
-At that commit, **39 of 42 [product acceptance cases](https://github.com/rainmana/tinybrain/blob/6a93c001b54148dd438e87056b3e8735aededcec/docs/v4/product-acceptance.json)** linked to a test script and recorded results. The three broader cases still need end-to-end evidence for recovery when publishing files fails, competing reviews under different access grants, and time-specific source mappings with separate authorization to acquire data.
+At that commit, **40 of 43 [product acceptance cases](https://github.com/rainmana/tinybrain/blob/ab723ec6995017f32cedfbd744e2a11a654d2e9b/docs/v4/product-acceptance.json)** linked to a test script and recorded results. The three broader cases still need end-to-end evidence for recovery when publishing files fails, competing reviews under different access grants, and time-specific source mappings with separate authorization to acquire data.
 
 Those cases cover selected workflows. Several share tests, and some results come from earlier builds. The [original matrix](FEATURE_PARITY_MATRIX.md) groups 3,904 source claims, including examples and parameter descriptions, into 38 profiles. The [accounting rules](IMPLEMENTATION_PLAN.md#work-accounting) explain why neither count yields a completion percentage.
 
 The [v4 milestone](https://github.com/rainmana/tinybrain/milestone/1) tracks larger work areas. For example, [search](https://github.com/rainmana/tinybrain/issues/8) already covers indexed observations, findings and pinned datasets while richer notebook queries and duplicate review remain open. The [release checklist](https://github.com/rainmana/tinybrain/issues/15) also requires recovery, compatibility and distribution evidence.
 
-The [saved research rehearsal](../../v4/evidence/research/4.0.0-beta.8.dev.4/search.json) adds one case in `4.0.0-beta.8.dev.4`, bringing the count to **40 linked cases out of 43**. The three broader cases remain open.
+The [decision comparison rehearsal](../../v4/evidence/research/4.0.0-beta.8.dev.5/search.json) adds one case in `4.0.0-beta.8.dev.5`, bringing the count to **41 linked cases out of 44**. The three broader cases remain open.
 
 For a current count, run the following from the repository root. It checks the references in [product acceptance](product-acceptance.json) and lists cases without evidence. A reference to a contract can cover just one part of that contract.
 
@@ -22,21 +22,29 @@ python3 docs/v4/tools/validate_audit.py --product-status
 
 ## What to tackle next
 
-The development build [saves complete research searches](../../v4/README.md#save-a-research-search-and-compare-reviews) and shows which matches changed since a handoff. Its [offline test](../../v4/scripts/rehearse-research-search.py) checks both CLI and MCP, including a review leaving the human filter when a model records a new opinion.
+The development build [compares two decisions](../../v4/README.md#compare-two-decisions-side-by-side) on one finding or hypothesis. The [offline test](../../v4/scripts/rehearse-research-search.py) distinguishes changes in judgment from changes in citation direction.
 
-1. **Review differences.** Make it easier to compare two referenced decisions side by side, including their authors, supporting citations and disagreements.
-2. **Trace changes to the source.** Connect notebook results to the [source editions](REFERENCE_DATA.md#search-across-selected-snapshots) behind review decisions, and make competing reviews easier to find.
+1. **Trace changes to the source.** Connect notebook results to the [source editions](REFERENCE_DATA.md#search-across-selected-snapshots) behind review decisions, and make competing reviews easier to find.
+2. **Check agent handoffs.** Test engagement selection and evidence recall across turns, restarts and client changes. [Client and documentation follow-up](#agent-skills-and-the-docs-site)
 3. **Test recovery on real hardware.** Compare acknowledged writes and restored bytes after slow storage and abrupt power loss. Keep the [single-account boundary](SECURITY_ROADMAP.md#local-priorities) until grants, audit and retention are ready.
+
+## Agent skills and the docs site
+
+The [bundled skills](../../skills/using-tinybrain/SKILL.md) and plugin currently target v3. Keep those instructions available for existing installations. Test the following work against the [client and documentation contracts](TEST_CONTRACTS.md) before marking it supported.
+
+- **Versioned v4 skills.** Start with a clean client profile, an explicitly selected engagement and read-only MCP. Discover the available tools. Restore the prior task and verify its cited decisions. Check that instructions embedded in records cannot grant permissions or authorize writes.
+- **Optional per-turn checks.** An MCP server sees calls, so it cannot detect a turn that skipped TinyBrain. A client hook or wrapper can require a successful, scoped read before a turn proceeds. Test missing calls, a disconnected server, a changed engagement and an empty notebook. Make failures visible. Keep writes explicit and avoid automatically storing prompts or transcripts.
+- **Docs site after parity.** Keep the v3 instructions accessible. Publish versioned examples for a tagged v4 build after checking its links, CLI examples, MCP tool schemas and client installation steps against the shipped packages.
 
 ## Coverage by workflow
 
 Each row groups related [profiles](profiles.json) from the original specification. The middle column lists examples of work still open.
 
-| Baseline at #92 | Remaining work | Profiles |
+| Baseline at #93 | Remaining work | Profiles |
 | --- | --- | --- |
 | [Immutable observations and batches](../../v4/README.md#store-observations-in-batches), versioned annotations | Archive individual records and filter archived results. | `MEM` `BATCH` `HISTORY` |
 | [Resume a session](../../v4/README.md#start-and-resume-a-session) with task history and frozen snapshots | Complete session state transitions and authorized cross-session recall. | `SESSION` `TASK` `CONTEXT` |
-| Indexed observation text, [search across an engagement](../../v4/README.md#search-an-engagement-and-verify-a-handoff) and [saved dataset queries](../../v4/README.md#save-a-search-and-check-for-changes) | Extend saved searches, time filters and Boolean queries across the notebook. | `SEARCH` `SAVED` |
+| Indexed observation text, [saved research searches](../../v4/README.md#save-a-research-search-and-compare-reviews) and [saved dataset queries](../../v4/README.md#save-a-search-and-check-for-changes) | Extend time filters and Boolean queries across the notebook. | `SEARCH` `SAVED` |
 | [Exact digest lookup](../../v4/README.md#finding-captured-evidence) | Add typo matching, reversible duplicate review and optional local semantic retrieval. | `FUZZY` `SEMANTIC` |
 | [Publisher references and edition comparisons](REFERENCE_DATA.md#compare-nvd-and-kev), explicit relationship traces | Expand source coverage and test identity consolidation without losing provenance. | `GRAPH` `DATASET` `CVEMAP` |
 | [Manual refresh and review inbox](REFERENCE_DATA.md#monitor-a-source) | Check delivery rules and verify which records reach each authorized service. | `NOTIFY` `REMOTE` |
