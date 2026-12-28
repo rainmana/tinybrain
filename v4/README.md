@@ -1,6 +1,6 @@
-# Tinybrain 4.0.0-beta.8.dev.6
+# Tinybrain 4.0.0-beta.8.dev.7
 
-**[In development after Beta 7](RELEASE.md#decision-sources-in-development) · [Cite a source](#cite-a-source-for-a-decision) · [Compare two decisions](#compare-two-decisions-side-by-side) · [Save a research search](#save-a-research-search-and-compare-reviews) · [Search an engagement](#search-an-engagement-and-verify-a-handoff)** · [Find and verify a decision](#find-and-verify-a-decision) · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) · [Record an outcome](#record-a-reassessment-outcome) · [Read the inbox history](#read-the-inbox-history) · [Count reviews across the notebook](#count-reviews-across-the-notebook)
+**[In development after Beta 7](RELEASE.md#source-updates-in-development) · [Find affected decisions](#find-decisions-affected-by-a-source-update) · [Cite a source](#cite-a-source-for-a-decision) · [Compare two decisions](#compare-two-decisions-side-by-side) · [Save a research search](#save-a-research-search-and-compare-reviews) · [Search an engagement](#search-an-engagement-and-verify-a-handoff)** · [Find and verify a decision](#find-and-verify-a-decision) · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) · [Record an outcome](#record-a-reassessment-outcome) · [Read the inbox history](#read-the-inbox-history) · [Count reviews across the notebook](#count-reviews-across-the-notebook)
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
@@ -1300,6 +1300,31 @@ CSF withdrawal evidence and mapping metadata can also affect the result.
 - **Read-only MCP.** Pass the exact `research` object to `list_research_sources`. The list omits notes. Request 1–8 citations per page (default 4) with `limit` or CLI `--limit`. Pass `next_after` as `after` or `--after` with the same reference until null. A request can replay up to 1 GiB of combined dataset bytes. Reduce the page size for large editions. This limit also applies to a single citation or a comparison pair.
 - **Detailed checks.** Call `check_research_source` with `citation_id` and optionally `against` and `expect_against_sha256`. Details include the reviewer’s private note. Treat the text as untrusted data. A failed integrity check stops the operation. Matching hashes establish byte integrity. They cannot authenticate publishers or reviewers, establish what prompted an earlier decision or determine whether it still holds.
 
+## Find decisions affected by a source update
+
+**Development build after Beta 7.** February’s build register arrived.
+Which earlier decisions relied on records that changed or disappeared?
+Continue the [January citation example](#cite-a-source-for-a-decision)
+in the same shell. Choose January as the cited edition and February as
+the candidate. Both digest flags are optional. TinyBrain finds the
+citations in the notebook.
+
+```sh
+./tinybrain --data-dir "$D" research source-impact \
+  --snapshot-id builds-jan --against builds-feb \
+  --expect-snapshot-sha256 "$jan_sha" --expect-against-sha256 "$feb_sha"
+```
+
+Look for `monthly-pdf` in `impacts`. Its status is `changed`. The
+`before` and `after` records include byte citations for both editions.
+Under `decisions`, the `research` reference still identifies Sam’s
+`one-build` review at sequence 2. If February lacked the record, the
+status would be `absent` and `after` would be null.
+
+- **Disagreements.** `opposed` is true when the same record has both `supports` and `contradicts` citations for that exact decision. The list omits private notes. Use `research check-source CITATION_ID` to read a reviewer’s explanation.
+- **Coverage.** Choose two distinct, compatible local snapshots. TinyBrain checks both full originals (up to 1 GiB combined), all citations to the first snapshot (up to 512) and the evidence behind each decision, including unchanged records and later pages. A failed check stops the lookup. Nothing is fetched or written.
+- **Paging.** The `summary` counts cover the full comparison, including unchanged cited records. Only changed and absent records appear in `impacts`, in record ID order. Use `--limit` for 1–20 records per page (default 10). Follow `next_after` with `--after` until null. Keep `impact_id` and pass it as `--expect-impact-id` to repeat the check. Both the cursor and ID cover the two editions and the complete set of citations to the first snapshot.
+
 ## Reconstruct an evidence timeline
 
 Did the export finish during the maintenance window? The first log places it just after the window. A later clock check puts it inside. Run this example in a fresh, initialized engagement with `D` set to its data directory. The sequence numbers assume an empty timeline.
@@ -1536,6 +1561,7 @@ The read-only server can disclose any pinned source range in the selected engage
 | `search_research` | Optional `kind`, `text`, `author`, `role`, `after`, `limit` | [Findings, hypotheses, timeline reports and inline observations](#search-an-engagement-and-verify-a-handoff) with verified references. Continue on empty pages. |
 | `list_research_sources` | `target`, `id`, `revision`, `sha256`, optional `after`, `limit` (1–8) | [List direct source citations](#cite-a-source-for-a-decision) for an exact finding or hypothesis decision. Omits reviewer notes. |
 | `check_research_source` | `citation_id`, optional `against`, `expect_against_sha256` | Recheck a citation and optionally compare a named edition. Includes the private reviewer note. |
+| `research_source_impact` | `snapshot_id`, `against`, optional `expect_snapshot_sha256`, `expect_against_sha256`, `expect_impact_id`, `after`, `limit` (1–20) | [Find decisions affected by a source update](#find-decisions-affected-by-a-source-update). Groups citations by record and exact decision. Omits private notes. |
 | `compare_research` | `before` and `after` research objects, including both revisions and digests | [Compare decisions](#compare-two-decisions-side-by-side) for one finding or hypothesis. Includes sensitive reviewer notes. |
 | `verify_research` | `target`, `id`, `sha256`, plus `revision` for findings and hypotheses | Recheck a saved `research` object against the exact record and originals |
 | `search_findings` | Optional `asset`, `confidence`, `state`, `author`, `text`, `since_ms`, `before_ms`, `after`, `limit` | [Live finding summaries](#find-and-verify-a-decision) with verified opening and latest evidence. Follow `next_after` even on empty pages. |
@@ -2075,7 +2101,7 @@ Use at least two rounds. Increasing the count adds eight originals and one task 
 
 ## Verification and scope
 
-Each native job runs the [research rehearsal](scripts/rehearse-research-search.py) on its packaged binary. It checks citations on earlier reviews, compares catalog editions and STIX version history, resumes a paused import and verifies restored results over read-only MCP. The Linux receipt checker matches the [recorded result](evidence/research/4.0.0-beta.8.dev.6/search.json) to the release binary and rehearsal script.
+Each native job runs the [research rehearsal](scripts/rehearse-research-search.py) on its packaged binary. It compares catalog editions and STIX version history, finds earlier decisions affected by changes, resumes a paused import and verifies restored results over read-only MCP. The Linux receipt checker matches the [recorded result](evidence/research/4.0.0-beta.8.dev.7/search.json) to the release binary and rehearsal script.
 
 All six native jobs [rehearse the Beta 4 upgrade](#rehearse-the-beta-4-upgrade) and check saved searches, subscriptions and inbox reviews against their packaged executables. A retained comparison must survive later refreshes, removal and reuse of the saved query name, and backup and restore. The checks also cover interrupted TAXII transfers, conditional RSS updates, NIST CSF mappings and OWASP Top 10 links to CWE. The [Beta 3 upgrade](#rehearse-the-beta-3-upgrade) also checks that KEV results and earlier evidence survive a backup and restore. These checks exercise controlled inputs. Verify the origin and terms of any files you import separately.
 

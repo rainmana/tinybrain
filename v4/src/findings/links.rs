@@ -108,6 +108,18 @@ impl Request {
 
     /// Check the original evidence even when re-reading an existing pin.
     pub(crate) async fn digest(&self, root: &Path, client: &Client, owner: &str) -> Result<String> {
+        self.digest_with_originals(root, client, owner, &mut BTreeMap::new())
+            .await
+    }
+
+    /// Share verified acquisition digests only within one locked engagement read.
+    pub(super) async fn digest_with_originals(
+        &self,
+        root: &Path,
+        client: &Client,
+        owner: &str,
+        originals: &mut BTreeMap<String, String>,
+    ) -> Result<String> {
         self.validate()?;
         match self.target {
             Target::Finding => {
@@ -115,17 +127,16 @@ impl Request {
                     finding_id: self.id.clone(),
                     revision: self.revision.context("missing finding revision")?,
                 };
-                let event = target
-                    .verify(root, client, owner, &mut BTreeMap::new())
-                    .await?;
+                let event = target.verify(root, client, owner, originals).await?;
                 finding_digest(owner, &self.id, &event)
             }
             Target::Hypothesis => {
                 let sequence = self
                     .revision
                     .context("missing hypothesis review sequence")?;
-                let (claim, review, _) =
-                    hypotheses::verified_review(root, client, owner, &self.id, sequence).await?;
+                let (claim, review) =
+                    hypotheses::verified_review(root, client, owner, &self.id, sequence, originals)
+                        .await?;
                 hypothesis_digest(owner, &self.id, &claim, &review)
             }
             Target::Report => {

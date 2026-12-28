@@ -32,6 +32,8 @@ pub(crate) enum Command {
     Sources(sources::List),
     /// Verify a citation including its private note and optionally compare a local edition.
     CheckSource(sources::Check),
+    /// Find decisions citing changed or absent records in a selected source update.
+    SourceImpact(sources::Impact),
     /// Capture every matching reference under a new, immutable name.
     SaveSearch(saved::Save),
     /// List saved names, filters and counts without opening their evidence.
@@ -53,6 +55,7 @@ impl Command {
             Self::Verify(input) => input.validate(),
             Self::Compare(input) => input.validate(),
             Self::CheckSource(input) => input.validate(),
+            Self::SourceImpact(input) => input.validate(),
             Self::Sources(input) => input.validate(),
             Self::CiteSource(input) => input.validate(),
             Self::SaveSearch(input) => input.validate(),
@@ -67,6 +70,7 @@ impl Command {
             Self::Verify(input) => input.apply(root, client, owner).await,
             Self::Compare(input) => Box::pin(input.apply(root, client, owner)).await,
             Self::CheckSource(input) => Box::pin(input.apply(root, client, owner)).await,
+            Self::SourceImpact(input) => Box::pin(input.apply(root, client, owner)).await,
             Self::Sources(input) => Box::pin(input.apply(root, client, owner)).await,
             Self::CiteSource(input) => Box::pin(input.apply(root, client, owner)).await,
             Self::SaveSearch(input) => Box::pin(input.save(root, client, owner)).await,
@@ -77,7 +81,9 @@ impl Command {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, ValueEnum, Serialize, Deserialize, JsonSchema)]
+#[derive(
+    Clone, Copy, PartialEq, Eq, PartialOrd, Ord, ValueEnum, Serialize, Deserialize, JsonSchema,
+)]
 #[serde(rename_all = "lowercase")]
 enum DecisionTarget {
     Finding,
@@ -85,7 +91,7 @@ enum DecisionTarget {
 }
 
 // Only findings and hypothesis reviews have decisions with numbered revisions.
-#[derive(Clone, PartialEq, Eq, Args, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Args, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct DecisionRef {
     #[arg(long, value_enum)]
@@ -118,13 +124,53 @@ impl DecisionRef {
         self.request().validate()
     }
 
-    async fn check(&self, root: &Path, client: &Client, owner: &str) -> Result<()> {
+    async fn check(
+        &self,
+        root: &Path,
+        client: &Client,
+        owner: &str,
+        originals: &mut BTreeMap<String, String>,
+    ) -> Result<()> {
         ensure!(
-            Box::pin(self.request().digest(root, client, owner)).await? == self.sha256,
+            Box::pin(
+                self.request()
+                    .digest_with_originals(root, client, owner, originals)
+            )
+            .await?
+                == self.sha256,
             "research digest mismatch"
         );
         Ok(())
     }
+}
+
+// A continuation is valid only while the complete result identity matches.
+fn window(
+    scope: &str,
+    len: usize,
+    after: Option<&str>,
+    limit: usize,
+) -> Result<(std::ops::Range<usize>, Option<String>)> {
+    let token = |n: usize| {
+        format!(
+            "{n}:{}",
+            store::sha256_hex(format!("{scope}:{n}").as_bytes())
+        )
+    };
+    let start = if let Some(cursor) = after {
+        let error = "invalid research cursor";
+        let (index, _) = cursor.split_once(':').context(error)?;
+        let offset = index.parse::<usize>().context(error)?;
+        ensure!(
+            offset > 0 && offset < len && token(offset) == cursor,
+            "research cursor does not match, restart the comparison"
+        );
+        offset
+    } else {
+        0
+    };
+    let end = (start + limit).min(len);
+    Ok((start..end, (end < len).then(|| token(end))))
 }
 
 // This order is part of the v1 cursor contract. IDs are unique within a

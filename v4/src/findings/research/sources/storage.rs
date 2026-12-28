@@ -113,3 +113,29 @@ pub(super) async fn insert(client: &Client, citation: &Citation) -> Result<()> {
     );
     Ok(())
 }
+
+/// Follow the same edge written by insert, starting at the engagement's
+/// original. Other records also use CITES_ORIGINAL, so narrow by label.
+pub(super) async fn for_snapshot(
+    client: &Client,
+    owner: &str,
+    snapshot: &str,
+) -> Result<Vec<Citation>> {
+    const MAX: usize = 512;
+    let nodes = original(snapshot)
+        .in_(Some("CITES_ORIGINAL"))
+        .has_label(LABEL)
+        .limit(MAX + 1);
+    let citations = read(client, owner, nodes).await?;
+    ensure!(
+        citations.len() <= MAX,
+        "source impact exceeds {MAX} citations for this snapshot"
+    );
+    ensure!(
+        citations
+            .iter()
+            .all(|c| c.statement.snapshot_id == snapshot),
+        "source citation snapshot mismatch"
+    );
+    Ok(citations)
+}

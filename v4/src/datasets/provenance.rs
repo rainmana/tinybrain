@@ -4,6 +4,7 @@ use super::{catalog, selection, subscriptions};
 use crate::store;
 use anyhow::{Context, Result, ensure};
 use helix_db::Client;
+use serde::Serialize;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -37,6 +38,36 @@ pub(crate) async fn read<'a>(
     for (snapshot, record) in wanted {
         grouped.entry(snapshot).or_default().insert(record);
     }
+    read_selected(root, client, owner, grouped).await
+}
+
+/// Even a baseline with zero citations must verify both snapshots and
+/// establish that the selected editions describe the same source.
+pub(crate) async fn pair(
+    root: &Path,
+    client: &Client,
+    owner: &str,
+    baseline: &str,
+    candidate: &str,
+    ids: BTreeSet<&str>,
+) -> Result<(Edition, Edition)> {
+    ensure!(baseline != candidate, "select two distinct snapshots");
+    let grouped = BTreeMap::from([(baseline, ids.clone()), (candidate, ids)]);
+    let mut editions = read_selected(root, client, owner, grouped).await?;
+    let old = editions.remove(baseline).context("missing cited edition")?;
+    let new = editions
+        .remove(candidate)
+        .context("missing comparison edition")?;
+    old.ensure_compatible(&new)?;
+    Ok((old, new))
+}
+
+async fn read_selected(
+    root: &Path,
+    client: &Client,
+    owner: &str,
+    grouped: BTreeMap<&str, BTreeSet<&str>>,
+) -> Result<BTreeMap<String, Edition>> {
     let ids: Vec<_> = grouped.keys().map(|s| s.to_string()).collect();
     let receipts = selection::receipts(client, owner, &ids).await?;
     let mut editions = BTreeMap::new();
@@ -89,7 +120,23 @@ pub(crate) async fn read<'a>(
     Ok(editions)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Status {
+    Changed,
+    Absent,
+    Unchanged,
+}
+
 impl Edition {
+    pub(crate) fn snapshot(&self) -> &Value {
+        &self.snapshot
+    }
+
+    pub(crate) fn record_evidence(&self, id: &str) -> Option<&Value> {
+        self.records.get(id).map(|r| &r.evidence)
+    }
+
     pub(crate) fn expect(&self, digest: Option<&str>) -> Result<()> {
         ensure!(
             digest.is_none_or(|d| self.snapshot["sha256"] == d),
@@ -117,20 +164,28 @@ impl Edition {
         Ok(json!({"snapshot":self.snapshot, "record":self.record(id)?.evidence}))
     }
 
-    pub(crate) fn compare(&self, candidate: &Self, id: &str) -> Result<Value> {
+    fn ensure_compatible(&self, candidate: &Self) -> Result<()> {
         ensure!(
             subscriptions::same_origin(&self.snapshot, &candidate.snapshot)?,
             "incompatible source"
         );
+        Ok(())
+    }
+
+    pub(crate) fn status(&self, candidate: &Self, id: &str) -> Result<Status> {
+        self.ensure_compatible(candidate)?;
         let old = self.record(id)?;
-        let new = candidate.records.get(id);
-        let status = match new {
-            None => "absent",
-            Some(r) if r.fingerprint == old.fingerprint => "unchanged",
-            Some(_) => "changed",
-        };
+        Ok(match candidate.records.get(id) {
+            None => Status::Absent,
+            Some(r) if r.fingerprint == old.fingerprint => Status::Unchanged,
+            Some(_) => Status::Changed,
+        })
+    }
+
+    pub(crate) fn compare(&self, candidate: &Self, id: &str) -> Result<Value> {
+        let status = self.status(candidate, id)?;
         Ok(
-            json!({"status":status, "snapshot":candidate.snapshot, "record":new.map(|r| &r.evidence)}),
+            json!({"status":status, "snapshot":candidate.snapshot, "record":candidate.record_evidence(id)}),
         )
     }
 }

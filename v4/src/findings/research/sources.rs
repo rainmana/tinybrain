@@ -12,10 +12,13 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
+    collections::BTreeMap,
     path::Path,
     time::{SystemTime, UNIX_EPOCH},
 };
 
+mod impact;
+pub(crate) use impact::Impact;
 mod storage;
 const FORMAT: &str = "tinybrain.research.source.v1";
 
@@ -143,7 +146,9 @@ impl Cite {
 
     pub(super) async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Value> {
         let s = self.statement;
-        s.research.check(root, client, owner).await?;
+        s.research
+            .check(root, client, owner, &mut BTreeMap::new())
+            .await?;
         let editions = provenance::read(root, client, owner, [s.pair()]).await?;
         let edition = &editions[&s.snapshot_id];
         edition.expect(self.expect_snapshot_sha256.as_deref())?;
@@ -206,7 +211,9 @@ impl Check {
             .context("source citation not found")?;
         ensure!(citation.id()? == self.citation_id, "citation ID mismatch");
         let s = &citation.statement;
-        s.research.check(root, client, owner).await?;
+        s.research
+            .check(root, client, owner, &mut BTreeMap::new())
+            .await?;
         let candidate = self.against.as_deref().map(|id| (id, s.record_id.as_str()));
         let editions = provenance::read(
             root,
@@ -270,7 +277,9 @@ impl List {
 
     pub(super) async fn apply(self, root: &Path, client: &Client, owner: &str) -> Result<Value> {
         let after = self.cursor(owner)?;
-        self.research.check(root, client, owner).await?;
+        self.research
+            .check(root, client, owner, &mut BTreeMap::new())
+            .await?;
         let (page, next) = storage::page(
             client,
             owner,

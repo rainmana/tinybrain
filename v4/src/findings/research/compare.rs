@@ -103,10 +103,25 @@ impl Compare {
                 (json!(a), json!(b), digests)
             }
             Target::Hypothesis => {
-                let (claim, a, _) =
-                    hypotheses::verified_review(root, client, owner, id, self.before).await?;
-                let (later_claim, b, _) =
-                    hypotheses::verified_review(root, client, owner, id, self.after).await?;
+                let mut originals = BTreeMap::new();
+                let (claim, a) = hypotheses::verified_review(
+                    root,
+                    client,
+                    owner,
+                    id,
+                    self.before,
+                    &mut originals,
+                )
+                .await?;
+                let (later_claim, b) = hypotheses::verified_review(
+                    root,
+                    client,
+                    owner,
+                    id,
+                    self.after,
+                    &mut originals,
+                )
+                .await?;
                 ensure!(claim == later_claim, "inconsistent hypothesis claim");
                 let digests = [
                     links::hypothesis_digest(owner, id, &claim, &a)?,
