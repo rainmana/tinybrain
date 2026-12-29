@@ -10,7 +10,7 @@ import zipfile
 
 from engine_sources import HELIX, SLATEDB
 from upgrade_evidence import (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade,
-                              check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade)
+                              check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade)
 from writer_evidence import check_writer
 
 TARGETS = {f'{arch}-{system}' for arch in ('x86_64', 'aarch64') for system in
@@ -71,7 +71,7 @@ def verify(directory, target, commit, version):
                     'internet_socket_or_connect_attempts': 0}, 'Missing Linux offline evidence')
         notes = bundle.read('RELEASE.md').decode('utf-8').splitlines()
         require(notes and notes[0] == f'# Tinybrain {version}', 'Release notes version mismatch')
-        for name in ('README.md', 'RELEASE.md'):
+        for name in ('README.md', 'RELEASE.md', 'skills/using-tinybrain-v4/SKILL.md'):
             require(bundle.read(name).decode('utf-8').splitlines() == (ROOT / name).read_text(
                 encoding='utf-8').splitlines(), f'Packaged guide differs from source: {name}')
         exe = 'tinybrain.exe' if 'windows' in target else 'tinybrain'
@@ -84,6 +84,7 @@ def verify(directory, target, commit, version):
         check_beta4_upgrade(directory / 'beta4-upgrade.json', target, version, binary_hash, checksum)
         check_beta5_upgrade(directory / 'beta5-upgrade.json', target, version, binary_hash, checksum)
         check_beta6_upgrade(directory / 'beta6-upgrade.json', target, version, binary_hash, checksum)
+        check_beta7_upgrade(directory / 'beta7-upgrade.json', target, version, binary_hash, checksum)
         props = {p['name']: p['value'] for p in bom['metadata']['properties']}
         root = bom['metadata']['component']
         require(bom['bomFormat'] == 'CycloneDX' and props['tinybrain:target'] == target

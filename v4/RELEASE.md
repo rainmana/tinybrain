@@ -1,10 +1,16 @@
-# Tinybrain 4.0.0-beta.8.dev.7
+# Tinybrain 4.0.0-beta.8.dev.8
 
 **Development build after [Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7).** Use a disposable notebook or restore a working copy from a verified backup. Keep the original notebook, backup and executable together for rollback.
 
-[Start a notebook](README.md#local-cli) · [Compare two checklists](README.md#import-custom-reference-data) · [Upgrade from Beta 6](#upgrade-from-beta6) · [Beta 5](#upgrade-from-beta5) · [Beta 4](#upgrade-from-beta4) · [Beta 3](#upgrade-from-beta3) · [Beta 2](#upgrade-from-beta2) · [Beta 1](#upgrade-from-beta1) · [Installation](#installation-requirements) · [Known warnings](#package-inventory-and-remaining-warnings)
+[Start a notebook](README.md#local-cli) · [Compare two checklists](README.md#import-custom-reference-data) · [Upgrade from Beta 7](#upgrade-from-beta7) · [Beta 6](#upgrade-from-beta6) · [Beta 5](#upgrade-from-beta5) · [Beta 4](#upgrade-from-beta4) · [Beta 3](#upgrade-from-beta3) · [Beta 2](#upgrade-from-beta2) · [Beta 1](#upgrade-from-beta1) · [Installation](#installation-requirements) · [Known warnings](#package-inventory-and-remaining-warnings)
 
 Use private, encrypted storage. Engagements, backups and report exports contain plaintext. Keep a separate copy of irreplaceable originals. The MCP server starts read-only. A client can still send what it reads to its model provider. Connect only clients authorized for the entire notebook, including marked material in STIX bundles.
+
+## Agent handoffs in development
+
+[Resume work in another AI client](README.md#resume-work-in-another-ai-client) with a native snapshot's `handoff` receipt. Save it separately. Use `session recall` or read-only MCP `recall_handoff` to recheck selected originals and see which tasks and decisions changed. Earlier native snapshots gain a receipt when read. Imported legacy snapshots retain their original fields. A newly derived receipt establishes a baseline from that point forward.
+
+Use `mcp --expect-engagement-id UUID` to guard startup. The included [v4 skill](skills/using-tinybrain-v4/SKILL.md) explains how to select evidence, review changes and handle missing receipts. Installing it is optional. TinyBrain never imports chat transcripts automatically or enforces client calls.
 
 ## Source updates in development
 
@@ -111,6 +117,12 @@ The [batch reader](README.md#read-observations-in-batches), [backup storage repo
 
 Allow extra disk space for database maintenance and verified backup copies. Storage use can fluctuate as the engine compacts data, and a new write after an interruption can pause during recovery. [Measure a disposable notebook](README.md#measure-a-local-notebook) before large imports.
 
+## Upgrade from beta.7
+
+Follow the [working copy procedure](#restore-a-working-copy) with [Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) and this build. Keep the pre-upgrade backup, original notebook and Beta 7 executable. Compare the engagement ID and a familiar `context-snapshot show` result on both copies. The new result adds a `handoff` receipt alongside the original snapshot. Save the receipt privately and [verify it](README.md#resume-work-in-another-ai-client) before continuing.
+
+Keep new writes on the restored copy. To roll back, preserve those changes separately and restore the pre-upgrade backup with Beta 7 in another unused directory. [Rehearse the upgrade](README.md#rehearse-the-beta-7-upgrade) with synthetic evidence first.
+
 ## Upgrade from beta.6
 
 **Keep the original notebook, [Beta 6 executable](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.6) and a verified backup.** Beta 6 cannot read an inbox review containing a reassessment outcome. Make new writes only on the restored copy.
@@ -151,7 +163,7 @@ Use the [working copy procedure](#restore-a-working-copy) with the Beta 2 execut
 
 ## Restore a working copy
 
-1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.8.dev.7`. The examples use a Beta 3 original. For a different version, set `OLD` or `$old` to the executable that last wrote your notebook.
+1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.8.dev.8`. The examples use a Beta 3 original. For a different version, set `OLD` or `$old` to the executable that last wrote your notebook.
 2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
 3. Set the old executable path and original notebook path in the commands below. Use the original executable to create and verify the backup. Verify it with this build, then restore it into the new directory. Stop on any failure.
 

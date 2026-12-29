@@ -340,6 +340,8 @@ The queue runs offline in the CLI and read-only MCP. A match suggests what to ch
 
 ## In development after Beta 7
 
+**Can a different AI client pick up the same work?** Save a snapshot with the exact task, observation and decision you reviewed. Give the next approved client its four-field `handoff` receipt. After a restart or restore, [`recall_handoff`](v4/README.md#resume-work-in-another-ai-client) checks the original evidence and flags newer revisions. A disagreement stays visible even if the new chat has no history. The [v4 skill](v4/skills/using-tinybrain-v4/SKILL.md) walks a client through the check on each turn. The client controls whether it runs.
+
 **Which decisions should we revisit after an update?** Choose two editions of an imported source. [Find the decisions that cited changed or missing records](v4/README.md#find-decisions-affected-by-a-source-update) with `research source-impact` or read-only MCP `research_source_impact`. If reviewers used the same record both to support and to challenge a decision, you’ll see their citations together. You decide whether to revise the conclusion.
 
 **Which source did we cite, and has it changed?** A reviewer links the January build register to one hypothesis review. In February the same entry says the build label is under review. [Check the original citation against February](v4/README.md#cite-a-source-for-a-decision) and inspect the exact bytes behind both versions. The original decision stays intact.

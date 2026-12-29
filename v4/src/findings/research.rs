@@ -474,7 +474,7 @@ impl Verify {
         })
     }
 
-    fn validate(&self) -> Result<()> {
+    pub(crate) fn validate(&self) -> Result<()> {
         ensure!(is_digest(&self.sha256), "invalid research SHA-256");
         if let Some(request) = self.request() {
             request.validate()
@@ -491,13 +491,35 @@ impl Verify {
         )
     }
 
-    async fn check(&self, root: &Path, client: &Client, owner: &str) -> Result<()> {
+    pub(crate) async fn check(&self, root: &Path, client: &Client, owner: &str) -> Result<()> {
         let digest = match self.request() {
             Some(request) => Box::pin(request.digest(root, client, owner)).await?,
             None => observation_digest(owner, &self.id, &observation(client, &self.id).await?)?,
         };
         ensure!(digest == self.sha256, "research digest mismatch");
         Ok(())
+    }
+
+    // Check the saved pin first, even if a later decision supersedes it.
+    pub(crate) async fn recall(&self, root: &Path, client: &Client, owner: &str) -> Result<Value> {
+        self.validate()?;
+        Box::pin(self.check(root, client, owner)).await?;
+        let mut latest = self.clone();
+        latest.revision = match self.target {
+            Kind::Finding => Some(super::page(client, owner, &self.id, 0, 1).await?.0),
+            Kind::Hypothesis => Some(hypotheses::latest_sequence(client, owner, &self.id).await?),
+            Kind::Report | Kind::Observation => None,
+        };
+        let changed = latest.revision != self.revision;
+        if changed {
+            ensure!(
+                latest.revision > self.revision,
+                "research history regressed"
+            );
+            let request = latest.request().context("missing research decision")?;
+            latest.sha256 = Box::pin(request.digest(root, client, owner)).await?;
+        }
+        Ok(json!({"research":self,"latest":latest,"changed":changed}))
     }
 }
 

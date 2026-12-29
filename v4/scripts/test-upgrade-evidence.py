@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from upgrade_evidence import (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade,
-                              check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade)
+                              check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade)
 from upgrade_packages import ROOT
 
 TARGET = 'x86_64-unknown-linux-gnu'
@@ -16,7 +16,7 @@ BUILD = (TARGET, RELEASE['cli_version'], RELEASE['binary_sha256'])
 class UpgradeEvidenceTests(unittest.TestCase):
     def test_release_requires_matching_zip_and_scenario(self):
         checks = (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade,
-                  check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade)
+                  check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade)
         for number, check in enumerate(checks, 1):
             source = ROOT / f'evidence/linux-beta{number}-upgrade.json'
             check(source, *BUILD, None)
@@ -38,6 +38,20 @@ class UpgradeEvidenceTests(unittest.TestCase):
                         path.write_text(json.dumps({**data, field: None}))
                         with self.assertRaises(ValueError):
                             check(path, *BUILD, archive)
+
+    def test_beta7_requires_complete_handoff(self):
+        data = json.loads((ROOT / 'evidence/linux-beta7-upgrade.json').read_bytes())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'receipt.json'
+            for field in ('synthetic', 'beta7_upgrade_and_rollback', 'legacy_retry_verified',
+                          'upgraded_recall_verified', 'restart_verified', 'restored_mcp_verified',
+                          'scope_mismatch_rejected', 'drift_detected', 'later_turn_verified',
+                          'opposing_reviews_compared', 'damaged_evidence_rejected', 'reads_preserved_files',
+                          'untrusted_content_inert', 'rehearsal_sha256'):
+                with self.subTest(field=field):
+                    path.write_text(json.dumps({**data, field: False}))
+                    with self.assertRaisesRegex(ValueError, 'Incomplete Beta 7'):
+                        check_beta7_upgrade(path, *BUILD, None)
 
     def test_beta6_requires_complete_rehearsal(self):
         data = json.loads((ROOT / 'evidence/linux-beta6-upgrade.json').read_bytes())

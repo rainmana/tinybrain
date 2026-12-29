@@ -47,6 +47,7 @@ pub enum Action {
         id: String,
     },
     CreateSnapshot(crate::migration::snapshots::Create),
+    RecallHandoff(crate::migration::snapshots::Recall),
     CreateTask(crate::migration::tasks::Create),
     UpdateTask(crate::migration::tasks::Update),
     TaskHistory(crate::migration::tasks::History),
@@ -115,6 +116,7 @@ impl Action {
             Self::Datasets(_)
             | Self::Kev(_)
             | Self::Doctor
+            | Self::RecallHandoff(_)
             | Self::TaskHistory(_)
             | Self::ListObservations(_)
             | Self::ListSessions(_)
@@ -152,6 +154,7 @@ impl Action {
             Self::CreateSession(args) => args.validate(),
             Self::ListSessions(args) => args.validate(),
             Self::CreateSnapshot(args) => args.validate(),
+            Self::RecallHandoff(args) => args.validate(),
             Self::CreateTask(task) => task.validate(),
             Self::UpdateTask(task) => task.validate(),
             Self::TaskHistory(history) => history.validate(),
@@ -427,6 +430,14 @@ pub(crate) async fn execute_scoped(
             expected_id.is_none_or(|expected| expected == id),
             "engagement identity changed"
         );
+        if let Action::CreateSnapshot(args) = &action {
+            ensure!(
+                args.expect_engagement_id
+                    .as_ref()
+                    .is_none_or(|expected| expected == &id),
+                "snapshot engagement mismatch"
+            );
+        }
         Ok(id)
     });
     if let Some(kind) = writer {
@@ -536,7 +547,8 @@ fn run_action<'a>(
         Action::Finding(command) => {
             encode(crate::findings::apply(root, client, engagement_id, command))
         }
-        Action::CreateSnapshot(args) => encode(args.create(client, engagement_id)),
+        Action::CreateSnapshot(args) => encode(args.create(root, client, engagement_id)),
+        Action::RecallHandoff(args) => encode(args.apply(root, client, engagement_id)),
         Action::CreateSession(args) => encode(args.create(client, engagement_id)),
         Action::ListSessions(args) => encode(args.list(client, engagement_id)),
         Action::ResumeSession { id } => {

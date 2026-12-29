@@ -39,7 +39,7 @@ def verify_mcp(binary, a, b, root, env, evidence):
                               'lookup_top10','lookup_mapping','lookup_cve','lookup_nvd','nvd_status','preview_nvd',
                               'list_annotations','get_annotation_history','get_context_snapshot','get_task_progress',
                               'list_context_snapshots','list_task_progress','get_task_progress_history',
-                              'get_session','list_sessions','resume_session','get_finding_history','list_finding_assessments',
+                              'get_session','list_sessions','resume_session','recall_handoff','get_finding_history','list_finding_assessments',
                               'list_finding_repositories','read_finding_source',
                               'list_report_templates','get_report_template','get_report_template_history',
                               'list_reports','get_report','verify_report',

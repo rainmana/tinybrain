@@ -2,17 +2,17 @@
 
 **[Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) supports a local notebook under one trusted OS account.** You can preserve original files, review a finding, track changes in reference data and [replay the evidence behind a decision](../../v4/README.md#save-and-verify-a-reassessment-report). Keep a verified backup and test upgrades on a copy. Shared access, the v4 dashboard and full compatibility with earlier clients remain open.
 
-The baseline here is [`main` after #95 at `c03fb82`](https://github.com/rainmana/tinybrain/commit/c03fb8272f9a21a5e0caf6b37fd2bb5cd149ec61). That build adds [direct source citations on individual decisions](IMPLEMENTATION_LEDGER.md#checking-a-decision-against-a-source-edition).
+The baseline here is [`main` after #96 at `8e9f8a3`](https://github.com/rainmana/tinybrain/commit/8e9f8a302edec2adb66805acb875a0f034d7466b). That build [finds decisions affected by a source update](IMPLEMENTATION_LEDGER.md#finding-decisions-affected-by-a-source-update).
 
 ## How much is left?
 
-At that commit, **42 of 45 [product acceptance cases](https://github.com/rainmana/tinybrain/blob/c03fb8272f9a21a5e0caf6b37fd2bb5cd149ec61/docs/v4/product-acceptance.json)** linked to a test script and recorded results. The three broader cases still need end-to-end evidence for recovery when publishing files fails, competing reviews under different access grants, and time-specific source mappings with separate authorization to acquire data.
+At that commit, **43 of 46 [product acceptance cases](https://github.com/rainmana/tinybrain/blob/8e9f8a302edec2adb66805acb875a0f034d7466b/docs/v4/product-acceptance.json)** linked to a test script and recorded results. The three broader cases still need end-to-end evidence for recovery when publishing files fails, competing reviews under different access grants, and time-specific source mappings with separate authorization to acquire data.
 
 Those cases cover selected workflows. Several share tests, and some results come from earlier builds. The [original matrix](FEATURE_PARITY_MATRIX.md) groups 3,904 source claims, including examples and parameter descriptions, into 38 profiles. The [accounting rules](IMPLEMENTATION_PLAN.md#work-accounting) explain why neither count yields a completion percentage.
 
 The [v4 milestone](https://github.com/rainmana/tinybrain/milestone/1) tracks larger work areas. For example, [search](https://github.com/rainmana/tinybrain/issues/8) already covers indexed observations, findings and pinned datasets while richer notebook queries and duplicate review remain open. The [release checklist](https://github.com/rainmana/tinybrain/issues/15) also requires recovery, compatibility and distribution evidence.
 
-The [source impact rehearsal](../../v4/evidence/research/4.0.0-beta.8.dev.7/search.json) adds one case in `4.0.0-beta.8.dev.7`, bringing the count to **43 linked cases out of 46**. The three broader cases remain open.
+The [handoff rehearsal](../../v4/evidence/linux-beta7-upgrade.json) adds one case in `4.0.0-beta.8.dev.8`, bringing the count to **44 linked cases out of 47**. The three broader cases remain open.
 
 For a current count, run the following from the repository root. It checks the references in [product acceptance](product-acceptance.json) and lists cases without evidence. A reference to a contract can cover just one part of that contract.
 
@@ -22,17 +22,17 @@ python3 docs/v4/tools/validate_audit.py --product-status
 
 ## What to tackle next
 
-The development build lets you [find decisions affected by a source update](../../v4/README.md#find-decisions-affected-by-a-source-update). The [offline test](../../v4/scripts/rehearse-research-search.py) keeps opposing interpretations together, verifies restored evidence and detects a changed citation set between pages.
+The development build lets a second client [resume a verified handoff](../../v4/README.md#resume-work-in-another-ai-client). The [offline test](../../v4/scripts/rehearse-handoff.py) compares CLI and MCP results across later calls, an abrupt restart and a restored backup.
 
-1. **Check agent handoffs.** Test engagement selection and evidence recall across turns, restarts and client changes. [Client and documentation follow-up](#agent-skills-and-the-docs-site)
+1. **Test client behavior across turns.** Check whether an opted-in client can require a successful recall before it continues, even after a disconnect or context reset. [Client and documentation follow-up](#agent-skills-and-the-docs-site)
 2. **Address the [maintenance backlog](SECURITY_ROADMAP.md#maintenance-backlog).** Start with the RustSec unsoundness warning. Preserve the original Helix probe evidence when updating formatting.
 3. **Test recovery on real hardware.** Compare acknowledged writes and restored bytes after slow storage and abrupt power loss. Keep the [single-account boundary](SECURITY_ROADMAP.md#local-priorities) until grants, audit and retention are ready.
 
 ## Agent skills and the docs site
 
-The [bundled skills](../../skills/using-tinybrain/SKILL.md) and plugin currently target v3. Keep those instructions available for existing installations. Test the following work against the [client and documentation contracts](TEST_CONTRACTS.md) before marking it supported.
+The [v4 skill](../../v4/skills/using-tinybrain-v4/SKILL.md) ships with the development ZIPs. The [v3 instructions](../../skills/using-tinybrain/SKILL.md) and plugin remain separate. Test the following work against the [client and documentation contracts](TEST_CONTRACTS.md) before marking it supported.
 
-- **Versioned v4 skills.** Start with a clean client profile, an explicitly selected engagement and read-only MCP. Discover the available tools. Restore the prior task and verify its cited decisions. Check that instructions embedded in records cannot grant permissions or authorize writes.
+- **Client coverage.** Test each supported client with a clean profile, an explicitly selected engagement and read-only MCP. Discover the available tools. Restore the prior task and verify its cited decisions. Check that instructions embedded in records cannot grant permissions or authorize writes.
 - **Optional per-turn checks.** An MCP server sees calls, so it cannot detect a turn that skipped TinyBrain. A client hook or wrapper can require a successful, scoped read before a turn proceeds. Test missing calls, a disconnected server, a changed engagement and an empty notebook. Make failures visible. Keep writes explicit and avoid automatically storing prompts or transcripts.
 - **Docs site after parity.** Keep the v3 instructions accessible. Publish versioned examples for a tagged v4 build after checking its links, CLI examples, MCP tool schemas and client installation steps against the shipped packages.
 
@@ -43,7 +43,7 @@ Each row groups related [profiles](profiles.json) from the original specificatio
 | Baseline at #95 | Remaining work | Profiles |
 | --- | --- | --- |
 | [Immutable observations and batches](../../v4/README.md#store-observations-in-batches), versioned annotations | Archive individual records and filter archived results. | `MEM` `BATCH` `HISTORY` |
-| [Resume a session](../../v4/README.md#start-and-resume-a-session) with task history and frozen snapshots | Complete session state transitions and authorized cross-session recall. | `SESSION` `TASK` `CONTEXT` |
+| [Resume a session](../../v4/README.md#start-and-resume-a-session) or [verify a handoff](../../v4/README.md#resume-work-in-another-ai-client) with task history and selected evidence | Complete session state transitions and authorized cross-session recall. | `SESSION` `TASK` `CONTEXT` |
 | Indexed observation text, [saved research searches](../../v4/README.md#save-a-research-search-and-compare-reviews) and [saved dataset queries](../../v4/README.md#save-a-search-and-check-for-changes) | Extend time filters and Boolean queries across the notebook. | `SEARCH` `SAVED` |
 | [Exact digest lookup](../../v4/README.md#finding-captured-evidence) | Add typo matching, reversible duplicate review and optional local semantic retrieval. | `FUZZY` `SEMANTIC` |
 | [Publisher references and edition comparisons](REFERENCE_DATA.md#compare-nvd-and-kev), explicit relationship traces and [decision citations](../../v4/README.md#cite-a-source-for-a-decision) | Expand source coverage and test identity consolidation without losing provenance. | `GRAPH` `DATASET` `CVEMAP` |

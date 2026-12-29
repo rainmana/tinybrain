@@ -166,7 +166,7 @@ pub(super) fn hypothesis_digest(
     )
 }
 
-pub(super) fn digest_document(mut document: Value) -> Result<String> {
+pub(crate) fn digest_document(mut document: Value) -> Result<String> {
     // Match the deterministic encoding used by report export.
     document.sort_all_objects();
     let mut bytes = serde_json::to_vec(&document)?;
