@@ -4,8 +4,13 @@ use super::{
     session_records::{CONTEXT_SNAPSHOTS, TASK_PROGRESS},
     sessions,
 };
-use crate::store;
+use crate::{findings::research::Verify, store};
+use std::path::Path;
+
+mod handoff;
 use anyhow::{Context, Result, ensure};
+pub(crate) use handoff::Recall;
+pub(super) use handoff::receipt;
 use helix_db::{Client, dsl::prelude::*};
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -36,6 +41,14 @@ fn parse_context(input: &str) -> Result<ContextData, String> {
 #[derive(clap::Args, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Create {
+    /// Reject a different notebook before opening a writer.
+    #[arg(long)]
+    pub(crate) expect_engagement_id: Option<String>,
+    /// Exact research references from search_research. Repeat with one JSON object per flag.
+    #[arg(long, value_parser = parse_research)]
+    #[serde(default)]
+    #[schemars(length(max = 16))]
+    research: Vec<Verify>,
     #[arg(long)]
     session_id: String,
     #[arg(long)]
@@ -63,8 +76,22 @@ pub(crate) struct Create {
     request_id: Option<String>,
 }
 
+fn parse_research(input: &str) -> Result<Verify, String> {
+    serde_json::from_str(input).map_err(|e| e.to_string())
+}
+
+fn validate_research(pins: &[Verify]) -> Result<()> {
+    ensure!(pins.len() <= 16, "choose at most 16 research references");
+    for (index, pin) in pins.iter().enumerate() {
+        pin.validate()?;
+        ensure!(!pins[..index].contains(pin), "duplicate research reference");
+    }
+    Ok(())
+}
+
 impl Create {
     pub(crate) fn validate(&self) -> Result<()> {
+        validate_research(&self.research)?;
         ensure!(
             !self.session_id.is_empty() && self.session_id.len() <= store::MAX_INLINE,
             "invalid session ID"
@@ -109,7 +136,12 @@ impl Create {
         Ok(())
     }
 
-    pub(crate) async fn create(self, client: &Client, engagement: &str) -> Result<Value> {
+    pub(crate) async fn create(
+        self,
+        root: &Path,
+        client: &Client,
+        engagement: &str,
+    ) -> Result<Value> {
         let context = match self.context_data {
             Some(ContextData::Object(data)) => data,
             Some(ContextData::Encoded(text)) if !text.is_empty() => {
@@ -117,11 +149,18 @@ impl Create {
             }
             _ => Map::new(),
         };
-        let inputs = json!({"session_id": self.session_id, "name": self.name, "description": self.description,
+        let mut inputs = json!({"session_id": self.session_id, "name": self.name, "description": self.description,
             "context_data": context, "observation_ids": self.observation_ids, "task_ids": self.task_ids, "omissions": self.omissions});
+        // Preserve the original retry digest for snapshots made before research pins.
+        if !self.research.is_empty() {
+            inputs["research"] = json!(self.research);
+        }
         let encoded = serde_json::to_vec(&inputs)?;
         ensure!(encoded.len() <= 65536, "snapshot input exceeds 65536 bytes");
         sessions::show(client, engagement, &self.session_id).await?;
+        for pin in &self.research {
+            Box::pin(pin.check(root, client, engagement)).await?;
+        }
         let suffix = match self.request_id {
             Some(key) => {
                 store::sha256_hex(&serde_json::to_vec(&(engagement, &self.session_id, key))?)
@@ -156,9 +195,12 @@ impl Create {
             tasks.push(json!({"task_id": task_id, "revision": record["revision"].as_u64().unwrap_or(0),
                 "status": task["status"], "stage": task["stage"], "source_sha256": record["source_sha256"]}));
         }
-        let snapshot = json!({"id": id, "session_id": self.session_id, "name": self.name, "description": self.description,
+        let mut snapshot = json!({"id": id, "session_id": self.session_id, "name": self.name, "description": self.description,
             "context_data": context, "tasks": tasks, "evidence": evidence, "omissions": self.omissions,
             "input_sha256": input_digest, "created_at": OffsetDateTime::now_utc().format(&Rfc3339)?});
+        if !self.research.is_empty() {
+            snapshot["research"] = json!(self.research);
+        }
         let fields = serde_json::to_string(&snapshot)?;
         ensure!(
             fields.len() <= 131072,

@@ -1,0 +1,12 @@
+{
+  "binary_sha256": "b79c4d0a3d5f5c09bcd2bd61373661ce18e8124412dd08b1b8ccd17bd9adc592",
+  "codex": "codex-cli 0.172.0-alpha.2",
+  "invalid_receipt_rejected": true,
+  "python_mcp": "1.29.0",
+  "rehearsal_sha256": "0823534fb69646a3927f9efa2f96f0de3a841faae2496471a23d7cb83cf8986e",
+  "restored_cross_client_recall": true,
+  "skill_discovered": true,
+  "skill_sha256": "3c9781c56c9cedb16f7e17ee0a55dea487570e84abfe9c02ea1e86e0c3985a39",
+  "synthetic": true,
+  "version": "4.0.0-beta.8.dev.8"
+}

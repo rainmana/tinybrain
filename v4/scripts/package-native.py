@@ -91,6 +91,8 @@ with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as bundle:
                        (Path('../LICENSE'), 'LICENSE'), (Path('patches/HELIX-LICENSE'), 'HELIX-LICENSE'),
                        (Path('RELEASE.md'), 'RELEASE.md'), (Path('evidence/rustsec.json'), 'evidence/rustsec.json')]:
         bundle.write(path, name)
+    skill = Path('skills/using-tinybrain-v4/SKILL.md')
+    bundle.write(skill, skill.as_posix())
     for path in sorted(Path('templates').glob('*.json')):
         bundle.write(path, path.as_posix())
     write_inventory(bundle, packages, target, commit, binary_hash)

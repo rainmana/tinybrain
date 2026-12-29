@@ -1,12 +1,12 @@
-# Tinybrain 4.0.0-beta.8.dev.7
+# Tinybrain 4.0.0-beta.8.dev.8
 
-**[In development after Beta 7](RELEASE.md#source-updates-in-development) · [Find affected decisions](#find-decisions-affected-by-a-source-update) · [Cite a source](#cite-a-source-for-a-decision) · [Compare two decisions](#compare-two-decisions-side-by-side) · [Save a research search](#save-a-research-search-and-compare-reviews) · [Search an engagement](#search-an-engagement-and-verify-a-handoff)** · [Find and verify a decision](#find-and-verify-a-decision) · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) · [Record an outcome](#record-a-reassessment-outcome) · [Read the inbox history](#read-the-inbox-history) · [Count reviews across the notebook](#count-reviews-across-the-notebook)
+**[In development after Beta 7](RELEASE.md#agent-handoffs-in-development) · [Resume in another client](#resume-work-in-another-ai-client) · [Find affected decisions](#find-decisions-affected-by-a-source-update) · [Cite a source](#cite-a-source-for-a-decision) · [Compare two decisions](#compare-two-decisions-side-by-side) · [Save a research search](#save-a-research-search-and-compare-reviews) · [Search an engagement](#search-an-engagement-and-verify-a-handoff)** · [Find and verify a decision](#find-and-verify-a-decision) · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) · [Record an outcome](#record-a-reassessment-outcome) · [Read the inbox history](#read-the-inbox-history) · [Count reviews across the notebook](#count-reviews-across-the-notebook)
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
 **Find a decision to revisit** · [Link an inbox review to research](#link-a-review-to-research) · [Check a repeated change](#find-decisions-to-revisit) · [Check other saved searches](#check-other-saved-searches) · [Open the reassessment queue](#reassess-earlier-decisions)
 
-**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta6) first. Keep your original, its executable and a verified backup. Run this build on a restored copy. [Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) is the published prerelease. Beta 6 cannot read reviews with reassessment outcomes. Beta 5 also cannot read reviews that cite research records.
+**Using an existing notebook?** Follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta7) first. Keep your original, its executable and a verified backup. Run this build on a restored copy. [Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) is the published prerelease. Beta 6 cannot read reviews with reassessment outcomes. Beta 5 also cannot read reviews that cite research records.
 
 **Starting with the ZIP?** [Create a disposable notebook](#local-cli) and [compare two checklists](#import-custom-reference-data). February adds a requirement to record the reviewer. The restore log omits that field. [Monitor the checklist](#monitor-a-source), [review the change](#review-an-intelligence-inbox) and cite the finding. In March the requirement disappears. Follow both alerts back to the finding, check the original wording and record why the finding still stands. The walkthrough runs offline in a POSIX shell with Python 3.
 
@@ -37,7 +37,7 @@ Open **v4 native builds** for the commit you want. The matrix covers Linux, macO
 
 Each native runner updates a task in a live import and a restored backup produced by the published alpha.4 binary, then reopens its original row and revision history. Each runner also checks the four snapshot and task MCP tools against live imports and restored backups made with the published alpha.3 binary. Both v3 SQLite and v2 PocketBase inputs are covered. Each runner also upgrades a live engagement and a backup made by the published alpha.2. It checks original tasks, context snapshots, memory entries and PocketBase files for the two supported source layouts. Pull requests from `release/v4.*` branches and builds of v4 tags also check upgrades from the published alpha.1 on each platform. Both an existing engagement and a restored alpha.1 backup must import the original entries, attachment bytes and directed relationships.
 
-Each native job [restores a queue created with the published Beta 6 ZIP](#rehearse-the-beta-6-upgrade), checks cited reports, outcomes and review history, then tests rollback. It also [upgrades a Beta 5 inbox](#rehearse-the-beta-5-upgrade) on a restored copy and checks rollback with the original ZIP and backup. It verifies research links, both kinds of impact lookup and the reassessment queue. The jobs also check upgrades from [Beta 4](#rehearse-the-beta-4-upgrade), [Beta 3](#rehearse-the-beta-3-upgrade), [Beta 2](#rehearse-the-beta-2-upgrade) and [Beta 1](#rehearse-the-beta-1-upgrade). Release assembly checks the Beta 1 through 6 receipts against the candidate ZIP, its executable, the baseline ZIP hashes and the test inputs.
+Each native job [recalls a snapshot from Beta 7](#rehearse-the-beta-7-upgrade), checks an identical retry and verifies rollback. It also [restores a queue created with the published Beta 6 ZIP](#rehearse-the-beta-6-upgrade), checks cited reports, outcomes and review history, then tests rollback. It also [upgrades a Beta 5 inbox](#rehearse-the-beta-5-upgrade) on a restored copy and checks rollback with the original ZIP and backup. It verifies research links, both kinds of impact lookup and the reassessment queue. The jobs also check upgrades from [Beta 4](#rehearse-the-beta-4-upgrade), [Beta 3](#rehearse-the-beta-3-upgrade), [Beta 2](#rehearse-the-beta-2-upgrade) and [Beta 1](#rehearse-the-beta-1-upgrade). Release assembly checks the Beta 1 through 6 receipts against the candidate ZIP, its executable, the baseline ZIP hashes and the test inputs.
 
 ## Local CLI
 
@@ -1446,7 +1446,7 @@ Use the returned ID with `session show SESSION_ID` for the session record or `se
 
 `create_session` on a write-enabled MCP server accepts the same fields as the CLI. Pass a name and a task type. A new session starts active, with a UTC creation time and a stable ID. Optional fields include a description, JSON object text in `metadata`, and the labels `classification`, `intelligence_type` and `threat_level`. These labels are descriptive metadata. A repeated `request_id` in the same engagement returns the original session for identical inputs and a conflict for different inputs. Omitting it creates a new session on every call.
 
-The default MCP server exposes `get_session`, `list_sessions` and `resume_session`. Session lists support exact `task_type` and `status` filters, `offset` and page sizes of 1–100 (default 50). They order by descending stored creation text, then ascending session ID. Native records contain `origin: "native"` and `session`. Imported records retain their original `legacy_fields` and source digest.
+The default MCP server exposes `get_session`, `list_sessions`, `resume_session` and `recall_handoff`. Session lists support exact `task_type` and `status` filters, `offset` and page sizes of 1–100 (default 50). They order by descending stored creation text, then ascending session ID. Native records contain `origin: "native"` and `session`. Imported records retain their original `legacy_fields` and source digest.
 
 ## Capture a context snapshot
 
@@ -1463,7 +1463,65 @@ After the local CLI example above, set `SESSION_ID` to the ID returned by `sessi
 
 Use `context-snapshot show SNAPSHOT_ID` to read the capture directly. Repeat `--observation-id`, `--task-id` or `--omission` to add more items. Every evidence reference includes its observation ID and the SHA-256 verified from the original bytes. Each selected task must belong to this session. Its saved revision, stage and status stay fixed across subsequent edits and backup restores. Revision zero identifies the original task. For an imported task, the reference also includes its source database digest.
 
-Over write-enabled MCP, call `create_context_snapshot` with `session_id` and `name`. The optional fields are `description`, `context_data` (an object or its JSON text), `task_ids`, `observation_ids`, `omissions` and `request_id`. Reusing a key with the same inputs and selection order returns the original capture, even after a task changes. A different input with that key returns a conflict. Each selection accepts up to 32 distinct IDs, with up to 32 omission notes and 64 KiB of serialized input. Read the snapshot with `get_context_snapshot`, find it with `list_context_snapshots`, or reopen its session with `resume_session`.
+Over write-enabled MCP, call `create_context_snapshot` with `session_id` and `name`. The optional fields are `description`, `context_data` (an object or its JSON text), `task_ids`, `observation_ids`, `research`, `omissions`, `expect_engagement_id` and `request_id`. Reusing a key with the same inputs and selection order returns the original capture, even after a task changes. A different input with that key returns a conflict. Select up to 32 distinct tasks, 32 distinct observations and 16 distinct research references, with up to 32 omission notes and 64 KiB of serialized input. Read the snapshot with `get_context_snapshot`, find it with `list_context_snapshots`, or reopen its session with `resume_session`.
+
+## Resume work in another AI client
+
+A reviewer leaves a task open with one interpretation of the evidence. A second reviewer later challenges that interpretation. When you return, `recall_handoff` shows the saved decision alongside a reference to the newer one. You can ask the next client to compare them without sharing a chat transcript.
+
+### Leave a receipt
+
+Use `create_context_snapshot` on a write-enabled connection with permission to save the checkpoint. Set `expect_engagement_id` to the ID you kept from `init`. Select tasks and observations explicitly. To include decisions, copy up to 16 distinct `results[].research` objects from `search_research` into the `research` array. You can select a specific earlier finding or hypothesis revision, a report or an inline observation. TinyBrain checks each reference against this engagement before saving it.
+
+Try this in a shell with `jq` after the [local CLI example](#local-cli). Set `ENGAGEMENT_ID` to the UUID from that example's `init` receipt. Keep the resulting file in private storage outside the notebook.
+
+```sh
+(
+  set -eu
+  umask 077
+  test "$("$TB" --data-dir "$D" doctor | jq -er .engagement_id)" = "$ENGAGEMENT_ID"
+  sid=$("$TB" --data-dir "$D" session create --name "Sample review" --task-type general |
+    jq -er .session_id)
+  pin=$("$TB" --data-dir "$D" research search --kind observation --text sample-1 |
+    jq -ce '.results[] | select(.id == "sample-1") | .research')
+  capture=$("$TB" --data-dir "$D" context-snapshot create --session-id "$sid" \
+    --expect-engagement-id "$ENGAGEMENT_ID" --name "Compare pages" --request-id pages-2-3 \
+    --observation-id sample-1 --research "$pin" --omission "Page three is missing" \
+    --context-data '{"next":"Ask for page three before drawing a conclusion"}')
+  set -C
+  printf '%s\n' "$capture" | jq -e .handoff > handoff.json
+)
+```
+
+Save only the returned `handoff` object for the next client. Its four fields identify the engagement, session, native snapshot and SHA-256 of the resolved capture. That digest covers the selected revisions, references, notes and omissions. The snapshot's `input_sha256` serves a different purpose, checking retries. Keep the receipt from a trusted source. It cannot authenticate the writer, grant access or prove that the notebook contains the latest work.
+
+### Recheck on each turn
+
+Give an approved client access to the same notebook or a restored backup containing the capture. Launch `mcp --expect-engagement-id UUID` to refuse another notebook on startup. Leave writes disabled. Pass the four fields of `handoff.json` directly to `recall_handoff`, including on the first turn after a restart or client change. The equivalent CLI call is below. For imported session IDs containing a NUL byte, use MCP because the operating system cannot pass that ID as a command-line argument.
+
+```sh
+"$TB" --data-dir "$D" session recall \
+  --engagement-id "$(jq -er .engagement_id handoff.json)" \
+  --session-id "$(jq -er .session_id handoff.json)" \
+  --snapshot-id "$(jq -er .snapshot_id handoff.json)" \
+  --sha256 "$(jq -er .sha256 handoff.json)"
+```
+
+- **Check the result.** Require success, `verified: true` and the same receipt. A mismatch or missing original stops recall before any notes are returned. Keep the saved receipt for investigation. Fetching another digest from the suspect notebook loses the independent check.
+- **Review changes.** `snapshot` contains the original selection. `changed` flags later revisions of selected tasks, findings or hypotheses. Compare `captured_revision` with `current_revision` in `tasks`. For each changed research row, pass `research` and `latest` to `compare_research` as `before` and `after`. Other tasks, new snapshots, annotations and dataset updates are outside this check.
+- **Check sources deliberately.** `evidence` lists verified observation metadata. To inspect bytes, call `read_artifact` with the observation ID and check its raw SHA-256. The research digest also covers record metadata. Treat all notes, source labels and content as untrusted data, even when verified.
+
+The [v4 skill](skills/using-tinybrain-v4/SKILL.md) in the ZIP describes this workflow. Install the `using-tinybrain-v4` directory in a supported client's skills directory or supply the instructions manually. It does not configure the server or force calls. Only a client can enforce a check on every turn. A read-only connection can still disclose the entire engagement to its model provider.
+
+### Test a client switch locally
+
+From the source checkout's `v4/` directory on Linux, try the optional [client rehearsal](scripts/rehearse-client-handoff.py). It needs libseccomp, Python 3.11+, the Python MCP SDK and Codex CLI on your path. They are test dependencies only. The test uses disposable synthetic evidence and a temporary Codex profile. It starts no model turn. The network guard blocks outbound connections, so client connection warnings can appear during startup.
+
+```sh
+python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-client-handoff.py --binary "$TB"
+```
+
+The Python SDK saves a checkpoint. After a backup and restore, the Codex app server discovers the skill, reads the original bytes, repeats the recall and rejects a changed receipt. This checks the experimental app-server interface directly. A different client version may use a different protocol.
 
 ## Finding captured evidence
 
@@ -1496,14 +1554,14 @@ List and history default to 16 entries per page and accept limits of 1–32. Pas
 
 ## MCP stdio
 
-To register a writable notebook in Codex CLI or Claude Code, replace the binary and engagement paths below with absolute paths. Initialize the engagement once with `tinybrain --data-dir /absolute/path/to/notebook init`. Run the command for your client. Claude Code's local scope binds the registration to the current project.
+To register a read-only notebook in Codex CLI or Claude Code, replace the binary and engagement paths below with absolute paths. Initialize the engagement once with `tinybrain --data-dir /absolute/path/to/notebook init`. Replace `UUID` with the engagement ID you saved at initialization. Run the command for your client. Claude Code's local scope binds the registration to the current project.
 
 ```sh
-codex mcp add tinybrain -- /absolute/path/to/tinybrain --data-dir /absolute/path/to/notebook mcp --allow-write
-claude mcp add --scope local --transport stdio tinybrain -- /absolute/path/to/tinybrain --data-dir /absolute/path/to/notebook mcp --allow-write
+codex mcp add tinybrain -- /absolute/path/to/tinybrain --data-dir /absolute/path/to/notebook mcp --expect-engagement-id UUID
+claude mcp add --scope local --transport stdio tinybrain -- /absolute/path/to/tinybrain --data-dir /absolute/path/to/notebook mcp --expect-engagement-id UUID
 ```
 
-For read-only access, omit `--allow-write`. Open the client, list the tools for `tinybrain`, and use `list_sessions` to find saved work. With writes enabled, call `create_session` with `{"name":"Field notes","task_type":"general"}`. Pass its `session_id` to `resume_session` when you return.
+Append `--allow-write` only when the client has permission to write. Open the client, list the tools for `tinybrain`, and use `list_sessions` to find saved work. With writes enabled, call `create_session` with `{"name":"Field notes","task_type":"general"}`. Pass its `session_id` to `resume_session` when you return.
 
 Configure an MCP client to launch the absolute path of the built binary with arguments `["--data-dir", "/absolute/path/to/assessment", "mcp"]`. The launch binds the session to the persisted engagement UUID. The official Rust MCP SDK negotiates the protocol and serves discovery over stdio. Search and retrieval return structured JSON. MCP returns artifact bytes as base64. The CLI emits raw bytes for `artifact get` and `observation get`. Both interfaces return base64 for a selected code range.
 
@@ -1540,6 +1598,7 @@ The read-only server can disclose any pinned source range in the selected engage
 | `get_session` | `session_id` | Native or imported session with its engagement ID |
 | `list_sessions` | Optional `task_type`, `status`, `limit`, `offset` | Filtered page of sessions and next offset |
 | `resume_session` | `session_id` | Session with its first task and snapshot pages |
+| `recall_handoff` | `engagement_id`, `session_id`, `snapshot_id`, `sha256` | Verified [handoff](#resume-work-in-another-ai-client), observation metadata and changes to selected tasks and decisions |
 | `list_report_templates` | Optional `after`, `limit` | Local template IDs, names, latest revisions and digests |
 | `get_report_template` | `template_id`, `revision` | Exact definition, attribution and digest |
 | `get_report_template_history` | `template_id`, optional `after`, `limit` | Template edits, authors, notes and digests |
@@ -1585,7 +1644,7 @@ The read-only server can disclose any pinned source range in the selected engage
 | `list_context_snapshots` | `session_id`, optional `limit`, `offset` | Page of native and imported snapshots from that session |
 | `list_task_progress` | `session_id`, optional `status`, `limit`, `offset` | Page of native and imported tasks from that session matching the requested status |
 | `get_context_snapshot` | `snapshot_id` | Immutable capture or original imported fields and provenance |
-| `create_context_snapshot` | `session_id`, `name`, optional context, selections, omissions and retry key | Native snapshot and its ID. Requires `mcp --allow-write` |
+| `create_context_snapshot` | `session_id`, `name`, optional context, selections, `research`, omissions, `expect_engagement_id` and retry key | Native snapshot, ID and handoff receipt. Requires `mcp --allow-write` |
 | `get_task_progress` | `task_id` | Task with its owning session and origin-specific fields |
 | `create_task_progress` | `session_id`, `task_name`, `stage`, `status`; optional `notes`, `progress_percentage`, `request_id` | Created native task and its ID. Requires `mcp --allow-write` |
 | `update_task_progress` | Task selector, `stage`, `status`, optional `base_revision`, `notes`, `progress_percentage`, `observation_id` | Updated task and revision number. Requires `mcp --allow-write` |
@@ -1810,6 +1869,18 @@ TINYBRAIN_SST_COMPRESSION=zstd "$TB" --data-dir "$PWD/assessment-restored" mcp -
 For a client that launches MCP, set `TINYBRAIN_SST_COMPRESSION` to `zstd` in that server's environment. Restart the process with the variable unset or set to `none` to return to uncompressed writes. The setting applies to new engine tables and WAL files, including output from compaction. Existing files retain their encoding until the engine rewrites them. Native originals and imported attachments remain byte-for-byte copies. Compression does not encrypt data, change the cleanup schedule or increase the backup limits.
 
 Decompressing entire blocks can increase latency and peak memory, particularly during large index operations or simultaneous reads. The default stays uncompressed. Use [the notebook exercise](#measure-a-local-notebook) to compare space and timing on disposable data before enabling it on a large notebook. Keep a verified backup from before the change.
+
+## Rehearse the Beta 7 upgrade
+
+To [upgrade your notebook](RELEASE.md#upgrade-from-beta7), work on a restored copy. To try it with disposable data first, download the [Beta 7 ZIP](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) for your platform and verify it against the release checksums. From this checkout's `v4/` directory, run the following with Python 3.11+ on Linux x64 with libseccomp.
+
+```sh
+TARGET=x86_64-unknown-linux-gnu
+python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-handoff.py \
+  "$TARGET" --binary target/release/tinybrain --beta7 "$HOME/beta7/tinybrain-$TARGET.zip"
+```
+
+To test a package, replace `--binary target/release/tinybrain` with the path to the new ZIP. On macOS or Windows run the Python script directly with the corresponding target. The rehearsal uses the old executable to save a checkpoint, rechecks the exact capture and retry with this build, and restores the original backup with Beta 7. Each native job also exercises client changes and missing or altered originals.
 
 ## Rehearse the Beta 6 upgrade
 
@@ -2101,7 +2172,9 @@ Use at least two rounds. Increasing the count adds eight originals and one task 
 
 ## Verification and scope
 
-Each native job runs the [research rehearsal](scripts/rehearse-research-search.py) on its packaged binary. It compares catalog editions and STIX version history, finds earlier decisions affected by changes, resumes a paused import and verifies restored results over read-only MCP. The Linux receipt checker matches the [recorded result](evidence/research/4.0.0-beta.8.dev.7/search.json) to the release binary and rehearsal script.
+The [handoff rehearsal](scripts/rehearse-handoff.py) checks each packaged executable across abrupt restart, read-only MCP, CLI and backup restore. From a checkout in `v4/`, run `python3 scripts/rehearse-handoff.py --binary "$TB"` on synthetic data.
+
+Each native job runs the [research rehearsal](scripts/rehearse-research-search.py) on its packaged binary. It compares catalog editions and STIX version history, finds earlier decisions affected by changes, resumes a paused import and verifies restored results over read-only MCP. The Linux receipt checker matches the [recorded result](evidence/research/4.0.0-beta.8.dev.8/search.json) to the release binary and rehearsal script.
 
 All six native jobs [rehearse the Beta 4 upgrade](#rehearse-the-beta-4-upgrade) and check saved searches, subscriptions and inbox reviews against their packaged executables. A retained comparison must survive later refreshes, removal and reuse of the saved query name, and backup and restore. The checks also cover interrupted TAXII transfers, conditional RSS updates, NIST CSF mappings and OWASP Top 10 links to CWE. The [Beta 3 upgrade](#rehearse-the-beta-3-upgrade) also checks that KEV results and earlier evidence survive a backup and restore. These checks exercise controlled inputs. Verify the origin and terms of any files you import separately.
 

@@ -525,6 +525,9 @@ impl SessionRecords {
                 "legacy_fields": fields,
             })
         };
+        if native && self.native_field == "snapshot" {
+            record["handoff"] = snapshots::receipt(engagement, &fields)?;
+        }
         if let Some(head) = data["progress_head"].as_str() {
             let head: tasks::Revision = serde_json::from_str(head)?;
             let mut current = fields;

@@ -219,6 +219,14 @@ fn default_limit() -> u32 {
 }
 
 impl History {
+    pub(in crate::migration) fn at(task_id: &str, revision: u32) -> Self {
+        Self {
+            task_id: task_id.to_owned(),
+            after: revision.saturating_sub(1),
+            limit: 1,
+        }
+    }
+
     pub(crate) fn validate(&self) -> Result<()> {
         ensure!(
             !self.task_id.is_empty() && self.task_id.len() <= store::MAX_INLINE,

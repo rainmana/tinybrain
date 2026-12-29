@@ -11,6 +11,7 @@ BETA3 = '4.0.0-beta.3'
 BETA4 = '4.0.0-beta.4'
 BETA5 = '4.0.0-beta.5'
 BETA6 = '4.0.0-beta.6'
+BETA7 = '4.0.0-beta.7'
 
 
 def scenario_hashes(baseline):
@@ -18,7 +19,8 @@ def scenario_hashes(baseline):
     # on the native runner and the Linux collector, normalizing newlines only.
     driver = {BETA1: 'test-beta1-upgrade.py', BETA2: 'test-beta2-storage.py',
               BETA3: 'test-beta3-upgrade.py', BETA4: 'rehearse-across.py',
-              BETA5: 'rehearse-inbox-links.py', BETA6: 'rehearse-reassessment.py'}[baseline]
+              BETA5: 'rehearse-inbox-links.py', BETA6: 'rehearse-reassessment.py',
+              BETA7: 'rehearse-handoff.py'}[baseline]
     scripts = (driver, 'mcp_test_client.py', 'upgrade_packages.py', 'upgrade_evidence.py')
     if baseline in (BETA1, BETA2, BETA3):
         scripts += ('upgrade_notebook.py',)
@@ -33,7 +35,7 @@ def scenario_hashes(baseline):
         for fixture in ('stix/review.json', 'csf/controls.json', 'csf/mapping.json',
                         'csf/core-1.json', 'csf/core-2.json'):
             hashes[f'tests/{fixture}'] = digest(ROOT / 'tests' / fixture)
-    elif baseline != BETA6:
+    elif baseline not in (BETA6, BETA7):
         hashes['handoff.json'] = digest(ROOT / 'templates/handoff.json')
     return hashes
 
@@ -44,7 +46,8 @@ def checked_report(receipt, baseline, target, version, binary_hash, zip_hash):
     pairs = {name: checksum for checksum, name in (line.split() for line in published)}
     formats = {BETA1: 'tinybrain.beta1-upgrade.v1', BETA2: 'tinybrain.beta2-upgrade.v1',
                BETA3: 'tinybrain.beta3-upgrade.v1', BETA4: 'tinybrain.beta4-upgrade.v1',
-               BETA5: 'tinybrain.beta5-upgrade.v1', BETA6: 'tinybrain.beta6-upgrade.v1'}
+               BETA5: 'tinybrain.beta5-upgrade.v1', BETA6: 'tinybrain.beta6-upgrade.v1',
+               BETA7: 'tinybrain.beta7-upgrade.v1'}
     expected = dict(format=formats[baseline], target=target, baseline=baseline, version=version,
                     previous_zip_sha256=pairs[f'tinybrain-{target}.zip'], candidate_binary_sha256=binary_hash,
                     candidate_zip_sha256=zip_hash, scenario_sha256=scenario_hashes(baseline))
@@ -125,3 +128,14 @@ def check_beta6_upgrade(receipt, target, version, binary_hash, zip_hash):
             or not all(report.get(key) is True for key in checks)
             or any(type(report.get(key)) is not int or report[key] != value for key, value in counts.items())):
         raise ValueError('Incomplete Beta 6 upgrade checks')
+
+
+def check_beta7_upgrade(receipt, target, version, binary_hash, zip_hash):
+    report = checked_report(receipt, BETA7, target, version, binary_hash, zip_hash)
+    checks = ('synthetic', 'beta7_upgrade_and_rollback', 'legacy_retry_verified', 'upgraded_recall_verified',
+              'restart_verified', 'restored_mcp_verified', 'scope_mismatch_rejected', 'drift_detected',
+              'later_turn_verified', 'opposing_reviews_compared', 'damaged_evidence_rejected',
+              'reads_preserved_files', 'untrusted_content_inert')
+    if (any(report.get(key) is not True for key in checks)
+            or report.get('rehearsal_sha256') != report['scenario_sha256']['rehearse-handoff.py']):
+        raise ValueError('Incomplete Beta 7 handoff checks')

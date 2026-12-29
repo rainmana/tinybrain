@@ -5,7 +5,7 @@ import json
 import os
 import subprocess
 
-from mcp_test_client import mcp_client
+from mcp_test_client import VERSION, mcp_client
 from upgrade_packages import ROOT, read, run
 
 
@@ -15,6 +15,18 @@ ORIGINAL = b'Page two, scan.\r\n' + bytes(range(256)) * 4097
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def expected_snapshot(frozen, version):
+    # Only the candidate exposes a derived receipt. Compare *all* original fields
+    # on both builds and leave the original response intact for rollback.
+    if version != VERSION:
+        return frozen
+    owner = frozen['engagement_id']
+    document = dict(format='tinybrain.handoff.v1', engagement_id=owner, snapshot=frozen['snapshot'])
+    encoded = json.dumps(document, ensure_ascii=False, sort_keys=True, separators=(',', ':')) + '\n'
+    return dict(frozen, handoff=dict(engagement_id=owner, session_id=frozen['session_id'],
+                                    snapshot_id=frozen['context_snapshot_id'], sha256=sha(encoded.encode())))
 
 
 def tool(request, name, /, **arguments):
@@ -61,7 +73,12 @@ def compare(binary, directory, owner, files, saved, *, version, updated=None):
     with mcp_client(binary, directory, os.environ.copy(), expected_version=version) as req:
         assert 'update_task_progress' not in {t['name'] for t in req('tools/list')['result']['tools']}
         state = tool(req, 'resume_session', session_id=session['session_id'])
-        assert state['session'] == session and state['snapshots']['context_snapshots'] == [frozen]
+        assert state['session'] == session and state['snapshots']['context_snapshots'] == [expected_snapshot(frozen, version)]
+        if version == VERSION:
+            receipt = state['snapshots']['context_snapshots'][0]['handoff']
+            result = tool(req, 'recall_handoff', **receipt)
+            assert result['verified'] and result['handoff'] == receipt and result['snapshot'] == frozen['snapshot']
+            assert result['changed'] == bool(updated)
         current = tool(req, 'get_task_progress_history', task_id=task_id)
         if updated:
             task, report, text = updated
@@ -84,7 +101,7 @@ def extend(binary, directory, saved, version):
     with mcp_client(binary, directory, os.environ.copy(), allow_write=True, expected_version=version) as req:
         task = tool(req, 'update_task_progress', task_id=task_id, base_revision=1, stage='done', status='completed')
         assert task['revision'] == 2
-        assert tool(req, 'create_context_snapshot', **capture) == frozen
+        assert tool(req, 'create_context_snapshot', **capture) == expected_snapshot(frozen, version)
     path = ['--data-dir', directory]
     result = subprocess.check_output([binary, *path, 'artifact', 'put', 'scan', '--source', 'Fieldbook',
                                       '--sha256', sha(ORIGINAL)], input=ORIGINAL, timeout=60)

@@ -379,6 +379,11 @@ pub(super) async fn search(
     })))
 }
 
+pub(super) async fn latest_sequence(client: &Client, owner: &str, id: &str) -> Result<u32> {
+    let (_, head, _) = window(client, owner, id, Window::Latest).await?;
+    Ok(head)
+}
+
 pub(super) async fn verified_review(
     root: &Path,
     client: &Client,

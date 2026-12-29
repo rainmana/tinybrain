@@ -6,7 +6,7 @@ from pathlib import Path
 
 from engine_sources import HELIX, SLATEDB
 from upgrade_evidence import (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade,
-                              check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade)
+                              check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade)
 from writer_evidence import check_writer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -104,6 +104,17 @@ check_beta5_upgrade(EVIDENCE / 'linux-beta5-upgrade.json', 'x86_64-unknown-linux
                     read('linux-release.json')['binary_sha256'], None)
 check_beta6_upgrade(EVIDENCE / 'linux-beta6-upgrade.json', 'x86_64-unknown-linux-gnu', version,
                     read('linux-release.json')['binary_sha256'], None)
+check_beta7_upgrade(EVIDENCE / 'linux-beta7-upgrade.json', 'x86_64-unknown-linux-gnu', version,
+                    read('linux-release.json')['binary_sha256'], None)
+
+clients = read(f'research/{version}/clients.json')
+require(clients['version'] == version and clients['synthetic'] is True
+        and clients['binary_sha256'] == read('linux-release.json')['binary_sha256']
+        and clients['rehearsal_sha256'] == digest(ROOT / 'scripts/rehearse-client-handoff.py')
+        and clients['skill_sha256'] == digest(ROOT / 'skills/using-tinybrain-v4/SKILL.md')
+        and clients['python_mcp'] and clients['codex'] and clients['restored_cross_client_recall'] is True
+        and clients['skill_discovered'] is True and clients['invalid_receipt_rejected'] is True,
+        'client handoff rehearsal missing or covers another executable, skill or scenario')
 
 research = read(f'research/{version}/search.json')
 require(research['version'] == version and research['synthetic'] is True
@@ -149,4 +160,4 @@ for run in engine['runs']:
         results = read(f'engine/helix-{label}.log')
         require(all(results.get(key) is True for key in ('disk_graph', 'filter', 'text', 'vector',
                                                          'rollback', 'read_only')), f'failed engine assertions in {label}')
-print('Linux debug, optimized, Beta 1 through 6 upgrades, decision sources, engine replay and RustSec receipts match their recorded inputs.')
+print('Linux debug, optimized, Beta 1 through 7 upgrades, agent handoffs, decision sources, engine replay and RustSec receipts match their recorded inputs.')

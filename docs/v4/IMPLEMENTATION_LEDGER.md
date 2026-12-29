@@ -967,3 +967,14 @@ The [reverse lookup](../../v4/README.md#find-decisions-affected-by-a-source-upda
 The [offline rehearsal](../../v4/scripts/rehearse-research-search.py) checks five citations across three records. One record moves without changing, one changes and one disappears. Two distinct decisions are affected. A second example preserves STIX markings and detects a change in version history. The [Linux x64 result](../../v4/evidence/research/4.0.0-beta.8.dev.7/search.json) covers restored MCP pages and rejected continuations when the citation set changes.
 
 Every page verifies both editions and the exact decisions behind all citations, including unchanged records. A damaged original on another page invalidates the result. The comparison ID binds the engagement, both editions, the citation IDs and the changes. The read leaves private notes out of the result and makes no changes to decisions or the inbox.
+
+## Recalling an agent handoff
+
+In `4.0.0-beta.8.dev.8`, a [native context snapshot](../../v4/README.md#resume-work-in-another-ai-client) produces a receipt for the exact engagement, session and resolved capture. Recall checks the original task states, observation bytes and selected research references under one read lock. If a task, finding or hypothesis advances, the response separates its current revision from the capture. The [v4 skill](../../v4/skills/using-tinybrain-v4/SKILL.md) describes when to repeat the check.
+
+The [offline rehearsal](../../v4/scripts/rehearse-handoff.py) terminates the writer after capture, compares MCP structured results, MCP text and CLI output, and replays the receipt after restore. A connected reader sees an opposing review on a later call and compares the two exact decisions. The [Linux result](../../v4/evidence/linux-beta7-upgrade.json) also covers failed checks for the wrong notebook, session or receipt and missing or altered originals on both sides of a revision.
+
+The same rehearsal [upgrades a Beta 7 snapshot](../../v4/README.md#rehearse-the-beta-7-upgrade), compares its fields and retry result, and checks rollback with the published binary.
+The [optional Linux client test](../../v4/scripts/rehearse-client-handoff.py) uses the Python MCP SDK as the writer and Codex in an isolated profile as the reader. The [client receipt](../../v4/evidence/research/4.0.0-beta.8.dev.8/clients.json) records versions, script, skill and executable hashes. The test drives the Codex app server directly with Internet sockets blocked.
+
+The receipt establishes continuity from a trusted capture. A caller can still select incomplete evidence, provide inaccurate notes or omit a check. The protocol test cannot establish model behavior or enforcement by any particular client.

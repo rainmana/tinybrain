@@ -88,6 +88,9 @@ enum Command {
         /// Enable MCP writes to this engagement, including finding assessments.
         #[arg(long)]
         allow_write: bool,
+        /// Refuse to serve a different notebook, even on the first connection.
+        #[arg(long)]
+        expect_engagement_id: Option<String>,
     },
     /// Copy a closed engagement into a new backup directory with a SHA-256 manifest.
     Backup {
@@ -194,6 +197,8 @@ enum Migration {
 
 #[derive(Subcommand)]
 enum SessionCommand {
+    /// Verify a saved handoff receipt and check for changes since capture.
+    Recall(migration::snapshots::Recall),
     /// Start an active session and print its stable ID.
     Create(migration::sessions::notebook::Create),
     /// Discover native and imported sessions.
@@ -213,7 +218,7 @@ enum SessionCommand {
 #[derive(Subcommand)]
 enum SnapshotCommand {
     /// Freeze notes, selected task revisions, evidence digests and omissions.
-    Create(migration::snapshots::Create),
+    Create(Box<migration::snapshots::Create>),
     /// Read a native or imported snapshot. Omit the ID to read it from stdin.
     Show {
         #[arg(allow_hyphen_values = true)]
@@ -406,7 +411,10 @@ async fn run(cli: Cli) -> Result<()> {
         } => serde_json::to_vec(
             &migration::files::read_attachment(&path, &id, &field, &name, None).await?,
         )?,
-        Command::Mcp { allow_write } => return mcp::serve(path, allow_write).await,
+        Command::Mcp {
+            allow_write,
+            expect_engagement_id,
+        } => return mcp::serve(path, allow_write, expect_engagement_id).await,
         Command::Backup { into } => serde_json::to_vec(&backup::create(&path, &into).await?)?,
         Command::Restore { from } => serde_json::to_vec(&backup::restore(&from, &path).await?)?,
         Command::VerifyBackup { .. } => unreachable!(),
@@ -433,7 +441,7 @@ async fn run(cli: Cli) -> Result<()> {
                 } => store::Action::TaskProgress { id: legacy_id(id)? },
                 Command::ContextSnapshot {
                     command: SnapshotCommand::Create(args),
-                } => store::Action::CreateSnapshot(args),
+                } => store::Action::CreateSnapshot(*args),
                 Command::ContextSnapshot {
                     command: SnapshotCommand::Show { id },
                 } => store::Action::ContextSnapshot { id: legacy_id(id)? },
@@ -441,6 +449,7 @@ async fn run(cli: Cli) -> Result<()> {
                     command: LegacyRecord::Show { id },
                 } => store::Action::Relationship { id: legacy_id(id)? },
                 Command::Session { command } => match command {
+                    SessionCommand::Recall(args) => store::Action::RecallHandoff(args),
                     SessionCommand::Create(args) => store::Action::CreateSession(args),
                     SessionCommand::List(args) => store::Action::ListSessions(args),
                     SessionCommand::Show { id } => store::Action::Session { id: legacy_id(id)? },
