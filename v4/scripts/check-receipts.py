@@ -160,4 +160,4 @@ for run in engine['runs']:
         results = read(f'engine/helix-{label}.log')
         require(all(results.get(key) is True for key in ('disk_graph', 'filter', 'text', 'vector',
                                                          'rollback', 'read_only')), f'failed engine assertions in {label}')
-print('Linux debug, optimized, Beta 1 through 6 upgrades, decision sources, engine replay and RustSec receipts match their recorded inputs.')
+print('Linux debug, optimized, Beta 1 through 7 upgrades, agent handoffs, decision sources, engine replay and RustSec receipts match their recorded inputs.')
