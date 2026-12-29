@@ -116,6 +116,24 @@ require(clients['version'] == version and clients['synthetic'] is True
         and clients['skill_discovered'] is True and clients['invalid_receipt_rejected'] is True,
         'client handoff rehearsal missing or covers another executable, skill or scenario')
 
+for scenario, checks in {
+    'turn-recall': ('repeated_turns_verified', 'scope_mismatch_rejected', 'empty_selection_rejected',
+                    'receipt_substitution_rejected', 'unavailable_binary_rejected', 'drift_rejected',
+                    'research_drift_rejected', 'corrupted_evidence_rejected', 'blocked_command_not_started',
+                    'prompt_private', 'restored_recall_verified', 'reads_preserved_files'),
+    'codex-turns': ('fresh_recall_verified', 'missing_receipt_blocked', 'wrong_notebook_blocked',
+                    'missing_hook_blocked', 'restored_receipt_verified', 'client_restart_verified'),
+}.items():
+    turn = read(f'research/{version}/{scenario}.json')
+    require(turn['version'] == version and turn['synthetic'] is True
+            and turn['binary_sha256'] == read('linux-release.json')['binary_sha256']
+            and turn['helper_sha256'] == digest(ROOT / 'clients/turn_recall.py')
+            and turn['rehearsal_sha256'] == digest(ROOT / f'scripts/rehearse-{scenario}.py')
+            and (scenario != 'codex-turns' or turn['codex']),
+            f'{scenario} receipt covers a different client check or executable')
+    for check in checks:
+        require(turn.get(check) is True, f'{scenario} receipt missing {check}')
+
 research = read(f'research/{version}/search.json')
 require(research['version'] == version and research['synthetic'] is True
         and research['binary_sha256'] == read('linux-release.json')['binary_sha256']
@@ -160,4 +178,4 @@ for run in engine['runs']:
         results = read(f'engine/helix-{label}.log')
         require(all(results.get(key) is True for key in ('disk_graph', 'filter', 'text', 'vector',
                                                          'rollback', 'read_only')), f'failed engine assertions in {label}')
-print('Linux debug, optimized, Beta 1 through 7 upgrades, agent handoffs, decision sources, engine replay and RustSec receipts match their recorded inputs.')
+print('Linux debug, optimized, Beta 1 through 7 upgrades, agent handoffs, per-turn recall, decision sources, engine replay and RustSec receipts match their recorded inputs.')

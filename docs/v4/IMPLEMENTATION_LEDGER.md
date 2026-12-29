@@ -978,3 +978,11 @@ The same rehearsal [upgrades a Beta 7 snapshot](../../v4/README.md#rehearse-the-
 The [optional Linux client test](../../v4/scripts/rehearse-client-handoff.py) uses the Python MCP SDK as the writer and Codex in an isolated profile as the reader. The [client receipt](../../v4/evidence/research/4.0.0-beta.8.dev.8/clients.json) records versions, script, skill and executable hashes. The test drives the Codex app server directly with Internet sockets blocked.
 
 The receipt establishes continuity from a trusted capture. A caller can still select incomplete evidence, provide inaccurate notes or omit a check. The protocol test cannot establish model behavior or enforcement by any particular client.
+
+## Checking evidence before a client turn
+
+The [optional client helper](../../v4/README.md#require-fresh-evidence-before-a-turn) uses the same `4.0.0-beta.8.dev.8` executable as the handoff rehearsal. It runs a fresh local recall with a separately pinned digest. Only counts and fixed guidance go into the hook response. The check sends no prompt to TinyBrain.
+
+The [one-request rehearsal](../../v4/scripts/rehearse-turn-recall.py) verifies that a synthetic client receives its input only after a successful recall. The [Linux result](../../v4/evidence/research/4.0.0-beta.8.dev.8/turn-recall.json) covers changed task and finding revisions, a replacement receipt, a corrupted original, a different notebook and successful recall after restore. File hashes check that reads preserve the notebook.
+
+The [offline Codex test](../../v4/scripts/rehearse-codex-turns.py) checks the synchronous hook outcome on six synthetic submissions. The [Linux client result](../../v4/evidence/research/4.0.0-beta.8.dev.8/codex-turns.json) records the client version, helper, executable and scenario hashes. Missing receipts, a swapped notebook and a missing helper blocked the turn. Verification succeeded after restoration and on a new thread after restart. A separate hook blocked inference on every submission. These tests cover client behavior when the hook runs. They cannot establish whether a model consults evidence or whether other clients honor hooks.

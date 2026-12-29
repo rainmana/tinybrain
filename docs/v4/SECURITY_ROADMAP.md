@@ -15,7 +15,7 @@ Original files, backups and reports can contain plaintext. Keep irreplaceable or
 
 ## In development after Beta 7
 
-[Verify a handoff](../../v4/README.md#resume-work-in-another-ai-client) before relying on another client's notes. Keep the receipt outside the notebook. Check the selected originals and compare changed decisions with the [v4 skill](../../v4/skills/using-tinybrain-v4/SKILL.md). A client can still skip a call or share sensitive results with its model provider. Test [optional per-turn checks](PARITY_STATUS.md#agent-skills-and-the-docs-site) in the client.
+[Verify a handoff](../../v4/README.md#resume-work-in-another-ai-client) before relying on another client's notes. Keep the receipt outside the notebook. Check the selected originals and compare changed decisions with the [v4 skill](../../v4/skills/using-tinybrain-v4/SKILL.md). The [optional client check](../../v4/README.md#require-fresh-evidence-before-a-turn) repeats verification on each Codex user submission that reaches the enabled hook. A one-request wrapper can also withhold launch if recall fails. The client controls which hooks run and what it shares with a model provider.
 
 [Compare two decisions](../../v4/README.md#compare-two-decisions-side-by-side) to see how an interpretation changed. A reviewer can reverse the direction of a citation while remaining uncertain about the claim. A finding can pass a retest and still await closure. Each side keeps its own cited originals and attributed note.
 
