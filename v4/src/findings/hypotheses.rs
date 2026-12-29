@@ -231,13 +231,20 @@ impl Command {
                 )
             }
             Self::Verify(input) => {
-                let (_, row, count) =
-                    verified_review(root, client, owner, &input.hypothesis_id, input.sequence)
-                        .await?;
+                let mut originals = BTreeMap::new();
+                let (_, row) = verified_review(
+                    root,
+                    client,
+                    owner,
+                    &input.hypothesis_id,
+                    input.sequence,
+                    &mut originals,
+                )
+                .await?;
                 Ok(
                     json!({"format":"tinybrain.hypothesis.verification.v1","engagement_id":owner,
                     "hypothesis_id":input.hypothesis_id,"sequence":row.sequence,
-                    "verified_originals":count,"verified_citations":row.citations}),
+                    "verified_originals":originals.len(),"verified_citations":row.citations}),
                 )
             }
         }
@@ -310,8 +317,13 @@ impl Review {
         Ok((relation, rows))
     }
 
-    async fn verify_citations(&self, root: &Path, client: &Client, owner: &str) -> Result<usize> {
-        let mut originals = BTreeMap::new();
+    async fn verify_citations(
+        &self,
+        root: &Path,
+        client: &Client,
+        owner: &str,
+        originals: &mut BTreeMap<String, String>,
+    ) -> Result<()> {
         for citation in &self.citations {
             let verified = resolve(
                 root,
@@ -319,12 +331,12 @@ impl Review {
                 owner,
                 citation.target.clone(),
                 citation.direction,
-                &mut originals,
+                originals,
             )
             .await?;
             ensure!(verified == *citation, "hypothesis citation mismatch");
         }
-        Ok(originals.len())
+        Ok(())
     }
 
     fn references(&self, direction: Direction) -> Vec<&Reference> {
@@ -353,7 +365,9 @@ pub(super) async fn search(
     {
         return Ok(None);
     }
-    review.verify_citations(root, client, owner).await?;
+    review
+        .verify_citations(root, client, owner, &mut BTreeMap::new())
+        .await?;
     let digest = links::hypothesis_digest(owner, id, &claim, &review)?;
     Ok(Some(json!({
         "claim":claim, "author":opinion.author, "role":opinion.role,
@@ -371,15 +385,16 @@ pub(super) async fn verified_review(
     owner: &str,
     id: &str,
     sequence: u32,
-) -> Result<(String, Review, usize)> {
+    originals: &mut BTreeMap<String, String>,
+) -> Result<(String, Review)> {
     let after = sequence
         .checked_sub(1)
         .context("review sequence starts at 1")?;
     let (claim, _, mut rows) =
         window(client, owner, id, Window::History { after, limit: 1 }).await?;
     let row = rows.pop().context("hypothesis review not found")?;
-    let count = row.verify_citations(root, client, owner).await?;
-    Ok((claim.context("hypothesis not found")?, row, count))
+    row.verify_citations(root, client, owner, originals).await?;
+    Ok((claim.context("hypothesis not found")?, row))
 }
 
 async fn resolve(

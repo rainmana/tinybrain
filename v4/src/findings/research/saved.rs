@@ -345,26 +345,7 @@ impl Read {
     }
 
     fn window(&self, scope: &str, len: usize) -> Result<(std::ops::Range<usize>, Option<String>)> {
-        let token = |n: usize| {
-            format!(
-                "{n}:{}",
-                store::sha256_hex(format!("{scope}:{n}").as_bytes())
-            )
-        };
-        let start = if let Some(cursor) = &self.after {
-            let error = "invalid saved research cursor";
-            let (index, _) = cursor.split_once(':').context(error)?;
-            let offset = index.parse::<usize>().context(error)?;
-            ensure!(
-                offset > 0 && offset < len && token(offset) == *cursor,
-                "saved research cursor does not match, restart the comparison"
-            );
-            offset
-        } else {
-            0
-        };
-        let end = (start + self.limit.unwrap_or(20)).min(len);
-        Ok((start..end, (end < len).then(|| token(end))))
+        super::window(scope, len, self.after.as_deref(), self.limit.unwrap_or(20))
     }
 
     pub(super) async fn show(self, root: &Path, client: &Client, owner: &str) -> Result<Value> {

@@ -237,7 +237,115 @@ def check_saved(binary, work, cli, db, other, pins, originals):
     assert file_hashes(copy) == before
 
 
-def check_sources(binary, work, cli, research, db, other, pins, original):
+def check_source_impact(binary, work, cli, research, db, checked, history, finding, original):
+    """Start with two editions and work back to the exact decisions behind each citation."""
+    by_record = {row['source']['record']['id']: row for row in checked.values()}
+    a, c = by_record['A'], by_record['C']
+    jan, feb = a['source']['snapshot'], a['comparison']['snapshot']
+    pair = dict(snapshot_id='jan', against='feb', expect_snapshot_sha256=jan['sha256'],
+                expect_against_sha256=feb['sha256'])
+
+    def impact(book, args, reject=None):
+        return research(book, 'source-impact', {k.replace('_', '-'): v for k, v in args.items()}, reject=reject)
+
+    empty = impact(db, dict(snapshot_id='feb', against='jan'))
+    assert not empty['impacts'] and empty['summary']['citations'] == 0 and empty['next_after'] is None
+    impact(db, dict(snapshot_id='jan', against='jan'), reject=b'distinct')
+    impact(db, dict(snapshot_id='foreign', against='jan'), reject=b'incompatible source')
+    impact(db, dict(snapshot_id='jan', against='foreign'), reject=b'incompatible source')
+    impact(db, dict(pair, expect_snapshot_sha256=feb['sha256']), reject=b'mismatch')
+    impact(db, dict(pair, expect_against_sha256=jan['sha256']), reject=b'mismatch')
+
+    # Record B contradicts the hypothesis but cannot create disagreement over A.
+    stale = impact(db, dict(pair, limit=1))
+    assert stale['next_after'] and not stale['impacts'][0]['decisions'][0]['opposed']
+    args = {'snapshot-id': 'jan', 'record-id': 'A', 'author': 'model-a', 'role': 'model',
+            'relation': 'contradicts', 'note': 'Private contrary interpretation'}
+    contrary = research(db, 'cite-source', {**a['research'], **args})
+    impact(db, dict(pair, after=stale['next_after']), reject=b'cursor')
+    impact(db, dict(pair, expect_impact_id=stale['impact_id']), reject=b'mismatch')
+    linked = research(db, 'cite-source', {**finding, **args})
+
+    # A citation attached only to February follows B across its move in the reverse comparison.
+    research(db, 'cite-source', {**finding, **args, 'snapshot-id': 'feb', 'record-id': 'B'})
+    moved = impact(db, dict(snapshot_id='feb', against='jan'))
+    assert moved['summary'] == dict(citations=1, records=1, changed=0, unchanged=1, absent=0, affected_decisions=0)
+    assert not moved['impacts'] and moved['next_after'] is None
+
+    # The finding and hypothesis share an ID and revision, but only one has opposing citations.
+    report = impact(db, pair)
+    assert report['snapshot'] == jan and report['against'] == feb and report['engagement_id'] == a['engagement_id']
+    assert report['summary'] == dict(citations=5, records=3, changed=1, unchanged=1, absent=1, affected_decisions=2)
+    assert report['next_after'] is None and 'Private' not in json.dumps(report)
+    changed, absent = report['impacts']
+    for row, reference in [(changed, a), (absent, c)]:
+        assert row['record_id'] == reference['source']['record']['id']
+        assert row['status'] == reference['comparison']['status']
+        assert row['before'] == reference['source']['record'] and row['after'] == reference['comparison']['record']
+
+    def check_group(group, opposed, *citations):
+        assert group['research'] == citations[0]['research'] and group['opposed'] is opposed
+        fields = ('citation_id', 'author', 'role', 'relation', 'recorded_unix_ms')
+        expected = [{name: item[name] for name in fields} for item in citations]
+        assert len(group['citations']) == len(expected) and all(item in group['citations'] for item in expected)
+
+    assert len(changed['decisions']) == 2
+    groups = {item['research']['target']: item for item in changed['decisions']}
+    check_group(groups['hypothesis'], True, a, contrary)
+    check_group(groups['finding'], False, linked)
+    only, = absent['decisions']
+    check_group(only, False, c)
+    guarded = dict(pair, expect_impact_id=report['impact_id'], limit=1)
+    first = impact(db, guarded)
+    assert first['next_after'] and first == dict(report, impacts=[changed], next_after=first['next_after'])
+    resume = dict(guarded, after=first['next_after'], limit=20)
+    last = impact(db, resume)
+    assert last == dict(report, impacts=[absent])
+    stix = dict(snapshot_id='full', against='recent')
+    impact(db, dict(stix, after=first['next_after']), reject=b'cursor')
+    versions = impact(db, stix)
+    item, = versions['impacts']
+    assert item['status'] == 'changed' and item['before'] == history['source']['record']
+    assert item['after'] == history['comparison']['record']
+
+    archive, copy = work / 'impact-backup', work / 'impact-copy'
+    receipt = cli(db, 'backup', '--into', archive)
+    assert cli(copy, 'restore', '--from', archive) == receipt
+    before = file_hashes(copy)
+    with mcp_client(binary, copy, dict(os.environ)) as request:
+        tool = 'research_source_impact'
+        tools = {t['name']: t for t in request('tools/list')['result']['tools']}
+        assert tools[tool]['annotations']['readOnlyHint']
+        for query, expected in [(guarded, first), (resume, last), (stix, versions)]:
+            reply = request('tools/call', dict(name=tool, arguments=query))
+            assert reply['result']['structuredContent'] == expected
+        for query in [dict(pair, data_dir=str(db)), dict(pair, after=stale['next_after'])]:
+            reply = request('tools/call', dict(name=tool, arguments=query))
+            assert 'error' in reply or reply['result']['isError']
+            assert 'Private' not in json.dumps(reply)
+    # The finding is cited on the first page only. Its damaged original invalidates even the last page.
+    path = copy / 'originals-v1' / sha(original)
+    assert path.read_bytes() == original
+    path.write_bytes(original.swapcase())
+    impact(copy, resume, reject=b'integrity mismatch')
+    path.write_bytes(original)
+    for edition in (jan, feb):
+        path = copy / 'originals-v1' / edition['sha256']
+        data = path.read_bytes()
+        path.write_bytes(data.swapcase())
+        impact(copy, resume, reject=b'integrity mismatch')
+        path.write_bytes(data)
+    assert impact(copy, resume) == last and file_hashes(copy) == before
+
+    # A new statement about an unchanged record still changes the coverage.
+    research(copy, 'cite-source', {**finding, **args, 'record-id': 'B', 'relation': 'context'})
+    impact(copy, guarded, reject=b'mismatch')
+    impact(copy, dict(pair, after=first['next_after']), reject=b'cursor')
+    updated = impact(copy, pair)
+    assert updated['impacts'] == report['impacts'] and updated['summary'] == dict(report['summary'], citations=6)
+
+
+def check_sources(binary, work, cli, research, db, other, pins, originals):
     """Cite an earlier review directly, without a saved dataset search or inbox."""
     finding, decision = pins[:2]
     sources = {}
@@ -382,11 +490,16 @@ def check_sources(binary, work, cli, research, db, other, pins, original):
             assert 'error' in reply or reply['result']['isError']
             assert 'Private source note' not in json.dumps(reply)
     assert cli(copy, 'research', 'check-source', cid) == links[cid]
-    for raw in (sources['jan'], sources['feb'], original):
+    for raw in (sources['jan'], sources['feb'], originals['sample']):
         path = copy / 'originals-v1' / sha(raw)
         assert path.read_bytes() == raw
         path.write_bytes(raw.swapcase())
         cli(copy, 'research', 'check-source', cid, '--against', 'feb', reject=b'integrity mismatch')
+        cli(copy, 'research', 'source-impact', '--snapshot-id', 'jan', '--against', 'feb', reject=b'integrity mismatch')
+        if raw in (sources['jan'], sources['feb']):
+            # Even without any February citations, both snapshots must be readable.
+            cli(copy, 'research', 'source-impact', '--snapshot-id', 'feb', '--against', 'jan',
+                reject=b'integrity mismatch')
         path.write_bytes(raw)
     # Even damage outside the cited byte range must be detected.
     path = copy / 'originals-v1' / sha(feed)
@@ -394,6 +507,7 @@ def check_sources(binary, work, cli, research, db, other, pins, original):
     research(copy, 'sources', finding, reject=b'integrity mismatch')
     path.write_bytes(feed)
     assert file_hashes(copy) == before
+    check_source_impact(binary, work, cli, research, db, checked, history, finding, originals['change'])
 
 
 def exercise(binary, work):
@@ -561,10 +675,11 @@ def exercise(binary, work):
         path.write_bytes(original)
     assert research(restored, 'search', query) == full and file_hashes(restored) == before
     check_saved(binary, work, cli, restored, other, pins, originals)
-    check_sources(binary, work, cli, research, restored, other, pins, originals['sample'])
+    check_sources(binary, work, cli, research, restored, other, pins, originals)
     return dict(version=VERSION, synthetic=True, binary_sha256=digest(binary), rehearsal_sha256=digest(Path(__file__)),
                 decision_sources_verified=True, source_editions_replayed=True, source_damage_rejected=True,
                 source_paging_matches_restored_mcp=True, resumed_source_verified=True, stix_source_history_verified=True,
+                source_impact_verified=True, impact_cursor_rejected=True, impact_restored_mcp_verified=True,
                 decision_comparisons_verified=True, citation_reversal_verified=True, markdown_verified=True,
                 historical_comparison_preserved=True, comparison_matches_restored_mcp=True,
                 damaged_comparison_rejected=True,
@@ -592,7 +707,8 @@ def main():
         with args.receipt.open('x', encoding='utf-8') as stream:
             json.dump(report, stream, indent=2, sort_keys=True)
             stream.write('\n')
-    print('Passed research search, saved searches, decision comparisons, source citations, paging and restored MCP reads.')
+    print('Passed research search, saved searches, decision comparisons, source citations, source impact, '
+          'paging and restored MCP reads.')
 
 
 if __name__ == '__main__':

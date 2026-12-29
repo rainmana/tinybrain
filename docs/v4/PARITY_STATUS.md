@@ -2,17 +2,17 @@
 
 **[Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) supports a local notebook under one trusted OS account.** You can preserve original files, review a finding, track changes in reference data and [replay the evidence behind a decision](../../v4/README.md#save-and-verify-a-reassessment-report). Keep a verified backup and test upgrades on a copy. Shared access, the v4 dashboard and full compatibility with earlier clients remain open.
 
-The baseline here is [`main` after #94 at `4c49f73`](https://github.com/rainmana/tinybrain/commit/4c49f7357e066656a0639a5ba4f7072bc8bfe038). That build adds [side-by-side decision comparisons](IMPLEMENTATION_LEDGER.md#comparing-two-exact-decisions).
+The baseline here is [`main` after #95 at `c03fb82`](https://github.com/rainmana/tinybrain/commit/c03fb8272f9a21a5e0caf6b37fd2bb5cd149ec61). That build adds [direct source citations on individual decisions](IMPLEMENTATION_LEDGER.md#checking-a-decision-against-a-source-edition).
 
 ## How much is left?
 
-At that commit, **41 of 44 [product acceptance cases](https://github.com/rainmana/tinybrain/blob/4c49f7357e066656a0639a5ba4f7072bc8bfe038/docs/v4/product-acceptance.json)** linked to a test script and recorded results. The three broader cases still need end-to-end evidence for recovery when publishing files fails, competing reviews under different access grants, and time-specific source mappings with separate authorization to acquire data.
+At that commit, **42 of 45 [product acceptance cases](https://github.com/rainmana/tinybrain/blob/c03fb8272f9a21a5e0caf6b37fd2bb5cd149ec61/docs/v4/product-acceptance.json)** linked to a test script and recorded results. The three broader cases still need end-to-end evidence for recovery when publishing files fails, competing reviews under different access grants, and time-specific source mappings with separate authorization to acquire data.
 
 Those cases cover selected workflows. Several share tests, and some results come from earlier builds. The [original matrix](FEATURE_PARITY_MATRIX.md) groups 3,904 source claims, including examples and parameter descriptions, into 38 profiles. The [accounting rules](IMPLEMENTATION_PLAN.md#work-accounting) explain why neither count yields a completion percentage.
 
 The [v4 milestone](https://github.com/rainmana/tinybrain/milestone/1) tracks larger work areas. For example, [search](https://github.com/rainmana/tinybrain/issues/8) already covers indexed observations, findings and pinned datasets while richer notebook queries and duplicate review remain open. The [release checklist](https://github.com/rainmana/tinybrain/issues/15) also requires recovery, compatibility and distribution evidence.
 
-The [source citation rehearsal](../../v4/evidence/research/4.0.0-beta.8.dev.6/search.json) adds one case in `4.0.0-beta.8.dev.6`, bringing the count to **42 linked cases out of 45**. The three broader cases remain open.
+The [source impact rehearsal](../../v4/evidence/research/4.0.0-beta.8.dev.7/search.json) adds one case in `4.0.0-beta.8.dev.7`, bringing the count to **43 linked cases out of 46**. The three broader cases remain open.
 
 For a current count, run the following from the repository root. It checks the references in [product acceptance](product-acceptance.json) and lists cases without evidence. A reference to a contract can cover just one part of that contract.
 
@@ -22,10 +22,10 @@ python3 docs/v4/tools/validate_audit.py --product-status
 
 ## What to tackle next
 
-The development build lets you [cite a record from a specific dataset edition](../../v4/README.md#cite-a-source-for-a-decision) on an exact finding decision or hypothesis review. The [offline test](../../v4/scripts/rehearse-research-search.py) checks that the citation survives a restore and remains separate from later decisions.
+The development build lets you [find decisions affected by a source update](../../v4/README.md#find-decisions-affected-by-a-source-update). The [offline test](../../v4/scripts/rehearse-research-search.py) keeps opposing interpretations together, verifies restored evidence and detects a changed citation set between pages.
 
-1. **Find affected decisions.** Start from a new [source edition](REFERENCE_DATA.md#search-across-selected-snapshots) and list earlier decisions that cited changed or absent records. Show competing interpretations together and leave the decision to the reviewer.
-2. **Check agent handoffs.** Test engagement selection and evidence recall across turns, restarts and client changes. [Client and documentation follow-up](#agent-skills-and-the-docs-site)
+1. **Check agent handoffs.** Test engagement selection and evidence recall across turns, restarts and client changes. [Client and documentation follow-up](#agent-skills-and-the-docs-site)
+2. **Address the [maintenance backlog](SECURITY_ROADMAP.md#maintenance-backlog).** Start with the RustSec unsoundness warning. Preserve the original Helix probe evidence when updating formatting.
 3. **Test recovery on real hardware.** Compare acknowledged writes and restored bytes after slow storage and abrupt power loss. Keep the [single-account boundary](SECURITY_ROADMAP.md#local-priorities) until grants, audit and retention are ready.
 
 ## Agent skills and the docs site
@@ -40,15 +40,15 @@ The [bundled skills](../../skills/using-tinybrain/SKILL.md) and plugin currently
 
 Each row groups related [profiles](profiles.json) from the original specification. The middle column lists examples of work still open.
 
-| Baseline at #93 | Remaining work | Profiles |
+| Baseline at #95 | Remaining work | Profiles |
 | --- | --- | --- |
 | [Immutable observations and batches](../../v4/README.md#store-observations-in-batches), versioned annotations | Archive individual records and filter archived results. | `MEM` `BATCH` `HISTORY` |
 | [Resume a session](../../v4/README.md#start-and-resume-a-session) with task history and frozen snapshots | Complete session state transitions and authorized cross-session recall. | `SESSION` `TASK` `CONTEXT` |
 | Indexed observation text, [saved research searches](../../v4/README.md#save-a-research-search-and-compare-reviews) and [saved dataset queries](../../v4/README.md#save-a-search-and-check-for-changes) | Extend time filters and Boolean queries across the notebook. | `SEARCH` `SAVED` |
 | [Exact digest lookup](../../v4/README.md#finding-captured-evidence) | Add typo matching, reversible duplicate review and optional local semantic retrieval. | `FUZZY` `SEMANTIC` |
-| [Publisher references and edition comparisons](REFERENCE_DATA.md#compare-nvd-and-kev), explicit relationship traces | Expand source coverage and test identity consolidation without losing provenance. | `GRAPH` `DATASET` `CVEMAP` |
+| [Publisher references and edition comparisons](REFERENCE_DATA.md#compare-nvd-and-kev), explicit relationship traces and [decision citations](../../v4/README.md#cite-a-source-for-a-decision) | Expand source coverage and test identity consolidation without losing provenance. | `GRAPH` `DATASET` `CVEMAP` |
 | [Manual refresh and review inbox](REFERENCE_DATA.md#monitor-a-source) | Check delivery rules and verify which records reach each authorized service. | `NOTIFY` `REMOTE` |
-| [Findings with cited source lines](../../v4/README.md#pin-a-finding-to-source-lines) and separate retest decisions | Add attributed indicator and campaign claims, plus versioned tool report imports. | `INTEL` `REVERSE` |
+| [Findings with cited source lines](../../v4/README.md#pin-a-finding-to-source-lines) and separate retest decisions | Explore [optional local source indexes](SECURITY_ROADMAP.md#longer-term-interfaces), attributed indicator and campaign claims, and versioned tool report imports. | `INTEL` `REVERSE` |
 | [Reproducible timeline reports](../../v4/README.md#reproduce-a-timeline-report), editable templates and competing hypotheses | Extend deterministic graph analysis and templates. Require independent validation before predictive claims. | `ANALYSIS` `TEMPLATE` `PREDICT` |
 | [Migration and restore](../../v4/README.md#rehearse-an-interrupted-migration) for sessions, entries, relationships, snapshots and tasks from v3 SQLite and v2 PocketBase | Extend [migration to other tables, file fields and layouts](https://github.com/rainmana/tinybrain/issues/3). | `BACKUP` |
 | Private local storage and [opt-in MCP writes](../../v4/README.md#mcp-stdio) | Enforce permissions per user across reads and writes. Test authentication and revocation before remote access. | `SECURITY` `AUTH` `MFA` |

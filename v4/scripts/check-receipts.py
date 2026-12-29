@@ -111,7 +111,8 @@ require(research['version'] == version and research['synthetic'] is True
         and research['rehearsal_sha256'] == digest(ROOT / 'scripts/rehearse-research-search.py'),
         'research rehearsal covers a different executable or scenario')
 for check in ('decision_sources_verified', 'source_editions_replayed', 'source_damage_rejected',
-              'source_paging_matches_restored_mcp', 'resumed_source_verified', 'stix_source_history_verified'):
+              'source_paging_matches_restored_mcp', 'resumed_source_verified', 'stix_source_history_verified',
+              'source_impact_verified', 'impact_cursor_rejected', 'impact_restored_mcp_verified'):
     require(research.get(check) is True, f'missing decision source evidence at {check}')
 
 recovery = read('linux-recovery-rehearsal.json')
