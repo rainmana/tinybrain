@@ -5,7 +5,8 @@ import tempfile
 import unittest
 
 from upgrade_evidence import (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade,
-                              check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade)
+                              check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade,
+                              check_search_upgrade)
 from upgrade_packages import ROOT
 
 TARGET = 'x86_64-unknown-linux-gnu'
@@ -38,6 +39,22 @@ class UpgradeEvidenceTests(unittest.TestCase):
                         path.write_text(json.dumps({**data, field: None}))
                         with self.assertRaises(ValueError):
                             check(path, *BUILD, archive)
+
+    def test_search_upgrade_requires_old_index_new_writes_and_restore(self):
+        source = ROOT / 'evidence/linux-search-upgrade.json'
+        check_search_upgrade(source, *BUILD, None)
+        data = json.loads(source.read_bytes())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'receipt.json'
+            for field in ('synthetic', 'beta7_index_verified', 'queries', 'append_verified', 'restart_verified',
+                          'restored_mcp_verified', 'rollback_verified', 'reads_preserved_files',
+                          'rehearsal_sha256', 'scenario_sha256', 'previous_zip_sha256', 'candidate_binary_sha256'):
+                with self.subTest(field=field):
+                    path.write_text(json.dumps({**data, field: False}))
+                    with self.assertRaises(ValueError):
+                        check_search_upgrade(path, *BUILD, None)
+            with self.assertRaises(ValueError):
+                check_search_upgrade(source, *BUILD, 'a' * 64)
 
     def test_beta7_requires_complete_handoff(self):
         data = json.loads((ROOT / 'evidence/linux-beta7-upgrade.json').read_bytes())

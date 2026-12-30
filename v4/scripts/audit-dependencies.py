@@ -47,7 +47,7 @@ def main():
     db = args.database.resolve(strict=True)
     if output('git', '-C', db, 'status', '--porcelain', '--untracked-files=normal'):
         raise SystemExit('A clean advisory database checkout is required for a pinned receipt')
-    run = subprocess.run([args.cargo_audit, 'audit', '--db', db, '--no-fetch', '--no-yanked',
+    run = subprocess.run([args.cargo_audit, 'audit', '--db', db, '--no-fetch', '--no-yanked', '--deny', 'unsound',
                           '--json', '--file', 'Cargo.lock'], stdout=subprocess.PIPE, text=True)
     if run.returncode not in (0, 1):
         run.check_returncode()

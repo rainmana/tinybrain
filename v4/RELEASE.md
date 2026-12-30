@@ -1,4 +1,4 @@
-# Tinybrain 4.0.0-beta.8.dev.8
+# Tinybrain 4.0.0-beta.8.dev.9
 
 **Development build after [Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7).** Use a disposable notebook or restore a working copy from a verified backup. Keep the original notebook, backup and executable together for rollback.
 
@@ -10,7 +10,7 @@ Use private, encrypted storage. Engagements, backups and report exports contain 
 
 This package includes an optional [client check](README.md#require-fresh-evidence-before-a-turn) for a trusted handoff. Use `clients/turn_recall.py` with Python 3.11+ before each request, or generate a Codex prompt hook for a dedicated profile on a POSIX shell. The check blocks a changed decision, a different notebook, missing evidence or a substituted receipt. It does not require a running MCP server.
 
-The helper ships alongside the same `4.0.0-beta.8.dev.8` executable. Earlier packages with this binary version may lack the helper. No client settings change during extraction. Enforcement requires a client that runs the check and honors its result. For single-request clients the wrapper can withhold launch entirely.
+Use the helper included with this build. No client settings change during extraction. Enforcement requires a client that runs the check and honors its result. For single-request clients the wrapper can withhold launch entirely.
 
 ## Agent handoffs in development
 
@@ -127,6 +127,8 @@ Allow extra disk space for database maintenance and verified backup copies. Stor
 
 Follow the [working copy procedure](#restore-a-working-copy) with [Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) and this build. Keep the pre-upgrade backup, original notebook and Beta 7 executable. Compare the engagement ID and a familiar `context-snapshot show` result on both copies. The new result adds a `handoff` receipt alongside the original snapshot. Save the receipt privately and [verify it](README.md#resume-work-in-another-ai-client) before continuing.
 
+This build upgrades the full-text search library. Before making new writes, compare a familiar search and the original bytes on both copies. The [index upgrade test](README.md#rehearse-the-beta-7-upgrade) covers reading an old index, appending to a working copy and searching again after restart and restore.
+
 Keep new writes on the restored copy. To roll back, preserve those changes separately and restore the pre-upgrade backup with Beta 7 in another unused directory. [Rehearse the upgrade](README.md#rehearse-the-beta-7-upgrade) with synthetic evidence first.
 
 ## Upgrade from beta.6
@@ -169,7 +171,7 @@ Use the [working copy procedure](#restore-a-working-copy) with the Beta 2 execut
 
 ## Restore a working copy
 
-1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.8.dev.8`. The examples use a Beta 3 original. For a different version, set `OLD` or `$old` to the executable that last wrote your notebook.
+1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.8.dev.9`. The examples use a Beta 3 original. For a different version, set `OLD` or `$old` to the executable that last wrote your notebook.
 2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
 3. Set the old executable path and original notebook path in the commands below. Use the original executable to create and verify the backup. Verify it with this build, then restore it into the new directory. Stop on any failure.
 
@@ -304,6 +306,8 @@ The workflow exercises upgrades from alpha.2 through alpha.4 and recovery after 
 
 `build.json` identifies the commit, target and executable digest. `sbom.cdx.json` lists compiled packages, including host build dependencies, Rust standard library and identified native libraries. `notices/index.json` maps them to upstream notices. Platform-provided libraries and external build tools are outside the inventory. The macOS bindings retain upstream's Apple SDK licensing note.
 
-[The RustSec receipt](evidence/rustsec.json) covers the entire lockfile at the recorded advisory database revision. Locked dependency versions match Beta 6. The scan found zero vulnerability matches, five unmaintained crates (`bincode`, `chrono`, `humantime`, `paste` and `unsafe-libyaml`) and one memory-safety warning. It skips registry yank status.
+[The RustSec receipt](evidence/rustsec.json) covers the lockfile at the recorded advisory database revision. The audit found no vulnerability or unsoundness matches. It skips registry yank status.
 
-[RUSTSEC-2026-0253](https://rustsec.org/advisories/RUSTSEC-2026-0253.html) concerns `LruCache::pop` when a key destructor panics. Tantivy 0.26.1 uses `lru` 0.16.4 with integer keys and `get` and `put` in its document-store reader. The warning remains open. Moving to a fixed version through Tantivy needs compatibility tests for existing indexes.
+- **Search.** Tantivy 0.27.0 uses `lru 0.18.5`. The old `0.16.4` dependency affected by [RUSTSEC-2026-0253](https://rustsec.org/advisories/RUSTSEC-2026-0253.html) has left the lockfile.
+- **Storage and configuration.** Updating `object_store` to 0.14.3 removed `humantime`. Moving SlateDB to Figment 0.11.0 replaced the old YAML parser and removed `unsafe-libyaml`.
+- **Remaining maintenance warnings.** Helix and Foyer depend on `bincode`. Helix, SlateDB and `object_store` use `chrono`. Foyer uses the `paste` macro. The recorded advisories list no patched versions for these three packages.

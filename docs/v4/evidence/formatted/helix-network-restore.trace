@@ -1,0 +1,14 @@
+143826 +++ exited with 0 +++
+143825 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=143826, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+143825 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+143831 +++ exited with 0 +++
+143833 +++ exited with 0 +++
+143832 +++ exited with 0 +++
+143835 +++ exited with 0 +++
+143834 +++ exited with 0 +++
+143836 +++ exited with 0 +++
+143827 +++ exited with 0 +++
+143828 +++ exited with 0 +++
+143830 +++ exited with 0 +++
+143829 +++ exited with 0 +++
+143825 +++ exited with 0 +++

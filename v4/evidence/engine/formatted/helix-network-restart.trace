@@ -1,0 +1,18 @@
+151966 +++ exited with 0 +++
+151961 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=151966, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+151961 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+152005 +++ exited with 0 +++
+152017 +++ exited with 0 +++
+152010 +++ exited with 0 +++
+152001 +++ exited with 0 +++
+152008 +++ exited with 0 +++
+152009 +++ exited with 0 +++
+152021 +++ exited with 0 +++
+152018 +++ exited with 0 +++
+152002 +++ exited with 0 +++
+152007 +++ exited with 0 +++
+152003 +++ exited with 0 +++
+152004 +++ exited with 0 +++
+152006 +++ exited with 0 +++
+152020 +++ exited with 0 +++
+151961 +++ exited with 0 +++

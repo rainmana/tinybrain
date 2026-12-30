@@ -13,6 +13,11 @@ on:
       - 'docs/v4/probes/**'
       - 'docs/v4/tools/deny_network.py'
       - 'docs/v4/tools/validate_audit.py'
+      - 'docs/v4/tools/probe_evidence.py'
+      - 'docs/v4/tools/run_helix_probe.py'
+      - 'docs/v4/evidence/helix-*'
+      - 'docs/v4/evidence/original/**'
+      - 'docs/v4/evidence/formatted/**'
       - 'docs/v4/product-acceptance.json'
   workflow_dispatch:
 
@@ -76,12 +81,29 @@ jobs:
       - name: Install the pinned native Rust toolchain
         run: |
           channel=$(python -c 'import tomllib; print(tomllib.load(open("rust-toolchain.toml","rb"))["toolchain"]["channel"])')
-          rustup toolchain install "$channel-$TARGET" --profile minimal
+          components=()
+          if [[ "$TARGET" == x86_64-unknown-linux-gnu ]]; then
+            components=(--component rustfmt)
+          fi
+          # Resume an interrupted component download with the same toolchain pin.
+          for attempt in 1 2 3; do
+            if rustup toolchain install "$channel-$TARGET" --profile minimal "${components[@]}"; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep "$((attempt * 5))"
+          done
           echo "RUSTUP_TOOLCHAIN=$channel-$TARGET" >> "$GITHUB_ENV"
       - name: Verify runner and embedded source
         run: |
           rustc -vV | grep -Fx "host: $TARGET"
           python scripts/prepare-helix.py
+      - name: Check Rust formatting and compare the diagnostic to its archived source
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: |
+          cargo fmt --check
+          rustfmt --edition 2024 --emit stdout < ../docs/v4/evidence/original/helix_phase_zero.rs |
+            cmp - ../docs/v4/probes/helix_phase_zero.rs
       - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
         with:
           workspaces: v4
@@ -191,6 +213,15 @@ jobs:
             "https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.7/tinybrain-$TARGET.zip"
           command=(python scripts/rehearse-handoff.py "$TARGET" "dist/tinybrain-$TARGET.zip"
                    --beta7 "$previous" --receipt dist/beta7-upgrade.json)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python ../docs/v4/tools/deny_network.py "${command[@]}"
+          else
+            "${command[@]}"
+          fi
+      - name: Verify Beta 7 full-text indexes, new writes, restart, restore and rollback
+        run: |
+          command=(python scripts/rehearse-search-upgrade.py "$TARGET" "dist/tinybrain-$TARGET.zip"
+                   --beta7 "$RUNNER_TEMP/tinybrain-beta7.zip" --receipt dist/search-upgrade.json)
           if [[ "$RUNNER_OS" == Linux ]]; then
             python ../docs/v4/tools/deny_network.py "${command[@]}"
           else

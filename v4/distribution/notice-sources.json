@@ -1,31 +1,12 @@
 [
   {
     "packages": [
-      "pear@0.2.9",
-      "pear_codegen@0.2.9"
-    ],
-    "revision": "https://github.com/SergioBenitez/Pear/tree/f803fa9daf1a022f1a216a16da2a0778474ecd43",
-    "files": {},
-    "include_standard_apache_license": true
-  },
-  {
-    "packages": [
       "datasketches@0.3.0"
     ],
     "revision": "https://github.com/apache/datasketches-rust/tree/9a80c604bec14b14000fc20d47f9f4b3c2baa5a1",
     "files": {
       "LICENSE": "datasketches-rust-9a80c604-LICENSE",
       "NOTICE": "datasketches-rust-9a80c604-NOTICE"
-    }
-  },
-  {
-    "packages": [
-      "datasketches@0.2.0"
-    ],
-    "revision": "https://github.com/apache/datasketches-rust/tree/fdb38b85d22e6549ab283bf3b9b133659267d19f",
-    "files": {
-      "LICENSE": "datasketches-rust-9a80c604-LICENSE",
-      "NOTICE": "datasketches-rust-fdb38b85-NOTICE"
     }
   },
   {
@@ -71,12 +52,30 @@
   },
   {
     "packages": [
-      "tantivy-bitpacker@0.10.0",
-      "tantivy-columnar@0.7.0",
-      "tantivy-common@0.11.0",
-      "tantivy-query-grammar@0.26.0",
-      "tantivy-sstable@0.7.0",
-      "tantivy-stacker@0.7.0",
+      "tantivy-bitpacker@0.27.0",
+      "tantivy-common@0.27.0",
+      "tantivy-query-grammar@0.27.0",
+      "tantivy-sstable@0.27.0"
+    ],
+    "revision": "https://github.com/quickwit-oss/tantivy/tree/50ac63df66084b8f77bfd067b81b5b8076b8a905",
+    "files": {
+      "AUTHORS": "tantivy-9e63fc50-AUTHORS",
+      "LICENSE": "tantivy-9e63fc50-LICENSE"
+    }
+  },
+  {
+    "packages": [
+      "tantivy-columnar@0.27.0",
+      "tantivy-stacker@0.27.0"
+    ],
+    "revision": "https://github.com/quickwit-oss/tantivy/tree/67889269cae67063c372bc236b102d632a021568",
+    "files": {
+      "AUTHORS": "tantivy-9e63fc50-AUTHORS",
+      "LICENSE": "tantivy-9e63fc50-LICENSE"
+    }
+  },
+  {
+    "packages": [
       "tantivy-tokenizer-api@0.7.0"
     ],
     "revision": "https://github.com/quickwit-oss/tantivy/tree/9e63fc508153ef770f9ff980c8fa2f11e8e2e6db",

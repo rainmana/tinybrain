@@ -20,11 +20,15 @@ if not __debug__:
 ROOT = Path(__file__).resolve().parents[1]
 ap = argparse.ArgumentParser(description=__doc__)
 ap.add_argument('--binary', type=Path, required=True)
-ap.add_argument('--evidence', type=Path, default=ROOT/'evidence')
+ap.add_argument('--lockfile', type=Path, required=True, help='Cargo.lock used for this build')
+ap.add_argument('--evidence', type=Path, default=ROOT/'evidence/formatted')
 ap.add_argument('--variant', default='upstream')
 args = ap.parse_args()
 binary = args.binary.resolve()
 evidence = args.evidence.resolve()
+if evidence in (ROOT/'evidence', ROOT.parents[1]/'v4/evidence/engine'):
+    ap.error('Choose a separate directory to preserve the original diagnostic receipts')
+lock_digest = hashlib.sha256(args.lockfile.read_bytes()).hexdigest()
 evidence.mkdir(parents=True, exist_ok=True)
 with binary.open('rb') as stream:
     binary_digest = hashlib.file_digest(stream,'sha256').hexdigest()
@@ -53,7 +57,7 @@ def run(label, mode, directory, expected=0):
     results.append(row)
     (evidence / 'helix-probe-runs.json').write_text(json.dumps(dict(
         engine_tag='v3.7.0', engine_commit='5be60bdaa13ea8890ae35b65a0780ec8cce80dc8',
-        binary_sha256=binary_digest, variant=args.variant,
+        binary_sha256=binary_digest, variant=args.variant, cargo_lock_sha256=lock_digest,
         probe_sha256=hashlib.sha256((ROOT/'probes/helix_phase_zero.rs').read_bytes()).hexdigest(),
         environment={'HELIX_TELEMETRY_LEVEL': 'off', 'DO_NOT_TRACK': '1'},
         runs=results), indent=2) + '\n')

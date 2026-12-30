@@ -2,6 +2,7 @@
 /target/
 __pycache__/
 !evidence/engine/*.log
+!evidence/engine/formatted/*.log
 
 /dist/
 /evidence/*-network.trace
