@@ -29,22 +29,52 @@ The fixture has two contrasting Observation nodes, an Artifact node and a `DERIV
 
 Receipts: [helix-probe-runs.json](evidence/helix-probe-runs.json), [create](evidence/helix-create.log), [restart](evidence/helix-restart.log), [abrupt exit](evidence/helix-crash.log), [recovery](evidence/helix-recovery.log), [copied-store restore](evidence/helix-restore.log), [copy hashes](evidence/helix-copy-hashes.json), [upstream test build](evidence/helix-build.log), [probe build](evidence/helix-probe-build.log), [network denial control](evidence/helix-network-denial-check.log). All five network traces are stored alongside those logs. Binary and probe SHA-256 values are in the run manifest.
 
+## Formatting replay
+
+The [original probe](evidence/original/helix_phase_zero.rs), [upstream results](evidence/helix-probe-runs.json) and [original patched results](../../v4/evidence/engine/helix-probe-runs.json) preserve the earlier runs. Rustfmt from Rust 1.97.1 produced the [current probe](probes/helix_phase_zero.rs). Both builds ran this same source on Linux x86-64. The selected [upstream unit test](evidence/formatted/helix-build.log) also passed with Internet sockets denied. The [upstream build](evidence/formatted/helix-probe-build.log) used an unoptimized profile with debug information disabled.
+
+| Rebuilt diagnostic | Dependency selection | Observed outcomes |
+| --- | --- | --- |
+| [Upstream Helix](evidence/formatted/helix-probe-runs.json) | Unmodified [Helix v3.7.0 lockfile](https://github.com/HelixDB/helix-db/blob/5be60bdaa13ea8890ae35b65a0780ec8cce80dc8/Cargo.lock) | Create, restart, deliberate exit 17, recovery and restore matched the original. |
+| [Patched engine](../../v4/evidence/engine/formatted/helix-probe-runs.json) | [TinyBrain lockfile](../../v4/Cargo.lock) and [reviewed trees](../../v4/scripts/engine_sources.py) | The same five outcomes matched the earlier patched run. |
+
+The upstream lock retains older dependencies for this historical comparison only. The packaged executable uses the patched dependency graph. Each replay records the lockfile, probe and binary digests. Neither replay attempted an Internet socket or connection. Each copy check compares the files from a single closed database with its own restored copy. Independent databases can have different file hashes.
+
 ## Reproduction
 
-Use a disposable checkout at the exact engine commit, install its pinned toolchain and retain its Cargo.lock. From this Tinybrain repository root, copy `docs/v4/probes/helix_phase_zero.rs` to the Helix checkout's `sdks/rust/examples/helix_phase_zero.rs`. Set `HELIX_CHECKOUT` to that checkout. Commands below are diagnostic setup, not Tinybrain installation instructions:
+Use a disposable, clean Helix checkout at the exact engine commit and retain its Cargo.lock. Set `HELIX_CHECKOUT` to the absolute path of that checkout. Run from the TinyBrain repository root on Linux with the pinned Rust toolchain, Python 3.11+, `strace` and `libseccomp`. Dependency setup may require network access. The runner denies Internet sockets during the diagnostic and retains its disposable databases.
 
 ```sh
-HELIX_TELEMETRY_LEVEL=off DO_NOT_TRACK=1 cargo test \
-  --manifest-path "$HELIX_CHECKOUT/Cargo.toml" --locked -p helix-db \
-  --features embedded --lib embedded_client_query_executes_against_in_memory_db
-HELIX_TELEMETRY_LEVEL=off DO_NOT_TRACK=1 cargo build \
-  --manifest-path "$HELIX_CHECKOUT/Cargo.toml" --locked -p helix-db \
-  --features embedded --example helix_phase_zero
-python3 docs/v4/tools/run_helix_probe.py \
-  --binary "$HELIX_CHECKOUT/target/debug/examples/helix_phase_zero"
+set -eu
+root=$PWD
+replay=$(mktemp -d)
+export HELIX_TELEMETRY_LEVEL=off DO_NOT_TRACK=1 CARGO_INCREMENTAL=0
+(
+  cd "$HELIX_CHECKOUT"
+  test "$(git rev-parse HEAD)" = 5be60bdaa13ea8890ae35b65a0780ec8cce80dc8
+  test -z "$(git status --porcelain)"
+  cp "$root/docs/v4/probes/helix_phase_zero.rs" sdks/rust/examples/helix_phase_zero.rs
+  export CARGO_TARGET_DIR="$replay/upstream-target" CARGO_PROFILE_DEV_DEBUG=0
+  cargo test --locked -p helix-db --features embedded --lib embedded_client_query_executes_against_in_memory_db
+  cargo build --locked -p helix-db --features embedded --example helix_phase_zero
+  python3 "$root/docs/v4/tools/run_helix_probe.py" --lockfile Cargo.lock \
+    --binary "$CARGO_TARGET_DIR/debug/examples/helix_phase_zero" --evidence "$replay/upstream"
+)
+(
+  cd v4
+  python3 scripts/prepare-helix.py
+  cargo fmt --check
+  rustfmt --edition 2024 --emit stdout < ../docs/v4/evidence/original/helix_phase_zero.rs > "$replay/expected.rs"
+  cmp "$replay/expected.rs" ../docs/v4/probes/helix_phase_zero.rs
+  export CARGO_TARGET_DIR="$replay/patched-target"
+  cargo build --locked --release --example engine_probe
+  python3 ../docs/v4/tools/run_helix_probe.py --lockfile Cargo.lock \
+    --variant "patched-$(git -C .deps/helix write-tree)-$(git -C .deps/slatedb write-tree)" \
+    --binary "$CARGO_TARGET_DIR/release/examples/engine_probe" --evidence "$replay/patched"
+)
 ```
 
-Run Cargo from the Helix checkout or explicitly select its pinned toolchain; a manifest path alone does not select the working-directory toolchain. Linux runner requires Python 3, `strace` and `libseccomp`; it creates and retains new temporary directories and rewrites diagnostic receipts. Runtime environment opt-outs here prevent diagnostic traffic. They are expressly insufficient for v4's release requirement. The probe source is diagnostic code, not speculative v4 scaffolding.
+Compare the outcomes in `$replay/upstream` and `$replay/patched` with the retained receipts. The environment opt-outs are diagnostic controls. The product requires a separate review of the shipped dependency graph.
 
 ## Supported in source versus still unverified
 

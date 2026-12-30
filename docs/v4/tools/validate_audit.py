@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 import re
 
+from probe_evidence import check_probe
+
 ROOT = Path(__file__).resolve().parents[1]
 STATES = {'Uninvestigated','Missing','Partial','Implemented but unverified',
           'Verified','Blocked','Deliberately superseded with documented rationale'}
@@ -84,20 +86,12 @@ def main():
         assert t['input_schema']==original[t['name']],t['name']
         assert set(t['acceptance_tests'])<=test_ids
 
-    helix=read('evidence/helix-probe-runs.json')
-    assert hashlib.sha256((ROOT/'probes/helix_phase_zero.rs').read_bytes()).hexdigest()==helix['probe_sha256']
-    assert {r['run'] for r in helix['runs']}=={'create','restart','crash','recovery','restore'}
-    for r in helix['runs']:
-        assert r['exit_code']==r['expected_exit']
-        assert not r['internet_socket_or_connect_attempts']
-        trace=(ROOT/f"evidence/helix-network-{r['run']}.trace").read_text()
-        assert not re.search(r'AF_INET|AF_INET6|AF_PACKET|connect\(',trace),r['run']
-        log=(ROOT/f"evidence/helix-{r['run']}.log").read_text()
-        if r['run']=='crash':assert 'exiting 17' in log
-        else:
-            data=json.loads(log)
-            assert all(data[k] is True for k in ('disk_graph','filter','text','vector','rollback','read_only'))
-    assert read('evidence/helix-copy-hashes.json')
+    # Keep the original audit count and compare observable behavior across fresh databases.
+    helix, original = check_probe(ROOT/'evidence', ROOT/'evidence/original/helix_phase_zero.rs')
+    replay, formatted = check_probe(ROOT/'evidence/formatted', ROOT/'probes/helix_phase_zero.rs')
+    assert replay['variant'] == 'upstream'
+    assert replay['cargo_lock_sha256'] == 'f3f3ae5cecc424fb5930ef2fd248255b6a2b337868913f1902bee2016d58f193'
+    assert original == formatted, 'formatted Helix diagnostic outcomes changed'
     for name,digest in read('evidence/environment.json')['artifact_hashes'].items():
         assert hashlib.sha256((ROOT/'evidence'/name).read_bytes()).hexdigest()==digest,name
     legacy_test_events=[json.loads(line) for line in (ROOT/'evidence/legacy-tests.jsonl').read_text().splitlines() if line.startswith('{')]

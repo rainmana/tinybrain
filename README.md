@@ -340,6 +340,8 @@ The queue runs offline in the CLI and read-only MCP. A match suggests what to ch
 
 ## In development after Beta 7
 
+**Upgrading a notebook from Beta 7?** The development build updates the search library to resolve a [RustSec cache warning](v4/RELEASE.md#package-inventory-and-remaining-warnings). [Rehearse the upgrade](v4/README.md#rehearse-the-beta-7-upgrade) with synthetic data, then compare familiar searches on a restored working copy. Keep the original notebook, its backup and the matching executable for rollback.
+
 **What if the evidence changes halfway through a chat?** [Require a fresh check before each prompt](v4/README.md#require-fresh-evidence-before-a-turn). Pin a handoff once. The optional Codex hook stops the next submission if the selected decision changes or an original fails verification. For one-request clients, a wrapper can prevent launch altogether. The check keeps prompts out of TinyBrain and sends only counts and fixed guidance back to the client.
 
 **Can a different AI client pick up the same work?** Save a snapshot with the exact task, observation and decision you reviewed. Give the next approved client its four-field `handoff` receipt. After a restart or restore, [`recall_handoff`](v4/README.md#resume-work-in-another-ai-client) checks the original evidence and flags newer revisions. A disagreement stays visible even if the new chat has no history. The [v4 skill](v4/skills/using-tinybrain-v4/SKILL.md) walks a client through the check on each turn. The client controls whether it runs.

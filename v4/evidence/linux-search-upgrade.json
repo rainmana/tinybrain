@@ -1,0 +1,24 @@
+{
+  "append_verified": true,
+  "baseline": "4.0.0-beta.7",
+  "beta7_index_verified": true,
+  "candidate_binary_sha256": "9406acf0fa613261a57a94ca4944a76d6bb1fbeae82d0b7b974ca5331b258cd2",
+  "candidate_zip_sha256": null,
+  "format": "tinybrain.search-upgrade.v1",
+  "previous_zip_sha256": "3dc2f6484b9379868b594883dcc2e24333b93b8bfa34666236ed8d22a3dcce80",
+  "queries": 5,
+  "reads_preserved_files": true,
+  "rehearsal_sha256": "59c73c403967168fc25c92d9b57689169252e48e268a8fc38283fd208c97a624",
+  "restart_verified": true,
+  "restored_mcp_verified": true,
+  "rollback_verified": true,
+  "scenario_sha256": {
+    "mcp_test_client.py": "1d8a241909a28558d3163b1b7c971144bb4173af3c40e3bae981b869dab2c64c",
+    "rehearse-search-upgrade.py": "59c73c403967168fc25c92d9b57689169252e48e268a8fc38283fd208c97a624",
+    "upgrade_evidence.py": "03e84e8762cb4fdde12badce24c56d7d14dbac5750cafd4d8ed3be2ac5b3efe7",
+    "upgrade_packages.py": "1bdcffc67cceaab0a4d76ffc6879fe3937508a7137d06079694cbe021b94ccab"
+  },
+  "synthetic": true,
+  "target": "x86_64-unknown-linux-gnu",
+  "version": "4.0.0-beta.8.dev.9"
+}

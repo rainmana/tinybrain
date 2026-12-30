@@ -1,2 +1,3 @@
 tools/__pycache__/
 !evidence/*.log
+!evidence/formatted/*.log

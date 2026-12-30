@@ -1,16 +1,21 @@
 """Check the committed Linux evidence against the current lockfile, patch and acceptance fixture."""
 import hashlib
 import json
+import sys
 import tomllib
 from pathlib import Path
 
 from engine_sources import HELIX, SLATEDB
 from upgrade_evidence import (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade,
-                              check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade)
+                              check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade,
+                              check_search_upgrade)
 from writer_evidence import check_writer
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / 'evidence'
+AUDIT = ROOT.parent / 'docs/v4'
+sys.path.insert(0, str(AUDIT / 'tools'))
+from probe_evidence import check_probe
 
 
 def digest(path):
@@ -28,10 +33,11 @@ def read(name):
 
 version = tomllib.loads((ROOT / 'Cargo.toml').read_text())['package']['version']
 lock = digest(ROOT / 'Cargo.lock')
-probe = ROOT.parent / 'docs/v4/probes/helix_phase_zero.rs'
+probe = AUDIT / 'probes/helix_phase_zero.rs'
 security = read('rustsec.json')
 require(security['cargo_lock_sha256'] == lock, 'RustSec receipt covers a different lockfile')
 require(security['vulnerabilities'] == [], 'Unresolved RustSec vulnerabilities')
+require(security['warnings'].get('unsound', []) == [], 'Unresolved RustSec unsoundness')
 deps = (EVIDENCE / 'dependencies.tsv').read_text().splitlines()[1:]
 require(all(line.split('\t')[0] != 'helix-metrics' for line in deps), 'metrics in package inventory')
 
@@ -107,6 +113,9 @@ check_beta6_upgrade(EVIDENCE / 'linux-beta6-upgrade.json', 'x86_64-unknown-linux
 check_beta7_upgrade(EVIDENCE / 'linux-beta7-upgrade.json', 'x86_64-unknown-linux-gnu', version,
                     read('linux-release.json')['binary_sha256'], None)
 
+check_search_upgrade(EVIDENCE / 'linux-search-upgrade.json', 'x86_64-unknown-linux-gnu', version,
+                     read('linux-release.json')['binary_sha256'], None)
+
 clients = read(f'research/{version}/clients.json')
 require(clients['version'] == version and clients['synthetic'] is True
         and clients['binary_sha256'] == read('linux-release.json')['binary_sha256']
@@ -165,17 +174,13 @@ for case in cases:
             and 0 < case['committed_before_resume'] < counts['task_progress'],
             'invalid recovery rehearsal evidence')
 
-engine = read('engine/helix-probe-runs.json')
-require(engine['variant'] == f'patched-{HELIX.tree}-{SLATEDB.tree}' and engine['probe_sha256'] == digest(probe),
-        'engine receipt uses a different source tree or probe')
-require([r['run'] for r in engine['runs']] == ['create', 'restart', 'crash', 'recovery', 'restore'],
-        'engine receipt missing runs')
-for run in engine['runs']:
-    label = run['run']
-    require(run['exit_code'] == (17 if label == 'crash' else 0), f'failed engine run {label}')
-    require(not run['internet_socket_or_connect_attempts'], f'unexpected engine network activity in {label}')
-    if label != 'crash':
-        results = read(f'engine/helix-{label}.log')
-        require(all(results.get(key) is True for key in ('disk_graph', 'filter', 'text', 'vector',
-                                                         'rollback', 'read_only')), f'failed engine assertions in {label}')
-print('Linux debug, optimized, Beta 1 through 7 upgrades, agent handoffs, per-turn recall, decision sources, engine replay and RustSec receipts match their recorded inputs.')
+# Validate the historical run against its original source. Only the new replay
+# uses the current search dependencies and the formatted example.
+archive, original = check_probe(EVIDENCE / 'engine', AUDIT / 'evidence/original/helix_phase_zero.rs')
+require(archive['variant'] == 'patched-e77028d8db33de2bb97f4ed3204f2f1ae11d40d7-b2225393d01aad9ddd6eb515f2d4c609fb128acb',
+        'archived engine receipt uses a different source tree')
+engine, replay = check_probe(EVIDENCE / 'engine/formatted', probe)
+require(engine['variant'] == f'patched-{HELIX.tree}-{SLATEDB.tree}' and engine['cargo_lock_sha256'] == lock,
+        'current engine receipt uses a different source tree or lockfile')
+require(original == replay, 'Helix diagnostic outcomes changed after the dependency and formatting update')
+print('Linux debug, optimized, Beta 1 through 7 upgrades, agent handoffs, per-turn recall, decision sources, search upgrade, engine replay and RustSec receipts match their recorded inputs.')

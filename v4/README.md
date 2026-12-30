@@ -1,4 +1,4 @@
-# Tinybrain 4.0.0-beta.8.dev.8
+# Tinybrain 4.0.0-beta.8.dev.9
 
 **[In development after Beta 7](RELEASE.md#per-turn-recall-in-development) · [Require fresh recall](#require-fresh-evidence-before-a-turn) · [Resume in another client](#resume-work-in-another-ai-client) · [Find affected decisions](#find-decisions-affected-by-a-source-update) · [Cite a source](#cite-a-source-for-a-decision) · [Compare two decisions](#compare-two-decisions-side-by-side) · [Save a research search](#save-a-research-search-and-compare-reviews) · [Search an engagement](#search-an-engagement-and-verify-a-handoff)** · [Find and verify a decision](#find-and-verify-a-decision) · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) · [Record an outcome](#record-a-reassessment-outcome) · [Read the inbox history](#read-the-inbox-history) · [Count reviews across the notebook](#count-reviews-across-the-notebook)
 
@@ -23,7 +23,7 @@ python3 scripts/prepare-helix.py
 cargo build --release --locked
 ```
 
-The preparation script fetches the [pinned Helix and SlateDB commits](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/scripts/engine_sources.py). It applies both patches and verifies the resulting Git trees. The Helix patch disables query telemetry, exposes an embedded client constructor and passes the configured retry limit to readers. The SlateDB patch lets the local writer resume interrupted compactions and reuse tables saved by the previous writer.
+The preparation script fetches the [pinned Helix and SlateDB commits](scripts/engine_sources.py). It applies both patches and verifies the resulting Git trees. The Helix patch disables query telemetry, exposes an embedded client constructor and passes the configured retry limit to readers. The SlateDB patch lets the local writer resume interrupted compactions and reuse tables saved by the previous writer. The two patches also select Tantivy 0.27.0 for full-text search and Figment 0.11.0 for configuration. The text cache and compaction code use Tantivy’s index metadata to list segment files.
 
 For local clones, set `HELIX_GIT_SOURCE` and `SLATEDB_GIT_SOURCE` to their respective paths. Each clone must contain the pinned commit. Cargo fetches build dependencies on first use. After the initial build, you can run the preparation script again and use `cargo build --release --locked --offline`.
 
@@ -1943,9 +1943,13 @@ To [upgrade your notebook](RELEASE.md#upgrade-from-beta7), work on a restored co
 TARGET=x86_64-unknown-linux-gnu
 python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-handoff.py \
   "$TARGET" --binary target/release/tinybrain --beta7 "$HOME/beta7/tinybrain-$TARGET.zip"
+python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-search-upgrade.py \
+  "$TARGET" --binary target/release/tinybrain --beta7 "$HOME/beta7/tinybrain-$TARGET.zip"
 ```
 
-To test a package, replace `--binary target/release/tinybrain` with the path to the new ZIP. On macOS or Windows run the Python script directly with the corresponding target. The rehearsal uses the old executable to save a checkpoint, rechecks the exact capture and retry with this build, and restores the original backup with Beta 7. Each native job also exercises client changes and missing or altered originals.
+To test a package, replace `--binary target/release/tinybrain` with the path to the new ZIP. On macOS or Windows run each Python script directly with the corresponding target. The handoff rehearsal uses the old executable to save a checkpoint, rechecks the exact capture and retry with this build, and restores the original backup with Beta 7. Each native job also exercises client changes and missing or altered originals.
+
+The [search rehearsal](scripts/rehearse-search-upgrade.py) opens the original Beta 7 index read-only and compares five queries through both the CLI and MCP. It restores a working copy, adds another document, restarts the readers and restores a second backup. It checks the original bytes, matching records and a separate rollback with Beta 7. The [Linux result](evidence/linux-search-upgrade.json) identifies both builds and the script. With your own notebook, check a familiar search and the original bytes before adding new work.
 
 ## Rehearse the Beta 6 upgrade
 
@@ -2239,7 +2243,7 @@ Use at least two rounds. Increasing the count adds eight originals and one task 
 
 The [handoff rehearsal](scripts/rehearse-handoff.py) checks each packaged executable across abrupt restart, read-only MCP, CLI and backup restore. From a checkout in `v4/`, run `python3 scripts/rehearse-handoff.py --binary "$TB"` on synthetic data.
 
-Each native job runs the [research rehearsal](scripts/rehearse-research-search.py) on its packaged binary. It compares catalog editions and STIX version history, finds earlier decisions affected by changes, resumes a paused import and verifies restored results over read-only MCP. The Linux receipt checker matches the [recorded result](evidence/research/4.0.0-beta.8.dev.8/search.json) to the release binary and rehearsal script.
+Each native job runs the [research rehearsal](scripts/rehearse-research-search.py) on its packaged binary. It compares catalog editions and STIX version history, finds earlier decisions affected by changes, resumes a paused import and verifies restored results over read-only MCP. The Linux receipt checker matches the [recorded result](evidence/research/4.0.0-beta.8.dev.9/search.json) to the release binary and rehearsal script.
 
 All six native jobs [rehearse the Beta 4 upgrade](#rehearse-the-beta-4-upgrade) and check saved searches, subscriptions and inbox reviews against their packaged executables. A retained comparison must survive later refreshes, removal and reuse of the saved query name, and backup and restore. The checks also cover interrupted TAXII transfers, conditional RSS updates, NIST CSF mappings and OWASP Top 10 links to CWE. The [Beta 3 upgrade](#rehearse-the-beta-3-upgrade) also checks that KEV results and earlier evidence survive a backup and restore. These checks exercise controlled inputs. Verify the origin and terms of any files you import separately.
 
@@ -2260,6 +2264,8 @@ Run `python3 scripts/check-receipts.py` to check the committed test records agai
 
 The Helix database dependency excludes its upstream query telemetry crate and an unused second S3 client from this build. The patch retains the upstream server's default feature for other consumers. Tinybrain has no setting to enable it. Helix's root Apache-2.0 text is included alongside the patch. Several active Helix crates omit a Cargo license field. Their entries in the inventory point to the repository license. The native ZIPs include the source notices that correspond to the compiler's package inventory. The scope and upstream macOS SDK note are documented in the [release notes](RELEASE.md).
 
-The [RustSec scan](evidence/rustsec.json) covers all locked Rust dependencies. It reports zero entries in the vulnerability category, five unmaintained packages and one memory-safety warning for `lru 0.16.4` through Tantivy. The fixed cache release falls outside Tantivy 0.26's version range. Tantivy's document-store cache uses integer keys. The reported failure requires a panicking key destructor. A Tantivy upgrade still requires checking existing search indexes. To reproduce the scan, install cargo-audit 0.23.0, check out the recorded RustSec advisory database commit and run `python3 scripts/audit-dependencies.py /path/to/advisory-db` from this directory. This offline scan skips registry yank checks.
+The [RustSec scan](evidence/rustsec.json) covers every locked Rust package. It found no vulnerability or unsoundness matches. Tantivy now uses `lru 0.18.5`, which includes the [cache safety fix](https://rustsec.org/advisories/RUSTSEC-2026-0253.html). RustSec still lists `bincode`, `chrono` and `paste` as unmaintained. [Release notes](RELEASE.md#package-inventory-and-remaining-warnings) explain the affected paths.
+
+To reproduce the scan, install cargo-audit 0.23.0, check out the recorded RustSec advisory database commit and run `python3 scripts/audit-dependencies.py /path/to/advisory-db` from this directory. This offline scan skips registry yank checks. The audit command exits unsuccessfully on a vulnerability or unsoundness warning. CI checks the recorded audit against the lockfile and runs `cargo fmt --check` with the pinned Rust formatter.
 
 This build supports private, local engagement directories under a trusted OS account. Shared multi-user authorization, migration of assessments in other record types, remote artifact storage and automated retention, a persistent writer service, semantic models, the remaining v3 MCP tools and arguments, remote interfaces and additional platforms remain planned. Use the existing v3 binary to access historical data. The architecture and broader contract are in the [phase-zero review](https://github.com/rainmana/tinybrain/blob/32aa9c25b1c31caea52b28ea9dbd214864e98514/docs/v4/README.md).

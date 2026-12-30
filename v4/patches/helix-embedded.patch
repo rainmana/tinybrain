@@ -12,7 +12,7 @@ index 8a608d8..3c07e7a 100644
  [workspace.lints.clippy]
  wildcard_enum_match_arm = "deny"
 diff --git a/crates/db/Cargo.toml b/crates/db/Cargo.toml
-index 33fde48..5556968 100644
+index 33fde48..bbe3b77 100644
 --- a/crates/db/Cargo.toml
 +++ b/crates/db/Cargo.toml
 @@ -11,7 +11,7 @@ helix-ast = { path = "../ast" }
@@ -24,15 +24,17 @@ index 33fde48..5556968 100644
  # Async runtime
  tokio = { version = "1", features = ["rt-multi-thread", "sync", "macros", "fs", "time"] }
  futures = "0.3"
-@@ -40,7 +40,7 @@ rkyv = "0.8"
+@@ -40,8 +40,8 @@ rkyv = "0.8"
  thiserror = "2"
  
  # Object storage
 -object_store = { version = "0.12", features = ["aws"] }
+-tantivy = { version = "0.26", features = ["quickwit"] }
 +object_store = { version = "0.12", features = ["aws"], optional = true }
- tantivy = { version = "0.26", features = ["quickwit"] }
++tantivy = { version = "=0.27.0", features = ["quickwit"] }
  sha2 = "0.11"
  stable_deref_trait = "1"
+ tempfile = "3"
 @@ -78,7 +78,8 @@ helix-db-testkit = { path = "../db-testkit" }
  reqwest = "0.13.3"
  
@@ -566,3 +568,39 @@ index 047fd55..8aa3b61 100644
              object_store_cache_options: match object_store_cache {
                  None => slatedb::config::ObjectStoreCacheOptions {
                      root_folder: None,
+diff --git a/crates/db/src/search/text/compaction.rs b/crates/db/src/search/text/compaction.rs
+index 1c73b0e..34f2775 100644
+--- a/crates/db/src/search/text/compaction.rs
++++ b/crates/db/src/search/text/compaction.rs
+@@ -595,5 +595,5 @@ fn apply_stale_document_deletes(
+ fn prune_unreferenced_output_files(output_dir: &Path, index: &Index) -> Result<(), HelixDbError> {
+     let mut referenced_files = index
+-        .searchable_segment_metas()
++        .load_metas()
+         .map_err(|err| {
+             HelixDbError::Config(format!(
+@@ -601,7 +601,5 @@ fn prune_unreferenced_output_files(output_dir: &Path, index: &Index) -> Result<(
+             ))
+         })?
+-        .into_iter()
+-        .flat_map(|segment_meta| segment_meta.list_files())
+-        .collect::<HashSet<_>>();
++        .list_segment_files();
+     referenced_files.insert(PathBuf::from(META_JSON_FILE));
+     referenced_files.insert(PathBuf::from(MANAGED_JSON_FILE));
+diff --git a/crates/db/src/search/text/hot_directory.rs b/crates/db/src/search/text/hot_directory.rs
+index bd2233e..b72c34b 100644
+--- a/crates/db/src/search/text/hot_directory.rs
++++ b/crates/db/src/search/text/hot_directory.rs
+@@ -423,10 +423,5 @@ impl Directory for HotDirectory {
+ 
+ fn list_index_files(index: &Index) -> tantivy::Result<HashSet<PathBuf>> {
+-    let index_meta = index.load_metas()?;
+-    let mut files: HashSet<PathBuf> = index_meta
+-        .segments
+-        .into_iter()
+-        .flat_map(|segment_meta| segment_meta.list_files())
+-        .collect();
++    let mut files = index.load_metas()?.list_segment_files();
+     files.insert(Path::new("meta.json").to_path_buf());
+     files.insert(Path::new(".managed.json").to_path_buf());

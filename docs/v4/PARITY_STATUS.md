@@ -2,17 +2,17 @@
 
 **[Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) supports a local notebook under one trusted OS account.** You can preserve original files, review a finding, track changes in reference data and [replay the evidence behind a decision](../../v4/README.md#save-and-verify-a-reassessment-report). Keep a verified backup and test upgrades on a copy. Shared access, the v4 dashboard and full compatibility with earlier clients remain open.
 
-The baseline here is [`main` after #97 at `1b760ee`](https://github.com/rainmana/tinybrain/commit/1b760ee39456d5f1ef325eb2b47c3e63a5511394). That build [verifies a handoff between clients](IMPLEMENTATION_LEDGER.md#recalling-an-agent-handoff).
+The baseline here is [`main` after #98 at `bb2236a`](https://github.com/rainmana/tinybrain/commit/bb2236a1666ee9682ed1a24b473be93137f05114). That build [checks evidence before a client turn](IMPLEMENTATION_LEDGER.md#checking-evidence-before-a-client-turn).
 
 ## How much is left?
 
-At that commit, **44 of 47 [product acceptance cases](https://github.com/rainmana/tinybrain/blob/1b760ee39456d5f1ef325eb2b47c3e63a5511394/docs/v4/product-acceptance.json)** linked to a test script and recorded results. The three broader cases still need end-to-end evidence for recovery when publishing files fails, competing reviews under different access grants, and time-specific source mappings with separate authorization to acquire data.
+At that commit, **45 of 48 [product acceptance cases](https://github.com/rainmana/tinybrain/blob/bb2236a1666ee9682ed1a24b473be93137f05114/docs/v4/product-acceptance.json)** linked to a test script and recorded results. The three broader cases still need end-to-end evidence for recovery when publishing files fails, competing reviews under different access grants, and time-specific source mappings with separate authorization to acquire data.
 
 Those cases cover selected workflows. Several share tests, and some results come from earlier builds. The [original matrix](FEATURE_PARITY_MATRIX.md) groups 3,904 source claims, including examples and parameter descriptions, into 38 profiles. The [accounting rules](IMPLEMENTATION_PLAN.md#work-accounting) explain why neither count yields a completion percentage.
 
 The [v4 milestone](https://github.com/rainmana/tinybrain/milestone/1) tracks larger work areas. For example, [search](https://github.com/rainmana/tinybrain/issues/8) already covers indexed observations, findings and pinned datasets while richer notebook queries and duplicate review remain open. The [release checklist](https://github.com/rainmana/tinybrain/issues/15) also requires recovery, compatibility and distribution evidence.
 
-The [per-turn recall test](../../v4/evidence/research/4.0.0-beta.8.dev.8/turn-recall.json) adds one client case to the development packages, bringing the count to **45 linked cases out of 48**. The three broader cases remain open.
+The development build adds a [Beta 7 search upgrade test](../../v4/evidence/linux-search-upgrade.json), bringing the count to **46 linked cases out of 49**. The three broader cases remain open.
 
 For a current count, run the following from the repository root. It checks the references in [product acceptance](product-acceptance.json) and lists cases without evidence. A reference to a contract can cover just one part of that contract.
 
@@ -24,9 +24,9 @@ python3 docs/v4/tools/validate_audit.py --product-status
 
 The development packages include an [optional check before each user prompt](../../v4/README.md#require-fresh-evidence-before-a-turn). A [Linux test](../../v4/scripts/rehearse-codex-turns.py) verifies the Codex hook across six submissions and a restart. A separate [wrapper test](../../v4/scripts/rehearse-turn-recall.py) checks that failed recall prevents a one-request client from starting.
 
-1. **Address the [maintenance backlog](SECURITY_ROADMAP.md#maintenance-backlog).** Start with the RustSec unsoundness warning. Preserve the original Helix probe evidence when updating formatting.
+1. **Test recovery on real hardware.** Compare acknowledged writes and restored bytes after slow storage and abrupt power loss. Measure cold and warm searches, sustained imports, disk use and backup time on the [planned workloads](IMPLEMENTATION_PLAN.md).
 2. **Expand [client coverage](#agent-skills-and-the-docs-site).** Test additional clients, versions and operating systems with a clean profile. Verify which requests trigger a check after a disconnect or context reset.
-3. **Test recovery on real hardware.** Compare acknowledged writes and restored bytes after slow storage and abrupt power loss. Keep the [single-account boundary](SECURITY_ROADMAP.md#local-priorities) until grants, audit and retention are ready.
+3. **Prepare signed distribution.** Track the remaining [dependency reviews and installer work](SECURITY_ROADMAP.md#maintenance-backlog) alongside [release verification](https://github.com/rainmana/tinybrain/issues/15). Keep the [single-account boundary](SECURITY_ROADMAP.md#local-priorities) until grants, audit and retention are ready.
 
 ## Agent skills and the docs site
 

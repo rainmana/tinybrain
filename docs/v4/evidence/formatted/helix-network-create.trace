@@ -1,0 +1,24 @@
+143683 +++ exited with 0 +++
+143680 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=143683, si_uid=1000, si_status=0, si_utime=0, si_stime=1 /* 0.01 s */} ---
+143680 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+143705 +++ exited with 0 +++
+143704 +++ exited with 0 +++
+143706 +++ exited with 0 +++
+143701 +++ exited with 0 +++
+143700 +++ exited with 0 +++
+143703 +++ exited with 0 +++
+143699 +++ exited with 0 +++
+143702 +++ exited with 0 +++
+143688 +++ exited with 0 +++
+143689 +++ exited with 0 +++
+143684 +++ exited with 0 +++
+143694 +++ exited with 0 +++
+143691 +++ exited with 0 +++
+143693 +++ exited with 0 +++
+143695 +++ exited with 0 +++
+143687 +++ exited with 0 +++
+143690 +++ exited with 0 +++
+143686 +++ exited with 0 +++
+143692 +++ exited with 0 +++
+143685 +++ exited with 0 +++
+143680 +++ exited with 0 +++

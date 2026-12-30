@@ -10,7 +10,8 @@ import zipfile
 
 from engine_sources import HELIX, SLATEDB
 from upgrade_evidence import (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade,
-                              check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade)
+                              check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade,
+                              check_search_upgrade)
 from writer_evidence import check_writer
 
 TARGETS = {f'{arch}-{system}' for arch in ('x86_64', 'aarch64') for system in
@@ -42,6 +43,7 @@ def verify(directory, target, commit, version):
         require(audit['cargo_lock_sha256'] == lock_digest and audit == json.loads(
             (ROOT / 'evidence/rustsec.json').read_bytes()), 'Advisory receipt mismatch')
         require(audit['vulnerabilities'] == [], 'Unresolved RustSec vulnerabilities')
+        require(audit['warnings'].get('unsound', []) == [], 'Unresolved RustSec unsoundness')
         require(report['target'] == target and report['commit'] == commit and report['version'] == version,
                 'Build identity mismatch')
         check = report['acceptance']
@@ -85,6 +87,7 @@ def verify(directory, target, commit, version):
         check_beta5_upgrade(directory / 'beta5-upgrade.json', target, version, binary_hash, checksum)
         check_beta6_upgrade(directory / 'beta6-upgrade.json', target, version, binary_hash, checksum)
         check_beta7_upgrade(directory / 'beta7-upgrade.json', target, version, binary_hash, checksum)
+        check_search_upgrade(directory / 'search-upgrade.json', target, version, binary_hash, checksum)
         props = {p['name']: p['value'] for p in bom['metadata']['properties']}
         root = bom['metadata']['component']
         require(bom['bomFormat'] == 'CycloneDX' and props['tinybrain:target'] == target

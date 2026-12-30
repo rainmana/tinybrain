@@ -1,0 +1,21 @@
+152167 +++ exited with 0 +++
+152160 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=152167, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+152160 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+152181 +++ exited with 0 +++
+152184 +++ exited with 0 +++
+152187 +++ exited with 0 +++
+152185 +++ exited with 0 +++
+152192 +++ exited with 0 +++
+152193 +++ exited with 0 +++
+152189 +++ exited with 0 +++
+152190 +++ exited with 0 +++
+152191 +++ exited with 0 +++
+152183 +++ exited with 0 +++
+152182 +++ exited with 0 +++
+152178 +++ exited with 0 +++
+152180 +++ exited with 0 +++
+152177 +++ exited with 0 +++
+152188 +++ exited with 0 +++
+152179 +++ exited with 0 +++
+152186 +++ exited with 0 +++
+152160 +++ exited with 0 +++

@@ -1,7 +1,7 @@
 {
   "baseline": "4.0.0-beta.4",
   "beta4_upgrade_and_rollback": true,
-  "candidate_binary_sha256": "b79c4d0a3d5f5c09bcd2bd61373661ce18e8124412dd08b1b8ccd17bd9adc592",
+  "candidate_binary_sha256": "9406acf0fa613261a57a94ca4944a76d6bb1fbeae82d0b7b974ca5331b258cd2",
   "candidate_zip_sha256": null,
   "changed_query_rejected": true,
   "citations_checked": 9,
@@ -22,7 +22,7 @@
     "tests/csf/core-2.json": "07418afcf84aad2dece3f00e7112e22db4d354bff646e830aa3bb862168d520a",
     "tests/csf/mapping.json": "acfc32d96338f2d279520d5abb6f607a43c0408e3c4b107abe9c5ed910183a12",
     "tests/stix/review.json": "f3a9dc247d9ac4ae06e503a0a1fda21e5ad6e4293d7aa5cee12da41973c944b2",
-    "upgrade_evidence.py": "327be378d0786378a19f2114d1970832b624f0c9d0b632c82669df8985f63dc6",
+    "upgrade_evidence.py": "03e84e8762cb4fdde12badce24c56d7d14dbac5750cafd4d8ed3be2ac5b3efe7",
     "upgrade_packages.py": "1bdcffc67cceaab0a4d76ffc6879fe3937508a7137d06079694cbe021b94ccab"
   },
   "sources": {
@@ -43,5 +43,5 @@
   "trace_cursor_replayed": true,
   "trace_depth": 3,
   "trace_edges": 5,
-  "version": "4.0.0-beta.8.dev.8"
+  "version": "4.0.0-beta.8.dev.9"
 }

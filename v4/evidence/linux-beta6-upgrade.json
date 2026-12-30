@@ -1,7 +1,7 @@
 {
   "baseline": "4.0.0-beta.6",
   "beta6_upgrade_and_rollback": true,
-  "candidate_binary_sha256": "b79c4d0a3d5f5c09bcd2bd61373661ce18e8124412dd08b1b8ccd17bd9adc592",
+  "candidate_binary_sha256": "9406acf0fa613261a57a94ca4944a76d6bb1fbeae82d0b7b974ca5331b258cd2",
   "candidate_zip_sha256": null,
   "closed_during_pagination": true,
   "cursor_isolation_verified": true,
@@ -33,10 +33,10 @@
   "scenario_sha256": {
     "mcp_test_client.py": "1d8a241909a28558d3163b1b7c971144bb4173af3c40e3bae981b869dab2c64c",
     "rehearse-reassessment.py": "2972f01551d20bf930ef329c7ad4ddf0e973346c08d753f02a912fafbfba806f",
-    "upgrade_evidence.py": "327be378d0786378a19f2114d1970832b624f0c9d0b632c82669df8985f63dc6",
+    "upgrade_evidence.py": "03e84e8762cb4fdde12badce24c56d7d14dbac5750cafd4d8ed3be2ac5b3efe7",
     "upgrade_packages.py": "1bdcffc67cceaab0a4d76ffc6879fe3937508a7137d06079694cbe021b94ccab"
   },
   "synthetic": true,
   "target": "x86_64-unknown-linux-gnu",
-  "version": "4.0.0-beta.8.dev.8"
+  "version": "4.0.0-beta.8.dev.9"
 }
