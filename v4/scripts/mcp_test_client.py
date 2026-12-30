@@ -69,8 +69,12 @@ def mcp_client(binary, directory, env, allow_write=False, *, expected_version=VE
         finally:
             child.stdin.close()
             try:
-                child.wait(timeout=8)
+                status = child.wait(timeout=8)
             except subprocess.TimeoutExpired:
                 child.kill()
                 child.wait()
                 raise
+        # A valid final reply can precede an error while the server closes.
+        # Check only after normal completion so a failed request stays visible.
+        if not kill_after_calls and status:
+            raise AssertionError(f'MCP exited with status {status} during shutdown')

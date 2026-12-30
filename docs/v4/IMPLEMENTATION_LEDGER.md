@@ -1002,3 +1002,33 @@ The [formatting replay](HELIX_CAPABILITY_VALIDATION.md#formatting-replay) preser
 The [release workflow](../../.github/workflows/v4.yml) runs the [per-turn recall rehearsal](../../v4/scripts/rehearse-turn-recall.py) with the executable and helper extracted from each native ZIP. [Assembly](../../v4/scripts/assemble-release.py) checks the target, ZIP, executable, helper and test sources against that result before adding the package to `SHA256SUMS`. A missing check or a [local executable result](../../v4/evidence/research/4.0.0-beta.8/turn-recall.json) cannot satisfy the package check. These synthetic runs cover client dispatch under one trusted OS account. They make no inference requests.
 
 On Linux and macOS the [README test](../../v4/scripts/test-readme.py) runs the [two-review example](../../README.md#new-in-beta-8) from the guides. It checks that the PDF citation changes sides and the web citation keeps the same stance. The [Beta 7 search upgrade](../../v4/evidence/linux-search-upgrade.json), [patched Helix diagnostic](../../v4/evidence/engine/formatted/helix-probe-runs.json) and [dependency audit](../../v4/evidence/rustsec.json) record the Beta 8 build inputs and results.
+
+## Delayed sync and paired search on Beta 8
+
+The [Beta 8 release](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.8) contains six native ZIPs from [the tagged workflow](https://github.com/rainmana/tinybrain/actions/runs/52695635535). The following measurements use the public Linux x64 ZIP from `261607a` and the [published checksums](../../v4/tests/fixtures/v4.0.0-beta.8-SHA256SUMS). The [drivers and test procedure](RELEASE_READINESS.md#reproduce-the-linux-recovery-and-search-checks) came after the release. The shared [MCP test client](../../v4/scripts/mcp_test_client.py) now rejects an unexpected nonzero exit after a valid reply. The intentional stop tests still require abrupt termination.
+
+### What survives an interrupted batch?
+
+The [delayed sync result](../../v4/evidence/storage/4.0.0-beta.8/slow-storage.json) records four acknowledged originals and two independent interruptions of the same four-record batch. When the writer stopped at a write-ahead log directory sync, the reader saw the four earlier records. Retry created all four pending records. At a compacted table directory sync the reader saw eight records. Retry created none. Each copy accepted one further write and restored all nine searchable originals. Both outcomes are valid for a batch without a reply. Inspect before retrying. A running kernel retained the filesystem cache through both interruptions.
+
+### How much did the notebook grow?
+
+Each run wrote a fresh notebook using batches of up to 32 observations. Each observation contained 256 synthetic bytes. The [1,000-record run](../../v4/evidence/storage/4.0.0-beta.8/search-benchmark.json) used 32 requests and the [10,000-record run](../../v4/evidence/storage/4.0.0-beta.8/search-10000.json) used 313. To repeat the latter, change `--records` to `10000` and save the output separately. Both runs checked every restored original and the complete file inventory. SST compression was off.
+
+| Originals | Write time | Backup size | Payload files | Backup time | Restore time | Peak child RSS |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 10.29 s | 10.01 MiB | 626 | 1.33 s | 1.67 s | 240.6 MiB |
+| 10,000 | 129.82 s | 142.77 MiB | 5,682 | 6.36 s | 6.16 s | 386.4 MiB |
+
+The larger notebook stored 2.44 MiB of original bytes. The backup included 100.59 MiB in compacted tables and 24.38 MiB in the write-ahead log. The inventory counts all retained tables. Measure active tables, checkpoint retention and compaction at the next size before setting a capacity limit. The two runs cannot predict when a particular notebook will reach the 50,000-file backup limit.
+
+### How much did starting a process cost?
+
+Each cell gives p50 / p95 / p99 in milliseconds over 100 paired single-hit searches on a restored copy. The second column includes launching and initializing the server. The third measures the request within that same interval. The last uses a server that already answered one warmup query.
+
+| Originals | Launch through first reply | First request alone | Reused server request |
+| ---: | ---: | ---: | ---: |
+| 1,000 | 164.4 / 241.8 / 296.7 | 55.6 / 90.0 / 131.9 | 54.5 / 94.1 / 174.4 |
+| 10,000 | 189.1 / 278.2 / 313.0 | 82.4 / 118.2 / 135.6 | 78.4 / 102.6 / 144.0 |
+
+The benchmark ran once per size on a shared Linux x64 host using OverlayFS, a four-CPU quota and a 16 GiB memory limit. It retained the OS cache and used one request at a time. The results describe this workload. Latency budgets, cold disk reads, concurrent clients, physical slow media and [power-loss recovery](RELEASE_READINESS.md#disposable-power-loss-trial) still need separate measurements.

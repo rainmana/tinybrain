@@ -1,6 +1,6 @@
 # Tinybrain v4: phase-zero review
 
-Start with the [feature parity guide](PARITY_STATUS.md) to see what [Beta 8](../../v4/RELEASE.md#new-in-beta-8) covers and what remains across all 38 feature profiles.
+Start with the [feature parity guide](PARITY_STATUS.md) to see what [Beta 8](../../v4/RELEASE.md#new-in-beta-8) covers and what remains across all 38 feature profiles. See the [local release candidate checklist](RELEASE_READINESS.md) for the recovery, workload, client and distribution checks.
 
 The Rust implementation on `main` serves security engineering and intelligence work. The [security roadmap](SECURITY_ROADMAP.md) distinguishes current capabilities, demonstrated legacy behavior and planned workflows. See the [build and usage guide](../../v4/README.md) and [implementation ledger](IMPLEMENTATION_LEDGER.md) for its verified scope. The material below records the phase-zero baseline.
 

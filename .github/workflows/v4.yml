@@ -74,6 +74,8 @@ jobs:
           python scripts/test-rss-feed.py -v
       - name: Test the offline ASVS converter with synthetic records
         run: python scripts/test-asvs.py -v
+      - name: Check MCP process shutdown and expected interruptions
+        run: python scripts/test-mcp-client.py -v
       - name: Check turn refusals, timeouts and privacy
         run: python scripts/test-turn-recall.py -v
       - name: Check temporary executable cleanup
@@ -132,6 +134,16 @@ jobs:
         run: |
           python ../docs/v4/tools/deny_network.py python scripts/test-storage-errors.py \
             "dist/tinybrain-$TARGET.zip" --target "$TARGET" --deadlines
+      - name: Check interrupted writes and measure restored search with the packaged binary
+        if: runner.os == 'Linux'
+        run: |
+          python scripts/test-benchmark-search.py -v
+          offline=(python ../docs/v4/tools/deny_network.py python)
+          "${offline[@]}" scripts/test-slow-storage.py "dist/tinybrain-$TARGET.zip" \
+            --target "$TARGET" --receipt dist/slow-storage.json
+          "${offline[@]}" scripts/benchmark-search.py "dist/tinybrain-$TARGET.zip" \
+            --target "$TARGET" --records 1000 --batch-size 32 --queries 100 > dist/search-benchmark.json
+          python scripts/test-storage-evidence.py "dist/tinybrain-$TARGET.zip" -v
       - name: Replay three synthetic model reviews with the packaged executable
         run: python scripts/test-model-review.py "$TARGET" "dist/tinybrain-$TARGET.zip"
       - name: Rehearse TAXII resume, subscription refresh and restore with the packaged executable
