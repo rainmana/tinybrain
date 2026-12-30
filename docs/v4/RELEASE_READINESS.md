@@ -14,28 +14,51 @@ For each supported target, record the commit, package and executable hashes, OS,
 
 ## Reproduce the Linux recovery and search checks
 
-Use a [published Beta 8 ZIP](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.8) for x64 or ARM64. Verify the ZIP against its release checksum before executing it. Set `ZIP` to its absolute path. The commands below also check the [recorded Beta 8 checksum](../../v4/tests/fixtures/v4.0.0-beta.8-SHA256SUMS). These two test drivers live in the source checkout after Beta 8. Run the commands from `v4/` on native Linux with Bash, Python 3.11+, libseccomp and a version of strace that supports `--kill-on-exit` and fault injection. Keep the scratch directory on the filesystem you intend to measure.
+Use the [source checkout for your build](../../v4/README.md#build). Both drivers check the executable version against `Cargo.toml`. To reproduce the published [Beta 8 results](IMPLEMENTATION_LEDGER.md#delayed-sync-and-paired-search-on-beta-8), use the [drivers and instructions from #101](https://github.com/rainmana/tinybrain/blob/fe7ec5277676862a8b6d142393f3ca1c287d8516/docs/v4/RELEASE_READINESS.md#reproduce-the-linux-recovery-and-search-checks) with the verified Beta 8 ZIP.
+
+Run the commands from `v4/` on native Linux with Bash, Python 3.11+, libseccomp and a version of strace that supports `--kill-on-exit` and fault injection. Set `TMPDIR` to a private directory on the filesystem to measure. For a candidate package, verify the ZIP first and set `ZIP` to its absolute path.
 
 ```sh
 set -euo pipefail
 umask 077
 TARGET="$(uname -m)-unknown-linux-gnu"
-expected=$(awk -v file="tinybrain-$TARGET.zip" '$2 == file {print $1}' tests/fixtures/v4.0.0-beta.8-SHA256SUMS)
-test "$(sha256sum < "${ZIP:?}" | cut -d ' ' -f1)" = "$expected"
 OUT=$(mktemp -d)
 run_offline=(python3 ../docs/v4/tools/deny_network.py python3)
-"${run_offline[@]}" scripts/test-slow-storage.py "$ZIP" --target "$TARGET" \
-  --receipt "$OUT/slow-storage.json"
+"${run_offline[@]}" scripts/test-slow-storage.py "${ZIP:?}" --target "$TARGET" \
+  --sst-compression zstd --receipt "$OUT/slow-storage.json"
 "${run_offline[@]}" scripts/benchmark-search.py "$ZIP" --target "$TARGET" \
-  --records 1000 --batch-size 32 --queries 100 > "$OUT/search-benchmark.json"
+  --sst-compression zstd --records 1000 --batch-size 32 --queries 100 > "$OUT/search-benchmark.json"
 printf 'Results in %s\n' "$OUT"
 ```
+
+Both drivers default to `none` for historical comparisons. CI selects `zstd` explicitly. The [Beta 8 upgrade test](../../v4/README.md#rehearse-the-beta-8-upgrade) separately checks the unset application default and an explicit opt-out.
 
 - **Delayed writes.** The [interruption test](../../v4/scripts/test-slow-storage.py) delays write-ahead log directory syncs by 100 ms. It records acknowledgments for a single observation and a batch of three. In two copies it kills a later writer during a directory sync, first in the log and then in the compacted tables. All four acknowledged originals must survive. The four pending records can be entirely present or entirely absent. The test checks this before retry, adds another record and verifies all nine by contents, digest and search after restore. It also compares file hashes around reads and retries. The kernel and filesystem cache stay live.
 - **Paired searches.** The [benchmark](../../v4/scripts/benchmark-search.py) writes deterministic 256-byte originals through MCP, checks the backup, moves the live directory aside and reads back every restored original. It alternates which reader searches first for each term. One reader starts a new MCP process for each request. The other uses one process after a warmup query. Only one request runs at a time. Timings include transport and JSON decoding. The launch measurement also includes MCP initialization. The OS cache stays intact and the originals were read before searching.
 - **Reading the report.** Raw samples are in nanoseconds. The script reports nearest-rank percentiles for at least 100 samples. Peak child RSS in KiB is the largest child process peak for the run. It does not measure total concurrent memory. Backup bytes include the manifest. Check remaining file and manifest capacity before larger runs. Record hardware, load and storage details separately. Measure again on an idle host before setting budgets.
 
 The [build workflow](../../.github/workflows/v4.yml) runs both checks on the two Linux packages. [Release assembly](../../v4/scripts/storage_evidence.py) checks the target, executable, ZIP, test sources, recovery outcomes, inventory totals and paired timings. It enforces correctness without a latency cutoff. The JSON files travel with the native CI artifacts. The public downloads contain the six ZIPs and `SHA256SUMS`. For the separate measurements on the released Linux x64 ZIP, see the [Beta 8 results](IMPLEMENTATION_LEDGER.md#delayed-sync-and-paired-search-on-beta-8).
+
+## Compare compression and table retention
+
+Start with a [prepared source tree](../../v4/README.md#build). This exercise builds the executable and the read-only manifest decoder from the same checkout. Keep other workloads off the host. Run from `v4/` in the same shell as above, with `OUT` set to a new private directory.
+
+```sh
+cargo build --locked --release --bin tinybrain --example active_tables
+BIN="${CARGO_TARGET_DIR:-target}/release"
+for corpus in padded identifiers; do
+  for codec in none zstd; do
+    "${run_offline[@]}" scripts/benchmark-search.py "$BIN/tinybrain" \
+      --records 10000 --batch-size 32 --queries 100 --corpus "$corpus" \
+      --sst-compression "$codec" --table-probe "$BIN/examples/active_tables" \
+      > "$OUT/$corpus-$codec.json"
+  done
+done
+```
+
+Both corpora keep the same searchable term and record length. The second replaces most padding with twelve synthetic hexadecimal identifiers per record. Check the executable and corpus hashes within each pair. Compare backup size, file headroom, write time, search percentiles and peak memory. These are separate notebooks. Differences in write speed can affect compaction and the files still present when the backup starts.
+
+The optional decoder receives only manifest bytes from the restored copy, after timing and memory measurements. The `tables` totals partition the `compacted` component. `active` covers the latest manifest. `checkpoint_only` covers additional tables referenced by checkpoints in that manifest. `other` covers the remaining table files. They can include work in progress. **No group identifies files safe to delete.** The script checks all file hashes again after inspection.
 
 ## Disposable power-loss trial
 

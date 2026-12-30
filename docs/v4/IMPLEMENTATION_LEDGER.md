@@ -1032,3 +1032,50 @@ Each cell gives p50 / p95 / p99 in milliseconds over 100 paired single-hit searc
 | 10,000 | 189.1 / 278.2 / 313.0 | 82.4 / 118.2 / 135.6 | 78.4 / 102.6 / 144.0 |
 
 The benchmark ran once per size on a shared Linux x64 host using OverlayFS, a four-CPU quota and a 16 GiB memory limit. It retained the OS cache and used one request at a time. The results describe this workload. Latency budgets, cold disk reads, concurrent clients, physical slow media and [power-loss recovery](RELEASE_READINESS.md#disposable-power-loss-trial) still need separate measurements.
+
+## Compression and retained tables after Beta 8
+
+Development build `4.0.0-beta.9.dev.1` selects Zstandard for new engine tables and write-ahead logs. [Set `TINYBRAIN_SST_COMPRESSION=none`](../../v4/README.md#measure-backup-storage-and-try-compression) before starting a writer to use Beta 8’s default. The notebook schema, backup format, 512 KiB compaction target, checkpoint lifetimes and cleanup settings are unchanged.
+
+The [Beta 8 upgrade rehearsal](../../v4/evidence/linux-beta8-upgrade.json) used the published Linux x64 ZIP and a local optimized build. With the setting unset, all engine tables and WAL files together used 35,806 bytes after appending a repetitive 262,144-byte observation to the restored Beta 8 notebook. The next writer used `none`. The test found that entire second observation in a table file. Both versions restored separate copies of the mixed backup, checked original bytes and search results, and left the restored files unchanged. Beta 8 also restored its pre-upgrade backup.
+
+The [uncompressed](../../v4/evidence/storage/4.0.0-beta.9.dev.1/slow-none.json) and [compressed](../../v4/evidence/storage/4.0.0-beta.9.dev.1/slow-zstd.json) Linux interruption tests gave the same outcomes. Four acknowledged records survived both process stops. The pending batch of four was absent after the stop during WAL directory sync and fully present after the stop during compacted table directory sync. Each retry and subsequent write produced the expected nine originals after restore. Neither exercise cuts power to the storage device.
+
+### What changed at 10,000 observations?
+
+The [paired storage exercise](RELEASE_READINESS.md#compare-compression-and-table-retention) ran once per row in the order shown on a shared Linux x64 host with OverlayFS, a four-CPU quota and a 16 GiB memory limit. Each fresh notebook received 313 MCP requests of up to 32 records. Each original was 256 bytes, for 2.44 MiB in total. The padded corpus matches the [Beta 8 run](#delayed-sync-and-paired-search-on-beta-8). The second corpus replaces most spaces with twelve synthetic hexadecimal identifiers per note, increasing the number of indexed terms. Within each pair the program and original bytes matched by SHA-256. All four runs recovered every original, its metadata and digest with the live directory offline.
+
+| Corpus and raw result | Verified backup | Payload files | Writes | Backup | Restore | Peak child RSS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Padded, none](../../v4/evidence/storage/4.0.0-beta.9.dev.1/padded-none.json) | 141.04 MiB | 5,681 | 137.87 s | 12.06 s | 8.02 s | 320.2 MiB |
+| [Padded, Zstandard](../../v4/evidence/storage/4.0.0-beta.9.dev.1/padded-zstd.json) | 37.22 MiB | 5,636 | 148.72 s | 10.80 s | 7.84 s | 342.4 MiB |
+| [Identifiers, none](../../v4/evidence/storage/4.0.0-beta.9.dev.1/identifiers-none.json) | 235.26 MiB | 5,745 | 178.02 s | 10.17 s | 9.32 s | 388.4 MiB |
+| [Identifiers, Zstandard](../../v4/evidence/storage/4.0.0-beta.9.dev.1/identifiers-zstd.json) | 109.29 MiB | 5,677 | 185.68 s | 8.09 s | 7.76 s | 374.7 MiB |
+
+The backups were 73.6% and 53.5% smaller with Zstandard. The file counts fell by only 45 and 68. The 50,000-file limit and the 16 MiB backup manifest limit still apply. Compaction timing can change the inventory even with identical inputs. These measurements cover inline observations. A notebook dominated by original files or imported attachments can see much smaller savings.
+
+### Which tables did the latest manifest reference?
+
+The [decoder](../../v4/examples/active_tables.rs) inspected a restored copy after the timing and memory measurements. Each table column shows file count and MiB. Checkpoint-only tables appear in at least one directly referenced checkpoint manifest and are absent from the active set. The other tables can include compaction output in progress. The three groups add up to the verified `compacted` component before rounding. WAL and engine manifest bytes appear separately. The full backup also includes search, compaction metadata and the backup manifest.
+
+| Corpus and setting | Active | Checkpoint only | Other | WAL | Engine manifests |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Padded, none | 46 / 19.68 | 721 / 76.65 | 7 / 2.50 | 24.38 MiB | 13.22 MiB |
+| Padded, Zstandard | 26 / 3.89 | 695 / 13.45 | 5 / 0.42 | 3.83 MiB | 10.94 MiB |
+| Identifiers, none | 74 / 34.08 | 766 / 131.05 | 8 / 4.12 | 38.31 MiB | 20.19 MiB |
+| Identifiers, Zstandard | 50 / 15.39 | 711 / 56.43 | 5 / 2.04 | 13.16 MiB | 14.84 MiB |
+
+All four write phases finished in under five minutes. These snapshots include recent history. Measure again across checkpoint expiry and garbage collection during a longer paced run before setting capacity targets. Never remove individual engine files from these results.
+
+### What did reads cost?
+
+Each cell gives p50 / p95 / p99 in milliseconds for 100 single-hit searches after reading all restored originals. The two readers alternated which went first for each term. The reused process had one warmup query. The fresh interval includes launch and initialization. The OS cache stayed live. The readers returned the same expected note for every pair and the restored file hashes were unchanged after the reads and inventory.
+
+| Corpus and setting | Launch through first reply | Reused server request |
+| --- | ---: | ---: |
+| Padded, none | 208.3 / 284.9 / 373.3 | 86.9 / 113.5 / 154.1 |
+| Padded, Zstandard | 260.0 / 379.0 / 416.3 | 110.5 / 177.3 / 270.8 |
+| Identifiers, none | 253.9 / 359.3 / 424.2 | 123.6 / 176.0 / 214.1 |
+| Identifiers, Zstandard | 325.1 / 438.2 / 491.6 | 161.2 / 235.5 / 431.7 |
+
+Both compressed runs wrote and searched more slowly. Peak memory moved in different directions. The largest single child process peak excludes the decoder and cannot establish the memory needed by simultaneous scans. Recheck on representative hardware and workloads before setting performance budgets.

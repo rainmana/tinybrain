@@ -2,8 +2,12 @@
 import base64
 from contextlib import contextmanager
 import hashlib
+import json
+import os
 from pathlib import Path
 import runpy
+import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -11,6 +15,80 @@ bench = runpy.run_path(str(Path(__file__).with_name('benchmark-search.py')))
 
 
 class SearchTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == 'linux', 'Linux benchmark')
+    def test_compression_is_explicit_and_table_probe_is_optional(self):
+        main = bench['main']
+        executable = Path(sys.executable).resolve()
+        for options, compression, probe in [
+            ([], 'none', None),
+            (['--sst-compression', 'zstd', '--table-probe', sys.executable, '--corpus', 'identifiers'], 'zstd', executable),
+        ]:
+            def exercise(binary, root, records, queries, batch, selected, corpus):
+                self.assertEqual(os.environ['TINYBRAIN_SST_COMPRESSION'], compression)
+                self.assertEqual(selected, probe)
+                self.assertEqual(corpus, 'identifiers' if options else 'padded')
+                return {}
+
+            def version(*args):
+                return f"tinybrain {bench['VERSION']}".encode()
+
+            with self.subTest(options=options), patch.dict(os.environ, TINYBRAIN_SST_COMPRESSION='zstd'), \
+                    patch.object(sys, 'argv', ['benchmark-search.py', sys.executable, *options]), \
+                    patch.dict(main.__globals__, exercise=exercise, run=version), patch('builtins.print') as output:
+                main()
+                result = json.loads(output.call_args.args[0])
+                self.assertEqual(result['sst_compression'], compression)
+                self.assertEqual(result['corpus'], 'identifiers' if options else 'padded')
+                self.assertEqual(set(result['scripts_sha256']), {
+                    'benchmark-search.py', 'benchmark-notebook.py', 'mcp_test_client.py', 'upgrade_packages.py'})
+
+    def test_table_inventory_requires_consistent_storage_and_unchanged_probe(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            probe = root / 'probe'
+            probe.write_bytes(b'probe')
+            engine = root / 'engagement'
+            (engine / 'manifest').mkdir(parents=True)
+            (engine / 'manifest' / '1.manifest').write_bytes(b'manifest')
+            (engine / 'compacted').mkdir()
+            (engine / 'compacted' / 'a.sst').write_bytes(b'sst')
+            storage = dict(components=dict(compacted=dict(files=1, bytes=3)))
+
+            def decode(command, stdin, timeout):
+                self.assertEqual(command, [probe])
+                self.assertEqual(stdin.read(), b'manifest')
+                self.assertFalse(stdin.writable())
+                return b'{"tables":["a.sst"],"checkpoints":[]}'
+
+            with patch('subprocess.check_output', decode):
+                result = bench['inspect_tables'](probe, root, storage)
+                self.assertEqual(result['tables']['active'], dict(files=1, bytes=3))
+                self.assertEqual(result['probe_sha256'], hashlib.sha256(b'probe').hexdigest())
+                self.assertEqual(set(result), {'tables', 'probe_sha256', 'probe_source_sha256',
+                                               'inventory_script_sha256'})
+                with self.assertRaises(AssertionError):
+                    bench['inspect_tables'](probe, root, dict(components={}))
+
+            def changed(*args, **kwargs):
+                probe.write_bytes(b'changed')
+                return decode(*args, **kwargs)
+
+            with patch('subprocess.check_output', changed), self.assertRaises(AssertionError):
+                bench['inspect_tables'](probe, root, storage)
+
+    def test_identifier_corpus_preserves_terms_and_record_length(self):
+        for i in (0, 1, 999999):
+            padded = bench['observation'](i, 'padded')
+            self.assertEqual(padded, bench['sample'](i))
+            enriched = bench['observation'](i, 'identifiers')
+            self.assertEqual(enriched[:2], padded[:2])
+            self.assertEqual(len(enriched[2]), 256)
+            self.assertTrue(enriched[2].startswith(padded[2].rstrip(b' ')))
+            words = enriched[2].splitlines()[1].split()
+            self.assertEqual(len(set(words)), 12)
+            for word in words:
+                self.assertRegex(word, b'^[0-9a-f]{16}$')
+
     def test_nearest_rank_only_for_at_least_a_hundred_samples(self):
         samples = list(range(100, 0, -1))
         self.assertEqual(bench['summary'](samples[:-1]), dict(count=99, samples_ns=samples[:-1]))
@@ -74,11 +152,11 @@ class SearchTests(unittest.TestCase):
                                  sha256=hashlib.sha256(body).hexdigest()))
             return dict(result=dict(structuredContent=dict(engagement_id='test', observations=rows)))
 
-        self.assertEqual(bench['verify_originals'](request, 'test', 33),
+        self.assertEqual(bench['verify_originals'](request, 'test', 33, 'padded'),
                          hashlib.sha256(b''.join(expected.values())).hexdigest())
         items[bench['sample'](32)[0]] = bench['sample'](0)[2]
         with self.assertRaises(AssertionError):
-            bench['verify_originals'](request, 'test', 33)
+            bench['verify_originals'](request, 'test', 33, 'padded')
 
 
 if __name__ == '__main__':

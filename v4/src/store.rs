@@ -271,19 +271,16 @@ pub(crate) async fn with_writer<T>(
     write: impl AsyncFnOnce(&Client) -> Result<T>,
 ) -> Result<T> {
     let source = disk(root);
-    // Each table carries its own codec. Keep the engine default unless the
-    // operator opts in for this process. Setting Slate options resets the
-    // codec, so apply the override last, including for compaction and WAL.
-    let mut config = local_writer_config(&source);
-    if let Some(value) = std::env::var_os("TINYBRAIN_SST_COMPRESSION") {
-        const USAGE: &str = "TINYBRAIN_SST_COMPRESSION must be none or zstd";
-        let codec = value
-            .to_str()
-            .context(USAGE)?
-            .parse()
-            .map_err(|_| anyhow::anyhow!(USAGE))?;
-        config = config.with_sst_compression(codec);
-    }
+    // Each table carries its own codec, so existing notebooks can mix both.
+    // Apply this last because setting Slate options resets the codec.
+    const USAGE: &str = "TINYBRAIN_SST_COMPRESSION must be none or zstd";
+    let codec = std::env::var_os("TINYBRAIN_SST_COMPRESSION")
+        .unwrap_or_else(|| "zstd".into())
+        .to_str()
+        .context(USAGE)?
+        .parse()
+        .map_err(|_| anyhow::anyhow!(USAGE))?;
+    let config = local_writer_config(&source).with_sst_compression(codec);
     writer::run(root, config, write)
         .await
         .map_err(|error| kind.explain_deadline(error))

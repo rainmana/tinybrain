@@ -19,7 +19,7 @@ mod store;
 #[command(
     version,
     about = "Store and retrieve original research evidence in a local engagement",
-    after_help = "Set TINYBRAIN_SST_COMPRESSION=zstd to compress new engine tables and write-ahead logs. Default: none."
+    after_help = "New engine tables and write-ahead logs use Zstandard by default. Set TINYBRAIN_SST_COMPRESSION=none to disable compression for new writes."
 )]
 struct Cli {
     /// Private engagement directory. Its parent must already exist.

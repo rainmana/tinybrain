@@ -122,6 +122,17 @@ The restored session includes the **Shift change** snapshot. A snapshot captures
 <a id="in-development-after-beta-6"></a>
 <a id="in-development-after-beta-7"></a>
 
+## In development after Beta 8
+
+**Smaller notebook backups.** The [development build](v4/RELEASE.md#upgrade-from-beta8) compresses new engine tables and write-ahead logs with Zstandard. The Beta 8 downloads above still use uncompressed writes by default. Both versions accept `TINYBRAIN_SST_COMPRESSION=zstd` and `TINYBRAIN_SST_COMPRESSION=none`. This setting affects future writes, including compaction. Original file attachments stay byte-for-byte intact.
+
+| 10,000 synthetic notes on Linux x64 | Uncompressed backup | Zstandard backup | Reduction |
+| --- | ---: | ---: | ---: |
+| Short notes padded to 256 bytes | 141.04 MiB | 37.22 MiB | 73.6% |
+| Same length with twelve identifiers per note | 235.26 MiB | 109.29 MiB | 53.5% |
+
+All four restores reproduced every note. Search was slower with compression. Median time in a running MCP client rose from 87 to 111 ms for padded notes and from 124 to 161 ms for notes with identifiers. File counts stayed close to 5,700 in every backup. These are single runs on a shared host. [See the measurements](docs/v4/IMPLEMENTATION_LEDGER.md#compression-and-retained-tables-after-beta-8) or [repeat the comparison](docs/v4/RELEASE_READINESS.md#compare-compression-and-table-retention).
+
 ## New in Beta 8
 
 **[Download Beta 8](#try-the-v4-beta)** to try the comparison below. Both reviews use synthetic evidence. You can run the whole example offline without a model.
@@ -281,13 +292,13 @@ Batching still saves round trips. Each request sees a fresh snapshot, so another
 
 **How much space does compression save?** In a shared Linux test, each notebook held 4,096 synthetic observations of 256 bytes each. These are measured backup sizes from one run per setting.
 
-| Input | Default | Zstandard |
+| Input | Uncompressed | Zstandard |
 | --- | ---: | ---: |
 | Short text | 67.03 MB | 18.41 MB |
 | Mixed text and binary | 56.15 MB | 15.52 MB |
 | Pseudorandom bytes | 37.05 MB | 26.26 MB |
 
-In the mixed test, median read time rose from 49.7 ms to 77.6 ms. Compression stays optional. A separate [100,000-record exercise](https://github.com/rainmana/tinybrain/pull/51) verified backups and restored samples at five milestones. Backup size varied as the engine reclaimed files. [Method and limits](docs/v4/IMPLEMENTATION_LEDGER.md#storage-accounting-and-table-compression-after-beta-2)
+In the mixed test, median read time rose from 49.7 ms to 77.6 ms. The [published Beta 8](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/v4/README.md#measure-backup-storage-and-try-compression) defaults to uncompressed writes. A separate [100,000-record exercise](https://github.com/rainmana/tinybrain/pull/51) verified backups and restored samples at five milestones. Backup size varied as the engine reclaimed files. [Method and limits](docs/v4/IMPLEMENTATION_LEDGER.md#storage-accounting-and-table-compression-after-beta-2)
 
 **How much room does a backup need?** Two [paced runs](docs/v4/IMPLEMENTATION_LEDGER.md#paced-ingestion-and-backup-headroom) stored the same 19,200 originals on Linux x64. Both ended with 71 active tables. The final backups held 6,880 payload files at 8 records/s and 12,030 at 16 records/s. Checkpoints still referenced many older tables. Use [`verify-backup --storage`](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/v4/README.md#measure-backup-storage-and-try-compression) to check the remaining file and manifest limits on your own backup.
 

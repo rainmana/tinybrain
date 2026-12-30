@@ -12,7 +12,7 @@ Those cases cover selected workflows. Several share tests, and some results come
 
 The [v4 milestone](https://github.com/rainmana/tinybrain/milestone/1) tracks larger work areas. For example, [search](https://github.com/rainmana/tinybrain/issues/8) already covers indexed observations, findings and pinned datasets while richer notebook queries and duplicate review remain open. The [release checklist](RELEASE_READINESS.md) also requires recovery, compatibility and distribution evidence.
 
-Beta 8 refreshes the [client checks](../../v4/evidence/research/4.0.0-beta.8/turn-recall.json) and [Beta 7 search upgrade test](../../v4/evidence/linux-search-upgrade.json). Verify an existing notebook on a restored working copy before adding new evidence.
+Beta 8 refreshes the [client checks](../../v4/evidence/research/4.0.0-beta.8/turn-recall.json) and [Beta 7 search upgrade test](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/v4/evidence/linux-search-upgrade.json). Verify an existing notebook on a restored working copy before adding new evidence.
 
 For a current count, run the following from the repository root. It checks the references in [product acceptance](product-acceptance.json) and lists cases without evidence. A reference to a contract can cover just one part of that contract.
 

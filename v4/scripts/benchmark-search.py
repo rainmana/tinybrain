@@ -29,14 +29,27 @@ def call(client, name, **arguments):
     return result['structuredContent'], start, end
 
 
-def populate(client, owner, records, batch_size):
+def observation(i, corpus):
+    key, token, padded = sample(i)
+    if corpus == 'padded':
+        return key, token, padded
+    # Keep the search term and byte count identical, but give the index twelve
+    # more distinct words per record instead of a long run of spaces.
+    assert corpus == 'identifiers'
+    words = hashlib.shake_256(key.encode()).hexdigest(96)
+    body = padded.rstrip(b' ') + ' '.join(words[j:j+16] for j in range(0, len(words), 16)).encode()
+    assert len(body) <= len(padded)
+    return key, token, body.ljust(len(padded))
+
+
+def populate(client, owner, records, batch_size, corpus_name):
     corpus = hashlib.sha256()
     timings = []
     started = time.perf_counter_ns()
     for offset in range(0, records, batch_size):
         items, expected = [], []
         for i in range(offset, min(offset + batch_size, records)):
-            key, _, body = sample(i)
+            key, _, body = observation(i, corpus_name)
             corpus.update(body)
             items.append(dict(id=key, source='fieldbook', content_base64=base64.b64encode(body).decode()))
             expected.append(dict(engagement_id=owner, observation_id=key, source='fieldbook', created=True,
@@ -48,10 +61,10 @@ def populate(client, owner, records, batch_size):
     return dict(corpus_sha256=corpus.hexdigest(), store_elapsed_ns=elapsed, store_requests=summary(timings))
 
 
-def verify_originals(client, owner, records):
+def verify_originals(client, owner, records, corpus_name):
     actual = hashlib.sha256()
     for offset in range(0, records, 32):
-        group = [sample(i) for i in range(offset, min(offset + 32, records))]
+        group = [observation(i, corpus_name) for i in range(offset, min(offset + 32, records))]
         result, _, _ = call(client, 'read_artifacts', ids=[key for key, _, _ in group])
         assert result['engagement_id'] == owner
         for row, (key, _, expected) in zip(result['observations'], group, strict=True):
@@ -96,11 +109,28 @@ def compare(binary, restored, records, queries):
                 fresh_through_reply=summary(total), reused_request=summary(reused))
 
 
-def exercise(binary, root, records, queries, batch_size):
+def inspect_tables(probe, restored, storage):
+    script = Path(__file__).with_name('rehearse-ingestion.py')
+    source = script.resolve().parents[1] / 'examples/active_tables.rs'
+    inputs = dict(probe_sha256=probe, probe_source_sha256=source, inventory_script_sha256=script)
+    hashes = {key: digest(path) for key, path in inputs.items()}
+    inventory = runpy.run_path(str(script))['inventory']
+    tables, _ = inventory(probe, restored, storage, previous=None)
+    assert 0 <= tables['checkpoint_manifests'] <= tables['checkpoints']
+    compacted = storage['components'].get('compacted', dict(files=0, bytes=0))
+    for key in ('files', 'bytes'):
+        assert sum(tables[group][key] for group in ('active', 'checkpoint_only', 'other')) == compacted[key]
+    assert hashes == {key: digest(path) for key, path in inputs.items()}
+    return dict(tables=tables, **hashes)
+
+
+def exercise(binary, root, records, queries, batch_size, probe, corpus):
+    import resource
+
     live, backup, restored = (root / name for name in ('live', 'backup', 'restored'))
     owner = read(binary, '--data-dir', live, 'init')['engagement_id']
     with mcp_client(binary, live, os.environ.copy(), allow_write=True) as writer:
-        writes = populate(writer, owner, records, batch_size)
+        writes = populate(writer, owner, records, batch_size, corpus)
     started = time.perf_counter_ns()
     saved = read(binary, '--data-dir', live, 'backup', '--into', backup)
     backup_ns = time.perf_counter_ns() - started
@@ -119,14 +149,17 @@ def exercise(binary, root, records, queries, batch_size):
     state = read(binary, '--data-dir', restored, 'doctor')
     assert state['engagement_id'] == owner and state['counts'] == dict(observations=records, artifacts=records)
     with mcp_client(binary, restored, os.environ.copy()) as reader:
-        restored_sha = verify_originals(reader, owner, records)
+        restored_sha = verify_originals(reader, owner, records, corpus)
     assert restored_sha == writes['corpus_sha256']
     searches = compare(binary, restored, records, queries)
+    # Keep the optional manifest decoder out of timing and peak RSS measurements.
+    peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    inventory = inspect_tables(probe, restored, storage) if probe else {}
     assert file_hashes(restored) == before
-    return dict(records=records, bytes_per_record=256, batch_size=batch_size, **writes,
+    return dict(peak_child_rss_kib=peak, records=records, bytes_per_record=256, batch_size=batch_size, **writes,
                 backup_ns=backup_ns, restore_ns=restore_ns, backup_storage=storage,
                 restored_files=len(before), restored_corpus_sha256=restored_sha,
-                restored_files_unchanged=True, searches=searches)
+                restored_files_unchanged=True, searches=searches, **inventory)
 
 
 def host_info():
@@ -144,23 +177,31 @@ def host_info():
 def main():
     if not __debug__ or sys.platform != 'linux':
         raise SystemExit('Run on Linux with Python assertions enabled')
-    import resource
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('build', type=Path, help='trusted binary or, with --target, a verified native ZIP')
     parser.add_argument('--target', help='Linux target triple in the ZIP')
     parser.add_argument('--records', type=int, default=1000)
     parser.add_argument('--queries', type=int, default=100, help='paired searches across the insertion order')
     parser.add_argument('--batch-size', type=int, default=32, help='records per store_observations call')
+    parser.add_argument('--sst-compression', choices=('none', 'zstd'), default='none',
+                        help='compression for new SSTs (default: none)')
+    parser.add_argument('--corpus', choices=('padded', 'identifiers'), default='padded',
+                        help='pad each text record with spaces or twelve synthetic identifiers')
+    parser.add_argument('--table-probe', type=Path, metavar='PATH',
+                        help='inventory restored SSTs using the trusted active_tables example from this checkout')
     args = parser.parse_args()
     if not 1 <= args.queries <= args.records <= 1_000_000 or not 1 <= args.batch_size <= 32:
         parser.error('require 1 <= queries <= records <= 1000000 and 1 <= batch-size <= 32')
     if args.target is not None and args.target != f'{platform.machine()}-unknown-linux-gnu':
         parser.error('--target must match the host Linux architecture')
+    probe = args.table_probe.resolve() if args.table_probe else None
+    if probe and not (probe.is_file() and os.access(probe, os.X_OK)):
+        parser.error('--table-probe must be an executable file')
     sources = ('benchmark-search.py', 'benchmark-notebook.py', 'mcp_test_client.py', 'upgrade_packages.py')
     scripts_sha256 = {name: digest(Path(__file__).with_name(name)) for name in sources}
     build = args.build.resolve(strict=True)
     archive_sha = digest(build) if args.target else None
-    os.environ['TINYBRAIN_SST_COMPRESSION'] = 'none'
+    os.environ['TINYBRAIN_SST_COMPRESSION'] = args.sst_compression
     with tempfile.TemporaryDirectory(prefix='tinybrain-search-benchmark-') as work:
         root = Path(work)
         if args.target:
@@ -169,15 +210,16 @@ def main():
             binary = build
             assert run(binary, '--version').decode().strip() == f'tinybrain {VERSION}'
         sha = digest(binary)
-        result = exercise(binary, root, args.records, args.queries, args.batch_size)
+        result = exercise(binary, root, args.records, args.queries, args.batch_size, probe, args.corpus)
         assert digest(binary) == sha
         if args.target:
             assert digest(build) == archive_sha
     print(json.dumps(dict(format='tinybrain.search-benchmark.v1', version=VERSION, host=host_info(),
                           target=args.target, candidate_zip_sha256=archive_sha,
                           binary_sha256=sha, scripts_sha256=scripts_sha256,
-                          peak_child_rss_kib=resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss,
-                          concurrent_requests=1, os_cache_flushed=False, sst_compression='none', **result)))
+                          concurrent_requests=1, os_cache_flushed=False, corpus=args.corpus,
+                          sst_compression=args.sst_compression,
+                          **result)))
 
 
 if __name__ == '__main__':

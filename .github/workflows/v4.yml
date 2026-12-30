@@ -140,9 +140,9 @@ jobs:
           python scripts/test-benchmark-search.py -v
           offline=(python ../docs/v4/tools/deny_network.py python)
           "${offline[@]}" scripts/test-slow-storage.py "dist/tinybrain-$TARGET.zip" \
-            --target "$TARGET" --receipt dist/slow-storage.json
+            --target "$TARGET" --sst-compression zstd --receipt dist/slow-storage.json
           "${offline[@]}" scripts/benchmark-search.py "dist/tinybrain-$TARGET.zip" \
-            --target "$TARGET" --records 1000 --batch-size 32 --queries 100 > dist/search-benchmark.json
+            --target "$TARGET" --sst-compression zstd --records 1000 --batch-size 32 --queries 100 > dist/search-benchmark.json
           python scripts/test-storage-evidence.py "dist/tinybrain-$TARGET.zip" -v
       - name: Replay three synthetic model reviews with the packaged executable
         run: python scripts/test-model-review.py "$TARGET" "dist/tinybrain-$TARGET.zip"
@@ -214,6 +214,18 @@ jobs:
         run: |
           command=(python scripts/rehearse-turn-recall.py "$TARGET" "dist/tinybrain-$TARGET.zip"
                    --receipt dist/turn-recall.json)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python ../docs/v4/tools/deny_network.py "${command[@]}"
+          else
+            "${command[@]}"
+          fi
+      - name: Verify Beta 8 upgrade, default compression, mixed restore and rollback
+        run: |
+          previous="$RUNNER_TEMP/tinybrain-beta8.zip"
+          curl --fail --location --silent --show-error --retry 3 --output "$previous" \
+            "https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.8/tinybrain-$TARGET.zip"
+          command=(python scripts/rehearse-compression.py "$TARGET" "dist/tinybrain-$TARGET.zip"
+                   --beta8 "$previous" --receipt dist/beta8-upgrade.json)
           if [[ "$RUNNER_OS" == Linux ]]; then
             python ../docs/v4/tools/deny_network.py "${command[@]}"
           else
