@@ -1,10 +1,10 @@
-# Tinybrain 4.0.0-beta.8
+# Tinybrain 4.0.0-beta.9.dev.1
 
-**[New in Beta 8](RELEASE.md#new-in-beta-8)** · [Start a notebook](#local-cli) · [Upgrade from Beta 7](RELEASE.md#upgrade-from-beta7) · [Resume in another client](#resume-work-in-another-ai-client) · [Require fresh recall](#require-fresh-evidence-before-a-turn)
+**[In development after Beta 8](RELEASE.md#upgrade-from-beta8)** · [Start a notebook](#local-cli) · [Compression settings](#measure-backup-storage-and-try-compression) · [Resume in another client](#resume-work-in-another-ai-client) · [Require fresh recall](#require-fresh-evidence-before-a-turn)
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest offline. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read the entire engagement.
 
-**Using an existing notebook?** Keep your original notebook, its executable and a verified backup. Follow the [Beta 7 upgrade guide](RELEASE.md#upgrade-from-beta7) or select your version in the [release notes](RELEASE.md). Run Beta 8 on a restored copy. Check familiar search results and original bytes there before recording new work. Keep exported reports and handoff receipts separately.
+**Using an existing notebook?** Keep your original notebook, its executable and a verified backup. Follow the [Beta 8 upgrade guide](RELEASE.md#upgrade-from-beta8) or select your version in the [release notes](RELEASE.md). Run this build on a restored copy. Check familiar search results and original bytes there before recording new work. Keep exported reports and handoff receipts separately.
 
 **Starting with the ZIP?** [Create a disposable notebook](#local-cli). With `jq`, you can [leave a receipt](#leave-a-receipt) for a second client, [recheck the selected evidence](#recheck-on-each-turn) and [try the optional per-turn check](#require-fresh-evidence-before-a-turn). The ZIP includes the [v4 skill](skills/using-tinybrain-v4/SKILL.md) and [Python 3.11+ helper](clients/turn_recall.py). You choose whether to enable them.
 
@@ -16,7 +16,7 @@ Tinybrain keeps original evidence, decisions and reference material in a private
 | Which reviews still need attention? | [Find passing retests awaiting closure](#find-and-verify-a-decision). For intelligence alerts, [record an outcome](#record-a-reassessment-outcome) or [count reviews across the notebook](#count-reviews-across-the-notebook). |
 | What do the datasets say? | Supply local files to [search across editions](#search-across-editions), [trace explicit links](#trace-dataset-relationships) or [compare a CVE across sources](#compare-a-cve-across-sources). |
 
-**Using examples with scripts or sample files?** The ZIP omits `scripts/`, `tests/` and `examples/`. Paths to these directories start at `v4/` in the matching source checkout. For a build from GitHub Actions, use the commit in the ZIP’s `build.json` if the `v4.0.0-beta.8` tag is unavailable. Set `TB` to the executable’s absolute path before changing directories. The [optional feed helpers and CSV converters](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/docs/v4/REFERENCE_DATA.md) require Python 3.11+. [Product scope](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/docs/v4/SECURITY_ROADMAP.md)
+**Using examples with scripts or sample files?** The ZIP omits `scripts/`, `tests/` and `examples/`. Paths to these directories start at `v4/` in the matching source checkout. For a build from GitHub Actions, use the commit in the ZIP’s `build.json`. Set `TB` to the executable’s absolute path before changing directories. The [optional feed helpers and CSV converters](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/docs/v4/REFERENCE_DATA.md) require Python 3.11+. [Product scope](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/docs/v4/SECURITY_ROADMAP.md)
 
 ## Build
 
@@ -41,7 +41,7 @@ Open **v4 native builds** for the commit you want. The matrix covers Linux, macO
 
 Each native runner updates a task in a live import and a restored backup produced by the published alpha.4 binary, then reopens its original row and revision history. Each runner also checks the four snapshot and task MCP tools against live imports and restored backups made with the published alpha.3 binary. Both v3 SQLite and v2 PocketBase inputs are covered. Each runner also upgrades a live engagement and a backup made by the published alpha.2. It checks original tasks, context snapshots, memory entries and PocketBase files for the two supported source layouts. Pull requests from `release/v4.*` branches and builds of v4 tags also check upgrades from the published alpha.1 on each platform. Both an existing engagement and a restored alpha.1 backup must import the original entries, attachment bytes and directed relationships.
 
-Each native job [recalls a snapshot and searches an index created by Beta 7](#rehearse-the-beta-7-upgrade). The checks cover retry, new writes on a restored copy, restart and rollback. The [Beta 6 upgrade](#rehearse-the-beta-6-upgrade) covers cited reports, outcomes and review history. The [Beta 5 upgrade](#rehearse-the-beta-5-upgrade) checks research links, both kinds of impact lookup and the reassessment queue. The jobs also check upgrades from [Beta 4](#rehearse-the-beta-4-upgrade), [Beta 3](#rehearse-the-beta-3-upgrade), [Beta 2](#rehearse-the-beta-2-upgrade) and [Beta 1](#rehearse-the-beta-1-upgrade). Release assembly checks the Beta 1 through 7 receipts against the candidate ZIP, its executable, the baseline ZIP hashes and the test inputs. It also verifies that the per-turn check ran with the helper and executable in that ZIP.
+Each native job [tests the new compression default and an explicit opt-out on a Beta 8 copy](#rehearse-the-beta-8-upgrade). It also [recalls a snapshot and searches an index created by Beta 7](#rehearse-the-beta-7-upgrade). The checks cover retry, new writes on a restored copy, restart and rollback. The [Beta 6 upgrade](#rehearse-the-beta-6-upgrade) covers cited reports, outcomes and review history. The [Beta 5 upgrade](#rehearse-the-beta-5-upgrade) checks research links, both kinds of impact lookup and the reassessment queue. The jobs also check upgrades from [Beta 4](#rehearse-the-beta-4-upgrade), [Beta 3](#rehearse-the-beta-3-upgrade), [Beta 2](#rehearse-the-beta-2-upgrade) and [Beta 1](#rehearse-the-beta-1-upgrade). Release assembly checks the Beta 1 through 8 receipts against the candidate ZIP, its executable, the baseline ZIP hashes and the test inputs. It also verifies that the per-turn check ran with the helper and executable in that ZIP.
 
 ## Local CLI
 
@@ -110,7 +110,7 @@ Use TinyBrain for all access to a live notebook. The directory lock keeps writer
 
 ## Store a native original file
 
-Choose an engagement-local acquisition ID and identify the source. For example, an incident responder can preserve a supplied log export and later verify it independently of their analysis. Back up the engagement before its **first** native artifact write. That write advances an older engagement to schema 2. A KEV or dataset import can also store a native original, even before indexing finishes. Use Beta 8 to reopen the updated notebook or restore its v3 portable backup. To [roll back](RELEASE.md#restore-a-working-copy), use the previous executable with the untouched original or the pre-upgrade backup.
+Choose an engagement-local acquisition ID and identify the source. For example, an incident responder can preserve a supplied log export and later verify it independently of their analysis. Back up the engagement before its **first** native artifact write. That write advances an older engagement to schema 2. A KEV or dataset import can also store a native original, even before indexing finishes. Use this build to reopen the updated notebook or restore its v3 portable backup. To [roll back](RELEASE.md#restore-a-working-copy), use the previous executable with the untouched original or the pre-upgrade backup.
 
 ```sh
 "$TB" --data-dir "$D" artifact put log-01 --source "Provided by the incident owner" --file incident.log
@@ -1927,17 +1927,34 @@ The command returns a `storage` field only after verifying the backup. Each comp
 
 The engine groups are `compacted` (table files), `wal` (write-ahead log), `manifest` (engine metadata), `compactions` (compaction state), `fts` (search) and `other_engine`. Native files appear under `originals` and legacy attachments under `imported_artifacts`. Only groups present in the backup appear. **Never delete files based on these totals.** The engine can still need tables for current data, snapshots or recovery.
 
-To try compression, make a working copy using the restore example above. On Linux or macOS, apply the setting to a single command or to a writable MCP server.
+**This development build uses Zstandard by default.** The published Beta 8 binary defaults to uncompressed writes. Both accept `TINYBRAIN_SST_COMPRESSION=zstd` or `TINYBRAIN_SST_COMPRESSION=none`. An unset variable selects the executable’s default.
+
+The setting applies to new engine tables, including compaction output, and write-ahead logs. Each file records its own encoding. Opening an old notebook leaves its files alone. Compaction can rewrite older data in the current encoding. Changing the setting back affects future writes only. Native originals and imported attachments remain byte-for-byte copies. Compression provides no encryption and leaves backup limits and cleanup schedules unchanged.
+
+Reading a compressed block requires decompressing the entire block. Large index scans can use more memory or take longer, particularly with concurrent readers. [Measure a disposable copy](#measure-a-local-notebook) first. To keep writing uncompressed tables on Linux or macOS, set the variable on each command or in the environment of the MCP server.
 
 ```sh
-printf 'Observed quartz again.\n' | TINYBRAIN_SST_COMPRESSION=zstd "$TB" \
+printf 'Observed quartz again.\n' | TINYBRAIN_SST_COMPRESSION=none "$TB" \
   --data-dir "$PWD/assessment-restored" observation put sample-3 --source 'Field notes'
-TINYBRAIN_SST_COMPRESSION=zstd "$TB" --data-dir "$PWD/assessment-restored" mcp --allow-write
+TINYBRAIN_SST_COMPRESSION=none "$TB" --data-dir "$PWD/assessment-restored" mcp --allow-write
 ```
 
-For a client that launches MCP, set `TINYBRAIN_SST_COMPRESSION` to `zstd` in that server's environment. Restart the process with the variable unset or set to `none` to return to uncompressed writes. The setting applies to new engine tables and WAL files, including output from compaction. Existing files retain their encoding until the engine rewrites them. Native originals and imported attachments remain byte-for-byte copies. Compression does not encrypt data, change the cleanup schedule or increase the backup limits.
+In PowerShell, use `$env:TINYBRAIN_SST_COMPRESSION = 'none'` in the session that launches the process. Use `Remove-Item Env:TINYBRAIN_SST_COMPRESSION` to clear it. Restart an existing MCP server after changing its environment.
 
-Decompressing entire blocks can increase latency and peak memory, particularly during large index operations or simultaneous reads. The default stays uncompressed. Use [the notebook exercise](#measure-a-local-notebook) to compare space and timing on disposable data before enabling it on a large notebook. Keep a verified backup from before the change.
+## Rehearse the Beta 8 upgrade
+
+Use a [verified Beta 8 ZIP](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.8) and the candidate for the same platform. This Linux x64 example runs with Python 3.11+ and libseccomp from the matching source checkout’s `v4/` directory after [building the candidate](#build).
+
+```sh
+TARGET=x86_64-unknown-linux-gnu
+python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-compression.py \
+  "$TARGET" --binary target/release/tinybrain --beta8 "$HOME/beta8/tinybrain-$TARGET.zip" \
+  --receipt beta8-upgrade.json
+```
+
+Choose an unused receipt path. To test a package, replace `--binary target/release/tinybrain` with the candidate ZIP path. On Windows and macOS, run the script directly with Python and your native target.
+
+Beta 8 backs up a disposable notebook. The candidate restores it and adds two repetitive 256 KiB observations, first with the environment variable unset and then with `none`. The rehearsal checks the size of all tables and logs after the first write and locates the second original in an uncompressed file. Both versions restore the mixed backup separately and check every original, search result and file hash. Beta 8 also restores the untouched initial backup. For your own notebook, follow the [working copy and rollback guide](RELEASE.md#upgrade-from-beta8).
 
 ## Rehearse the Beta 7 upgrade
 
@@ -1951,7 +1968,7 @@ python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-search-upgrade
   "$TARGET" --binary target/release/tinybrain --beta7 "$HOME/beta7/tinybrain-$TARGET.zip"
 ```
 
-To test a package, replace `--binary target/release/tinybrain` in each command with the path to the Beta 8 ZIP. To save the two results, add `--receipt beta7-upgrade.json` to the handoff command and `--receipt search-upgrade.json` to the search command. Choose unused paths. On macOS or Windows run each Python script directly with the corresponding target. The handoff rehearsal uses the old executable to save a checkpoint, rechecks the exact capture and retry with this build, and restores the original backup with Beta 7. Each native job also exercises client changes and missing or altered originals.
+To test a package, replace `--binary target/release/tinybrain` in each command with the path to the candidate ZIP. To save the two results, add `--receipt beta7-upgrade.json` to the handoff command and `--receipt search-upgrade.json` to the search command. Choose unused paths. On macOS or Windows run each Python script directly with the corresponding target. The handoff rehearsal uses the old executable to save a checkpoint, rechecks the exact capture and retry with this build, and restores the original backup with Beta 7. Each native job also exercises client changes and missing or altered originals.
 
 The [search rehearsal](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/v4/scripts/rehearse-search-upgrade.py) opens the original Beta 7 index read-only and compares five queries through both the CLI and MCP. It restores a working copy, adds another document, restarts the readers and restores a second backup. It checks the original bytes, matching records and a separate rollback with Beta 7. The [Linux result](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/v4/evidence/linux-search-upgrade.json) identifies both builds and the script. With your own notebook, check a familiar search and the original bytes before adding new work.
 
@@ -1959,9 +1976,9 @@ The [search rehearsal](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/
 
 For your own notebook, [upgrade a working copy](RELEASE.md#upgrade-from-beta6).
 For a disposable rehearsal, use the [Beta 6 ZIP](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.6)
-for your target and a Beta 8 build for the same platform. Verify the
+for your target and a candidate build for the same platform. Verify the
 download against its release’s `SHA256SUMS`. This Linux x64 example
-uses Python 3.11+ and libseccomp. Run it from the Beta 8 checkout’s
+uses Python 3.11+ and libseccomp. Run it from the candidate checkout’s
 `v4/` directory after [building the release executable](#build).
 
 ```sh
@@ -1970,14 +1987,14 @@ python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-reassessment.p
   "$TARGET" --binary target/release/tinybrain --beta6 "$HOME/beta6/tinybrain-$TARGET.zip"
 ```
 
-For a packaged Beta 8 executable, verify its ZIP separately. Replace `--binary target/release/tinybrain`
-with the path to the Beta 8 ZIP and keep the `--beta6` argument. Add
+For a packaged candidate, verify its ZIP separately. Replace `--binary target/release/tinybrain`
+with the path to the candidate ZIP and keep the `--beta6` argument. Add
 `--receipt beta6-upgrade.json` with an unused path for the release
 assembly check. On macOS or Windows, run the script directly with Python
 and your target and paths.
 
 The rehearsal checks the published ZIP, creates a disposable Beta 6 queue,
-restores it with Beta 8 and compares the complete page.
+restores it with the candidate and compares the complete page.
 It verifies exports, records outcomes and compares CLI and MCP history
 after restore. It also tests closure and deletion on a disposable copy.
 Finally it restores the original backup with Beta 6 and checks the original
@@ -1987,15 +2004,15 @@ queue and file hashes.
 
 For your notebook, use the [working copy procedure](RELEASE.md#upgrade-from-beta5).
 For a disposable test, use the [published Beta 5 ZIP](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.5)
-and the Beta 8 ZIP for the same target. Check each ZIP against its build’s
+and the candidate ZIP for the same target. Check each ZIP against its build’s
 `SHA256SUMS`.
-Keep them in separate directories. From the Beta 8 checkout’s `v4/`
+Keep them in separate directories. From the candidate checkout’s `v4/`
 directory on Linux x64 with Python 3.11+ and libseccomp, run
 
 ```sh
 TARGET=x86_64-unknown-linux-gnu
 python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-inbox-links.py \
-  "$TARGET" "$HOME/beta8/tinybrain-$TARGET.zip" \
+  "$TARGET" "$HOME/candidate/tinybrain-$TARGET.zip" \
   --beta5 "$HOME/beta5/tinybrain-$TARGET.zip" --receipt beta5-upgrade.json
 ```
 
@@ -2010,20 +2027,20 @@ release assembly. To test only the current binary, use
 
 ## Rehearse the Beta 4 upgrade
 
-For your own notebook, follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta4). To practice on disposable data, download the [Beta 4 ZIP](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) and use a Beta 8 ZIP for the same target. Verify both against their respective `SHA256SUMS` and keep them in separate directories. Run this Linux x64 example from the Beta 8 checkout’s `v4/` directory with Python 3.11+ and libseccomp.
+For your own notebook, follow the [upgrade and rollback guide](RELEASE.md#upgrade-from-beta4). To practice on disposable data, download the [Beta 4 ZIP](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) and use a candidate ZIP for the same target. Verify both against their respective `SHA256SUMS` and keep them in separate directories. Run this Linux x64 example from the candidate checkout’s `v4/` directory with Python 3.11+ and libseccomp.
 
 ```sh
 TARGET=x86_64-unknown-linux-gnu
 python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-across.py \
-  "$TARGET" "$HOME/beta8/tinybrain-$TARGET.zip" \
+  "$TARGET" "$HOME/candidate/tinybrain-$TARGET.zip" \
   --beta4 "$HOME/beta4/tinybrain-$TARGET.zip" --receipt beta4-upgrade.json
 ```
 
-On macOS or Windows, run `scripts/rehearse-across.py` directly with Python and your native target. Supply the Beta 8 ZIP first, then the older ZIP with `--beta4`. Choose an unused receipt path.
+On macOS or Windows, run `scripts/rehearse-across.py` directly with Python and your native target. Supply the candidate ZIP first, then the older ZIP with `--beta4`. Choose an unused receipt path.
 
 For a local build, replace the candidate ZIP argument with `--binary /absolute/path/to/tinybrain` and keep the target and Beta 4 ZIP. Only the packaged run records a candidate ZIP digest.
 
-The script creates and backs up a Beta 4 notebook with synthetic datasets. Beta 8 restores a separate copy, reproduces the original control lookup, searches six formats and traces a mapping into NIST CSF. The CLI and read-only MCP server replay queries after a second restore. Finally, Beta 4 restores its original backup separately and verifies the same control lookup.
+The script creates and backs up a Beta 4 notebook with synthetic datasets. The candidate restores a separate copy, reproduces the original control lookup, searches six formats and traces a mapping into NIST CSF. The CLI and read-only MCP server replay queries after a second restore. Finally, Beta 4 restores its original backup separately and verifies the same control lookup.
 
 ## Rehearse the Beta 3 upgrade
 
@@ -2271,4 +2288,4 @@ The [RustSec scan](evidence/rustsec.json) covers every locked Rust package. It f
 
 To reproduce the scan, install cargo-audit 0.23.0, check out the recorded RustSec advisory database commit and run `python3 scripts/audit-dependencies.py /path/to/advisory-db` from this directory. This offline scan skips registry yank checks. The audit command exits unsuccessfully on a vulnerability or unsoundness warning. CI checks the recorded audit against the lockfile and runs `cargo fmt --check` with the pinned Rust formatter.
 
-Beta 8 supports private, local engagement directories under a trusted OS account. Shared multi-user authorization, migration of assessments in other record types, remote artifact storage and automated retention, a persistent writer service, semantic models, the remaining v3 MCP tools and arguments, remote interfaces and additional platforms remain planned. Use the existing v3 binary to access historical data. The architecture and broader contract are in the [phase-zero review](https://github.com/rainmana/tinybrain/blob/32aa9c25b1c31caea52b28ea9dbd214864e98514/docs/v4/README.md).
+This build supports private, local engagement directories under a trusted OS account. Shared multi-user authorization, migration of assessments in other record types, remote artifact storage and automated retention, a persistent writer service, semantic models, the remaining v3 MCP tools and arguments, remote interfaces and additional platforms remain planned. Use the existing v3 binary to access historical data. The architecture and broader contract are in the [phase-zero review](https://github.com/rainmana/tinybrain/blob/32aa9c25b1c31caea52b28ea9dbd214864e98514/docs/v4/README.md).

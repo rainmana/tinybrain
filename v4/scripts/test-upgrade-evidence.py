@@ -6,7 +6,7 @@ import unittest
 
 from upgrade_evidence import (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade,
                               check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade,
-                              check_search_upgrade, check_turn_recall)
+                              check_beta8_upgrade, check_search_upgrade, check_turn_recall)
 from upgrade_packages import ROOT, digest
 
 TARGET = 'x86_64-unknown-linux-gnu'
@@ -17,7 +17,8 @@ BUILD = (TARGET, RELEASE['cli_version'], RELEASE['binary_sha256'])
 class UpgradeEvidenceTests(unittest.TestCase):
     def test_release_requires_matching_zip_and_scenario(self):
         checks = (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade,
-                  check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade)
+                  check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade,
+                  check_beta8_upgrade)
         for number, check in enumerate(checks, 1):
             source = ROOT / f'evidence/linux-beta{number}-upgrade.json'
             check(source, *BUILD, None)
@@ -60,6 +61,20 @@ class UpgradeEvidenceTests(unittest.TestCase):
                     path.write_text(json.dumps({**data, field: None}))
                     with self.assertRaises(ValueError):
                         check_turn_recall(path, version, binary, helper, target=target, zip_hash=archive)
+
+    def test_beta8_requires_compressed_and_plain_writes_and_both_restores(self):
+        data = json.loads((ROOT / 'evidence/linux-beta8-upgrade.json').read_bytes())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'receipt.json'
+            for field, value in [('sst_bytes_after_default', 0), ('sst_bytes_after_default', True),
+                                 ('sst_bytes_after_default', data['original_bytes_per_append']),
+                                 ('original_bytes_per_append', 0), ('plain_bytes_verified', False),
+                                 ('mixed_restore_verified', False), ('rollback_verified', False),
+                                 ('originals_sha256', {})]:
+                with self.subTest(field=field, value=value):
+                    path.write_text(json.dumps({**data, field: value}))
+                    with self.assertRaises(ValueError):
+                        check_beta8_upgrade(path, *BUILD, None)
 
     def test_search_upgrade_requires_old_index_new_writes_and_restore(self):
         source = ROOT / 'evidence/linux-search-upgrade.json'

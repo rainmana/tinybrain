@@ -152,12 +152,14 @@ def main():
     parser.add_argument('candidate', type=Path)
     parser.add_argument('--target', help='extract a candidate ZIP for this target instead of using a binary')
     parser.add_argument('--receipt', type=Path, help='write results to a new JSON file')
+    parser.add_argument('--sst-compression', choices=('none', 'zstd'), default='none',
+                        help='compression for new SSTs (default: none)')
     args = parser.parse_args()
     if args.target is not None and args.target != f'{platform.machine()}-unknown-linux-gnu':
         parser.error('--target must match the host Linux architecture')
     if not sys.platform.startswith('linux') or not __debug__:
         parser.error('requires Linux and Python assertions')
-    os.environ['TINYBRAIN_SST_COMPRESSION'] = 'none'
+    os.environ['TINYBRAIN_SST_COMPRESSION'] = args.sst_compression
     sources = ('test-slow-storage.py', 'mcp_test_client.py', 'upgrade_packages.py')
     scripts_sha256 = {name: digest(Path(__file__).with_name(name)) for name in sources}
     archive_sha = digest(args.candidate) if args.target else None
@@ -177,7 +179,7 @@ def main():
                       kernel=platform.release(), machine=platform.machine(), target=args.target,
                       strace=run('strace', '-V').decode().splitlines()[0], binary_sha256=sha,
                       candidate_zip_sha256=archive_sha, scripts_sha256=scripts_sha256,
-                      wal_delay_ms=DELAY_MS, sst_compression='none', writes=samples, trials=trials)
+                      wal_delay_ms=DELAY_MS, sst_compression=args.sst_compression, writes=samples, trials=trials)
     if args.receipt:
         with args.receipt.open('x', encoding='utf-8') as stream:
             json.dump(report, stream, indent=2, sort_keys=True)

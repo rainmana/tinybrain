@@ -8,7 +8,7 @@ from pathlib import Path
 from engine_sources import HELIX, SLATEDB
 from upgrade_evidence import (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade,
                               check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade,
-                              check_search_upgrade, check_turn_recall)
+                              check_beta8_upgrade, check_search_upgrade, check_turn_recall)
 from writer_evidence import check_writer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -112,6 +112,8 @@ check_beta6_upgrade(EVIDENCE / 'linux-beta6-upgrade.json', 'x86_64-unknown-linux
                     read('linux-release.json')['binary_sha256'], None)
 check_beta7_upgrade(EVIDENCE / 'linux-beta7-upgrade.json', 'x86_64-unknown-linux-gnu', version,
                     read('linux-release.json')['binary_sha256'], None)
+check_beta8_upgrade(EVIDENCE / 'linux-beta8-upgrade.json', 'x86_64-unknown-linux-gnu', version,
+                    read('linux-release.json')['binary_sha256'], None)
 
 check_search_upgrade(EVIDENCE / 'linux-search-upgrade.json', 'x86_64-unknown-linux-gnu', version,
                      read('linux-release.json')['binary_sha256'], None)
@@ -178,4 +180,4 @@ engine, replay = check_probe(EVIDENCE / 'engine/formatted', probe)
 require(engine['variant'] == f'patched-{HELIX.tree}-{SLATEDB.tree}' and engine['cargo_lock_sha256'] == lock,
         'current engine receipt uses a different source tree or lockfile')
 require(original == replay, 'Helix diagnostic outcomes changed after the dependency and formatting update')
-print('Linux debug, optimized, Beta 1 through 7 upgrades, agent handoffs, per-turn recall, decision sources, search upgrade, engine replay and RustSec receipts match their recorded inputs.')
+print('Linux debug, optimized, Beta 1 through 8 upgrades, agent handoffs, per-turn recall, decision sources, search upgrade, engine replay and RustSec receipts match their recorded inputs.')

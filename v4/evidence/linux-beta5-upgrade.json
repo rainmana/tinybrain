@@ -1,7 +1,7 @@
 {
   "baseline": "4.0.0-beta.5",
   "beta5_upgrade_and_rollback": true,
-  "candidate_binary_sha256": "fb30fc033c1e3d65c742ba71bdd295ba1f6767adfb38e02f3ac7dfd9a3426cdd",
+  "candidate_binary_sha256": "3b873790415baf2f7005c1775b0f6a5fd66c680c17b7a111e9aab663a6803ffc",
   "candidate_zip_sha256": null,
   "damaged_originals_rejected": 3,
   "deletion_preserved_report": true,
@@ -18,7 +18,7 @@
     "handoff.json": "8f6e4b5e0f550298c5fc95d65a308f6183f87d75e242aebbcb45c18753d93952",
     "mcp_test_client.py": "f3100a0f81a14af5b6a13894cccdb1b1d0aba02a22881118114fd62516bf0be4",
     "rehearse-inbox-links.py": "036773acd15572bdeecc1d8d6a8ba39b80c8df4f7a77fd3a0a0631ece4cf00fa",
-    "upgrade_evidence.py": "be32213b72c6a57469f5a11dfb0c8b09b6efc8d9be290fde09e7047fafe8894f",
+    "upgrade_evidence.py": "4f298ff584034ef9cf5b9feec55a8dddff56706afa9b7a8628e0ddf7768604bf",
     "upgrade_packages.py": "1bdcffc67cceaab0a4d76ffc6879fe3937508a7137d06079694cbe021b94ccab"
   },
   "stale_link_rejected": true,
@@ -29,5 +29,5 @@
     "hypothesis",
     "report"
   ],
-  "version": "4.0.0-beta.8"
+  "version": "4.0.0-beta.9.dev.1"
 }

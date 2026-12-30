@@ -2660,8 +2660,9 @@ def verify_observation_batches(binary, root, env, call, parsed):
     invalid = subprocess.run([binary, '--data-dir', live, *put], input=document([first]),
                              env=dict(env, TINYBRAIN_SST_COMPRESSION='invalid'), capture_output=True, timeout=45)
     assert invalid.returncode != 0 and not invalid.stdout and b'TINYBRAIN_SST_COMPRESSION' in invalid.stderr
-    compressed = dict(env, TINYBRAIN_SST_COMPRESSION='zstd')
-    with mcp_client(binary, live, compressed, allow_write=True, kill_after_calls=True) as request:
+    # Exercise the default, even when the parent shell set an override.
+    assert 'TINYBRAIN_SST_COMPRESSION' not in env
+    with mcp_client(binary, live, env, allow_write=True, kill_after_calls=True) as request:
         tool = next(t for t in request('tools/list')['result']['tools'] if t['name'] == 'store_observations')
         assert tool['annotations']['idempotentHint'] and not tool['annotations']['readOnlyHint']
         schema = tool['inputSchema']['properties']['observations']

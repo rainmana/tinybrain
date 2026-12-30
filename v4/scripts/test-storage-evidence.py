@@ -40,6 +40,10 @@ class StorageEvidenceTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 self.verify(**{key: value})
         for report in (self.slow, self.search):
+            report['sst_compression'] = 'none'
+            with self.assertRaises(ValueError):
+                self.verify()
+            report['sst_compression'] = 'zstd'
             original = report['scripts_sha256']
             report['scripts_sha256'] = {}
             with self.assertRaises(ValueError):
@@ -82,7 +86,8 @@ class StorageEvidenceTests(unittest.TestCase):
 
     def test_searches_must_pair_and_match_the_restored_corpus(self):
         searches = self.search['searches']
-        for record, field, value in ((self.search, 'restored_corpus_sha256', '0' * 64),
+        for record, field, value in ((self.search, 'corpus', 'identifiers'),
+                                     (self.search, 'restored_corpus_sha256', '0' * 64),
                                      (self.search, 'restored_files_unchanged', False),
                                      (searches, 'indices', list(range(100))),
                                      (searches['fresh_request'], 'p95_ns', 0),

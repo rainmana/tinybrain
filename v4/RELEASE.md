@@ -1,12 +1,16 @@
-# Tinybrain 4.0.0-beta.8
+# Tinybrain 4.0.0-beta.9.dev.1
 
-**Beta 8 is a prerelease for one trusted local OS account.** Use a disposable notebook or restore a working copy from a verified backup. Keep the original notebook, backup and executable together for rollback.
+**Development build after [Beta 8](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.8) for one trusted local OS account.** Use a disposable notebook or restore a working copy from a verified backup. Keep the original notebook, backup and executable together for rollback.
 
-[New in Beta 8](#new-in-beta-8) · [Start a notebook](README.md#local-cli) · [Compare two checklists](README.md#import-custom-reference-data) · [Upgrade from Beta 7](#upgrade-from-beta7) · [Beta 6](#upgrade-from-beta6) · [Beta 5](#upgrade-from-beta5) · [Beta 4](#upgrade-from-beta4) · [Beta 3](#upgrade-from-beta3) · [Beta 2](#upgrade-from-beta2) · [Beta 1](#upgrade-from-beta1) · [Installation](#installation-requirements) · [Known warnings](#package-inventory-and-remaining-warnings)
+[Upgrade from Beta 8](#upgrade-from-beta8) · [Start a notebook](README.md#local-cli) · [Compare two checklists](README.md#import-custom-reference-data) · [Upgrade from Beta 7](#upgrade-from-beta7) · [Beta 6](#upgrade-from-beta6) · [Beta 5](#upgrade-from-beta5) · [Beta 4](#upgrade-from-beta4) · [Beta 3](#upgrade-from-beta3) · [Beta 2](#upgrade-from-beta2) · [Beta 1](#upgrade-from-beta1) · [Installation](#installation-requirements) · [Known warnings](#package-inventory-and-remaining-warnings)
 
 Use private, encrypted storage. Engagements, backups and report exports contain plaintext. Keep a separate copy of irreplaceable originals. The MCP server starts read-only. A client can still send what it reads to its model provider. Connect only clients authorized for the entire notebook, including marked material in STIX bundles.
 
-The ZIP includes the guides, the optional v4 skill and the per-turn helper. For scripts, fixtures and source documentation, use the `v4.0.0-beta.8` checkout. If the tag is unavailable for an Actions build, check out the commit in `build.json` and run the examples from `v4/`.
+The ZIP includes the guides, the optional v4 skill and the per-turn helper. For scripts, fixtures and source documentation, check out the commit in `build.json` and run the examples from `v4/`.
+
+## Smaller notebooks in development
+
+The CLI and MCP server now use Zstandard for new engine tables and write-ahead logs. The change applies on the first write, even on an existing notebook. Set `TINYBRAIN_SST_COMPRESSION=none` before launching either process to retain Beta 8’s default for new writes. See [compression settings](README.md#measure-backup-storage-and-try-compression) for the effects on older data, memory and read latency.
 
 ## New in Beta 8
 
@@ -122,6 +126,12 @@ The [batch reader](README.md#read-observations-in-batches), [backup storage repo
 
 Allow extra disk space for database maintenance and verified backup copies. Storage use can fluctuate as the engine compacts data, and a new write after an interruption can pause during recovery. [Measure a disposable notebook](README.md#measure-a-local-notebook) before large imports.
 
+## Upgrade from beta.8
+
+Use the [working copy procedure](#restore-a-working-copy) with the Beta 8 executable as `OLD` or `$old`. Check a familiar search and compare its original bytes on both copies. There is no schema conversion. The working copy can contain a mix of compressed and uncompressed tables after the first write. [Rehearse the change](README.md#rehearse-the-beta-8-upgrade) with synthetic data before using your own notebook.
+
+To roll back, keep any new work separately and reopen the untouched original with Beta 8, or restore its original backup to an unused directory. Switching compression off will not undo writes or decompress existing files.
+
 ## Upgrade from beta.7
 
 Follow the [working copy procedure](#restore-a-working-copy) with [Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) and this build. Set `OLD` or `$old` to the Beta 7 executable in place of Beta 3. Keep the pre-upgrade backup, original notebook and Beta 7 executable. Compare the engagement ID and a familiar `context-snapshot show` result on both copies. The new result adds a `handoff` receipt alongside the original snapshot. Save the receipt privately and [verify it](README.md#resume-work-in-another-ai-client) before continuing.
@@ -150,7 +160,7 @@ The reassessment queue needs earlier reviews that cite research. A Beta 5 notebo
 
 ## Upgrade from beta.4
 
-Keep [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) and use it to create and verify a backup. Follow the [working copy procedure](#restore-a-working-copy) with your Beta 4 executable in place of Beta 3. Beta 8 can search and trace the datasets in the restored copy without a schema conversion or reimport.
+Keep [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) and use it to create and verify a backup. Follow the [working copy procedure](#restore-a-working-copy) with your Beta 4 executable in place of Beta 3. This build can search and trace the datasets in the restored copy without a schema conversion or reimport.
 
 Compare a known lookup on the two copies. Use `datasets list` to select the same snapshots and check their SHA-256 digests. Then try [tracing a control mapping](README.md#trace-dataset-relationships) on the new copy. Beta 4 cannot display or manage saved queries, subscriptions or inbox items. Keep new writes on the restored copy and retain the original and its verified backup for rollback.
 
@@ -162,7 +172,7 @@ Keep [Beta 3](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.3) 
 
 ## Upgrade from beta.2
 
-Use the [working copy procedure](#restore-a-working-copy) with the Beta 2 executable as the backup writer. Keep compression off for the first comparison. Older readers can add checkpoint files, so keep each version on its own copy.
+Use the [working copy procedure](#restore-a-working-copy) with the Beta 2 executable as the backup writer. Set `TINYBRAIN_SST_COMPRESSION=none` on the candidate for the first comparison. Older readers can add checkpoint files, so keep each version on its own copy.
 
 ## Upgrade from beta.1
 
@@ -170,7 +180,7 @@ Use the [working copy procedure](#restore-a-working-copy) with the Beta 2 execut
 
 ## Restore a working copy
 
-1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.8`. The examples use a Beta 3 original. For a different version, set `OLD` or `$old` to the executable that last wrote your notebook.
+1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.9.dev.1`. The examples use a Beta 3 original. For a different version, set `OLD` or `$old` to the executable that last wrote your notebook.
 2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
 3. Set the old executable path and original notebook path in the commands below. Use the original executable to create and verify the backup. Verify it with this build, then restore it into the new directory. Stop on any failure.
 
@@ -285,13 +295,15 @@ Each runner checks a 32-item batch with 1 MiB of decoded originals through an ab
 
 Each native job exercises the root README quickstart against the published Beta 3 ZIP and the candidate ZIP. Linux and macOS also rehearse a session handoff, backup, restore and resume. They run the two-review example and check that only the PDF citation changes sides. They run the [checklist examples](README.md#import-custom-reference-data) through two changes to the same requirement, verify both reasons in the queue, record an outcome and compare history totals over multiple pages. Windows runs the PowerShell walkthrough.
 
+Each runner [tests the Beta 8 upgrade](README.md#rehearse-the-beta-8-upgrade). Release assembly checks the package and test hashes, default compression, explicit uncompressed writes, mixed restores and rollback. Linux also exercises interrupted writes and paired searches with Zstandard enabled.
+
 Each runner [rehearses the Beta 7 upgrade](README.md#rehearse-the-beta-7-upgrade) with a native snapshot and search index created by the published Beta 7 executable. It checks recall and an identical retry, compares five searches through the CLI and read-only MCP, adds a document to a restored copy and repeats the searches after restart and restore. Beta 7 then restores the original backup separately.
 
 Each runner tests the [per-turn helper](README.md#require-fresh-evidence-before-a-turn) with synthetic prompts and checks that failed verification prevents client launch. Before assembling the downloads, the workflow checks that each result covers the exact target, ZIP, executable, helper and test scripts. The optional Linux rehearsal with a real Codex client runs separately and stops before inference.
 
 Each runner rehearses [the Beta 3 upgrade](README.md#rehearse-the-beta-3-upgrade) with original files, batched observations and a pinned report. It takes the source offline, restores the backup, imports a KEV sample and restores a second backup. The CLI and read-only MCP server must agree on the recovered data. Beta 3 then restores the untouched backup separately.
 
-Each runner [upgrades a reviewed inbox item](README.md#rehearse-the-beta-5-upgrade) from the published Beta 5 ZIP. Beta 8 replays its revision guard on a restored copy, checks all three kinds of research links and rejects damaged originals. Beta 5 then restores the initial backup independently.
+Each runner [upgrades a reviewed inbox item](README.md#rehearse-the-beta-5-upgrade) from the published Beta 5 ZIP. The candidate replays its revision guard on a restored copy, checks all three kinds of research links and rejects damaged originals. Beta 5 then restores the initial backup independently.
 
 Each runner [restores a Beta 6 queue](README.md#rehearse-the-beta-6-upgrade) and checks that a finding and hypothesis with the same ID stay distinct. The [rehearsal](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/v4/scripts/rehearse-reassessment.py) verifies byte citations after closure, rejects a modified report even with a recalculated digest, records outcomes on separate items and compares restored CLI and MCP history. Beta 6 then restores the untouched backup independently.
 
@@ -301,7 +313,7 @@ The [Beta 2 upgrade](README.md#rehearse-the-beta-2-upgrade) starts with a backup
 
 Each runner checks the published Beta 1 ZIP against its pinned checksum before launching it. The upgrade test uses a native notebook and a second notebook with imported PocketBase files. It compares the live notebook and a restored copy, advances a task beyond its frozen snapshot, adds a new original and reproduces a report after a v3 restore. It checks that Beta 1 refuses the upgraded schema and restores the unchanged Beta 1 backup.
 
-Before assembling the release, the workflow checks the Beta 1 through 7 upgrade receipts against the candidate binary, ZIP, published baseline and rehearsal inputs. Beta 7 has separate receipts for handoffs and search. Assembly also checks the per-turn receipt against the packaged helper and executable, target, ZIP and test inputs. The receipts stay in the native Actions artifacts, outside the release ZIP.
+Before assembling the release, the workflow checks the Beta 1 through 8 upgrade receipts against the candidate binary, ZIP, published baseline and rehearsal inputs. Beta 7 has separate receipts for handoffs and search. Assembly also checks the per-turn receipt against the packaged helper and executable, target, ZIP and test inputs. The receipts stay in the native Actions artifacts, outside the release ZIP.
 
 The workflow exercises upgrades from alpha.2 through alpha.4 and recovery after an interrupted import. Release pull requests and tags also exercise alpha.1. Linux runs the acceptance suite with Internet socket denial and network tracing. The Windows and macOS results cover native execution without that Linux-specific control.
 

@@ -64,7 +64,8 @@ def check_backup(storage, files):
 
 
 def check_search(report):
-    require(report['records'] == 1000 and report['batch_size'] == 32 and report['bytes_per_record'] == 256
+    require(report['corpus'] == 'padded' and report['records'] == 1000
+            and report['batch_size'] == 32 and report['bytes_per_record'] == 256
             and report['corpus_sha256'] == report['restored_corpus_sha256'] == CORPUS
             and report['restored_files_unchanged'] is True, 'Unexpected search corpus or restore result')
     writes = samples(report['store_requests'], 32)
@@ -94,6 +95,6 @@ def check_storage(directory, target, version, binary_hash, zip_hash):
         require(data['format'] == f'tinybrain.{name}.v1' and data['version'] == version
                 and target == data['target'] == f'{machine}-unknown-linux-gnu'
                 and data['candidate_zip_sha256'] == zip_hash and data['binary_sha256'] == binary_hash
-                and data['sst_compression'] == 'none' and data['scripts_sha256'] == expected,
+                and data['sst_compression'] == 'zstd' and data['scripts_sha256'] == expected,
                 f'{name} covers a different package, architecture or test')
         check(data)
