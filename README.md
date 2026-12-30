@@ -133,6 +133,8 @@ The restored session includes the **Shift change** snapshot. A snapshot captures
 
 All four restores reproduced every note. Search was slower with compression. Median time in a running MCP client rose from 87 to 111 ms for padded notes and from 124 to 161 ms for notes with identifiers. File counts stayed close to 5,700 in every backup. These are single runs on a shared host. [See the measurements](docs/v4/IMPLEMENTATION_LEDGER.md#compression-and-retained-tables-after-beta-8) or [repeat the comparison](docs/v4/RELEASE_READINESS.md#compare-compression-and-table-retention).
 
+**100,000 notes restored and checked.** In a separate Linux x64 run, every original matched byte for byte. The backup used 196.67 MiB at 100,000 notes. After a 16-minute break and 256 more notes, the next backup used 68.12 MiB. The engine handled cleanup. The busiest snapshot by file count came earlier, at 50,000 notes, with 13,933 of 50,000 file slots used. [See the measurements and limitations](docs/v4/IMPLEMENTATION_LEDGER.md#backup-capacity-and-compaction-at-100000-notes) or [repeat the test](docs/v4/RELEASE_READINESS.md#measure-a-growing-notebook-at-100000-records).
+
 ## New in Beta 8
 
 **[Download Beta 8](#try-the-v4-beta)** to try the comparison below. Both reviews use synthetic evidence. You can run the whole example offline without a model.

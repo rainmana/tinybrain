@@ -60,6 +60,66 @@ Both corpora keep the same searchable term and record length. The second replace
 
 The optional decoder receives only manifest bytes from the restored copy, after timing and memory measurements. The `tables` totals partition the `compacted` component. `active` covers the latest manifest. `checkpoint_only` covers additional tables referenced by checkpoints in that manifest. `other` covers the remaining table files. They can include work in progress. **No group identifies files safe to delete.** The script checks all file hashes again after inspection.
 
+## Measure a growing notebook at 100,000 records
+
+See the [measured results](IMPLEMENTATION_LEDGER.md#backup-capacity-and-compaction-at-100000-notes). Use a native Linux machine, Python 3.11+, libseccomp and a [prepared checkout](../../v4/README.md#build). Run from `v4/` in Bash. Choose a private scratch filesystem with room for the live notebook, a full backup and a restored copy at the largest milestone. Allow for many small files and directories. Set `TMPDIR` before starting if needed. This extended run can take hours.
+
+```sh
+set -euo pipefail
+umask 077
+cargo build --locked --release --bin tinybrain --example active_tables --example compaction_jobs
+BIN="${CARGO_TARGET_DIR:-target}/release"
+OUT=$(mktemp -d)
+run_offline=(python3 ../docs/v4/tools/deny_network.py python3)
+"${run_offline[@]}" scripts/benchmark-capacity.py "$BIN/tinybrain" \
+  --table-probe "$BIN/examples/active_tables" --output "$OUT/growth" \
+  --after-idle-seconds 960
+python3 scripts/check-capacity.py "$OUT/growth/results.jsonl" \
+  --binary "$BIN/tinybrain" --table-probe "$BIN/examples/active_tables"
+printf 'Results and final synthetic notebook in %s\n' "$OUT/growth"
+```
+
+The [driver](../../v4/scripts/benchmark-capacity.py) creates a new output directory and refuses to reuse one. It sends batches of up to 32 synthetic 256-byte observations through one writable MCP process per interval. It checks each receipt. The default run selects Zstandard explicitly and uses the padded corpus. For a comparison, use a fresh directory and change only `--sst-compression none` or `--corpus identifiers`. For a quick smoke test, add `--milestones 2 35 --samples 3` and omit the idle option.
+
+- At 10,000, 25,000, 50,000, 75,000 and 100,000 records the writer stops. TinyBrain takes a backup and the test moves the live directory offline. The driver checks both limits, restores a separate copy and compares every restored file hash against the backup manifest and the source. It checks original bytes, metadata and digests for 100 evenly spaced records and compares 100 paired fresh and reused searches. The last requested milestone checks **every original**. Each temporary backup and restore is removed before the next interval.
+- The optional idle check waits until at least the selected number of seconds have elapsed since the final writer closed. The backup and verification time counts toward that interval. Eight more batches then add 256 observations and the driver repeats the sampled checks. This measures normal cleanup as writing resumes. No file is marked for removal by the benchmark.
+- `results.jsonl` contains the build, probe and script hashes, then a write result and a snapshot result per step, followed by a completion record. Times ending in `_ns` are nanoseconds. `store_elapsed_ns` excludes pauses for backup and verification. `start_ns` and `closed_ns` are offsets from the same clock. Use the gap between intervals to see how long the notebook had no writer. Peak child RSS includes the manifest decoder. A partial log can help diagnose a failure. The [checker](../../v4/scripts/check-capacity.py) rejects incomplete runs. Without both executable arguments it checks internal consistency only.
+- Review the smallest `remaining_files` and `remaining_manifest_bytes` across **all** snapshots. Either can recover after a later write. Neither predicts a maximum number of records. Directory and pending-entry limits also apply. The `added` and `disappeared` counts compare physical table names between two snapshots. Files created and removed between samples are invisible. Duplicate bytes count extra byte-identical tables confirmed by direct comparison. Each table may have its own references.
+
+### Inspect compaction progress
+
+Run the [diagnostic](../../v4/examples/compaction_jobs.rs) on a closed, trusted synthetic copy. This command reads the compaction metadata of the final notebook after the exercise finishes.
+
+```sh
+python3 ../docs/v4/tools/deny_network.py "$BIN/examples/compaction_jobs" \
+  "$OUT/growth/live/engagement/compactions" > "$OUT/jobs.json"
+```
+
+For a verified backup, use its `payload/engagement/compactions` directory. Compare the record and byte counts against `verify-backup --storage` under `components.compactions`. The decoder reads each record in memory using the pinned SlateDB library. It reports the distinct worker IDs seen in the running state for each job. A change of worker can follow a clean shutdown. For the five jobs with the most workers, `longest_same_start` counts the longest sequence of distinct workers whose first observed running records showed exactly the same set of subcompaction output table IDs. This can highlight repeated work even when a merge eventually finishes. It does not measure progress within a table.
+
+The `outputs_reused` count requires the same job and table ID in saved scheduled progress, a subsequent running claim and finished worker output. The engine can discard older records and omit terminal transitions. These counts describe visible history. They cannot establish a failure rate, total device writes or which files can be deleted.
+
+To follow a job across cleanup cycles, use the [optional observer](../../v4/scripts/trace-compactions.py) for a **separate** run. Pass the diagnostic and a new private directory, followed by the usual driver arguments without `--output`.
+
+```sh
+"${run_offline[@]}" scripts/trace-compactions.py "$BIN/examples/compaction_jobs" "$OUT/trace" \
+  "$BIN/tinybrain" --table-probe "$BIN/examples/active_tables" \
+  --after-idle-seconds 960 > "$OUT/history.json"
+python3 scripts/check-capacity.py "$OUT/trace/growth/results.jsonl"
+```
+
+The observer copies new compaction records into temporary storage about every four seconds. It needs extra space for those records and adds I/O. It decodes the archived copies after the driver finishes. Each sampled milestone must match its verified backup's compaction record count and byte total. Short restores can finish between samples. Check `missed_milestones` and `contiguous_from_start` before drawing conclusions. The `observed_history` section counts each job once across the available versions. Summing the milestones would count some jobs multiple times.
+
+### Exercise exact backup limits
+
+The [boundary test](../../v4/scripts/test-backup-limits.py) creates a separate disposable notebook with one searchable original. It adds empty files with synthetic path lengths solely to reach both format limits. Run independently of timed workloads. Allow space for about 150,000 temporary files at once and several rounds of directory and file syncs. Never add filler files to a real notebook.
+
+```sh
+"${run_offline[@]}" scripts/test-backup-limits.py "$BIN/tinybrain" > "$OUT/limits.json"
+```
+
+The test requires backup, verification, restore, original retrieval and search to succeed with exactly 50,000 payload files and a 16 MiB manifest. It separately exceeds each limit by one while holding the other within bounds. It checks rejection and verifies that failed operations publish no destination.
+
 ## Disposable power-loss trial
 
 Use only a dedicated, expendable lab machine and drive with synthetic data. Sudden power loss can destroy the filesystem. Disconnect unrelated drives. Keep the controller, logs and expected bytes on independent power. Without a suitable rig, run a normal restart as a control and leave physical testing blocked.

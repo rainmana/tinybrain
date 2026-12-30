@@ -2130,6 +2130,8 @@ Check `backup_inventory` for the number of files copied and the size of each bac
 
 ### Measure backup headroom during ingestion
 
+For a large run, [grow one synthetic notebook to 100,000 observations](https://github.com/rainmana/tinybrain/blob/main/docs/v4/RELEASE_READINESS.md#measure-a-growing-notebook-at-100000-records). The driver records backup headroom and table turnover at five milestones and verifies every original after the final restore. A separate [boundary exercise](https://github.com/rainmana/tinybrain/blob/main/docs/v4/RELEASE_READINESS.md#exercise-exact-backup-limits) checks the exact file and manifest limits. Both exercises require the matching source checkout on Linux.
+
 Use [the ingestion rehearsal](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/v4/scripts/rehearse-ingestion.py) to see how much room remains under the backup limits while a notebook grows. It runs one MCP writer against a disposable notebook, pauses between batches for each backup and moves the source offline before restoring. Each native build runs a short check at 65 and 131 records, including partial batches. The workflow saves a `paced-ingestion-<target>` JSON artifact separately from the product ZIP.
 
 For a longer run, use Python 3.11+, a trusted candidate ZIP built from this checkout and the published Beta 2 ZIP for the same target. Build the [manifest reader](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/v4/examples/active_tables.rs) from `v4/` after [preparing the engine sources](#build). This Linux x64 example needs libseccomp. Allow space for all snapshots, the original notebook and one restored copy.

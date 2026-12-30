@@ -1079,3 +1079,61 @@ Each cell gives p50 / p95 / p99 in milliseconds for 100 single-hit searches afte
 | Identifiers, Zstandard | 325.1 / 438.2 / 491.6 | 161.2 / 235.5 / 431.7 |
 
 Both compressed runs wrote and searched more slowly. Peak memory moved in different directions. The largest single child process peak excludes the decoder and cannot establish the memory needed by simultaneous scans. Recheck on representative hardware and workloads before setting performance budgets.
+
+## Backup capacity and compaction at 100,000 notes
+
+On the [same development build](#compression-and-retained-tables-after-beta-8), one growing notebook reached 100,000 synthetic observations. The restored copy reproduced **all 100,000 originals** in 3,125 batched reads. Each observation had the expected ID, source, bytes and digest. At every milestone, 100 fresh and 100 reused MCP searches found the expected notes. The [run log](../../v4/evidence/storage/4.0.0-beta.9.dev.1/capacity-100000.jsonl) includes all write and search timings. [Repeat the checks](RELEASE_READINESS.md#measure-a-growing-notebook-at-100000-records) on a disposable notebook.
+
+### How much room was left?
+
+| Observations | Backup MiB | Payload files | Files left | Manifest bytes left | Backup / restore seconds |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 37.69 | 5,630 | 44,370 | 16,072,507 | 6.4 / 5.6 |
+| 25,000 | 111.94 | 10,610 | 39,390 | 15,426,301 | 14.4 / 11.3 |
+| 50,000 | 196.24 | 13,933 | 36,067 | 14,982,914 | 17.9 / 15.0 |
+| 75,000 | 203.97 | 13,267 | 36,733 | 15,050,330 | 15.9 / 12.3 |
+| 100,000 | 196.67 | 11,268 | 38,732 | 15,280,725 | 19.1 / 15.2 |
+| 100,256 after idle | 68.12 | 6,572 | 43,428 | 15,870,801 | 8.0 / 5.1 |
+
+The tightest file and manifest margins came at 50,000 notes. The largest backup by bytes came at 75,000. A single final measurement would miss both. These are sampled values. The notebook held 24.41 MiB of original content at 100,000 notes. Long paths, individual attachment files, richer text and different write schedules can change which limit matters first.
+
+The separate [backup boundary test](../../v4/evidence/storage/4.0.0-beta.9.dev.1/backup-limits.json) exercised the v1 format with one searchable original and 49,922 empty filler files. At **50,000 payload files and 16,777,216 manifest bytes** together, backup, verification, restore, original retrieval and search passed. The test then exceeded just the manifest limit by one byte, then just the file limit by one file. Backup, verification and restore rejected both cases. The failed copies left no published destination or staging directory.
+
+### How much of the backup was active?
+
+Each table cell gives file count / MiB. The active set comes from the latest manifest. Checkpoint-only tables are absent from that set and referenced by at least one direct checkpoint. Other tables can include ongoing work. The duplicate column counts extra byte-identical files **within** the first three columns. Each copy may still be referenced. Never delete individual engine files.
+
+| Observations | Active | Checkpoint only | Other | Duplicate copies |
+| ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 26 / 3.89 | 695 / 13.45 | 5 / 0.82 | 5 / 0.82 |
+| 25,000 | 47 / 9.70 | 1,771 / 39.31 | 30 / 11.02 | 17 / 5.04 |
+| 50,000 | 61 / 19.51 | 1,944 / 55.27 | 1,335 / 36.76 | 15 / 5.12 |
+| 75,000 | 75 / 29.37 | 1,836 / 55.35 | 593 / 31.71 | 16 / 6.51 |
+| 100,000 | 88 / 38.78 | 1,228 / 65.90 | 805 / 21.68 | 14 / 6.19 |
+| 100,256 after idle | 96 / 38.88 | 8 / 0.11 | 0 / 0 | 0 / 0 |
+
+After the 100,000-note writer closed, the live notebook had no writer for 960 seconds, including time spent checking the backup. Eight more batches then added 256 notes in 4.3 seconds. The next backup was **65.4% smaller**. Of the 2,121 table files at 100,000 notes, 2,033 disappeared and 16 new files appeared. The number of directly referenced checkpoints fell from 166 to two. The engine managed all cleanup. This measures the combined effect of time and further writes. Closing a notebook for 16 minutes does not guarantee the same reduction.
+
+The remaining 6,572 files included 3,228 full-text index files and 3,177 write-ahead log files. Those logs took only 0.10 MiB. Check both limits with `verify-backup --storage` even when the backup looks small.
+
+### What happened when workers changed?
+
+The [job trace](../../v4/evidence/storage/4.0.0-beta.9.dev.1/compaction-jobs.json) follows the same output table ID for a single job from saved progress through a later running claim to finished output. The archive contained all 16,166 consecutive metadata versions. Of 1,043 jobs, 944 appeared under one running worker ID. Across 51 jobs, all 233 observed saved tables reached finished worker output. The latest records at 25,000 and 75,000 each showed one pending job. At 100,000 and after the last eight batches, none were pending.
+
+One merge appeared under **807 distinct running worker IDs**. For 333 consecutive workers, the first visible set of output table IDs remained identical. The finished output included all 40 saved tables. Inspecting only the 100,000-note backup would have shown just 136 workers for that job. A change of worker can follow a clean shutdown. These observations cannot reveal progress inside a table, total writes to disk or the cost of repeating work. The engine can also omit terminal transitions. The next comparison should measure time spent reopening and repeating partial work against the file cost of smaller output tables.
+
+### What did the writes and searches cost?
+
+Each interval used one writable MCP process and requests of up to 32 notes. Write timing excludes the pauses for backup and restore. Each search pair used the same term with alternating order. The reused process had one warmup query. OS caches stayed live.
+
+| Interval ending at | Write requests | Store seconds | Store p50 / p95 / max ms | Reused search p50 / p95 ms |
+| ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 313 | 131.9 | 410 / 613 / 1,024 | 110 / 272 |
+| 25,000 | 469 | 353.3 | 692 / 1,269 / 2,403 | 164 / 302 |
+| 50,000 | 782 | 742.0 | 864 / 1,494 / 10,976 | 134 / 231 |
+| 75,000 | 782 | 850.9 | 1,058 / 1,776 / 10,737 | 117 / 188 |
+| 100,000 | 782 | 1,320.8 | 1,652 / 2,565 / 10,991 | 97 / 160 |
+
+The final 25,000 writes took 55% longer than the preceding 25,000. The trace does not isolate a cause. Reading back all originals took 720.5 seconds. The other restores checked 100 evenly spaced originals. Each restore matched every payload hash against the manifest and offline source. Reading, searching and decoding left the restored files unchanged.
+
+This was one shared Linux x64 host with a four-CPU quota, a 16 GiB memory limit and overlay storage. Internet sockets were denied. The corpus used padded 256-byte notes and Zstandard. Short tool builds and checks shared the host. A separate observer started during the first write interval and copied new compaction metadata about every four seconds. At each stop the [decoder](../../v4/examples/compaction_jobs.rs) reported the same record count and byte total as the verified backup. From 25,000 onward the ordered record hashes also matched the backup manifests. A separate copy of the 100,000-note payload was made during verification. The [optional observer](../../v4/scripts/trace-compactions.py) packages the collection procedure for repeat runs. Both diagnostics add I/O. Allow for machine and scheduling differences before setting latency or capacity budgets.

@@ -42,11 +42,12 @@ def observation(i, corpus):
     return key, token, body.ljust(len(padded))
 
 
-def populate(client, owner, records, batch_size, corpus_name):
-    corpus = hashlib.sha256()
+def populate(client, owner, records, batch_size, corpus_name, *, first=0, corpus=None):
+    if corpus is None:
+        corpus = hashlib.sha256()
     timings = []
     started = time.perf_counter_ns()
-    for offset in range(0, records, batch_size):
+    for offset in range(first, records, batch_size):
         items, expected = [], []
         for i in range(offset, min(offset + batch_size, records)):
             key, _, body = observation(i, corpus_name)
@@ -61,10 +62,12 @@ def populate(client, owner, records, batch_size, corpus_name):
     return dict(corpus_sha256=corpus.hexdigest(), store_elapsed_ns=elapsed, store_requests=summary(timings))
 
 
-def verify_originals(client, owner, records, corpus_name):
+def verify_originals(client, owner, records, corpus_name, *, indices=None):
     actual = hashlib.sha256()
-    for offset in range(0, records, 32):
-        group = [observation(i, corpus_name) for i in range(offset, min(offset + 32, records))]
+    if indices is None:
+        indices = range(records)
+    for offset in range(0, len(indices), 32):
+        group = [observation(i, corpus_name) for i in indices[offset:offset + 32]]
         result, _, _ = call(client, 'read_artifacts', ids=[key for key, _, _ in group])
         assert result['engagement_id'] == owner
         for row, (key, _, expected) in zip(result['observations'], group, strict=True):
