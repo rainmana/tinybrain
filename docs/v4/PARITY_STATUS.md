@@ -2,7 +2,7 @@
 
 **[Beta 8](../../v4/RELEASE.md#new-in-beta-8) targets a local notebook under one trusted OS account.** You can preserve original files, review a finding, track changes in reference data and [replay the evidence behind a decision](../../v4/README.md#save-and-verify-a-reassessment-report). Keep a verified backup and test upgrades on a copy. Shared access, the v4 dashboard and full compatibility with earlier clients remain open.
 
-The baseline here is [`main` after #99 at `41a6253`](https://github.com/rainmana/tinybrain/commit/41a6253a529b39cb43cef95bd493764ec827c4f2). The Beta 8 candidate includes the [search library upgrade and diagnostic replay](IMPLEMENTATION_LEDGER.md#upgrading-full-text-search-and-replaying-the-helix-diagnostic).
+The baseline here is [`main` after #99 at `41a6253`](https://github.com/rainmana/tinybrain/commit/41a6253a529b39cb43cef95bd493764ec827c4f2). [Beta 8](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.8) includes the [search library upgrade and diagnostic replay](IMPLEMENTATION_LEDGER.md#upgrading-full-text-search-and-replaying-the-helix-diagnostic).
 
 ## How much is left?
 
@@ -10,7 +10,7 @@ At that commit, **46 of 49 [product acceptance cases](https://github.com/rainman
 
 Those cases cover selected workflows. Several share tests, and some results come from earlier builds. The [original matrix](FEATURE_PARITY_MATRIX.md) groups 3,904 source claims, including examples and parameter descriptions, into 38 profiles. The [accounting rules](IMPLEMENTATION_PLAN.md#work-accounting) explain why neither count yields a completion percentage.
 
-The [v4 milestone](https://github.com/rainmana/tinybrain/milestone/1) tracks larger work areas. For example, [search](https://github.com/rainmana/tinybrain/issues/8) already covers indexed observations, findings and pinned datasets while richer notebook queries and duplicate review remain open. The [release checklist](https://github.com/rainmana/tinybrain/issues/15) also requires recovery, compatibility and distribution evidence.
+The [v4 milestone](https://github.com/rainmana/tinybrain/milestone/1) tracks larger work areas. For example, [search](https://github.com/rainmana/tinybrain/issues/8) already covers indexed observations, findings and pinned datasets while richer notebook queries and duplicate review remain open. The [release checklist](RELEASE_READINESS.md) also requires recovery, compatibility and distribution evidence.
 
 Beta 8 refreshes the [client checks](../../v4/evidence/research/4.0.0-beta.8/turn-recall.json) and [Beta 7 search upgrade test](../../v4/evidence/linux-search-upgrade.json). Verify an existing notebook on a restored working copy before adding new evidence.
 
@@ -24,7 +24,7 @@ python3 docs/v4/tools/validate_audit.py --product-status
 
 The Beta 8 packages include an [optional check before each user prompt](../../v4/README.md#require-fresh-evidence-before-a-turn). A [Linux test](../../v4/scripts/rehearse-codex-turns.py) verifies the Codex hook across six submissions and a restart. A separate [wrapper test](../../v4/scripts/rehearse-turn-recall.py) checks that failed recall prevents a one-request client from starting.
 
-1. **Test recovery on real hardware.** Compare acknowledged writes and restored bytes after slow storage and abrupt power loss. Measure cold and warm searches, sustained imports, disk use and backup time on the [planned workloads](IMPLEMENTATION_PLAN.md).
+1. **[Test recovery on real hardware](RELEASE_READINESS.md#disposable-power-loss-trial).** Repeat the [Linux package checks](RELEASE_READINESS.md#reproduce-the-linux-recovery-and-search-checks) on physical slow media and verify acknowledged writes after power loss. Measure cold and warm searches, sustained imports, disk use and backup time on the [planned workloads](IMPLEMENTATION_PLAN.md).
 2. **Expand [client coverage](#agent-skills-and-the-docs-site).** Test additional clients, versions and operating systems with a clean profile. Verify which requests trigger a check after a disconnect or context reset.
 3. **Prepare signed distribution.** Track the remaining [dependency reviews and installer work](SECURITY_ROADMAP.md#maintenance-backlog) alongside [release verification](https://github.com/rainmana/tinybrain/issues/15). Keep the [single-account boundary](SECURITY_ROADMAP.md#local-priorities) until grants, audit and retention are ready.
 

@@ -31,7 +31,7 @@
   "report_replay_after_closure": true,
   "restored_mcp_matches_cli": true,
   "scenario_sha256": {
-    "mcp_test_client.py": "1d8a241909a28558d3163b1b7c971144bb4173af3c40e3bae981b869dab2c64c",
+    "mcp_test_client.py": "f3100a0f81a14af5b6a13894cccdb1b1d0aba02a22881118114fd62516bf0be4",
     "rehearse-reassessment.py": "2972f01551d20bf930ef329c7ad4ddf0e973346c08d753f02a912fafbfba806f",
     "upgrade_evidence.py": "be32213b72c6a57469f5a11dfb0c8b09b6efc8d9be290fde09e7047fafe8894f",
     "upgrade_packages.py": "1bdcffc67cceaab0a4d76ffc6879fe3937508a7137d06079694cbe021b94ccab"

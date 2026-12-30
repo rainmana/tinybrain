@@ -15,7 +15,7 @@
   "restored_mcp_matches_cli": true,
   "restored_pin_replayed": true,
   "scenario_sha256": {
-    "mcp_test_client.py": "1d8a241909a28558d3163b1b7c971144bb4173af3c40e3bae981b869dab2c64c",
+    "mcp_test_client.py": "f3100a0f81a14af5b6a13894cccdb1b1d0aba02a22881118114fd62516bf0be4",
     "rehearse-across.py": "6891030237683a2a1c1ad8a87bd3bd4ef9b5bec846ee72ce9deb2b8682220b5f",
     "tests/csf/controls.json": "8fd982ef9ac5b0ffa0a75188b78e278375b44ff2543350b9848330f1f2499a37",
     "tests/csf/core-1.json": "062811e158f3fa31cf7f3896a106f02b802ed89def96904f9b57162f0012c277",

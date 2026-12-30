@@ -9,6 +9,7 @@ import tomllib
 import zipfile
 
 from engine_sources import HELIX, SLATEDB
+from storage_evidence import check_storage
 from upgrade_evidence import (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade,
                               check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade,
                               check_search_upgrade, check_turn_recall)
@@ -80,6 +81,8 @@ def verify(directory, target, commit, version):
         with bundle.open(exe) as stream:
             binary_hash = hashlib.file_digest(stream, 'sha256').hexdigest()
         require(report['binary_sha256'] == binary_hash, 'Executable digest mismatch')
+        if 'linux' in target:
+            check_storage(directory, target, version, binary_hash, checksum)
         check_beta1_upgrade(directory / 'beta1-upgrade.json', target, version, binary_hash, checksum)
         check_beta2_upgrade(directory / 'beta2-upgrade.json', target, version, binary_hash, checksum)
         check_beta3_upgrade(directory / 'beta3-upgrade.json', target, version, binary_hash, checksum)

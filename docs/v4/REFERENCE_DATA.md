@@ -6,15 +6,15 @@ tracks publisher formats, rights and test coverage.
 
 ## Choose an import path
 
-Use [Beta 8 from this checkout](../../v4/README.md#build) or the published
-[Beta 7 ZIP](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7).
+Use the [Beta 8 ZIP](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.8)
+or [build from source](../../v4/README.md#build).
 Start with a fresh notebook or [restore a working copy](../../v4/RELEASE.md#restore-a-working-copy).
 The native executable handles local imports. Python examples also need Python 3.11 or later
 and the source checkout matching the commit in the ZIP’s `build.json`.
 
 An edition change can prompt a review. It never changes a recorded decision automatically.
 
-[Restoring from Beta 6](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#upgrade-from-beta6) preserves the imported snapshots.
+[Restoring from Beta 6](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/v4/RELEASE.md#upgrade-from-beta6) preserves the imported snapshots.
 Check their IDs and digests with `datasets list` before saving a query.
 
 | Build | What you can do locally |
@@ -25,7 +25,7 @@ Check their IDs and digests with `datasets list` before saving a query.
 | [Beta 5](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.5/v4/RELEASE.md#new-in-beta-5) | [Search across selected snapshots](#search-across-selected-snapshots) with counts and citations, then [trace explicit relationships](#trace-dataset-relationships) from a record. [Save a query and compare results](#compare-a-saved-search) across refreshes. [Monitor a source](#monitor-a-source) against the last accepted edition and [review retained changes](#review-intelligence-changes). |
 | [Beta 6](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/RELEASE.md#new-in-beta-6) | [Find reviews that cite a research record](#find-reviews-that-cite-a-research-record), [check the impact of an inbox change](#check-the-impact-of-an-inbox-change) across [other saved searches](#check-other-saved-searches) and [reassess earlier decisions](#reassess-earlier-decisions) from a single queue. |
 | [Beta 7](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#new-in-beta-7) | [Save and verify cited reasons](#verify-the-evidence-behind-a-reassessment), [record a conclusion](#record-a-reassessment-outcome) against one inbox revision and [read the review history](#read-the-inbox-history) across the notebook. |
-| [Beta 8](../../v4/RELEASE.md#new-in-beta-8) | [Cite a record in a decision](../../v4/README.md#cite-a-source-for-a-decision), [find affected decisions](../../v4/README.md#find-decisions-affected-by-a-source-update) and [compare two reviews](../../v4/README.md#compare-two-decisions-side-by-side). |
+| [Beta 8](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/v4/RELEASE.md#new-in-beta-8) | [Cite a record in a decision](../../v4/README.md#cite-a-source-for-a-decision), [find affected decisions](../../v4/README.md#find-decisions-affected-by-a-source-update) and [compare two reviews](../../v4/README.md#compare-two-decisions-side-by-side). |
 
 ## Search across selected snapshots
 
@@ -78,7 +78,7 @@ look up an exact ID, then separately check where that string occurs in text.
 ## Trace dataset relationships
 
 Which controls did a reviewer link to outcomes under a given category?
-In Beta 7, [import the three kiosk files](#map-internal-controls).
+In Beta 8, [import the three kiosk files](#map-internal-controls).
 Start at category `PR.AA` in the fictional CSF export and follow incoming
 links for two steps.
 
@@ -157,7 +157,7 @@ links combined. Narrow the selection to stay within those limits.
 
 ## Compare a saved search
 
-Use Beta 7 on a fresh notebook or a restored working copy.
+Use Beta 8 on a fresh notebook or a restored working copy.
 A saved search belongs to one engagement. It keeps the complete
 `search-across` or `trace` query and the pin for the original selection.
 It stores no copies of the matching records. A new import never changes
@@ -265,7 +265,7 @@ cite those controls. Each comparison retains the query pins and totals.
 Open a diff to verify the claimed change against both originals.
 
 Start with the [working checklist example](../../v4/README.md#monitor-a-source).
-In Beta 7, choose one snapshot that occurs in each of one to eight saved
+In Beta 8, choose one snapshot that occurs in each of one to eight saved
 searches or traces.
 Repeat `--search NAME` for each one. Add `--inbox` to retain changes for
 [review](#review-intelligence-changes). The subscription belongs to this
@@ -339,7 +339,7 @@ to a saved query’s history.
 
 ### Refresh from RSS or TAXII
 
-Use the Beta 7 source tree’s [RSS example](#import-rss-20) or
+Use the Beta 8 source tree’s [RSS example](#import-rss-20) or
 [TAXII example](#resume-a-taxii-collection) to sync a first edition.
 Save a search that selects the returned snapshot ID and subscribe to it.
 Before staging another acquisition, record the subscription’s state ID.
@@ -510,7 +510,7 @@ LF. Hash those bytes with SHA-256.
 
 ### Check the impact of an inbox change
 
-In Beta 7, open a retained item and ask which earlier
+In Beta 8, open a retained item and ask which earlier
 updates changed the same results. The [checklist example](../../v4/README.md#find-decisions-to-revisit)
 shows a requirement appearing in February and disappearing in March.
 
@@ -568,7 +568,7 @@ updated list.
 
 A control changed last month. Today a separate mapping changed how it
 describes that control. Did someone already review the control and cite
-a finding? Use Beta 7 to check [other saved searches](../../v4/README.md#check-other-saved-searches)
+a finding? Use Beta 8 to check [other saved searches](../../v4/README.md#check-other-saved-searches)
 in this engagement.
 
 ```sh
@@ -610,7 +610,7 @@ The linked research belongs to the whole earlier review.
 ### Reassess earlier decisions
 
 Use the [reassessment queue](../../v4/README.md#reassess-earlier-decisions) in
-Beta 7 to start with all open inbox changes in one
+Beta 8 to start with all open inbox changes in one
 engagement. You can also narrow the search to a subscription, search
 name or exact research record.
 
@@ -665,7 +665,7 @@ to see the latest results.
 
 ### Verify the evidence behind a reassessment
 
-In Beta 7, [save a reassessment report](../../v4/README.md#save-and-verify-a-reassessment-report)
+In Beta 8, [save a reassessment report](../../v4/README.md#save-and-verify-a-reassessment-report)
 for one exact finding revision, hypothesis review or saved timeline
 report. Use `datasets reassessment-report` or read-only MCP
 `reassessment_report`. The [queue filters and scan limits](#reassess-earlier-decisions)
@@ -758,7 +758,7 @@ backup. Beta 6 cannot read reviews containing outcomes.
 
 ### Read the inbox history
 
-Beta 7 can answer two different questions
+Beta 8 can answer two different questions
 from retained changes. Which items need attention today? What did a
 particular reviewer conclude at the time? [Run the checklist example](../../v4/README.md#read-the-inbox-history)
 or use the following commands in a notebook with an intelligence inbox.
@@ -805,7 +805,7 @@ its review history from subsequent reads.
 ### Retention and access
 
 The CLI and authorized MCP clients can read all items in this notebook.
-MCP exposes `list_inbox`, `inbox_item`, `diff_inbox_item`, `inbox_impact` and `reassessment_queue`. Beta 7 also exposes `reassessment_report` and `inbox_history`. For example,
+MCP exposes `list_inbox`, `inbox_item`, `diff_inbox_item`, `inbox_impact` and `reassessment_queue`. Beta 7 added `reassessment_report` and `inbox_history`. For example,
 call `list_inbox` with `{"status":"investigating"}`, then pass
 `{"item_id":"…"}` to either detail tool. Reuse the diff’s `pin` for replay.
 MCP cannot change the inbox even with writes enabled.
@@ -1561,7 +1561,7 @@ takes longer because each query verifies the original file.
 ## Resume a TAXII collection
 
 Use the [Python 3.11+ helper](../../v4/scripts/taxii-feed.py) from the
-Beta 7 source checkout with the matching native CLI.
+Beta 8 source checkout with the matching native CLI.
 It reads [TAXII 2.1 Get Objects](https://docs.oasis-open.org/cti/taxii/v2.1/os/taxii-v2.1-os.html)
 for one collection. Only `--fetch` enables HTTP requests. Only `--sync`
 can write the notebook. The native CLI and MCP server stay offline.
@@ -1709,7 +1709,7 @@ python3 scripts/rehearse-taxii-updates.py --binary "$TB" --publisher "$PUBLISHER
 
 ## Keep an NVD lookup reproducible
 
-Start in `v4/` with Python 3.11+, Beta 7 and an initialized
+Start in `v4/` with Python 3.11+, Beta 8 and an initialized
 notebook. Use `TB` and `D` from [Local CLI](../../v4/README.md#local-cli).
 Back up before writing. Keep source files in a separate private directory.
 
@@ -1929,7 +1929,7 @@ come from the caller. Only assign the modified role to a full modified feed.
 A new notebook contains no CVE records. Each [NVD CVE JSON 2.0 annual file](https://nvd.nist.gov/vuln/data-feeds)
 becomes a separate snapshot. The CLI and MCP work offline. Only the separate
 [Python helper](../../v4/scripts/nvd-feed.py) with `--fetch` contacts NIST.
-Run these examples from `v4/` with Beta 7, Python 3.11 or
+Run these examples from `v4/` with Beta 8, Python 3.11 or
 later and an initialized notebook. Set `TB` and `D` as in
 [Local CLI](../../v4/README.md#local-cli).
 

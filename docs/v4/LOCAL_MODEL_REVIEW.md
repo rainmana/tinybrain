@@ -81,7 +81,7 @@ that an event occurred.
 
 ## Hand off a disputed conclusion after scoring
 
-For the development build after Beta 7, try the [two-build example](../../v4/README.md#search-an-engagement-and-verify-a-handoff) in a disposable engagement. In this exercise a reviewer sees previous opinions. Run it separately from the blind comparison above.
+With Beta 8, try the [two-build example](../../v4/README.md#search-an-engagement-and-verify-a-handoff) in a disposable engagement. In this exercise a reviewer sees previous opinions. Run it separately from the blind comparison above.
 
 Give the next reviewer the saved `research` object, read-only MCP access to the example engagement and this request.
 

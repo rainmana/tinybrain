@@ -8,7 +8,7 @@
   "candidate_zip_sha256": null,
   "scenario_sha256": {
     "test-beta2-storage.py": "2dcaa398fc97a2044d2a6eca9a12d2e1e2a43584d5df641b338fd8dddbdafcf5",
-    "mcp_test_client.py": "1d8a241909a28558d3163b1b7c971144bb4173af3c40e3bae981b869dab2c64c",
+    "mcp_test_client.py": "f3100a0f81a14af5b6a13894cccdb1b1d0aba02a22881118114fd62516bf0be4",
     "upgrade_packages.py": "1bdcffc67cceaab0a4d76ffc6879fe3937508a7137d06079694cbe021b94ccab",
     "upgrade_evidence.py": "be32213b72c6a57469f5a11dfb0c8b09b6efc8d9be290fde09e7047fafe8894f",
     "upgrade_notebook.py": "05d35ea97b710adc174f90adfed426a08b405130b86d1b75d338beacb4986a37",

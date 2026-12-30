@@ -1,0 +1,54 @@
+{
+  "binary_sha256": "c0e9723f1a2d36fcb63aafe0515dcfa30932aceb52dc8253804846e655fc927c",
+  "candidate_zip_sha256": "654770576ab1fe56a9dc3764635f9dcaefd8283a416fe5ac0adb56b297793f23",
+  "format": "tinybrain.slow-storage.v1",
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "scripts_sha256": {
+    "mcp_test_client.py": "f3100a0f81a14af5b6a13894cccdb1b1d0aba02a22881118114fd62516bf0be4",
+    "test-slow-storage.py": "3f90793760d158dc04f9fbcc69e0035a338431a33eca45ae735762e9335bd95c",
+    "upgrade_packages.py": "1bdcffc67cceaab0a4d76ffc6879fe3937508a7137d06079694cbe021b94ccab"
+  },
+  "sst_compression": "none",
+  "strace": "strace -- version 6.13",
+  "synthetic": true,
+  "target": "x86_64-unknown-linux-gnu",
+  "trials": [
+    {
+      "backup_files_rehashed": 130,
+      "before_retry": 4,
+      "interrupted_directory": "wal",
+      "pending_visible": false,
+      "read_files_unchanged": true,
+      "replay_files_unchanged": true,
+      "restored_originals": 9,
+      "retry_created": true,
+      "search_verified": true
+    },
+    {
+      "backup_files_rehashed": 117,
+      "before_retry": 8,
+      "interrupted_directory": "compacted",
+      "pending_visible": true,
+      "read_files_unchanged": true,
+      "replay_files_unchanged": true,
+      "restored_originals": 9,
+      "retry_created": false,
+      "search_verified": true
+    }
+  ],
+  "version": "4.0.0-beta.8",
+  "wal_delay_ms": 100,
+  "writes": [
+    {
+      "acknowledged": 1,
+      "delayed_syncs": 5,
+      "elapsed_ns": 1002535783
+    },
+    {
+      "acknowledged": 3,
+      "delayed_syncs": 6,
+      "elapsed_ns": 1117393948
+    }
+  ]
+}

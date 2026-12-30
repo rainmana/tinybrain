@@ -15,7 +15,7 @@
   "restart_verified": true,
   "restored_mcp_verified": true,
   "scenario_sha256": {
-    "mcp_test_client.py": "1d8a241909a28558d3163b1b7c971144bb4173af3c40e3bae981b869dab2c64c",
+    "mcp_test_client.py": "f3100a0f81a14af5b6a13894cccdb1b1d0aba02a22881118114fd62516bf0be4",
     "rehearse-handoff.py": "5c28014dfbc7e752f8037706c3138ddc6018440918c8be4ecd086d0aaca77de5",
     "upgrade_evidence.py": "be32213b72c6a57469f5a11dfb0c8b09b6efc8d9be290fde09e7047fafe8894f",
     "upgrade_packages.py": "1bdcffc67cceaab0a4d76ffc6879fe3937508a7137d06079694cbe021b94ccab"
