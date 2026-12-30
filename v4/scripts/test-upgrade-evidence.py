@@ -6,8 +6,8 @@ import unittest
 
 from upgrade_evidence import (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade,
                               check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade,
-                              check_search_upgrade)
-from upgrade_packages import ROOT
+                              check_search_upgrade, check_turn_recall)
+from upgrade_packages import ROOT, digest
 
 TARGET = 'x86_64-unknown-linux-gnu'
 RELEASE = json.loads((ROOT / 'evidence/linux-release.json').read_bytes())
@@ -39,6 +39,27 @@ class UpgradeEvidenceTests(unittest.TestCase):
                         path.write_text(json.dumps({**data, field: None}))
                         with self.assertRaises(ValueError):
                             check(path, *BUILD, archive)
+
+    def test_native_turn_check_binds_the_zip_and_exact_packaged_helper(self):
+        target, version, binary = BUILD
+        source = ROOT / 'evidence/research' / version / 'turn-recall.json'
+        helper = digest(ROOT / 'clients/turn_recall.py')
+        archive = 'a' * 64
+        check_turn_recall(source, version, binary, helper)
+        with self.assertRaises(ValueError):
+            check_turn_recall(source, version, binary, helper, target=target, zip_hash=archive)
+        data = dict(json.loads(source.read_bytes()), target=target, candidate_zip_sha256=archive)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'receipt.json'
+            path.write_text(json.dumps(data))
+            check_turn_recall(path, version, binary, helper, target=target, zip_hash=archive)
+            for field in ('format', 'target', 'candidate_zip_sha256', 'helper_sha256', 'binary_sha256',
+                          'scenario_sha256', 'rehearsal_sha256', 'blocked_command_not_started', 'prompt_private',
+                          'research_drift_rejected', 'reads_preserved_files'):
+                with self.subTest(field=field):
+                    path.write_text(json.dumps({**data, field: None}))
+                    with self.assertRaises(ValueError):
+                        check_turn_recall(path, version, binary, helper, target=target, zip_hash=archive)
 
     def test_search_upgrade_requires_old_index_new_writes_and_restore(self):
         source = ROOT / 'evidence/linux-search-upgrade.json'

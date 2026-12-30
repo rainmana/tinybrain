@@ -11,7 +11,7 @@ import zipfile
 from engine_sources import HELIX, SLATEDB
 from upgrade_evidence import (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade,
                               check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade,
-                              check_search_upgrade)
+                              check_search_upgrade, check_turn_recall)
 from writer_evidence import check_writer
 
 TARGETS = {f'{arch}-{system}' for arch in ('x86_64', 'aarch64') for system in
@@ -88,6 +88,9 @@ def verify(directory, target, commit, version):
         check_beta6_upgrade(directory / 'beta6-upgrade.json', target, version, binary_hash, checksum)
         check_beta7_upgrade(directory / 'beta7-upgrade.json', target, version, binary_hash, checksum)
         check_search_upgrade(directory / 'search-upgrade.json', target, version, binary_hash, checksum)
+        check_turn_recall(directory / 'turn-recall.json', version, binary_hash,
+                          hashlib.sha256(bundle.read('clients/turn_recall.py')).hexdigest(),
+                          target=target, zip_hash=checksum)
         props = {p['name']: p['value'] for p in bom['metadata']['properties']}
         root = bom['metadata']['component']
         require(bom['bomFormat'] == 'CycloneDX' and props['tinybrain:target'] == target

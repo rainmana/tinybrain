@@ -1,62 +1,61 @@
-# Tinybrain 4.0.0-beta.8.dev.9
+# Tinybrain 4.0.0-beta.8
 
-**Development build after [Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7).** Use a disposable notebook or restore a working copy from a verified backup. Keep the original notebook, backup and executable together for rollback.
+**Beta 8 is a prerelease for one trusted local OS account.** Use a disposable notebook or restore a working copy from a verified backup. Keep the original notebook, backup and executable together for rollback.
 
-[Start a notebook](README.md#local-cli) · [Compare two checklists](README.md#import-custom-reference-data) · [Upgrade from Beta 7](#upgrade-from-beta7) · [Beta 6](#upgrade-from-beta6) · [Beta 5](#upgrade-from-beta5) · [Beta 4](#upgrade-from-beta4) · [Beta 3](#upgrade-from-beta3) · [Beta 2](#upgrade-from-beta2) · [Beta 1](#upgrade-from-beta1) · [Installation](#installation-requirements) · [Known warnings](#package-inventory-and-remaining-warnings)
+[New in Beta 8](#new-in-beta-8) · [Start a notebook](README.md#local-cli) · [Compare two checklists](README.md#import-custom-reference-data) · [Upgrade from Beta 7](#upgrade-from-beta7) · [Beta 6](#upgrade-from-beta6) · [Beta 5](#upgrade-from-beta5) · [Beta 4](#upgrade-from-beta4) · [Beta 3](#upgrade-from-beta3) · [Beta 2](#upgrade-from-beta2) · [Beta 1](#upgrade-from-beta1) · [Installation](#installation-requirements) · [Known warnings](#package-inventory-and-remaining-warnings)
 
 Use private, encrypted storage. Engagements, backups and report exports contain plaintext. Keep a separate copy of irreplaceable originals. The MCP server starts read-only. A client can still send what it reads to its model provider. Connect only clients authorized for the entire notebook, including marked material in STIX bundles.
 
-## Per-turn recall in development
+The ZIP includes the guides, the optional v4 skill and the per-turn helper. For scripts, fixtures and source documentation, use the `v4.0.0-beta.8` checkout. If the tag is unavailable for an Actions build, check out the commit in `build.json` and run the examples from `v4/`.
 
-This package includes an optional [client check](README.md#require-fresh-evidence-before-a-turn) for a trusted handoff. Use `clients/turn_recall.py` with Python 3.11+ before each request, or generate a Codex prompt hook for a dedicated profile on a POSIX shell. The check blocks a changed decision, a different notebook, missing evidence or a substituted receipt. It does not require a running MCP server.
+## New in Beta 8
 
-Use the helper included with this build. No client settings change during extraction. Enforcement requires a client that runs the check and honors its result. For single-request clients the wrapper can withhold launch entirely.
+A model says two reports came from build 17. Sam finds build 18 on the PDF. A month later, the build register calls that label into question. [Try the example](README.md#review-a-hypothesis-across-findings) to see where the reviewers disagreed and which decision needs another look.
 
-## Agent handoffs in development
+<a id="finding-search-in-development"></a>
+<a id="research-search-in-development"></a>
+<a id="saved-research-searches-in-development"></a>
+<a id="decision-comparisons-in-development"></a>
 
-[Resume work in another AI client](README.md#resume-work-in-another-ai-client) with a native snapshot's `handoff` receipt. Save it separately. Use `session recall` or read-only MCP `recall_handoff` to recheck selected originals and see which tasks and decisions changed. Earlier native snapshots gain a receipt when read. Imported legacy snapshots retain their original fields. A newly derived receipt establishes a baseline from that point forward.
+### Compare decisions across reviews
 
-Use `mcp --expect-engagement-id UUID` to guard startup. The included [v4 skill](skills/using-tinybrain-v4/SKILL.md) explains how to select evidence, review changes and handle missing receipts. Installing it is optional. TinyBrain never imports chat transcripts automatically. Only the client can require recall before a turn.
+- [Find a passing retest awaiting closure](README.md#find-and-verify-a-decision) with `finding search`. Check a particular revision and its cited originals with `finding verify`.
+- [Search across findings, hypotheses, timeline reports and inline observations](README.md#search-an-engagement-and-verify-a-handoff) with `research search`. Filter attributed records by human, model or software. Keep the returned reference to recheck that exact record with `research verify` after a later review or restore.
+- [Save a search](README.md#save-a-research-search-and-compare-reviews) with `research save-search --name NAME`. Its baseline travels with the notebook backup. Run `research diff-search NAME` to see added, changed and removed matches on demand.
+- [Compare two revisions](README.md#compare-two-decisions-side-by-side) of one finding or hypothesis with `research compare --markdown` or read-only MCP `compare_research`. Tinybrain verifies the evidence on both sides. The comparison includes private notes.
 
-## Source updates in development
+<a id="decision-sources-in-development"></a>
+<a id="source-updates-in-development"></a>
 
-[Find decisions affected by a source update](README.md#find-decisions-affected-by-a-source-update) with `research source-impact --snapshot-id ORIGINAL --against CANDIDATE` or read-only MCP `research_source_impact`. Each changed or missing record lists the exact decisions that cited it, with supporting and contradicting citations together. The lookup verifies both local editions and the cited evidence. It omits private notes and leaves decisions and inbox items untouched.
+### Trace a decision back to a source
 
-## Decision sources in development
+[Link a local dataset record to a finding revision or hypothesis review](README.md#cite-a-source-for-a-decision) with `research cite-source`. The citation records the exact edition, record and reviewer’s explanation. Use `research sources` to list citations and `research check-source CITATION_ID --against CANDIDATE` to compare one with a later edition. This detailed check includes the private note.
 
-[Link a dataset record to a decision](README.md#cite-a-source-for-a-decision) with the CLI command `research cite-source`. Use the research digest for one finding revision or hypothesis review. The citation preserves the reviewer’s explanation and identifies the exact source edition and record.
+[Find the decisions affected by a source update](README.md#find-decisions-affected-by-a-source-update) with `research source-impact --snapshot-id ORIGINAL --against CANDIDATE` or read-only MCP `research_source_impact`. Each changed or missing record lists supporting and contradicting citations together. The lookup verifies both editions and cited evidence, omits private notes and leaves decisions and inbox items untouched.
 
-Use `research sources` to list the links and `research check-source` to recheck one. Add `--against` to compare it with another compatible local edition. Read-only MCP provides `list_research_sources` and `check_research_source`. The detailed check includes the private note. A change is a reason to review the evidence. It leaves the original decision and the inbox untouched.
+<a id="agent-handoffs-in-development"></a>
 
-## Decision comparisons in development
+### Resume work in another AI client
 
-[Compare two decisions side by side](README.md#compare-two-decisions-side-by-side) with `research compare`. Choose two revisions of one finding or hypothesis. Use `--markdown` for a table or keep the default JSON for tools. Read-only MCP `compare_research` takes both exact references from a changed search result.
+[Keep a native snapshot’s `handoff` receipt](README.md#resume-work-in-another-ai-client) separately. Run `session recall` or read-only MCP `recall_handoff` to recheck selected originals and see which tasks, findings or hypotheses advanced. Earlier native snapshots gain a receipt when read. It establishes a baseline from that point forward. Imported legacy snapshots retain their original fields.
 
-These reads include sensitive review notes. TinyBrain checks the original evidence on both sides and reports the recorded judgments and citation directions. This feature requires no migration or new write permissions.
+Use `mcp --expect-engagement-id UUID` to refuse a different notebook at startup. The optional [v4 skill](skills/using-tinybrain-v4/SKILL.md) explains how to select evidence and review changes. Tinybrain never imports chat transcripts automatically.
 
-## Saved research searches in development
+<a id="per-turn-recall-in-development"></a>
 
-[Save a baseline and compare reviews](README.md#save-a-research-search-and-compare-reviews) across findings, hypotheses, timeline reports and inline observations. Use `research save-search --name ID` with the live filters. `research diff-search ID` reports added, changed and removed matches with references to the evidence on each side. `research show-search ID` verifies the original selection one page at a time.
+### Require fresh evidence before a turn
 
-The baseline travels with the engagement backup. A save adds a graph record without rewriting existing records. Use a new name for a later review. The comparison is local and runs on request. Keep the returned ID separately for the next reviewer.
+The optional [Python 3.11+ helper](clients/turn_recall.py) runs read-only `session recall` with a separately pinned digest. The check fails if a selected task or decision advances, the notebook differs, an original is missing or someone substitutes a receipt. It works offline without an MCP server. Extracting the ZIP leaves client settings untouched.
 
-## Research search in development
+[Run the check before each request](README.md#require-fresh-evidence-before-a-turn). For a single-request client, `run` withholds launch on failure. For interactive Codex on a POSIX shell, install and approve a synchronous prompt hook in a dedicated profile. The hook returns only counts and fixed guidance. It covers only submissions the client sends to it. It cannot enforce checks on internal model steps or guarantee how a model uses the evidence.
 
-[Search an engagement](README.md#search-an-engagement-and-verify-a-handoff) with `research search`. Results separate findings, hypotheses, timeline reports and inline observations. Filter attributed records by human, model or software. Use `research verify` to check the same decision or evidence after a later review. Read-only MCP offers `search_research` and `verify_research`.
+<a id="citation-replay-in-development"></a>
 
-This build uses existing notebooks without a migration. Each page searches current records. A saved reference identifies one record. Keep the reference separately and use the history commands for competing opinions.
+### Recheck older reports and search results
 
-## Finding search in development
+[Reassessment report verification](README.md#save-and-verify-a-reassessment-report) groups citations for the same inbox item into one comparison and still checks the originals on every request. Keep existing Beta 7 reports and their independently saved digests. You can verify them on the restored copy after closing an item or recording an outcome.
 
-Use [`finding search`](README.md#find-and-verify-a-decision) to find a failed retest, a passing retest awaiting closure, or a closed finding. Filter by asset, original confidence, latest reviewer, time or literal text. Search rechecks the originals cited at opening and at the latest decision.
-
-Use `finding verify` with a saved research digest to check a particular revision after later decisions or a restore. The read-only MCP equivalents are `search_findings` and `verify_finding`. Both commands use existing notebooks without a schema change.
-
-## Citation replay in development
-
-When you [save or verify a reassessment report](README.md#save-and-verify-a-reassessment-report), Tinybrain now collects citations for the same inbox item in one comparison, even when the examples are far apart. It still checks the original files on every request. Large datasets can take time to parse.
-
-The notebook and report formats are unchanged. Keep existing Beta 7 reports and their independently saved digests. You can verify them on the restored copy after closing an item or recording an outcome.
+The [search library update](#package-inventory-and-remaining-warnings) removes the dependency flagged for unsoundness. Three maintenance warnings remain. [Compare a familiar search on both copies](#upgrade-from-beta7) before adding new work.
 
 ## New in Beta 7
 
@@ -91,7 +90,7 @@ Try the [checklist walkthrough](README.md#import-custom-reference-data) offline.
 - [Search across selected datasets](README.md#search-across-editions) with `datasets search-across` or MCP `search_datasets`. Choose up to eight snapshots and inspect per-edition counts and byte citations for an exact ID or text query.
 - [Trace explicit relationships](README.md#trace-dataset-relationships) with `datasets trace` or MCP `trace_datasets`. Follow up to three steps from one record, check who supplied each link and see where a referenced record is missing.
 - [Save a search or trace](README.md#save-a-search-and-check-for-changes) once, then compare its original results with a new local edition using `datasets diff-search`. You choose which comparisons to remember.
-- [Monitor one source](README.md#monitor-a-source) against up to eight saved queries. See when a check is due and compare each new edition with the last one you accepted. Refreshes are explicit. The optional [RSS and TAXII helpers](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#refresh-from-rss-or-taxii) require `--fetch` for network access.
+- [Monitor one source](README.md#monitor-a-source) against up to eight saved queries. See when a check is due and compare each new edition with the last one you accepted. Refreshes are explicit. The optional [RSS and TAXII helpers](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/docs/v4/REFERENCE_DATA.md#refresh-from-rss-or-taxii) require `--fetch` for network access.
 - [Review changes in an inbox](README.md#review-an-intelligence-inbox) by adding `--inbox` when subscribing. Each query whose results change creates a separate item. Replay both editions, record a decision and link an observation. Items retain search terms and review notes even after you remove the subscription and saved search. To remove an item, resolve or dismiss it first, then explicitly delete it.
 
 Saved queries, subscriptions and inbox items belong to one engagement. MCP clients can inspect them and replay comparisons. Only the CLI can change them, even if the MCP server allows other writes.
@@ -103,13 +102,13 @@ Every native ZIP includes the offline import commands and read-only MCP queries.
 | What you want to check | Where to start |
 |---|---|
 | What did each source say about a CVE? | [Import annual NVD feeds](README.md#import-resumable-feeds), a [CISA KEV snapshot](README.md#search-a-local-cisa-kev-snapshot) and a [MITRE CWE edition](README.md#check-an-id-against-a-cwe-edition). [Compare the claims](README.md#compare-a-cve-across-sources) with `datasets lookup-cve` or MCP `lookup_cve`. Save the returned pin to repeat that selection. |
-| What changed in a refresh? | Resume interrupted NVD and JSON Lines imports. [Preview a proposed NVD set](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md#preview-an-nvd-refresh) and use its review ID to ensure only the reviewed selection becomes active in your notebook. [Compare RSS 2.0 editions](README.md#import-an-rss-feed) without following item links or downloading enclosures. |
+| What changed in a refresh? | Resume interrupted NVD and JSON Lines imports. [Preview a proposed NVD set](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/docs/v4/REFERENCE_DATA.md#preview-an-nvd-refresh) and use its review ID to ensure only the reviewed selection becomes active in your notebook. [Compare RSS 2.0 editions](README.md#import-an-rss-feed) without following item links or downloading enclosures. |
 | Which relationships did the publisher supply? | [Check OWASP Top 10 2025](README.md#check-owasp-top-10-mappings) against a selected CWE XML snapshot. [Search STIX 2.1](README.md#import-a-stix-bundle) by external ID or relationship source, including versioned MITRE ATT&CK collections. |
 | How does an internal control relate to a framework? | [Import your controls as a JSON catalog](README.md#map-an-internal-requirement). [Check attributed mappings](README.md#check-a-control-against-nist-csf) against specific editions of NIST CSF 2.0 or OWASP Top 10. |
 
 A matching SHA-256 identifies the bytes you selected. Authenticate their origin separately and treat imported text as untrusted data. An imported link records a source's claim. Review its citations, unresolved IDs and disagreements before drawing conclusions. Tinybrain does not certify compliance, infer missing links or enforce STIX sharing rules.
 
-**Optional tools require the matching source checkout and Python 3.11+.** The [reference data guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/REFERENCE_DATA.md) covers the offline OWASP ASVS 5.0.0 and mapping CSV converters, plus separate NVD, RSS and [TAXII 2.1](README.md#resume-a-taxii-collection) helpers. Only `--fetch` enables network requests in those helpers. Keep private acquisition caches separately from notebook backups. The ZIP contains neither the scripts nor their test files.
+**Optional feed helpers and CSV converters require the matching source checkout and Python 3.11+.** The [reference data guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/docs/v4/REFERENCE_DATA.md) covers the offline OWASP ASVS 5.0.0 and mapping CSV converters, plus separate NVD, RSS and [TAXII 2.1](README.md#resume-a-taxii-collection) helpers. Only `--fetch` enables network requests in those helpers. Keep private acquisition caches separately from notebook backups. The ZIP contains neither the scripts nor their test files.
 
 ## Notebook and storage
 
@@ -125,7 +124,7 @@ Allow extra disk space for database maintenance and verified backup copies. Stor
 
 ## Upgrade from beta.7
 
-Follow the [working copy procedure](#restore-a-working-copy) with [Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) and this build. Keep the pre-upgrade backup, original notebook and Beta 7 executable. Compare the engagement ID and a familiar `context-snapshot show` result on both copies. The new result adds a `handoff` receipt alongside the original snapshot. Save the receipt privately and [verify it](README.md#resume-work-in-another-ai-client) before continuing.
+Follow the [working copy procedure](#restore-a-working-copy) with [Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) and this build. Set `OLD` or `$old` to the Beta 7 executable in place of Beta 3. Keep the pre-upgrade backup, original notebook and Beta 7 executable. Compare the engagement ID and a familiar `context-snapshot show` result on both copies. The new result adds a `handoff` receipt alongside the original snapshot. Save the receipt privately and [verify it](README.md#resume-work-in-another-ai-client) before continuing.
 
 This build upgrades the full-text search library. Before making new writes, compare a familiar search and the original bytes on both copies. The [index upgrade test](README.md#rehearse-the-beta-7-upgrade) covers reading an old index, appending to a working copy and searching again after restart and restore.
 
@@ -151,7 +150,7 @@ The reassessment queue needs earlier reviews that cite research. A Beta 5 notebo
 
 ## Upgrade from beta.4
 
-Keep [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) and use it to create and verify a backup. Follow the [working copy procedure](#restore-a-working-copy) with your Beta 4 executable in place of Beta 3. Beta 7 can search and trace the datasets in the restored copy without a schema conversion or reimport.
+Keep [Beta 4](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.4) and use it to create and verify a backup. Follow the [working copy procedure](#restore-a-working-copy) with your Beta 4 executable in place of Beta 3. Beta 8 can search and trace the datasets in the restored copy without a schema conversion or reimport.
 
 Compare a known lookup on the two copies. Use `datasets list` to select the same snapshots and check their SHA-256 digests. Then try [tracing a control mapping](README.md#trace-dataset-relationships) on the new copy. Beta 4 cannot display or manage saved queries, subscriptions or inbox items. Keep new writes on the restored copy and retain the original and its verified backup for rollback.
 
@@ -171,7 +170,7 @@ Use the [working copy procedure](#restore-a-working-copy) with the Beta 2 execut
 
 ## Restore a working copy
 
-1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.8.dev.9`. The examples use a Beta 3 original. For a different version, set `OLD` or `$old` to the executable that last wrote your notebook.
+1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.8`. The examples use a Beta 3 original. For a different version, set `OLD` or `$old` to the executable that last wrote your notebook.
 2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
 3. Set the old executable path and original notebook path in the commands below. Use the original executable to create and verify the backup. Verify it with this build, then restore it into the new directory. Stop on any failure.
 
@@ -220,7 +219,7 @@ Compare the engagement ID from `doctor` with the backup receipt. Use `session re
 
 **To roll back**, stop this build. Preserve new work separately with this build and keep its matching executable. Use the previous executable to reopen the untouched original or restore the pre-upgrade backup into another unused directory. Changes made after the backup stay in the new copy. There is no automatic merge or downgrade.
 
-For a new notebook, follow the [local CLI example](README.md#local-cli). To practice on disposable data, see the [Beta 6](README.md#rehearse-the-beta-6-upgrade), [Beta 5](README.md#rehearse-the-beta-5-upgrade), [Beta 4](README.md#rehearse-the-beta-4-upgrade), [Beta 3](README.md#rehearse-the-beta-3-upgrade), [Beta 2](README.md#rehearse-the-beta-2-upgrade) or [Beta 1](README.md#rehearse-the-beta-1-upgrade) rehearsal.
+For a new notebook, follow the [local CLI example](README.md#local-cli). To practice on disposable data, see the [Beta 7](README.md#rehearse-the-beta-7-upgrade), [Beta 6](README.md#rehearse-the-beta-6-upgrade), [Beta 5](README.md#rehearse-the-beta-5-upgrade), [Beta 4](README.md#rehearse-the-beta-4-upgrade), [Beta 3](README.md#rehearse-the-beta-3-upgrade), [Beta 2](README.md#rehearse-the-beta-2-upgrade) or [Beta 1](README.md#rehearse-the-beta-1-upgrade) rehearsal.
 
 ## Upgrade from alpha.4
 
@@ -268,9 +267,9 @@ Rerun the relevant import command with the same source bytes after an interrupti
 
 | Platform | Beta build and runtime |
 |---|---|
-| Linux x64 and ARM64 | CI runs on Ubuntu 24.04. The executables import glibc symbols through 2.38 and use the system `libgcc_s.so.1`. |
-| macOS Intel and Apple silicon | CI runs on macOS 15. The binaries use system frameworks including Security, CoreFoundation and IOKit. |
-| Windows x64 and ARM64 | CI runs on Windows Server 2025 x64 and Windows 11 Arm. The executable uses `VCRUNTIME140.dll`. If Windows reports it missing, install the current Visual C++ v14 Redistributable for the executable's architecture. [Microsoft downloads](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) |
+| Linux x64 and ARM64 | CI runs on Ubuntu 24.04. Use a glibc system with `libgcc_s.so.1`. The locally tested Beta 8 x64 executable imports glibc symbols through 2.38. Check your executable before using an older distribution. |
+| macOS Intel and Apple silicon | CI runs on macOS 15. Use the ZIP for your architecture. The build links to system frameworks including Security, CoreFoundation and IOKit. |
+| Windows x64 and ARM64 | CI runs on Windows Server 2025 x64 and Windows 11 Arm. If Windows reports a missing `VCRUNTIME140.dll`, install the current Visual C++ v14 Redistributable for the executable's architecture. [Microsoft downloads](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) |
 
 ## What you can try
 
@@ -284,21 +283,25 @@ All six native runners exercise the CLI and MCP executable extracted from the ZI
 
 Each runner checks a 32-item batch with 1 MiB of decoded originals through an abrupt stop, retry and verified restore. It also stops the MCP process immediately after 32 individually acknowledged writes. It retries a stored observation, rejects changes to the source or bytes and checks that the write-ahead log stays unchanged. It independently hashes every backup file and verifies every original and full-text hit after restore. The [verification guide](README.md#verification-and-scope) explains what this covers.
 
-Each native job exercises the root README quickstart against the published Beta 3 ZIP and the candidate ZIP. Linux and macOS also rehearse a session handoff, backup, restore and resume. They run the [checklist examples](README.md#import-custom-reference-data) through two changes to the same requirement, verify both reasons in the queue, record an outcome and compare history totals over multiple pages. Windows runs the PowerShell walkthrough.
+Each native job exercises the root README quickstart against the published Beta 3 ZIP and the candidate ZIP. Linux and macOS also rehearse a session handoff, backup, restore and resume. They run the two-review example and check that only the PDF citation changes sides. They run the [checklist examples](README.md#import-custom-reference-data) through two changes to the same requirement, verify both reasons in the queue, record an outcome and compare history totals over multiple pages. Windows runs the PowerShell walkthrough.
+
+Each runner [rehearses the Beta 7 upgrade](README.md#rehearse-the-beta-7-upgrade) with a native snapshot and search index created by the published Beta 7 executable. It checks recall and an identical retry, compares five searches through the CLI and read-only MCP, adds a document to a restored copy and repeats the searches after restart and restore. Beta 7 then restores the original backup separately.
+
+Each runner tests the [per-turn helper](README.md#require-fresh-evidence-before-a-turn) with synthetic prompts and checks that failed verification prevents client launch. Before assembling the downloads, the workflow checks that each result covers the exact target, ZIP, executable, helper and test scripts. The optional Linux rehearsal with a real Codex client runs separately and stops before inference.
 
 Each runner rehearses [the Beta 3 upgrade](README.md#rehearse-the-beta-3-upgrade) with original files, batched observations and a pinned report. It takes the source offline, restores the backup, imports a KEV sample and restores a second backup. The CLI and read-only MCP server must agree on the recovered data. Beta 3 then restores the untouched backup separately.
 
-Each runner [upgrades a reviewed inbox item](README.md#rehearse-the-beta-5-upgrade) from the published Beta 5 ZIP. Beta 7 replays its revision guard on a restored copy, checks all three kinds of research links and rejects damaged originals. Beta 5 then restores the initial backup independently.
+Each runner [upgrades a reviewed inbox item](README.md#rehearse-the-beta-5-upgrade) from the published Beta 5 ZIP. Beta 8 replays its revision guard on a restored copy, checks all three kinds of research links and rejects damaged originals. Beta 5 then restores the initial backup independently.
 
-Each runner [restores a Beta 6 queue](README.md#rehearse-the-beta-6-upgrade) and checks that a finding and hypothesis with the same ID stay distinct. The [rehearsal](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/scripts/rehearse-reassessment.py) verifies byte citations after closure, rejects a modified report even with a recalculated digest, records outcomes on separate items and compares restored CLI and MCP history. Beta 6 then restores the untouched backup independently.
+Each runner [restores a Beta 6 queue](README.md#rehearse-the-beta-6-upgrade) and checks that a finding and hypothesis with the same ID stay distinct. The [rehearsal](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/v4/scripts/rehearse-reassessment.py) verifies byte citations after closure, rejects a modified report even with a recalculated digest, records outcomes on separate items and compares restored CLI and MCP history. Beta 6 then restores the untouched backup independently.
 
-Each runner [checks the published Beta 4 ZIP](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/tests/fixtures/v4.0.0-beta.4-SHA256SUMS) before using it to create a backup. The [upgrade rehearsal](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/scripts/rehearse-across.py) uses the packaged executable to restore a working copy, reproduce the original control lookup, search six local formats and trace relationships through a mapping into NIST CSF. The checks include replay after a second restore, rejection of a damaged feed and independent rollback with Beta 4. Each runner also rehearses inbox review and replay after deletion of a saved search, guarded subscription refreshes, interrupted TAXII updates, conditional RSS imports, NIST CSF mappings and OWASP Top 10 relationships offline. These use controlled inputs. Live publisher availability and client sharing policies are outside their scope.
+Each runner [checks the published Beta 4 ZIP](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/v4/tests/fixtures/v4.0.0-beta.4-SHA256SUMS) before using it to create a backup. The [upgrade rehearsal](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/v4/scripts/rehearse-across.py) uses the packaged executable to restore a working copy, reproduce the original control lookup, search six local formats and trace relationships through a mapping into NIST CSF. The checks include replay after a second restore, rejection of a damaged feed and independent rollback with Beta 4. Each runner also rehearses inbox review and replay after deletion of a saved search, guarded subscription refreshes, interrupted TAXII updates, conditional RSS imports, NIST CSF mappings and OWASP Top 10 relationships offline. These use controlled inputs. Live publisher availability and client sharing policies are outside their scope.
 
 The [Beta 2 upgrade](README.md#rehearse-the-beta-2-upgrade) starts with a backup created by the published executable. Each runner takes the source offline, verifies a native file, frozen task, annotations and a pinned report in the restored copy, checks that reads leave files unchanged and writes new data with compression enabled. It then restores the original backup with Beta 2. Separate checks cover mixed compression, simultaneous writers and paced ingestion.
 
 Each runner checks the published Beta 1 ZIP against its pinned checksum before launching it. The upgrade test uses a native notebook and a second notebook with imported PocketBase files. It compares the live notebook and a restored copy, advances a task beyond its frozen snapshot, adds a new original and reproduces a report after a v3 restore. It checks that Beta 1 refuses the upgraded schema and restores the unchanged Beta 1 backup.
 
-Before assembling the release, the workflow checks the Beta 1 through 6 upgrade receipts against the candidate binary, ZIP, published baseline and rehearsal inputs. The receipts stay in the native Actions artifacts, outside the release ZIP.
+Before assembling the release, the workflow checks the Beta 1 through 7 upgrade receipts against the candidate binary, ZIP, published baseline and rehearsal inputs. Beta 7 has separate receipts for handoffs and search. Assembly also checks the per-turn receipt against the packaged helper and executable, target, ZIP and test inputs. The receipts stay in the native Actions artifacts, outside the release ZIP.
 
 The workflow exercises upgrades from alpha.2 through alpha.4 and recovery after an interrupted import. Release pull requests and tags also exercise alpha.1. Linux runs the acceptance suite with Internet socket denial and network tracing. The Windows and macOS results cover native execution without that Linux-specific control.
 

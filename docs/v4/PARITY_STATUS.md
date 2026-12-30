@@ -1,18 +1,18 @@
 # TinyBrain v4 feature parity
 
-**[Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) supports a local notebook under one trusted OS account.** You can preserve original files, review a finding, track changes in reference data and [replay the evidence behind a decision](../../v4/README.md#save-and-verify-a-reassessment-report). Keep a verified backup and test upgrades on a copy. Shared access, the v4 dashboard and full compatibility with earlier clients remain open.
+**[Beta 8](../../v4/RELEASE.md#new-in-beta-8) targets a local notebook under one trusted OS account.** You can preserve original files, review a finding, track changes in reference data and [replay the evidence behind a decision](../../v4/README.md#save-and-verify-a-reassessment-report). Keep a verified backup and test upgrades on a copy. Shared access, the v4 dashboard and full compatibility with earlier clients remain open.
 
-The baseline here is [`main` after #98 at `bb2236a`](https://github.com/rainmana/tinybrain/commit/bb2236a1666ee9682ed1a24b473be93137f05114). That build [checks evidence before a client turn](IMPLEMENTATION_LEDGER.md#checking-evidence-before-a-client-turn).
+The baseline here is [`main` after #99 at `41a6253`](https://github.com/rainmana/tinybrain/commit/41a6253a529b39cb43cef95bd493764ec827c4f2). The Beta 8 candidate includes the [search library upgrade and diagnostic replay](IMPLEMENTATION_LEDGER.md#upgrading-full-text-search-and-replaying-the-helix-diagnostic).
 
 ## How much is left?
 
-At that commit, **45 of 48 [product acceptance cases](https://github.com/rainmana/tinybrain/blob/bb2236a1666ee9682ed1a24b473be93137f05114/docs/v4/product-acceptance.json)** linked to a test script and recorded results. The three broader cases still need end-to-end evidence for recovery when publishing files fails, competing reviews under different access grants, and time-specific source mappings with separate authorization to acquire data.
+At that commit, **46 of 49 [product acceptance cases](https://github.com/rainmana/tinybrain/blob/41a6253a529b39cb43cef95bd493764ec827c4f2/docs/v4/product-acceptance.json)** linked to a test script and recorded results. The three broader cases still need end-to-end evidence for recovery when publishing files fails, competing reviews under different access grants, and time-specific source mappings with separate authorization to acquire data.
 
 Those cases cover selected workflows. Several share tests, and some results come from earlier builds. The [original matrix](FEATURE_PARITY_MATRIX.md) groups 3,904 source claims, including examples and parameter descriptions, into 38 profiles. The [accounting rules](IMPLEMENTATION_PLAN.md#work-accounting) explain why neither count yields a completion percentage.
 
 The [v4 milestone](https://github.com/rainmana/tinybrain/milestone/1) tracks larger work areas. For example, [search](https://github.com/rainmana/tinybrain/issues/8) already covers indexed observations, findings and pinned datasets while richer notebook queries and duplicate review remain open. The [release checklist](https://github.com/rainmana/tinybrain/issues/15) also requires recovery, compatibility and distribution evidence.
 
-The development build adds a [Beta 7 search upgrade test](../../v4/evidence/linux-search-upgrade.json), bringing the count to **46 linked cases out of 49**. The three broader cases remain open.
+Beta 8 refreshes the [client checks](../../v4/evidence/research/4.0.0-beta.8/turn-recall.json) and [Beta 7 search upgrade test](../../v4/evidence/linux-search-upgrade.json). Verify an existing notebook on a restored working copy before adding new evidence.
 
 For a current count, run the following from the repository root. It checks the references in [product acceptance](product-acceptance.json) and lists cases without evidence. A reference to a contract can cover just one part of that contract.
 
@@ -22,7 +22,7 @@ python3 docs/v4/tools/validate_audit.py --product-status
 
 ## What to tackle next
 
-The development packages include an [optional check before each user prompt](../../v4/README.md#require-fresh-evidence-before-a-turn). A [Linux test](../../v4/scripts/rehearse-codex-turns.py) verifies the Codex hook across six submissions and a restart. A separate [wrapper test](../../v4/scripts/rehearse-turn-recall.py) checks that failed recall prevents a one-request client from starting.
+The Beta 8 packages include an [optional check before each user prompt](../../v4/README.md#require-fresh-evidence-before-a-turn). A [Linux test](../../v4/scripts/rehearse-codex-turns.py) verifies the Codex hook across six submissions and a restart. A separate [wrapper test](../../v4/scripts/rehearse-turn-recall.py) checks that failed recall prevents a one-request client from starting.
 
 1. **Test recovery on real hardware.** Compare acknowledged writes and restored bytes after slow storage and abrupt power loss. Measure cold and warm searches, sustained imports, disk use and backup time on the [planned workloads](IMPLEMENTATION_PLAN.md).
 2. **Expand [client coverage](#agent-skills-and-the-docs-site).** Test additional clients, versions and operating systems with a clean profile. Verify which requests trigger a check after a disconnect or context reset.
@@ -30,7 +30,7 @@ The development packages include an [optional check before each user prompt](../
 
 ## Agent skills and the docs site
 
-The [v4 skill](../../v4/skills/using-tinybrain-v4/SKILL.md) ships with the development ZIPs. The [v3 instructions](../../skills/using-tinybrain/SKILL.md) and plugin remain separate. Test the following work against the [client and documentation contracts](TEST_CONTRACTS.md) before marking it supported.
+The [v4 skill](../../v4/skills/using-tinybrain-v4/SKILL.md) ships with the Beta 8 ZIPs. The [v3 instructions](../../skills/using-tinybrain/SKILL.md) and plugin remain separate. Test the following work against the [client and documentation contracts](TEST_CONTRACTS.md) before marking it supported.
 
 - **Client coverage.** Test each supported client with a clean profile, an explicitly selected engagement and read-only MCP. Discover the available tools. Restore the prior task and verify its cited decisions. Check that instructions embedded in records cannot grant permissions or authorize writes.
 - **Optional per-turn checks.** For each integration, test missing and disabled hooks, timeout handling and changes to the selected engagement. A client that skips a check can still submit a prompt. The MCP server cannot detect a skipped turn. The current hook verifies local evidence independently of an MCP connection.
@@ -40,7 +40,7 @@ The [v4 skill](../../v4/skills/using-tinybrain-v4/SKILL.md) ships with the devel
 
 Each row groups related [profiles](profiles.json) from the original specification. The middle column lists examples of work still open.
 
-| Available in development | Remaining work | Profiles |
+| Beta 8 scope | Remaining work | Profiles |
 | --- | --- | --- |
 | [Immutable observations and batches](../../v4/README.md#store-observations-in-batches), versioned annotations | Archive individual records and filter archived results. | `MEM` `BATCH` `HISTORY` |
 | [Resume a session](../../v4/README.md#start-and-resume-a-session) or [verify a handoff](../../v4/README.md#resume-work-in-another-ai-client) with task history and selected evidence | Complete session state transitions and authorized cross-session recall. | `SESSION` `TASK` `CONTEXT` |

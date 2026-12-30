@@ -1,25 +1,26 @@
-151861 +++ exited with 0 +++
-151848 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=151861, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
-151848 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-151920 +++ exited with 0 +++
-151907 +++ exited with 0 +++
-151925 +++ exited with 0 +++
-151902 +++ exited with 0 +++
-151903 +++ exited with 0 +++
-151905 +++ exited with 0 +++
-151904 +++ exited with 0 +++
-151906 +++ exited with 0 +++
-151876 +++ exited with 0 +++
-151878 +++ exited with 0 +++
-151882 +++ exited with 0 +++
-151881 +++ exited with 0 +++
-151879 +++ exited with 0 +++
-151873 +++ exited with 0 +++
-151883 +++ exited with 0 +++
-151884 +++ exited with 0 +++
-151874 +++ exited with 0 +++
-151880 +++ exited with 0 +++
-151872 +++ exited with 0 +++
-151877 +++ exited with 0 +++
-151875 +++ exited with 0 +++
-151848 +++ exited with 0 +++
+198812 +++ exited with 0 +++
+198796 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=198812, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+198796 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+198881 +++ exited with 0 +++
+198880 +++ exited with 0 +++
+198883 +++ exited with 0 +++
+198878 +++ exited with 0 +++
+198876 +++ exited with 0 +++
+198875 +++ exited with 0 +++
+198879 +++ exited with 0 +++
+198877 +++ exited with 0 +++
+198838 +++ exited with 0 +++
+198862 +++ exited with 0 +++
+198854 +++ exited with 0 +++
+198845 +++ exited with 0 +++
+198842 +++ exited with 0 +++
+198858 +++ exited with 0 +++
+198849 +++ exited with 0 +++
+198834 +++ exited with 0 +++
+198852 +++ exited with 0 +++
+198836 +++ exited with 0 +++
+198850 +++ exited with 0 +++
+198856 +++ exited with 0 +++
+198835 +++ exited with 0 +++
+198837 +++ exited with 0 +++
+198796 +++ exited with 0 +++

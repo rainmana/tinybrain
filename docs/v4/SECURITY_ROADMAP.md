@@ -6,14 +6,18 @@ The intended audience includes individuals and enterprise security teams. Penetr
 
 ## What can I use today?
 
-- [Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) is the published v4 preview for one trusted local account. [Import reference data offline](../../README.md#offline-reference-data), compare editions, inspect explicit mappings and repeat pinned CVE lookups. Separate Python helpers can fetch NVD, TAXII and RSS updates on request. [Test upgrades on a working copy](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#restore-a-working-copy).
+- [Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) is a published v4 preview for one trusted local account. [Import reference data offline](../../README.md#offline-reference-data), compare editions, inspect explicit mappings and repeat pinned CVE lookups. Separate Python helpers can fetch NVD, TAXII and RSS updates on request. [Test upgrades on a working copy](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#restore-a-working-copy).
 - In Beta 7, you can [search selected editions](REFERENCE_DATA.md#search-across-selected-snapshots) and [trace explicit links](REFERENCE_DATA.md#trace-dataset-relationships) from a specific record. Both read-only queries return byte citations and check the engagement, inputs and query on replay. [Subscribe to updates](REFERENCE_DATA.md#monitor-a-source) to compare each new edition with the last one you accepted. An optional [review inbox](REFERENCE_DATA.md#review-intelligence-changes) keeps changed results available after subsequent checks.
 - [Keep a reassessment report](REFERENCE_DATA.md#verify-the-evidence-behind-a-reassessment) and recheck it after a change closes. [Record a conclusion](REFERENCE_DATA.md#record-a-reassessment-outcome) against the exact inbox revision. [Read the history](REFERENCE_DATA.md#read-the-inbox-history) to separate earlier judgments from the work still open.
 - [Stable v3.0.1](../../README.md#run-stable-v3) still provides the local dashboard and HTTP API. The v4 dashboard and HTTP services are [planned](https://github.com/rainmana/tinybrain/issues/13).
 
 Original files, backups and reports can contain plaintext. Keep irreplaceable originals separately and test restoration on a copy.
 
-## In development after Beta 7
+<a id="in-development-after-beta-7"></a>
+
+## Beta 8 preview
+
+Beta 8 brings research search, comparison and agent handoffs into the local workflow. [Review the changes](../../v4/RELEASE.md#new-in-beta-8) and [rehearse the upgrade](../../v4/README.md#rehearse-the-beta-7-upgrade) using a disposable notebook. The [release checklist](https://github.com/rainmana/tinybrain/issues/15) still requires evidence for recovery, workload limits and client compatibility.
 
 [Verify a handoff](../../v4/README.md#resume-work-in-another-ai-client) before relying on another client's notes. Keep the receipt outside the notebook. Check the selected originals and compare changed decisions with the [v4 skill](../../v4/skills/using-tinybrain-v4/SKILL.md). The [optional client check](../../v4/README.md#require-fresh-evidence-before-a-turn) repeats verification on each Codex user submission that reaches the enabled hook. A one-request wrapper can also withhold launch if recall fails. The client controls which hooks run and what it shares with a model provider.
 
@@ -35,7 +39,7 @@ Original files, backups and reports can contain plaintext. Keep irreplaceable or
 
 ## Maintenance backlog
 
-- [x] **Fix the RustSec unsoundness warning.** The development lockfile uses Tantivy 0.27.0 and `lru 0.18.5` for [RUSTSEC-2026-0253](https://rustsec.org/advisories/RUSTSEC-2026-0253.html). [Rehearse a Beta 7 index upgrade](../../v4/README.md#rehearse-the-beta-7-upgrade) before using a restored notebook. The [audit](../../v4/evidence/rustsec.json) also confirms that `humantime` and `unsafe-libyaml` have left the dependency tree.
+- [x] **Fix the RustSec unsoundness warning.** The Beta 8 lockfile uses Tantivy 0.27.0 and `lru 0.18.5` for [RUSTSEC-2026-0253](https://rustsec.org/advisories/RUSTSEC-2026-0253.html). [Rehearse a Beta 7 index upgrade](../../v4/README.md#rehearse-the-beta-7-upgrade) before using a restored notebook. The [audit](../../v4/evidence/rustsec.json) also confirms that `humantime` and `unsafe-libyaml` have left the dependency tree.
 - [x] **Format the [Helix diagnostic](probes/helix_phase_zero.rs).** The [original and current runs](HELIX_CAPABILITY_VALIDATION.md) preserve independent results for both upstream and patched engines. CI checks Rust formatting and compares the probe to the archived source after formatting.
 - [ ] **Resolve the remaining maintenance advisories.** Follow upstream replacements for `bincode` in Helix and Foyer, `chrono` in Helix, SlateDB and object storage, and `paste` in Foyer. Test stored bytes, timestamp handling, search and restore before adopting replacements. Repeat the [dependency audit](../../v4/scripts/audit-dependencies.py) and check package notices on every target.
 - [ ] **Add an optional installer after signing.** First sign and notarize the macOS packages with Apple Developer ID and verify the results on clean Macs. Authenticate release checksums and verify the publisher and target before extraction. Test install, upgrade, rollback and removal on each supported platform. Leave existing notebooks, backups and client settings untouched. Keep direct ZIP downloads available.

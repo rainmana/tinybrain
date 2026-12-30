@@ -6,10 +6,13 @@ tracks publisher formats, rights and test coverage.
 
 ## Choose an import path
 
-[Download Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) and use a fresh notebook
-or [restore a working copy](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#restore-a-working-copy).
-The native executable handles local imports. Examples that call Python scripts
-also need the [matching source checkout](https://github.com/rainmana/tinybrain/tree/v4.0.0-beta.7/v4) and Python 3.11 or later.
+Use [Beta 8 from this checkout](../../v4/README.md#build) or the published
+[Beta 7 ZIP](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7).
+Start with a fresh notebook or [restore a working copy](../../v4/RELEASE.md#restore-a-working-copy).
+The native executable handles local imports. Python examples also need Python 3.11 or later
+and the source checkout matching the commit in the ZIP’s `build.json`.
+
+An edition change can prompt a review. It never changes a recorded decision automatically.
 
 [Restoring from Beta 6](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#upgrade-from-beta6) preserves the imported snapshots.
 Check their IDs and digests with `datasets list` before saving a query.
@@ -22,10 +25,11 @@ Check their IDs and digests with `datasets list` before saving a query.
 | [Beta 5](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.5/v4/RELEASE.md#new-in-beta-5) | [Search across selected snapshots](#search-across-selected-snapshots) with counts and citations, then [trace explicit relationships](#trace-dataset-relationships) from a record. [Save a query and compare results](#compare-a-saved-search) across refreshes. [Monitor a source](#monitor-a-source) against the last accepted edition and [review retained changes](#review-intelligence-changes). |
 | [Beta 6](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.6/v4/RELEASE.md#new-in-beta-6) | [Find reviews that cite a research record](#find-reviews-that-cite-a-research-record), [check the impact of an inbox change](#check-the-impact-of-an-inbox-change) across [other saved searches](#check-other-saved-searches) and [reassess earlier decisions](#reassess-earlier-decisions) from a single queue. |
 | [Beta 7](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#new-in-beta-7) | [Save and verify cited reasons](#verify-the-evidence-behind-a-reassessment), [record a conclusion](#record-a-reassessment-outcome) against one inbox revision and [read the review history](#read-the-inbox-history) across the notebook. |
+| [Beta 8](../../v4/RELEASE.md#new-in-beta-8) | [Cite a record in a decision](../../v4/README.md#cite-a-source-for-a-decision), [find affected decisions](../../v4/README.md#find-decisions-affected-by-a-source-update) and [compare two reviews](../../v4/README.md#compare-two-decisions-side-by-side). |
 
 ## Search across selected snapshots
 
-Use the CLI or read-only MCP server in the Beta 7 ZIP. The
+Use the CLI or read-only MCP server from the same build. The
 [checklist example](../../v4/README.md#search-across-editions) works on a
 disposable notebook. For a reference notebook, use `datasets list` to choose
 one to eight distinct snapshot IDs. A selected NVD file represents one
