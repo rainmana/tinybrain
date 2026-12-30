@@ -1,4 +1,4 @@
-"""Bind the beta upgrade rehearsals to the tested binary and release inputs."""
+"""Bind the upgrade and client rehearsals to the tested binary and release inputs."""
 import hashlib
 import json
 
@@ -19,6 +19,30 @@ def script_hashes(scripts):
     # on the native runner and the Linux collector, normalizing newlines only.
     return {name: hashlib.sha256((ROOT / 'scripts' / name).read_text(encoding='utf-8').encode()).hexdigest()
             for name in scripts}
+
+
+def turn_scenario_hashes():
+    return script_hashes(('rehearse-turn-recall.py', 'mcp_test_client.py', 'upgrade_packages.py',
+                          'upgrade_evidence.py'))
+
+
+def check_turn_recall(receipt, version, binary_hash, helper_hash, *, target=None, zip_hash=None):
+    """A local executable result cannot stand in for the packaged client check."""
+    if (target is None) != (zip_hash is None):
+        raise ValueError('A native target and ZIP hash must be provided together')
+    report = json.loads(receipt.read_bytes())
+    hashes = turn_scenario_hashes()
+    expected = dict(format='tinybrain.turn-rehearsal.v1', version=version, target=target,
+                    binary_sha256=binary_hash, helper_sha256=helper_hash, candidate_zip_sha256=zip_hash,
+                    scenario_sha256=hashes, rehearsal_sha256=hashes['rehearse-turn-recall.py'])
+    if any(k not in report or report[k] != value for k, value in expected.items()):
+        raise ValueError('Turn receipt covers a different build, helper or scenario')
+    checks = ('synthetic', 'repeated_turns_verified', 'scope_mismatch_rejected', 'empty_selection_rejected',
+              'receipt_substitution_rejected', 'unavailable_binary_rejected', 'drift_rejected',
+              'research_drift_rejected', 'corrupted_evidence_rejected', 'blocked_command_not_started',
+              'prompt_private', 'restored_recall_verified', 'reads_preserved_files')
+    if any(report.get(key) is not True for key in checks):
+        raise ValueError('Incomplete per-turn recall checks')
 
 
 def search_scenario_hashes():

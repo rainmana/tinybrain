@@ -1,0 +1,16 @@
+{
+  "binary_sha256": "fb30fc033c1e3d65c742ba71bdd295ba1f6767adfb38e02f3ac7dfd9a3426cdd",
+  "damaged_originals_rejected": 2,
+  "empty_page_continued": true,
+  "findings": 4,
+  "foreign_cursor_rejected": true,
+  "historical_revision": 5,
+  "lifecycle_states": 5,
+  "reads_preserved_files": true,
+  "rehearsal_sha256": "e7bc6272ca001505f00f1e252751057ed89bc13580856faf729337ca21332d2c",
+  "research_digest_verified": true,
+  "restored_mcp_matches_cli": true,
+  "synthetic": true,
+  "temporal_boundaries_verified": true,
+  "version": "4.0.0-beta.8"
+}

@@ -1,21 +1,22 @@
-152167 +++ exited with 0 +++
-152160 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=152167, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
-152160 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-152181 +++ exited with 0 +++
-152184 +++ exited with 0 +++
-152187 +++ exited with 0 +++
-152185 +++ exited with 0 +++
-152192 +++ exited with 0 +++
-152193 +++ exited with 0 +++
-152189 +++ exited with 0 +++
-152190 +++ exited with 0 +++
-152191 +++ exited with 0 +++
-152183 +++ exited with 0 +++
-152182 +++ exited with 0 +++
-152178 +++ exited with 0 +++
-152180 +++ exited with 0 +++
-152177 +++ exited with 0 +++
-152188 +++ exited with 0 +++
-152179 +++ exited with 0 +++
-152186 +++ exited with 0 +++
-152160 +++ exited with 0 +++
+199435 +++ exited with 0 +++
+199416 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=199435, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+199416 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+199531 +++ exited with 0 +++
+199539 +++ exited with 0 +++
+199535 +++ exited with 0 +++
+199542 +++ exited with 0 +++
+199541 +++ exited with 0 +++
+199532 +++ exited with 0 +++
+199533 +++ exited with 0 +++
+199544 +++ exited with 0 +++
+199534 +++ exited with 0 +++
+199537 +++ exited with 0 +++
+199540 +++ exited with 0 +++
+199530 +++ exited with 0 +++
+199538 +++ exited with 0 +++
+199529 +++ exited with 0 +++
+199543 +++ exited with 0 +++
+199536 +++ exited with 0 +++
+199527 +++ exited with 0 +++
+199528 +++ exited with 0 +++
+199416 +++ exited with 0 +++

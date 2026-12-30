@@ -1,0 +1,14 @@
+{
+  "binary_sha256": "fb30fc033c1e3d65c742ba71bdd295ba1f6767adfb38e02f3ac7dfd9a3426cdd",
+  "client_restart_verified": true,
+  "codex": "codex-cli 0.172.0-alpha.2",
+  "fresh_recall_verified": true,
+  "helper_sha256": "fde6ced93b1edba89edc2bc78bc17773969be7d85add2575fe43cf080be4af6f",
+  "missing_hook_blocked": true,
+  "missing_receipt_blocked": true,
+  "rehearsal_sha256": "b981922ec141b76398a31ae82ec998bb160d8ea05aafc37593caca5f82023ed6",
+  "restored_receipt_verified": true,
+  "synthetic": true,
+  "version": "4.0.0-beta.8",
+  "wrong_notebook_blocked": true
+}

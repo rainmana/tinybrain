@@ -1,7 +1,7 @@
 {
   "baseline": "4.0.0-beta.7",
   "beta7_upgrade_and_rollback": true,
-  "candidate_binary_sha256": "9406acf0fa613261a57a94ca4944a76d6bb1fbeae82d0b7b974ca5331b258cd2",
+  "candidate_binary_sha256": "fb30fc033c1e3d65c742ba71bdd295ba1f6767adfb38e02f3ac7dfd9a3426cdd",
   "candidate_zip_sha256": null,
   "damaged_evidence_rejected": true,
   "drift_detected": true,
@@ -17,7 +17,7 @@
   "scenario_sha256": {
     "mcp_test_client.py": "1d8a241909a28558d3163b1b7c971144bb4173af3c40e3bae981b869dab2c64c",
     "rehearse-handoff.py": "5c28014dfbc7e752f8037706c3138ddc6018440918c8be4ecd086d0aaca77de5",
-    "upgrade_evidence.py": "03e84e8762cb4fdde12badce24c56d7d14dbac5750cafd4d8ed3be2ac5b3efe7",
+    "upgrade_evidence.py": "be32213b72c6a57469f5a11dfb0c8b09b6efc8d9be290fde09e7047fafe8894f",
     "upgrade_packages.py": "1bdcffc67cceaab0a4d76ffc6879fe3937508a7137d06079694cbe021b94ccab"
   },
   "scope_mismatch_rejected": true,
@@ -25,5 +25,5 @@
   "target": "x86_64-unknown-linux-gnu",
   "untrusted_content_inert": true,
   "upgraded_recall_verified": true,
-  "version": "4.0.0-beta.8.dev.9"
+  "version": "4.0.0-beta.8"
 }

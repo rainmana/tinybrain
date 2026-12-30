@@ -200,7 +200,8 @@ jobs:
           fi
       - name: Verify packaged per-turn recall and blocked client launches
         run: |
-          command=(python scripts/rehearse-turn-recall.py "$TARGET" "dist/tinybrain-$TARGET.zip")
+          command=(python scripts/rehearse-turn-recall.py "$TARGET" "dist/tinybrain-$TARGET.zip"
+                   --receipt dist/turn-recall.json)
           if [[ "$RUNNER_OS" == Linux ]]; then
             python ../docs/v4/tools/deny_network.py "${command[@]}"
           else

@@ -17,9 +17,9 @@
   <a href="#try-the-v4-beta"><img alt="Try v4 beta.7" src="https://img.shields.io/badge/v4_preview-beta.7-394979?style=for-the-badge"></a>
 </p>
 
-<p align="center"><a href="#try-the-v4-beta">Download Beta 7</a> · <a href="#new-in-beta-7">What’s new</a> · <a href="#workflows-you-can-replay">Workflows</a> · <a href="#project-checklist">Features</a> · <a href="#connect-an-ai-client">Codex &amp; Claude Code</a> · <a href="#offline-reference-data">Reference data</a> · <a href="#star-history">Star history</a></p>
+<p align="center"><a href="#try-the-v4-beta">Download Beta 7</a> · <a href="#new-in-beta-8">Beta 8 preview</a> · <a href="#workflows-you-can-replay">Workflows</a> · <a href="#project-checklist">Features</a> · <a href="#connect-an-ai-client">Codex &amp; Claude Code</a> · <a href="#offline-reference-data">Reference data</a> · <a href="#star-history">Star history</a></p>
 
-**A checklist changed. Does the finding still stand?** TinyBrain connects a change in your reference material to the finding you cited last time. Check the exact wording and record why your conclusion changed or stayed the same. [Follow a review from the first alert to the handoff](#new-in-beta-7).
+**Two reviewers cite the same evidence and reach opposite conclusions.** TinyBrain shows you [how each review used the same citation](#new-in-beta-8). Keep both reviews, verify the originals and hand the investigation to another person or AI client without copying a chat transcript.
 
 Work offline from a terminal or connect an AI client over [MCP](#connect-an-ai-client). The v4 notebook runs locally with embedded HelixDB. No account, model or separate database server is required.
 
@@ -30,10 +30,13 @@ TinyBrain is free to use and modify under the [MIT license](LICENSE). Imported d
 | Version | Best for | Get started |
 | --- | --- | --- |
 | **[Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7)** · v4 prerelease | A local HelixDB notebook with [offline reference data](#offline-reference-data), [subscriptions](#new-in-beta-5), [evidence-backed reviews](#new-in-beta-7), a CLI and a stdio MCP server. | [Six native downloads](#try-the-v4-beta) · [Beta 7 guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md) |
+| **[Beta 8](#new-in-beta-8)** · source preview | Search across an engagement, compare decisions and recheck the evidence when switching AI clients. | [Build from source](v4/README.md#build) · [Beta 8 guide](v4/README.md) |
 | **[v3.0.1](https://github.com/rainmana/tinybrain/releases/tag/v3.0.1)** · stable | The Go and SQLite application with its dashboard, HTTP API and MCP tools. | [Run v3](#run-stable-v3) · [v3 guide](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md) |
 
 > [!IMPORTANT]
-> **Upgrading?** Keep the original notebook and executable. Make and verify a backup with your current version, then [restore a working copy with Beta 7](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#restore-a-working-copy). For rollback, reopen the untouched original or restore the previous backup with the old executable.
+> **Upgrading?** Keep the original notebook and executable. Make and verify a backup with your current version. Restore a working copy with [Beta 7](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#restore-a-working-copy) or [the Beta 8 source build](v4/RELEASE.md#restore-a-working-copy). For rollback, reopen the untouched original or restore the previous backup with the old executable.
+>
+> **[Moving from Beta 7 to Beta 8?](v4/RELEASE.md#upgrade-from-beta7)** The search library update removes a [cache dependency flagged by RustSec](v4/RELEASE.md#package-inventory-and-remaining-warnings). [Rehearse the upgrade](v4/README.md#rehearse-the-beta-7-upgrade) with disposable data first. On a restored copy, compare familiar searches and original bytes before adding new work.
 >
 > **[Coming from Beta 6?](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#upgrade-from-beta6)** Check your inbox history on the restored copy before recording outcomes. Beta 6 cannot read inbox reviews that contain a new outcome. Keep exported reports separately from the notebook backup.
 
@@ -50,7 +53,7 @@ TinyBrain is free to use and modify under the [MIT license](LICENSE). Imported d
 
 ## Try the v4 beta
 
-Choose a ZIP, check its SHA-256 and extract it. The CLI and the MCP server share one executable. The version check below should print `tinybrain 4.0.0-beta.7`. [Checksums](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.7/SHA256SUMS) · [System requirements](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#installation-requirements) · [Known warnings](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#package-inventory-and-remaining-warnings)
+Choose a **Beta 7** ZIP, check its SHA-256 and extract it. The CLI and the MCP server share one executable. The version check below should print `tinybrain 4.0.0-beta.7`. [Checksums](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.7/SHA256SUMS) · [System requirements](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#installation-requirements) · [Known warnings](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md#package-inventory-and-remaining-warnings)
 
 | System | Intel or AMD x64 | ARM64 |
 | --- | --- | --- |
@@ -118,6 +121,40 @@ The restored session includes the **Shift change** snapshot. A snapshot captures
 <a id="in-development"></a>
 <a id="in-the-current-source-build"></a>
 <a id="in-development-after-beta-6"></a>
+<a id="in-development-after-beta-7"></a>
+
+## New in Beta 8
+
+**[Build Beta 8 from source](v4/README.md#build) to try these features.** If you downloaded Beta 7, start with the [checklist review](#new-in-beta-7).
+
+### Compare two reviews of the same evidence
+
+In this example, the first review attributes two reports to build 17 because their titles match. Sam checks the labels. The web report says 17 and the PDF says 18. Both reviews cite the same two records. Where do they disagree?
+
+On Linux or macOS, run the [quickstart above](#save-a-note-and-find-it-again) from `v4/target/release/` after building. Check that `./tinybrain --version` reports `tinybrain 4.0.0-beta.8`. Use the [two-report example](v4/README.md#review-a-hypothesis-across-findings) to record both reviews without calling a model. Compare them in the same shell.
+
+<!-- quickstart-compare -->
+```sh
+./tinybrain --data-dir "$D" research compare --target hypothesis --id one-build \
+  --before 1 --after 2 --markdown
+```
+
+| Finding revision | Model | Sam | Change |
+| --- | --- | --- | --- |
+| `pdf-title@1` | Supports | Contradicts | Reversed |
+| `web-title@1` | Supports | Supports | Unchanged |
+
+[The comparison](v4/README.md#compare-two-decisions-side-by-side) rechecks both originals and shows each reviewer's reasons. It leaves both decisions intact. Use JSON or read-only MCP `compare_research` for a client. The comparison includes private notes.
+
+### Follow the evidence into the next review
+
+- [x] **[Find the decision](v4/README.md#search-an-engagement-and-verify-a-handoff)** · Run `research search --text "Build 17"` across findings, hypotheses, timeline reports and inline observations. Keep a result’s `research` reference to verify that exact record later. Use [finding search](v4/README.md#find-and-verify-a-decision) to see which retests passed and still await closure.
+- [x] **[Save a baseline](v4/README.md#save-a-research-search-and-compare-reviews)** · Run `research save-search` before handing off. When another reviewer weighs in, `research diff-search` shows added, changed and removed matches. A claim can leave a human-only search if its latest review has the `model` role. The human review remains in the notebook.
+- [x] **[Recheck a source](v4/README.md#cite-a-source-for-a-decision)** · January’s build register supports Sam’s decision. February’s edition questions the PDF label. Cite the January record with `research cite-source`, then compare the exact bytes with `research check-source`. [Find decisions that cited changed or missing records](v4/README.md#find-decisions-affected-by-a-source-update) with `research source-impact`.
+- [x] **[Switch AI clients](v4/README.md#resume-work-in-another-ai-client)** · Save a snapshot with the selected tasks, evidence and decisions. Keep its `handoff` receipt separately. After a restart or restore, `session recall` or read-only MCP `recall_handoff` verifies the originals and flags newer revisions.
+- [x] **[Check before each prompt](v4/README.md#require-fresh-evidence-before-a-turn)** · Pin a reviewed handoff. The optional Codex hook can block a submission if a selected decision changes or an original fails verification. A wrapper can withhold launch for single-request clients. The check sends no prompt to TinyBrain. Enforcement depends on the client running it.
+
+[Beta 8 release notes](v4/RELEASE.md#new-in-beta-8) · [Search upgrade and dependency warnings](v4/RELEASE.md#package-inventory-and-remaining-warnings) · [Feature parity and testing](docs/v4/PARITY_STATUS.md)
 
 ## New in Beta 7
 
@@ -176,12 +213,16 @@ With a client connected to the completed [checklist walkthrough](#new-in-beta-7)
 
 Use `--allow-write` only when you want the client to store observations or update work. Inbox decisions stay in the CLI. [MCP setup and tool reference](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md#mcp-stdio) · [Compare reviews on synthetic evidence](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/docs/v4/LOCAL_MODEL_REVIEW.md)
 
+**Using the Beta 8 source build?** The optional [v4 skill](v4/skills/using-tinybrain-v4/SKILL.md) guides a client through a verified handoff. Give an approved client the [separately saved receipt](v4/README.md#leave-a-receipt) and try this prompt.
+
+> Call `recall_handoff` with the receipt. If verification fails, stop. Which tasks or decisions have changed since the snapshot? Show the saved and current revisions separately, cite the originals and flag anything that still needs a human decision.
+
 > [!WARNING]
 > Notebooks, backups and reports contain plaintext. Use private, encrypted storage and keep independent copies of originals. Read-only access still lets a client send retrieved data to its provider. Use a separate notebook for material you have approved for that client.
 
 ## Project checklist
 
-[Reports and review history](#new-in-beta-7) · [Reassessment queue](#new-in-beta-6) · [Searches and subscriptions](#new-in-beta-5) · [Reference data](#offline-reference-data) · [Storage](#new-in-beta-3) · [Findings and reports](#new-in-beta-2) · [Roadmap](#still-planned)
+[Research and handoffs](#new-in-beta-8) · [Reports and review history](#new-in-beta-7) · [Reassessment queue](#new-in-beta-6) · [Searches and subscriptions](#new-in-beta-5) · [Reference data](#offline-reference-data) · [Storage](#new-in-beta-3) · [Findings and reports](#new-in-beta-2) · [Roadmap](#still-planned)
 
 <a id="core-features-in-v4-beta2"></a>
 
@@ -338,50 +379,6 @@ The result groups both changes under `reviewer-field` revision 1. Alex can repla
 
 The queue runs offline in the CLI and read-only MCP. A match suggests what to check. The reviewer decides whether the evidence changes the conclusion.
 
-## In development after Beta 7
-
-**Upgrading a notebook from Beta 7?** The development build updates the search library to resolve a [RustSec cache warning](v4/RELEASE.md#package-inventory-and-remaining-warnings). [Rehearse the upgrade](v4/README.md#rehearse-the-beta-7-upgrade) with synthetic data, then compare familiar searches on a restored working copy. Keep the original notebook, its backup and the matching executable for rollback.
-
-**What if the evidence changes halfway through a chat?** [Require a fresh check before each prompt](v4/README.md#require-fresh-evidence-before-a-turn). Pin a handoff once. The optional Codex hook stops the next submission if the selected decision changes or an original fails verification. For one-request clients, a wrapper can prevent launch altogether. The check keeps prompts out of TinyBrain and sends only counts and fixed guidance back to the client.
-
-**Can a different AI client pick up the same work?** Save a snapshot with the exact task, observation and decision you reviewed. Give the next approved client its four-field `handoff` receipt. After a restart or restore, [`recall_handoff`](v4/README.md#resume-work-in-another-ai-client) checks the original evidence and flags newer revisions. A disagreement stays visible even if the new chat has no history. The [v4 skill](v4/skills/using-tinybrain-v4/SKILL.md) walks a client through the check on each turn. The client controls whether it runs.
-
-**Which decisions should we revisit after an update?** Choose two editions of an imported source. [Find the decisions that cited changed or missing records](v4/README.md#find-decisions-affected-by-a-source-update) with `research source-impact` or read-only MCP `research_source_impact`. If reviewers used the same record both to support and to challenge a decision, you’ll see their citations together. You decide whether to revise the conclusion.
-
-**Which source did we cite, and has it changed?** A reviewer links the January build register to one hypothesis review. In February the same entry says the build label is under review. [Check the original citation against February](v4/README.md#cite-a-source-for-a-decision) and inspect the exact bytes behind both versions. The original decision stays intact.
-
-- `research cite-source` records who linked a dataset record to a finding revision or hypothesis review, how they interpreted it and why.
-- `research sources` lists citations for that exact decision. `research check-source` rechecks one citation and can compare it with another edition you choose. Both reads are available through MCP.
-
-**Why did the reviewers disagree?** A model and a tester cite the same two reports. The model relies on matching titles. The tester finds different build numbers. [Compare the decisions side by side](v4/README.md#compare-two-decisions-side-by-side) to see their reasons and exactly which citation changed direction. Run this with `D` set to the [two-report example](v4/README.md#review-a-hypothesis-across-findings) notebook.
-
-```sh
-./tinybrain --data-dir "$D" research compare --target hypothesis --id one-build --before 1 --after 2 --markdown
-```
-
-| Cited decision | Model | Tester | Change |
-| --- | --- | --- | --- |
-| `web-title@1` | Supports | Supports | Unchanged |
-| `pdf-title@1` | Supports | Contradicts | Reversed |
-
-The CLI returns JSON by default. Read-only MCP `compare_research` takes the two exact references from a changed match. Both interfaces verify cited originals and include private notes. You decide whether the evidence warrants a different conclusion.
-
-**What changed since the handoff?** Save the conclusions you reviewed before switching tasks. Later, you or an AI reviewer can [compare the same search](v4/README.md#save-a-research-search-and-compare-reviews) with the current notebook and verify the evidence on either side of each change.
-
-```sh
-./tinybrain --data-dir "$D" research save-search --name handoff --kind hypothesis
-# After a teammate or model has recorded another review in the notebook
-./tinybrain --data-dir "$D" research diff-search handoff
-```
-
-A result can leave a filter without being resolved. For example, a hypothesis leaves a human-only search when its latest review comes from a model. The earlier human review remains verifiable.
-
-[Search an engagement and verify the handoff](v4/README.md#search-an-engagement-and-verify-a-handoff). `./tinybrain --data-dir "$D" research search --text "Build 17"` searches findings, hypotheses, timeline reports and inline observations in one notebook. Save a result’s `research` object and pass it to `verify_research` in read-only MCP. Keep a separate notebook per engagement and use only clients approved to read all of it.
-
-[Find the decisions that need attention](v4/README.md#find-and-verify-a-decision). In a build from this checkout, `./tinybrain --data-dir "$D" finding search --state retest-passed` shows which findings passed a retest and still await closure. Keep the research digest to [verify the same decision](v4/README.md#find-and-verify-a-decision) later, even after someone closes it. The CLI and read-only MCP both check the cited evidence.
-
-See the [feature parity guide](docs/v4/PARITY_STATUS.md) for the workflows covered by the current tests and the remaining work across all 38 feature areas.
-
 ## Still planned
 
 TinyBrain v4 currently assumes one trusted OS account.
@@ -389,6 +386,7 @@ TinyBrain v4 currently assumes one trusted OS account.
 - [ ] Add more [offline reference datasets](https://github.com/rainmana/tinybrain/issues/9), [richer search](https://github.com/rainmana/tinybrain/issues/8) and more of the documented reporting and import workflows.
 - [ ] Exercise recovery on physical slow storage, after power loss and with larger workloads.
 - [ ] Add access grants, retention controls and audit history before supporting shared notebooks.
+- [ ] [Sign and notarize macOS packages](docs/v4/SECURITY_ROADMAP.md#maintenance-backlog), then test an optional installer that keeps notebooks and client settings intact.
 
 [Security roadmap](docs/v4/SECURITY_ROADMAP.md) · [Tracking issue](https://github.com/rainmana/tinybrain/issues/15) · [Feature parity matrix](docs/v4/FEATURE_PARITY_MATRIX.md) · [Implementation evidence](docs/v4/IMPLEMENTATION_LEDGER.md)
 
@@ -400,7 +398,7 @@ Extract the archive for your operating system and architecture from the stable r
 
 - [v3 documentation](https://rainmana.github.io/tinybrain/) and [tagged user guide](https://github.com/rainmana/tinybrain/blob/v3.0.1/README.md)
 - [Beta 7 CLI and MCP guide](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/README.md) and [release notes](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.7/v4/RELEASE.md)
-- [Build the current source](v4/README.md#build) and [configure MCP](v4/README.md#mcp-stdio)
+- [Build Beta 8 from source](v4/README.md#build), [configure MCP](v4/README.md#mcp-stdio) and [read the release notes](v4/RELEASE.md#new-in-beta-8)
 - [v4 scope and acceptance criteria](docs/v4/SPECIFICATION.md) and [milestone issues](https://github.com/rainmana/tinybrain/milestone/1)
 - [Report a bug](https://github.com/rainmana/tinybrain/issues) and [TinyBrain license](LICENSE)
 

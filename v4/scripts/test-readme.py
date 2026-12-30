@@ -64,6 +64,18 @@ def check(binary, version):
     return path, init['engagement_id'], original
 
 
+def check_decision_comparison(binary, home):
+    home.mkdir()
+    guide = (ROOT / 'README.md').read_text(encoding='utf-8')
+    code = example('unix') + example('hypothesis', document=guide) + example('compare')
+    lines = run_example(binary, home, code)
+    assert lines[0] == f'tinybrain {VERSION}'
+    assert '| **Author** | model-a | sam |' in lines
+    assert '| **Stance** | supports | contradicts |' in lines
+    assert '| pdf-title@1 | supports | contradicts | reversed | pdf-log |' in lines
+    assert '| web-title@1 | supports | supports | unchanged | web-log |' in lines
+
+
 def check_catalogs(binary, home):
     home.mkdir()
     guide = (ROOT / 'README.md').read_text(encoding='utf-8')
@@ -255,6 +267,7 @@ if __name__ == '__main__':
         notebook = check(old, BASELINE)
         check(new, VERSION)
         if os.name != 'nt':
+            check_decision_comparison(new, work / 'comparison home')
             check_catalogs(new, work / 'catalog home')
         check_upgrade(old, new, work / 'upgrade home', notebook)
     print(f'{args.target} verified upgrade and README examples on {BASELINE} and {VERSION}.')

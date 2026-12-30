@@ -9,6 +9,7 @@ import sys
 import zipfile
 
 from mcp_test_client import VERSION, mcp_client
+from upgrade_evidence import turn_scenario_hashes
 from upgrade_packages import ROOT, digest, extract_binary, file_hashes, package_workspace, read
 
 
@@ -138,8 +139,11 @@ def exercise(binary, helper, work):
          '--evidence', 'replacement')
     turn('hook', pin=decision, blocked=True)
     turn('run', pin=decision, blocked=True)
-    return dict(version=VERSION, synthetic=True, binary_sha256=digest(binary), helper_sha256=digest(helper),
-                rehearsal_sha256=digest(Path(__file__)), repeated_turns_verified=True, scope_mismatch_rejected=True,
+    hashes = turn_scenario_hashes()
+    return dict(format='tinybrain.turn-rehearsal.v1', version=VERSION, synthetic=True,
+                binary_sha256=digest(binary), helper_sha256=digest(helper), scenario_sha256=hashes,
+                rehearsal_sha256=hashes['rehearse-turn-recall.py'],
+                repeated_turns_verified=True, scope_mismatch_rejected=True,
                 empty_selection_rejected=True, receipt_substitution_rejected=True, unavailable_binary_rejected=True,
                 drift_rejected=True, research_drift_rejected=True, corrupted_evidence_rejected=True,
                 blocked_command_not_started=True, prompt_private=True,
@@ -165,6 +169,7 @@ def main():
                 assert helper.read_bytes() == (ROOT / HELPER).read_bytes()
         report = exercise(binary, helper, work)
     if args.receipt:
+        report.update(target=args.target, candidate_zip_sha256=digest(args.archive) if args.archive else None)
         with args.receipt.open('x', encoding='utf-8') as stream:
             json.dump(report, stream, indent=2, sort_keys=True)
             stream.write('\n')

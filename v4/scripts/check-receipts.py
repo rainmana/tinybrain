@@ -8,7 +8,7 @@ from pathlib import Path
 from engine_sources import HELIX, SLATEDB
 from upgrade_evidence import (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade,
                               check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade,
-                              check_search_upgrade)
+                              check_search_upgrade, check_turn_recall)
 from writer_evidence import check_writer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -125,23 +125,18 @@ require(clients['version'] == version and clients['synthetic'] is True
         and clients['skill_discovered'] is True and clients['invalid_receipt_rejected'] is True,
         'client handoff rehearsal missing or covers another executable, skill or scenario')
 
-for scenario, checks in {
-    'turn-recall': ('repeated_turns_verified', 'scope_mismatch_rejected', 'empty_selection_rejected',
-                    'receipt_substitution_rejected', 'unavailable_binary_rejected', 'drift_rejected',
-                    'research_drift_rejected', 'corrupted_evidence_rejected', 'blocked_command_not_started',
-                    'prompt_private', 'restored_recall_verified', 'reads_preserved_files'),
-    'codex-turns': ('fresh_recall_verified', 'missing_receipt_blocked', 'wrong_notebook_blocked',
-                    'missing_hook_blocked', 'restored_receipt_verified', 'client_restart_verified'),
-}.items():
-    turn = read(f'research/{version}/{scenario}.json')
-    require(turn['version'] == version and turn['synthetic'] is True
-            and turn['binary_sha256'] == read('linux-release.json')['binary_sha256']
-            and turn['helper_sha256'] == digest(ROOT / 'clients/turn_recall.py')
-            and turn['rehearsal_sha256'] == digest(ROOT / f'scripts/rehearse-{scenario}.py')
-            and (scenario != 'codex-turns' or turn['codex']),
-            f'{scenario} receipt covers a different client check or executable')
-    for check in checks:
-        require(turn.get(check) is True, f'{scenario} receipt missing {check}')
+helper_hash = digest(ROOT / 'clients/turn_recall.py')
+check_turn_recall(EVIDENCE / 'research' / version / 'turn-recall.json', version,
+                  read('linux-release.json')['binary_sha256'], helper_hash)
+turn = read(f'research/{version}/codex-turns.json')
+require(turn['version'] == version and turn['synthetic'] is True
+        and turn['binary_sha256'] == read('linux-release.json')['binary_sha256']
+        and turn['helper_sha256'] == helper_hash
+        and turn['rehearsal_sha256'] == digest(ROOT / 'scripts/rehearse-codex-turns.py') and turn['codex'],
+        'Codex receipt covers a different client check or executable')
+for check in ('fresh_recall_verified', 'missing_receipt_blocked', 'wrong_notebook_blocked',
+              'missing_hook_blocked', 'restored_receipt_verified', 'client_restart_verified'):
+    require(turn.get(check) is True, f'Codex receipt missing {check}')
 
 research = read(f'research/{version}/search.json')
 require(research['version'] == version and research['synthetic'] is True
