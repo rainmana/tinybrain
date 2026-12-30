@@ -6,11 +6,17 @@
 
 Use private, encrypted storage. Engagements, backups and report exports contain plaintext. Keep a separate copy of irreplaceable originals. The MCP server starts read-only. A client can still send what it reads to its model provider. Connect only clients authorized for the entire notebook, including marked material in STIX bundles.
 
+## Per-turn recall in development
+
+This package includes an optional [client check](README.md#require-fresh-evidence-before-a-turn) for a trusted handoff. Use `clients/turn_recall.py` with Python 3.11+ before each request, or generate a Codex prompt hook for a dedicated profile on a POSIX shell. The check blocks a changed decision, a different notebook, missing evidence or a substituted receipt. It does not require a running MCP server.
+
+The helper ships alongside the same `4.0.0-beta.8.dev.8` executable. Earlier packages with this binary version may lack the helper. No client settings change during extraction. Enforcement requires a client that runs the check and honors its result. For single-request clients the wrapper can withhold launch entirely.
+
 ## Agent handoffs in development
 
 [Resume work in another AI client](README.md#resume-work-in-another-ai-client) with a native snapshot's `handoff` receipt. Save it separately. Use `session recall` or read-only MCP `recall_handoff` to recheck selected originals and see which tasks and decisions changed. Earlier native snapshots gain a receipt when read. Imported legacy snapshots retain their original fields. A newly derived receipt establishes a baseline from that point forward.
 
-Use `mcp --expect-engagement-id UUID` to guard startup. The included [v4 skill](skills/using-tinybrain-v4/SKILL.md) explains how to select evidence, review changes and handle missing receipts. Installing it is optional. TinyBrain never imports chat transcripts automatically or enforces client calls.
+Use `mcp --expect-engagement-id UUID` to guard startup. The included [v4 skill](skills/using-tinybrain-v4/SKILL.md) explains how to select evidence, review changes and handle missing receipts. Installing it is optional. TinyBrain never imports chat transcripts automatically. Only the client can require recall before a turn.
 
 ## Source updates in development
 

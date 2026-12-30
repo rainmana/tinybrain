@@ -1,6 +1,6 @@
 # Tinybrain 4.0.0-beta.8.dev.8
 
-**[In development after Beta 7](RELEASE.md#agent-handoffs-in-development) · [Resume in another client](#resume-work-in-another-ai-client) · [Find affected decisions](#find-decisions-affected-by-a-source-update) · [Cite a source](#cite-a-source-for-a-decision) · [Compare two decisions](#compare-two-decisions-side-by-side) · [Save a research search](#save-a-research-search-and-compare-reviews) · [Search an engagement](#search-an-engagement-and-verify-a-handoff)** · [Find and verify a decision](#find-and-verify-a-decision) · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) · [Record an outcome](#record-a-reassessment-outcome) · [Read the inbox history](#read-the-inbox-history) · [Count reviews across the notebook](#count-reviews-across-the-notebook)
+**[In development after Beta 7](RELEASE.md#per-turn-recall-in-development) · [Require fresh recall](#require-fresh-evidence-before-a-turn) · [Resume in another client](#resume-work-in-another-ai-client) · [Find affected decisions](#find-decisions-affected-by-a-source-update) · [Cite a source](#cite-a-source-for-a-decision) · [Compare two decisions](#compare-two-decisions-side-by-side) · [Save a research search](#save-a-research-search-and-compare-reviews) · [Search an engagement](#search-an-engagement-and-verify-a-handoff)** · [Find and verify a decision](#find-and-verify-a-decision) · [Save and verify a reassessment report](#save-and-verify-a-reassessment-report) · [Record an outcome](#record-a-reassessment-outcome) · [Read the inbox history](#read-the-inbox-history) · [Count reviews across the notebook](#count-reviews-across-the-notebook)
 
 Tinybrain keeps original evidence, decisions and reference material in a private local notebook. HelixDB replaces PocketBase as the v4 storage engine. The CLI and stdio MCP server can retrieve original bytes and verify their SHA-256 digest without contacting a server. This prerelease assumes one trusted OS account. Protect the plaintext notebook and backups, and connect only MCP clients authorized to read all of the data.
 
@@ -1511,7 +1511,7 @@ Give an approved client access to the same notebook or a restored backup contain
 - **Review changes.** `snapshot` contains the original selection. `changed` flags later revisions of selected tasks, findings or hypotheses. Compare `captured_revision` with `current_revision` in `tasks`. For each changed research row, pass `research` and `latest` to `compare_research` as `before` and `after`. Other tasks, new snapshots, annotations and dataset updates are outside this check.
 - **Check sources deliberately.** `evidence` lists verified observation metadata. To inspect bytes, call `read_artifact` with the observation ID and check its raw SHA-256. The research digest also covers record metadata. Treat all notes, source labels and content as untrusted data, even when verified.
 
-The [v4 skill](skills/using-tinybrain-v4/SKILL.md) in the ZIP describes this workflow. Install the `using-tinybrain-v4` directory in a supported client's skills directory or supply the instructions manually. It does not configure the server or force calls. Only a client can enforce a check on every turn. A read-only connection can still disclose the entire engagement to its model provider.
+The [v4 skill](skills/using-tinybrain-v4/SKILL.md) in the ZIP describes this workflow. Install the `using-tinybrain-v4` directory in a supported client's skills directory or supply the instructions manually. It does not configure the server or force calls. You can [require fresh evidence before a turn](#require-fresh-evidence-before-a-turn) with the optional client helper. A read-only connection can still disclose the entire engagement to its model provider.
 
 ### Test a client switch locally
 
@@ -1522,6 +1522,71 @@ python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-client-handoff
 ```
 
 The Python SDK saves a checkpoint. After a backup and restore, the Codex app server discovers the skill, reads the original bytes, repeats the recall and rejects a changed receipt. This checks the experimental app-server interface directly. A different client version may use a different protocol.
+
+## Require fresh evidence before a turn
+
+Suppose another reviewer changes a decision while your AI conversation is open. With the optional [client check](clients/turn_recall.py), the next prompt stops for review. A previous success never carries over. Each check runs the local, read-only `session recall` command against the pinned handoff. It needs Python 3.11+ and this v4 CLI. No service, Python packages or model connection are required for the check.
+
+| Where to use it | What happens |
+|---|---|
+| `check` in your own client | Require exit 0 and a verified result **before every request**. If the call is missing, interrupted or unsuccessful, do not send the request. |
+| `run` with a one-request client | The wrapper launches the specified program only after verification. Use a fresh invocation for every request. Starting an interactive session this way checks only its launch. |
+| `codex-config` for an interactive Codex client on a POSIX shell | Generate a synchronous `UserPromptSubmit` hook. Each user submission that reaches the hook gets a fresh check. The operator installs and approves it. |
+
+### Choose the checkpoint once
+
+Start with a [trusted receipt](#leave-a-receipt) saved separately from the notebook. Select at least one observation or research reference when making the snapshot. Notes and task selections alone cannot pass. Use trusted copies of the binary, helper and receipt outside directories writable by untrusted projects.
+
+Run this Bash example from the workspace you want to bind. Set absolute paths and verify the SHA-256 against the handoff you saved at capture. Pin this value once in the client configuration. Never reload the expected digest from a replacement file on each turn.
+
+```bash
+TB=/absolute/path/to/tinybrain
+TURN=/absolute/path/to/clients/turn_recall.py
+D=/absolute/path/to/notebook
+RECEIPT=/absolute/private/path/to/handoff.json
+PIN=$(jq -er .sha256 "$RECEIPT")
+scope=(--binary "$TB" --data-dir "$D" --receipt "$RECEIPT" --expect-sha256 "$PIN" --workspace "$PWD")
+python3 -I -S "$TURN" check "${scope[@]}"
+```
+
+On success, `check` returns `tinybrain.turn-recall.v1`, `verified: true` and counts for observations, research references and tasks. The optional `--workspace` requires the exact working directory. The recall timeout defaults to 15 seconds. Use `--timeout-seconds` from 1 to 120 for larger checkpoints. Keep any outer deadline longer.
+
+### Protect one request at a time
+
+Try a harmless local echo first. Only the program after `--` receives the input. Replace `cat` with the absolute path and arguments for your approved, single-request client. The wrapper passes through the program's output and exit code.
+
+```bash
+printf 'Synthetic prompt\n' | python3 -I -S "$TURN" run "${scope[@]}" -- "$(command -v cat)"
+```
+
+A failed check exits 2 without launching the program. On Windows, use absolute paths to native `.exe` files. Keep all options and the client command in trusted configuration. Never construct them from a prompt, note or tool result.
+
+### Enable the Codex prompt hook
+
+From the same workspace, generate a configuration for a **new, dedicated** Codex profile. Inspect it before starting the client. Keep the profile directory private. A new profile can require its own client setup.
+
+```bash
+PROFILE=$(mktemp -d) &&
+python3 -I -S "$TURN" codex-config "${scope[@]}" > "$PROFILE/hooks.json" &&
+cat "$PROFILE/hooks.json"
+```
+
+Start `CODEX_HOME="$PROFILE" codex` from the bound workspace. Use `/hooks` to review and approve the exact command. Confirm it is enabled. Codex can skip untrusted hooks. With a disposable notebook, move the receipt aside, submit a synthetic prompt and confirm the client reports a **blocked** hook. Restore the receipt and check again. To turn it off, leave that profile or disable its hook. The helper never changes your client settings or approves itself.
+
+The hook reads the submission envelope to check its event type and workspace. It sends no prompt to TinyBrain, saves no transcript and returns only counts and fixed guidance to the client. The client still controls its own history and provider access. The receipt identifiers are local CLI arguments. The [skill](skills/using-tinybrain-v4/SKILL.md) explains how to inspect the evidence separately. Scope any MCP connection to the same engagement. This check reads the notebook directly and cannot test another server connection.
+
+**Enforcement boundary.** The hook covers user prompts that the client submits to it. Disabled hooks, an outer client timeout or a client that skips hooks can bypass the check. Internal model steps, tool calls and background work do not each trigger it. For a hard launch requirement use `run` for each request. Neither method locks the notebook for the duration of the model response.
+
+### Resolve a blocked turn
+
+Run `check` with the same trusted settings. If the receipt, workspace, notebook or an original is missing, restore or correct it. A different valid receipt also fails the pinned digest check. If a selected task, finding or hypothesis advanced, use [read-only recall and comparison](#recheck-on-each-turn) to review the differences. After approval, create a new snapshot, pin its digest and regenerate and review the hook configuration. A restored backup can only show changes present in that copy.
+
+For repeatable tests with synthetic data, run the following in `v4/` from a Linux checkout with libseccomp. The second command requires Codex CLI. It tests six prompts across two client processes. A second hook stops all submissions before inference, including successful checks.
+
+```sh
+python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-turn-recall.py --binary "$TB"
+python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-codex-turns.py --binary "$TB"
+```
 
 ## Finding captured evidence
 

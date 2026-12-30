@@ -2,17 +2,17 @@
 
 **[Beta 7](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.7) supports a local notebook under one trusted OS account.** You can preserve original files, review a finding, track changes in reference data and [replay the evidence behind a decision](../../v4/README.md#save-and-verify-a-reassessment-report). Keep a verified backup and test upgrades on a copy. Shared access, the v4 dashboard and full compatibility with earlier clients remain open.
 
-The baseline here is [`main` after #96 at `8e9f8a3`](https://github.com/rainmana/tinybrain/commit/8e9f8a302edec2adb66805acb875a0f034d7466b). That build [finds decisions affected by a source update](IMPLEMENTATION_LEDGER.md#finding-decisions-affected-by-a-source-update).
+The baseline here is [`main` after #97 at `1b760ee`](https://github.com/rainmana/tinybrain/commit/1b760ee39456d5f1ef325eb2b47c3e63a5511394). That build [verifies a handoff between clients](IMPLEMENTATION_LEDGER.md#recalling-an-agent-handoff).
 
 ## How much is left?
 
-At that commit, **43 of 46 [product acceptance cases](https://github.com/rainmana/tinybrain/blob/8e9f8a302edec2adb66805acb875a0f034d7466b/docs/v4/product-acceptance.json)** linked to a test script and recorded results. The three broader cases still need end-to-end evidence for recovery when publishing files fails, competing reviews under different access grants, and time-specific source mappings with separate authorization to acquire data.
+At that commit, **44 of 47 [product acceptance cases](https://github.com/rainmana/tinybrain/blob/1b760ee39456d5f1ef325eb2b47c3e63a5511394/docs/v4/product-acceptance.json)** linked to a test script and recorded results. The three broader cases still need end-to-end evidence for recovery when publishing files fails, competing reviews under different access grants, and time-specific source mappings with separate authorization to acquire data.
 
 Those cases cover selected workflows. Several share tests, and some results come from earlier builds. The [original matrix](FEATURE_PARITY_MATRIX.md) groups 3,904 source claims, including examples and parameter descriptions, into 38 profiles. The [accounting rules](IMPLEMENTATION_PLAN.md#work-accounting) explain why neither count yields a completion percentage.
 
 The [v4 milestone](https://github.com/rainmana/tinybrain/milestone/1) tracks larger work areas. For example, [search](https://github.com/rainmana/tinybrain/issues/8) already covers indexed observations, findings and pinned datasets while richer notebook queries and duplicate review remain open. The [release checklist](https://github.com/rainmana/tinybrain/issues/15) also requires recovery, compatibility and distribution evidence.
 
-The [handoff rehearsal](../../v4/evidence/linux-beta7-upgrade.json) adds one case in `4.0.0-beta.8.dev.8`, bringing the count to **44 linked cases out of 47**. The three broader cases remain open.
+The [per-turn recall test](../../v4/evidence/research/4.0.0-beta.8.dev.8/turn-recall.json) adds one client case to the development packages, bringing the count to **45 linked cases out of 48**. The three broader cases remain open.
 
 For a current count, run the following from the repository root. It checks the references in [product acceptance](product-acceptance.json) and lists cases without evidence. A reference to a contract can cover just one part of that contract.
 
@@ -22,10 +22,10 @@ python3 docs/v4/tools/validate_audit.py --product-status
 
 ## What to tackle next
 
-The development build lets a second client [resume a verified handoff](../../v4/README.md#resume-work-in-another-ai-client). The [offline test](../../v4/scripts/rehearse-handoff.py) compares CLI and MCP results across later calls, an abrupt restart and a restored backup.
+The development packages include an [optional check before each user prompt](../../v4/README.md#require-fresh-evidence-before-a-turn). A [Linux test](../../v4/scripts/rehearse-codex-turns.py) verifies the Codex hook across six submissions and a restart. A separate [wrapper test](../../v4/scripts/rehearse-turn-recall.py) checks that failed recall prevents a one-request client from starting.
 
-1. **Test client behavior across turns.** Check whether an opted-in client can require a successful recall before it continues, even after a disconnect or context reset. [Client and documentation follow-up](#agent-skills-and-the-docs-site)
-2. **Address the [maintenance backlog](SECURITY_ROADMAP.md#maintenance-backlog).** Start with the RustSec unsoundness warning. Preserve the original Helix probe evidence when updating formatting.
+1. **Address the [maintenance backlog](SECURITY_ROADMAP.md#maintenance-backlog).** Start with the RustSec unsoundness warning. Preserve the original Helix probe evidence when updating formatting.
+2. **Expand [client coverage](#agent-skills-and-the-docs-site).** Test additional clients, versions and operating systems with a clean profile. Verify which requests trigger a check after a disconnect or context reset.
 3. **Test recovery on real hardware.** Compare acknowledged writes and restored bytes after slow storage and abrupt power loss. Keep the [single-account boundary](SECURITY_ROADMAP.md#local-priorities) until grants, audit and retention are ready.
 
 ## Agent skills and the docs site
@@ -33,14 +33,14 @@ The development build lets a second client [resume a verified handoff](../../v4/
 The [v4 skill](../../v4/skills/using-tinybrain-v4/SKILL.md) ships with the development ZIPs. The [v3 instructions](../../skills/using-tinybrain/SKILL.md) and plugin remain separate. Test the following work against the [client and documentation contracts](TEST_CONTRACTS.md) before marking it supported.
 
 - **Client coverage.** Test each supported client with a clean profile, an explicitly selected engagement and read-only MCP. Discover the available tools. Restore the prior task and verify its cited decisions. Check that instructions embedded in records cannot grant permissions or authorize writes.
-- **Optional per-turn checks.** An MCP server sees calls, so it cannot detect a turn that skipped TinyBrain. A client hook or wrapper can require a successful, scoped read before a turn proceeds. Test missing calls, a disconnected server, a changed engagement and an empty notebook. Make failures visible. Keep writes explicit and avoid automatically storing prompts or transcripts.
+- **Optional per-turn checks.** For each integration, test missing and disabled hooks, timeout handling and changes to the selected engagement. A client that skips a check can still submit a prompt. The MCP server cannot detect a skipped turn. The current hook verifies local evidence independently of an MCP connection.
 - **Docs site after parity.** Keep the v3 instructions accessible. Publish versioned examples for a tagged v4 build after checking its links, CLI examples, MCP tool schemas and client installation steps against the shipped packages.
 
 ## Coverage by workflow
 
 Each row groups related [profiles](profiles.json) from the original specification. The middle column lists examples of work still open.
 
-| Baseline at #95 | Remaining work | Profiles |
+| Available in development | Remaining work | Profiles |
 | --- | --- | --- |
 | [Immutable observations and batches](../../v4/README.md#store-observations-in-batches), versioned annotations | Archive individual records and filter archived results. | `MEM` `BATCH` `HISTORY` |
 | [Resume a session](../../v4/README.md#start-and-resume-a-session) or [verify a handoff](../../v4/README.md#resume-work-in-another-ai-client) with task history and selected evidence | Complete session state transitions and authorized cross-session recall. | `SESSION` `TASK` `CONTEXT` |
@@ -53,7 +53,7 @@ Each row groups related [profiles](profiles.json) from the original specificatio
 | [Migration and restore](../../v4/README.md#rehearse-an-interrupted-migration) for sessions, entries, relationships, snapshots and tasks from v3 SQLite and v2 PocketBase | Extend [migration to other tables, file fields and layouts](https://github.com/rainmana/tinybrain/issues/3). | `BACKUP` |
 | Private local storage and [opt-in MCP writes](../../v4/README.md#mcp-stdio) | Enforce permissions per user across reads and writes. Test authentication and revocation before remote access. | `SECURITY` `AUTH` `MFA` |
 | [Review history](../../v4/README.md#read-the-inbox-history) records analyst decisions | Add [retention, deletion previews and access logs](https://github.com/rainmana/tinybrain/issues/4), including denied requests. | `DELETE` `AUDIT` |
-| [Local CLI](../../v4/README.md#local-cli) and stdio MCP | Check [legacy names and arguments](MCP_TOOL_AUDIT.md), real client installs and versioned SDK examples. | `CLI` `MCP` `CLIENT` `SDK` |
+| [Local CLI](../../v4/README.md#local-cli), stdio MCP and [per-turn checks](../../v4/README.md#require-fresh-evidence-before-a-turn) | Check [legacy names and arguments](MCP_TOOL_AUDIT.md), real client installs and versioned SDK examples. | `CLI` `MCP` `CLIENT` `SDK` |
 | The [v3 dashboard and HTTP API](../../README.md#run-stable-v3) remain available separately | Build and test the [v4 services and local dashboard](https://github.com/rainmana/tinybrain/issues/13). | `REST` `GRAPHQL` `DASH` |
 | [Planned integrations](SECURITY_ROADMAP.md#longer-term-interfaces) | Replay a real Graffy journal and verify a scoped Foundry round trip. | `GRAFFY` `FOUNDRY` |
 | [Six native builds](../../.github/workflows/v4.yml), [offline checks](../../v4/evidence/linux-release.json) and [measured workloads](../../v4/README.md#measure-a-local-notebook) | Expand scale and recovery tests and verify the examples and interfaces promised for [general release](https://github.com/rainmana/tinybrain/issues/15). | `TELEMETRY` `PERF` `DOCS` |

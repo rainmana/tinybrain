@@ -340,6 +340,8 @@ The queue runs offline in the CLI and read-only MCP. A match suggests what to ch
 
 ## In development after Beta 7
 
+**What if the evidence changes halfway through a chat?** [Require a fresh check before each prompt](v4/README.md#require-fresh-evidence-before-a-turn). Pin a handoff once. The optional Codex hook stops the next submission if the selected decision changes or an original fails verification. For one-request clients, a wrapper can prevent launch altogether. The check keeps prompts out of TinyBrain and sends only counts and fixed guidance back to the client.
+
 **Can a different AI client pick up the same work?** Save a snapshot with the exact task, observation and decision you reviewed. Give the next approved client its four-field `handoff` receipt. After a restart or restore, [`recall_handoff`](v4/README.md#resume-work-in-another-ai-client) checks the original evidence and flags newer revisions. A disagreement stays visible even if the new chat has no history. The [v4 skill](v4/skills/using-tinybrain-v4/SKILL.md) walks a client through the check on each turn. The client controls whether it runs.
 
 **Which decisions should we revisit after an update?** Choose two editions of an imported source. [Find the decisions that cited changed or missing records](v4/README.md#find-decisions-affected-by-a-source-update) with `research source-impact` or read-only MCP `research_source_impact`. If reviewers used the same record both to support and to challenge a decision, you’ll see their citations together. You decide whether to revise the conclusion.
