@@ -133,7 +133,9 @@ The restored session includes the **Shift change** snapshot. A snapshot captures
 
 All four restores reproduced every note. Search was slower with compression. Median time in a running MCP client rose from 87 to 111 ms for padded notes and from 124 to 161 ms for notes with identifiers. File counts stayed close to 5,700 in every backup. These are single runs on a shared host. [See the measurements](docs/v4/IMPLEMENTATION_LEDGER.md#compression-and-retained-tables-after-beta-8) or [repeat the comparison](docs/v4/RELEASE_READINESS.md#compare-compression-and-table-retention).
 
-**100,000 notes restored and checked.** In a separate Linux x64 run, every original matched byte for byte. The backup used 196.67 MiB at 100,000 notes. After a 16-minute break and 256 more notes, the next backup used 68.12 MiB. The engine handled cleanup. The busiest snapshot by file count came earlier, at 50,000 notes, with 13,933 of 50,000 file slots used. [See the measurements and limitations](docs/v4/IMPLEMENTATION_LEDGER.md#backup-capacity-and-compaction-at-100000-notes) or [repeat the test](docs/v4/RELEASE_READINESS.md#measure-a-growing-notebook-at-100000-records).
+**100,000 notes restored and checked.** Every original matched byte for byte in two Linux x64 runs. In the latest run the backup used 170.60 MiB at 100,000 notes. After a 17-minute pause and 256 more notes, the next backup used 68.52 MiB. The busiest snapshot came earlier, at 75,000 notes, with 15,646 of 50,000 file slots used. [See the measurements and limitations](docs/v4/IMPLEMENTATION_LEDGER.md#checking-another-100000-note-notebook) or [repeat the test](docs/v4/RELEASE_READINESS.md#measure-a-growing-notebook-at-100000-records).
+
+**Faster bursts of notes.** We added the same 8,192 notes to four copies of a 100,256-note notebook. The new build took 19.5% and 24.5% less time in the two Linux comparisons. Every new original survived backup and restore. [See the timing and cleanup tradeoffs](docs/v4/IMPLEMENTATION_LEDGER.md#resumed-merges-and-sustained-writes-after-beta-8).
 
 ## New in Beta 8
 

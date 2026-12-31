@@ -1,4 +1,4 @@
-# Tinybrain 4.0.0-beta.9.dev.1
+# Tinybrain 4.0.0-beta.9.dev.2
 
 **[In development after Beta 8](RELEASE.md#upgrade-from-beta8)** · [Start a notebook](#local-cli) · [Compression settings](#measure-backup-storage-and-try-compression) · [Resume in another client](#resume-work-in-another-ai-client) · [Require fresh recall](#require-fresh-evidence-before-a-turn)
 
@@ -27,7 +27,7 @@ python3 scripts/prepare-helix.py
 cargo build --release --locked
 ```
 
-The preparation script fetches the [pinned Helix and SlateDB commits](https://github.com/rainmana/tinybrain/blob/v4.0.0-beta.8/v4/scripts/engine_sources.py). It applies both patches and verifies the resulting Git trees. The Helix patch disables query telemetry, exposes an embedded client constructor and passes the configured retry limit to readers. The SlateDB patch lets the local writer resume interrupted compactions and reuse tables saved by the previous writer. The two patches also select Tantivy 0.27.0 for full-text search and Figment 0.11.0 for configuration. The text cache and compaction code use Tantivy’s index metadata to list segment files.
+The preparation script fetches the [pinned Helix and SlateDB commits](https://github.com/rainmana/tinybrain/blob/main/v4/scripts/engine_sources.py). It applies both patches and verifies the resulting Git trees. The Helix patch disables query telemetry, exposes an embedded client constructor and passes the configured retry limit to readers. The SlateDB patch lets the local writer reuse finished tables during compaction. The next worker starts reading at the last saved key when the table metadata matches the last row. The two patches also select Tantivy 0.27.0 for full-text search and Figment 0.11.0 for configuration. The text cache and compaction code use Tantivy’s index metadata to list segment files.
 
 For local clones, set `HELIX_GIT_SOURCE` and `SLATEDB_GIT_SOURCE` to their respective paths. Each clone must contain the pinned commit. Cargo fetches build dependencies on first use. After the initial build, you can run the preparation script again and use `cargo build --release --locked --offline`.
 
@@ -2129,6 +2129,8 @@ Times include local transport and response decoding. The JSON retains raw nanose
 Check `backup_inventory` for the number of files copied and the size of each backup manifest. Compare these with the current limits of 50,000 files and 16 MiB per manifest. A burst of writes can leave more recent engine files on disk than the same writes spread over a longer time. This can increase read, backup and restore costs even when write latency improves. A closed notebook has no background process to reclaim space. Later writes can allow the engine to clean up older files, but there is no guaranteed cleanup schedule. Compare results on the same host with the same input and record how quickly writes arrived. Never remove individual engine files to shrink a notebook.
 
 ### Measure backup headroom during ingestion
+
+For repeated MCP observation writes, one server can defer up to three background cleanup scans. The next writer starts cleanup after two seconds since the last scheduled pass or after a writer error. Older files can stay in a backup longer. Each write still takes the lock and closes its writer before success. [Compare sustained writes on copies of the same notebook](https://github.com/rainmana/tinybrain/blob/main/docs/v4/RELEASE_READINESS.md#compare-sustained-writes-after-compaction-restarts).
 
 For a large run, [grow one synthetic notebook to 100,000 observations](https://github.com/rainmana/tinybrain/blob/main/docs/v4/RELEASE_READINESS.md#measure-a-growing-notebook-at-100000-records). The driver records backup headroom and table turnover at five milestones and verifies every original after the final restore. A separate [boundary exercise](https://github.com/rainmana/tinybrain/blob/main/docs/v4/RELEASE_READINESS.md#exercise-exact-backup-limits) checks the exact file and manifest limits. Both exercises require the matching source checkout on Linux.
 

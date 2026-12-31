@@ -263,3 +263,44 @@ diff --git a/slatedb/src/db/builder.rs b/slatedb/src/db/builder.rs
          });
          Ok(CompactorHandlers {
              handler,
+diff --git a/slatedb/src/compactor_executor.rs b/slatedb/src/compactor_executor.rs
+index 87f4b34..316bb8f 100644
+--- a/slatedb/src/compactor_executor.rs
++++ b/slatedb/src/compactor_executor.rs
+@@ -356,9 +356,24 @@ impl TokioCompactionExecutorInner {
+         let max_parallel =
+             compute_max_parallel(job_args.l0_sst_views.len(), &job_args.sorted_runs, 4);
++        // Both iterators can fetch blocks as soon as they open. Skip the saved
++        // prefix before opening inputs. Include the last key so ResumingIterator
++        // can keep its older versions. Borrow the key from the job only when
++        // the table metadata agrees with the last row on disk.
++        let last_key = job_args
++            .output_ssts
++            .last()
++            .and_then(|sst| sst.info.last_entry.as_ref());
++        let start = match (last_key, &resume_cursor) {
++            (Some(last), Some((key, _))) if last == key && job_args.range.contains(key) => {
++                Bound::Included(last)
++            }
++            _ => job_args.range.start_bound(),
++        };
++        let end = job_args.range.end_bound();
+         // L0 (borrowed)
+         let l0_iters_futures = build_concurrent(job_args.l0_sst_views.iter(), max_parallel, |h| {
+             let sst_iter_options = sst_iter_options.clone();
+             SstIterator::new_borrowed_initialized(
+-                job_args.range.clone(),
++                BytesRange::new(start.cloned(), end.cloned()),
+                 h,
+                 self.table_store.clone(),
+@@ -368,8 +383,6 @@ impl TokioCompactionExecutorInner {
+ 
+         // SR (borrowed)
+-        let slice_range: (Bound<&[u8]>, Bound<&[u8]>) = (
+-            job_args.range.start_bound().map(|b| b.as_ref()),
+-            job_args.range.end_bound().map(|b| b.as_ref()),
+-        );
++        let slice_range: (Bound<&[u8]>, Bound<&[u8]>) =
++            (start.map(|b| b.as_ref()), end.map(|b| b.as_ref()));
+         let sr_iters_futures = build_concurrent(job_args.sorted_runs.iter(), max_parallel, |sr| {
+             let sst_iter_options = sst_iter_options.clone();

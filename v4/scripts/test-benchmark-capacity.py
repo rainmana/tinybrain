@@ -216,6 +216,23 @@ class NativeCapacityTests(unittest.TestCase):
             self.assertLessEqual(result['outputs_reused'], result['outputs_resumed'])
             self.assertLessEqual(result['outputs_resumed'], result['outputs_saved'])
 
+            # Use the same binary in both positions to exercise the comparison
+            # without adding any network or older package dependency to CI.
+            before = capacity['file_hashes'](output)
+            command = [sys.executable, Path(__file__).with_name('benchmark-sustained.py'), binary, binary,
+                       '--table-probe', probe, '--jobs-probe', jobs, '--seed', output,
+                       '--batches', '1', '--samples', '1', '--rounds', '2']
+            report = json.loads(subprocess.check_output(command, timeout=300))
+            self.assertEqual(report['seed_records'], 291)
+            trials = report['trials']
+            self.assertEqual([t['writer'] for t in trials], ['reference', 'candidate', 'candidate', 'reference'])
+            added = hashlib.sha256(b''.join(search['sample'](i)[2] for i in range(291, 323))).hexdigest()
+            for trial in trials:
+                self.assertEqual(trial['added_sha256'], added)
+                self.assertEqual(trial['store_requests']['count'], 1)
+                self.assertTrue(trial['snapshot']['restored_files_unchanged'])
+            self.assertEqual(capacity['file_hashes'](output), before)
+
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(add_help=False)

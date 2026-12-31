@@ -1,0 +1,28 @@
+{
+  "binary_sha256": "cb9a208234e998ece210895452e70c4f6a9415ad1a13cca824c4f7e75ff91bd2",
+  "blocked_command_not_started": true,
+  "candidate_zip_sha256": null,
+  "corrupted_evidence_rejected": true,
+  "drift_rejected": true,
+  "empty_selection_rejected": true,
+  "format": "tinybrain.turn-rehearsal.v1",
+  "helper_sha256": "fde6ced93b1edba89edc2bc78bc17773969be7d85add2575fe43cf080be4af6f",
+  "prompt_private": true,
+  "reads_preserved_files": true,
+  "receipt_substitution_rejected": true,
+  "rehearsal_sha256": "5596d08b15cece790d03137eb0b980c995ea9417e1ff6b2bb2351b556eb5137e",
+  "repeated_turns_verified": true,
+  "research_drift_rejected": true,
+  "restored_recall_verified": true,
+  "scenario_sha256": {
+    "mcp_test_client.py": "f3100a0f81a14af5b6a13894cccdb1b1d0aba02a22881118114fd62516bf0be4",
+    "rehearse-turn-recall.py": "5596d08b15cece790d03137eb0b980c995ea9417e1ff6b2bb2351b556eb5137e",
+    "upgrade_evidence.py": "4f298ff584034ef9cf5b9feec55a8dddff56706afa9b7a8628e0ddf7768604bf",
+    "upgrade_packages.py": "1bdcffc67cceaab0a4d76ffc6879fe3937508a7137d06079694cbe021b94ccab"
+  },
+  "scope_mismatch_rejected": true,
+  "synthetic": true,
+  "target": null,
+  "unavailable_binary_rejected": true,
+  "version": "4.0.0-beta.9.dev.2"
+}

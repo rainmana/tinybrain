@@ -15,7 +15,34 @@ use std::{
     fmt,
     ops::Range,
     sync::{Arc, OnceLock},
+    time::{Duration, Instant},
 };
+
+/// Each new writer starts a cleanup scan. Limit repeated scans in one MCP
+/// session. Never keep a writer, a lock or a read result between requests.
+#[derive(Default)]
+pub(crate) struct ObservationCleanup {
+    last: Option<Instant>,
+    deferred: u8,
+}
+
+impl ObservationCleanup {
+    pub(super) fn due(&mut self, now: Instant) -> bool {
+        // Allow at least two passes in eight writes. The second can collect
+        // tables that an earlier pass stopped protecting. Slow writers also
+        // get a new pass after two seconds, regardless of the request count.
+        if let Some(last) = self.last
+            && self.deferred < 3
+            && now.duration_since(last) < Duration::from_secs(2)
+        {
+            self.deferred += 1;
+            return false;
+        }
+        self.last = Some(now);
+        self.deferred = 0;
+        true
+    }
+}
 
 /// The same engine deadline can have different recovery steps. A timeout
 /// waiting for durability can arrive after the transaction has committed.
@@ -382,12 +409,20 @@ mod tests {
         {
             let guard = store::lock_engagement(&path, true)?;
             let root = store::locked_root(&guard)?;
-            let error = store::with_writer(&root, WriteKind::Observations, async |client| {
-                make().write(client, owner).await?;
-                Err::<(), _>(deadline())
-            })
+            let mut schedule = ObservationCleanup::default();
+            assert!(schedule.due(Instant::now()));
+            let error = store::write_once(
+                &root,
+                WriteKind::Observations,
+                Some(&mut schedule),
+                async |client| {
+                    make().write(client, owner).await?;
+                    Err::<(), _>(deadline())
+                },
+            )
             .await
             .unwrap_err();
+            assert!(schedule.last.is_none());
             assert!(error.to_string().contains("may already be visible"));
         }
         let get = Action::Get { id: "item".into() };
@@ -403,9 +438,29 @@ mod tests {
     }
 
     #[test]
+    fn cleanup_deferral_is_bounded_by_count_time_and_session() {
+        let mut burst = ObservationCleanup::default();
+        let now = Instant::now();
+        let due: Vec<_> = (0..8).map(|_| burst.due(now)).collect();
+        assert_eq!(due, [true, false, false, false, true, false, false, false]);
+        assert!(burst.due(now));
+        assert!(!burst.due(now + Duration::from_millis(1999)));
+        assert!(burst.due(now + Duration::from_secs(2)));
+        assert!(ObservationCleanup::default().due(now));
+
+        let source = super::super::disk(std::path::Path::new("."));
+        let deferred = super::super::local_writer_config(&source, false)
+            .slate()
+            .to_writer_settings(None);
+        assert!(deferred.garbage_collector_options.is_none());
+        assert_eq!(deferred.object_store_max_retries, Some(0));
+        assert!(deferred.compactor_options.unwrap().exclusive_local_worker);
+    }
+
+    #[test]
     fn local_components_have_no_automatic_write_retries() {
         let source = super::super::disk(std::path::Path::new("."));
-        let settings = super::super::local_writer_config(&source)
+        let settings = super::super::local_writer_config(&source, true)
             .slate()
             .to_writer_settings(None);
         assert_eq!(settings.object_store_max_retries, Some(0));
@@ -416,6 +471,14 @@ mod tests {
         let gc = settings.garbage_collector_options.unwrap();
         assert_eq!(gc.object_store_max_retries, Some(0));
         assert!(!gc.boundary_files_enabled);
+        assert!(gc.wal_fence_options.is_none());
+        assert!(gc.wal_options.is_some_and(|options| !options.dry_run));
+        assert!(gc.manifest_options.is_some_and(|options| !options.dry_run));
+        assert!(gc.compacted_options.is_some_and(|options| !options.dry_run));
+        assert!(
+            gc.compactions_options
+                .is_some_and(|options| !options.dry_run)
+        );
     }
 
     #[tokio::test]

@@ -19,14 +19,14 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{path::PathBuf, sync::Arc};
-use tokio::sync::Semaphore;
+use tokio::sync::Mutex;
 
 #[derive(Clone)]
 struct Server {
     path: PathBuf,
     engagement_id: String,
     allow_write: bool,
-    available: Arc<Semaphore>,
+    session: Arc<Mutex<store::ObservationCleanup>>,
     tool_router: ToolRouter<Self>,
 }
 
@@ -82,18 +82,17 @@ struct Search {
 
 impl Server {
     async fn query(&self, action: Action) -> Result<Value> {
-        let permit = self
-            .available
+        let mut session = self
+            .session
             .clone()
-            .try_acquire_owned()
+            .try_lock_owned()
             .context("server is busy")?;
         let path = self.path.clone();
         let id = self.engagement_id.clone();
         // A cancelled response must not interrupt a started disk commit or
         // release its lock before the engine finishes closing.
         let bytes = tokio::spawn(async move {
-            let _permit = permit;
-            store::execute_scoped(&path, action, Some(&id)).await
+            store::execute_scoped(&path, action, Some(&id), Some(&mut session)).await
         })
         .await??;
         Ok(serde_json::from_slice(&bytes)?)
@@ -1184,7 +1183,8 @@ pub async fn serve(
     expect_engagement_id: Option<String>,
 ) -> Result<()> {
     let status: Value = serde_json::from_slice(
-        &store::execute_scoped(&path, Action::Doctor, expect_engagement_id.as_deref()).await?,
+        &store::execute_scoped(&path, Action::Doctor, expect_engagement_id.as_deref(), None)
+            .await?,
     )?;
     let engagement_id = status["engagement_id"]
         .as_str()
@@ -1207,7 +1207,7 @@ pub async fn serve(
         path,
         engagement_id,
         allow_write,
-        available: Arc::new(Semaphore::new(1)),
+        session: Arc::default(),
         tool_router,
     };
     let transport =
