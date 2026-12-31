@@ -1,0 +1,64 @@
+{
+  "backup_format": "tinybrain.backup.v1",
+  "binary_sha256": "3b873790415baf2f7005c1775b0f6a5fd66c680c17b7a111e9aab663a6803ffc",
+  "files": 50000,
+  "filler_files": 49922,
+  "format": "tinybrain.backup-limits.v1",
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "original_sha256": "d7e6d36ddeec77ce6fb2bb66c5706c48e6edda95d8e903da51338761a015b244",
+  "over_bytes": {
+    "backup": "backup manifest exceeds supported size",
+    "files": 50000,
+    "manifest_bytes": 16777217,
+    "restore": "oversized backup manifest",
+    "unpublished": true,
+    "verify_backup": "oversized backup manifest"
+  },
+  "over_files": {
+    "backup": "backup file limit exceeded",
+    "files": 50001,
+    "manifest_bytes": 16777107,
+    "restore": "backup file limit exceeded",
+    "unpublished": true,
+    "verify_backup": "backup file limit exceeded"
+  },
+  "restored_original": true,
+  "script_sha256": "e1e417240f5a1aca3d699525c533ed28a2ef3aed1ff68f83dd65b2da450d23b6",
+  "search_verified": true,
+  "storage": {
+    "components": {
+      "compacted": {
+        "bytes": 2597,
+        "files": 2
+      },
+      "compactions": {
+        "bytes": 194,
+        "files": 5
+      },
+      "fts": {
+        "bytes": 6665,
+        "files": 1
+      },
+      "manifest": {
+        "bytes": 3674,
+        "files": 9
+      },
+      "other_engine": {
+        "bytes": 0,
+        "files": 49922
+      },
+      "wal": {
+        "bytes": 19229,
+        "files": 61
+      }
+    },
+    "manifest_bytes": 16777216,
+    "payload_bytes": 32359,
+    "remaining_files": 0,
+    "remaining_manifest_bytes": 0,
+    "total_bytes": 16809575
+  },
+  "synthetic": true,
+  "version": "4.0.0-beta.9.dev.1"
+}

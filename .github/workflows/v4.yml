@@ -372,6 +372,13 @@ jobs:
           else
             "${command[@]}" > "$RUNNER_TEMP/ingestion.json"
           fi
+      - name: Check backup headroom and compaction diagnostics on a small notebook
+        if: runner.os == 'Linux'
+        run: |
+          cargo test --locked --release --target "$TARGET" --example compaction_jobs
+          cargo build --locked --release --target "$TARGET" --example compaction_jobs
+          python ../docs/v4/tools/deny_network.py python scripts/test-benchmark-capacity.py \
+            --bin-dir "target/$TARGET/release" -v
       - uses: actions/upload-artifact@v4
         with:
           name: paced-ingestion-${{ matrix.target }}
