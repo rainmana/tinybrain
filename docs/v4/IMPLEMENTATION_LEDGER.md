@@ -1137,3 +1137,67 @@ Each interval used one writable MCP process and requests of up to 32 notes. Writ
 The final 25,000 writes took 55% longer than the preceding 25,000. The trace does not isolate a cause. Reading back all originals took 720.5 seconds. The other restores checked 100 evenly spaced originals. Each restore matched every payload hash against the manifest and offline source. Reading, searching and decoding left the restored files unchanged.
 
 This was one shared Linux x64 host with a four-CPU quota, a 16 GiB memory limit and overlay storage. Internet sockets were denied. The corpus used padded 256-byte notes and Zstandard. Short tool builds and checks shared the host. A separate observer started during the first write interval and copied new compaction metadata about every four seconds. At each stop the [decoder](../../v4/examples/compaction_jobs.rs) reported the same record count and byte total as the verified backup. From 25,000 onward the ordered record hashes also matched the backup manifests. A separate copy of the 100,000-note payload was made during verification. The [optional observer](../../v4/scripts/trace-compactions.py) packages the collection procedure for repeat runs. Both diagnostics add I/O. Allow for machine and scheduling differences before setting latency or capacity budgets.
+
+## Resumed merges and sustained writes after Beta 8
+
+In the [100,000-note exercise](#backup-capacity-and-compaction-at-100000-notes), one merge ran under 807 worker IDs. The last worker kept the tables that earlier workers finished. The trace left two questions open. How much input did those workers read again? How much time does a writer spend on maintenance during a burst?
+
+### Starting at the saved key
+
+SlateDB opened each input at the start of its range. The engine could read blocks from earlier tables before it moved to the last saved key. The [updated patch](../../v4/patches/slatedb-local-worker.patch) uses that key as the inclusive lower bound for both new tables and sorted runs. The key must match the last row on disk and fall inside the original range. Otherwise the engine keeps the original range. The upper bound stays the same.
+
+The last key can have multiple versions. Starting **after** that key could skip an older value. SlateDB still uses the sequence number to skip only the versions it already wrote. A [regression test](../../v4/src/store/compaction_tests.rs) splits versions of the same key across a restart. It reads the last block of the saved table and the first block of its successor to check both values and their order.
+
+The other restart test uses four interleaved inputs. It pauses each worker after about 1 MiB of encoded output. A counter on the block decoder measures reads before the test retrieves the final values. Twelve repeats per build produced the same counts in this in-memory exercise.
+
+| Writer | Saved tables at start | Previous decoded bytes | New decoded bytes |
+| ---: | ---: | ---: | ---: |
+| 1 | 0 | 2,154,656 | 2,154,656 |
+| 2 | 1 | 2,163,884 | 1,640,732 |
+| 3 | 2 | 2,163,884 | 1,117,580 |
+| 4 | 3 | 2,163,884 | 586,124 |
+| Total | | 8,646,308 | 5,499,092 |
+
+The last writer decoded 72.9% fewer bytes. The four writers together decoded 36.4% fewer bytes. The final manifest kept every saved table, and all 1,024 values matched. Decoder counts do not measure disk traffic. The 512 KiB output target stays the same.
+
+### Cleanup during a burst
+
+An initial trial combined the narrower input range with removal of a scan that only logged old write-ahead log fences. The fences protect against stale writers. The engine still retains them. Store time increased in one trial and decreased in the other. A separate system call trace showed about 9,500 file metadata checks in the log directory during a single write on the large fixture.
+
+Each new writer starts background cleanup. Starting it on every short request can repeat scans of the same directories. In `4.0.0-beta.9.dev.2`, one [MCP session](../../v4/src/mcp.rs) keeps a timer and a count. The first observation write starts normal cleanup. The [writer](../../v4/src/store/writer.rs) defers at most three consecutive scans. The next observation writer starts cleanup if two seconds elapsed since the last scheduled pass or the previous writer reported an error.
+
+This schedule controls when cleanup starts. It cannot guarantee that a pass finishes before close. Old files can remain longer. CLI writes, imports and other MCP mutations keep their normal schedule. Each request still takes its own engagement lock and checks the identity. A writer still runs compaction, syncs and closes before it reports success. The server retains no open writer between requests.
+
+### Time to append 8,192 notes
+
+The [comparison](../../v4/evidence/storage/4.0.0-beta.9.dev.2/sustained.json) used four byte-identical copies of the [100,256-note seed](../../v4/evidence/storage/4.0.0-beta.9.dev.1/capacity-100000.jsonl). Each writer added the same 256 batches of 32 padded 256-byte notes with Zstandard. The reference was the optimized Linux executable from the earlier exercise. The second round reversed the order.
+
+| Round | Writer | Store seconds | Writer CPU seconds | Request p50 / p95 ms | Backup MiB | Payload files | Pending merges |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | dev.1 | 141.14 | 217.98 | 514 / 834 | 125.38 | 11,078 | 0 |
+| 1 | dev.2 | 113.65 | 146.89 | 417 / 653 | 125.13 | 11,078 | 1 |
+| 2 | dev.2 | 123.65 | 149.29 | 452 / 749 | 122.29 | 11,028 | 0 |
+| 2 | dev.1 | 163.70 | 230.48 | 602 / 979 | 122.28 | 11,039 | 0 |
+
+Store time fell 19.5% in the first pair and 24.5% in the second. Across both pairs the store loop took 22.2% less time. The writer processes used 34.0% less CPU time. CPU time includes startup and shutdown, and sums work across threads.
+
+The candidate backed up and restored all four notebooks at 108,448 notes. Every payload hash and every appended original matched. Each restore also passed 100 sampled reads and 100 paired searches. One candidate snapshot still had a pending job. Each trial captures only the history that the engine retained at that point.
+
+These are two pairs on a shared Linux x64 host with four CPUs of quota and 16 GiB of memory. The OS cache stayed live. The comparison measures the combined changes. It cannot predict the speed of an individual merge or guarantee the same results on other workloads. [Repeat the comparison](RELEASE_READINESS.md#compare-sustained-writes-after-compaction-restarts).
+
+### Checking another 100,000-note notebook
+
+We also [grew a fresh notebook](../../v4/evidence/storage/4.0.0-beta.9.dev.2/capacity-100000.jsonl) from zero using the same notes as the [earlier run](#backup-capacity-and-compaction-at-100000-notes). Every backup restored with the source offline. Every payload hash matched. At 100,000 notes the reader checked every original byte for byte. At the other stops it sampled 100 originals. Each restore passed 100 paired searches.
+
+| Notes | Backup MiB | Payload files | Compaction records | Pending jobs |
+| ---: | ---: | ---: | ---: | ---: |
+| 10,000 | 35.04 | 4,776 | 978 | 0 |
+| 25,000 | 81.32 | 7,208 | 1,646 | 0 |
+| 50,000 | 132.56 | 9,803 | 1,921 | 0 |
+| 75,000 | 173.46 | 15,646 | 6,047 | 0 |
+| 100,000 | 170.60 | 11,076 | 1,253 | 0 |
+| 100,256 | 68.52 | 6,574 | 26 | 0 |
+
+The largest snapshot used 31.3% of the file limit, up from 27.9% in the earlier run. File counts can fall even as the notebook grows. After 100,000 notes the writer stayed closed for 1,043 seconds during verification. Eight more writes then added 256 notes. The engine reclaimed older files. Both elapsed time and new writes matter. The Linux host shared CPU and disk with builds and acceptance tests, and the growth test ran at lower scheduling priority. Use the paired trials above to compare write times.
+
+The [trace](../../v4/evidence/storage/4.0.0-beta.9.dev.2/compaction-jobs.json) captured 14,871 consecutive metadata versions across 1,043 jobs. All 166 saved output tables appeared under a later worker and in finished output. We saw no failed jobs. Two merges still spanned 431 and 403 running worker IDs. In the second, 355 consecutive workers started with the same visible set of saved tables. The trace cannot show work inside an unfinished table. Measuring that work would help decide whether smaller output tables justify the extra files.

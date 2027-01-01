@@ -17,7 +17,7 @@ pub(crate) use reader::open_reader;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{path::Path, time::Duration};
-pub(crate) use writer::WriteKind;
+pub(crate) use writer::{ObservationCleanup, WriteKind};
 
 pub const MAX_INLINE: usize = 1024 * 1024;
 const SCHEMA: &str = "1";
@@ -233,18 +233,27 @@ fn disk(root: &Path) -> HelixDbSource {
 /// Local writers are short-lived. When level zero fills, the final flush can
 /// wait for compaction, the worker to pick up the job and a manifest refresh.
 /// Keep the normal flush and backpressure rules, but poll on a local timescale.
-fn local_writer_config(source: &HelixDbSource) -> helix_db::DbConfig {
+fn local_writer_config(source: &HelixDbSource, collect: bool) -> helix_db::DbConfig {
     const POLL: Duration = Duration::from_millis(50);
     let config = source.embedded_default_config();
     let mut settings = config.slate().to_writer_settings(None);
     // A local put may publish the name before its directory sync fails.
     // Retrying it in the engine can turn the error into AlreadyExists.
     settings.object_store_max_retries = Some(0);
+    if !collect {
+        settings.garbage_collector_options = None;
+    }
     if let Some(gc) = &mut settings.garbage_collector_options {
         gc.object_store_max_retries = Some(0);
         // Mirror HelixDbSource::Disk. The local filesystem cannot update
         // a boundary file conditionally.
         gc.boundary_files_enabled = false;
+        // Each writer starts collection on open. The optional fence dry run
+        // scans the log and checkpoint manifests again only to log candidates.
+        // Keep every fence and leave the regular log collector in place.
+        if gc.wal_fence_options.is_some_and(|options| options.dry_run) {
+            gc.wal_fence_options = None;
+        }
     }
     settings.manifest_poll_interval = POLL;
     if let Some(compactor) = &mut settings.compactor_options {
@@ -265,9 +274,18 @@ fn local_writer_config(source: &HelixDbSource) -> helix_db::DbConfig {
 
 /// Run one write under the caller's exclusive lock or in a private stage.
 /// Report success only after the engine and its background work close.
-pub(crate) async fn with_writer<T>(
+pub(crate) fn with_writer<T>(
     root: &Path,
     kind: WriteKind,
+    write: impl AsyncFnOnce(&Client) -> Result<T>,
+) -> impl Future<Output = Result<T>> {
+    write_once(root, kind, None, write)
+}
+
+async fn write_once<T>(
+    root: &Path,
+    kind: WriteKind,
+    cleanup: Option<&mut ObservationCleanup>,
     write: impl AsyncFnOnce(&Client) -> Result<T>,
 ) -> Result<T> {
     let source = disk(root);
@@ -280,10 +298,18 @@ pub(crate) async fn with_writer<T>(
         .context(USAGE)?
         .parse()
         .map_err(|_| anyhow::anyhow!(USAGE))?;
-    let config = local_writer_config(&source).with_sst_compression(codec);
-    writer::run(root, config, write)
-        .await
-        .map_err(|error| kind.explain_deadline(error))
+    let mut schedule = cleanup.filter(|_| matches!(kind, WriteKind::Observations));
+    let collect = schedule
+        .as_deref_mut()
+        .is_none_or(|s| s.due(std::time::Instant::now()));
+    let config = local_writer_config(&source, collect).with_sst_compression(codec);
+    let result = writer::run(root, config, write).await;
+    if result.is_err()
+        && let Some(schedule) = schedule
+    {
+        *schedule = ObservationCleanup::default();
+    }
+    result.map_err(|error| kind.explain_deadline(error))
 }
 
 pub(crate) async fn close_after<T>(client: Client, result: Result<T>) -> Result<T> {
@@ -401,13 +427,14 @@ pub(crate) async fn init_with_source(path: &Path, session_source: Option<&str>) 
 }
 
 pub async fn execute(path: &Path, action: Action) -> Result<Vec<u8>> {
-    execute_scoped(path, action, None).await
+    execute_scoped(path, action, None, None).await
 }
 
 pub(crate) async fn execute_scoped(
     path: &Path,
     action: Action,
     expected_id: Option<&str>,
+    cleanup: Option<&mut ObservationCleanup>,
 ) -> Result<Vec<u8>> {
     action.validate()?;
     let writer = action.write_kind();
@@ -449,7 +476,7 @@ pub(crate) async fn execute_scoped(
             }
         }
         let engagement_id = close_after(reader, header).await?;
-        with_writer(&root, kind, async |client| {
+        write_once(&root, kind, cleanup, async |client| {
             run_action(&root, client, &engagement_id, action).await
         })
         .await

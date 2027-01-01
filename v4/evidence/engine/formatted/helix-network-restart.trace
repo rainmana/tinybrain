@@ -1,13 +1,17 @@
-336074 +++ exited with 0 +++
-336072 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=336074, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
-336072 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-336102 +++ exited with 0 +++
-336104 +++ exited with 0 +++
-336105 +++ exited with 0 +++
-336103 +++ exited with 0 +++
-336096 +++ exited with 0 +++
-336097 +++ exited with 0 +++
-336098 +++ exited with 0 +++
-336099 +++ exited with 0 +++
-336106 +++ exited with 0 +++
-336072 +++ exited with 0 +++
+516114 +++ exited with 0 +++
+516113 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=516114, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+516113 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+516177 +++ exited with 0 +++
+516184 +++ exited with 0 +++
+516178 +++ exited with 0 +++
+516179 +++ exited with 0 +++
+516182 +++ exited with 0 +++
+516175 +++ exited with 0 +++
+516183 +++ exited with 0 +++
+516185 +++ exited with 0 +++
+516181 +++ exited with 0 +++
+516176 +++ exited with 0 +++
+516174 +++ exited with 0 +++
+516180 +++ exited with 0 +++
+516173 +++ exited with 0 +++
+516113 +++ exited with 0 +++

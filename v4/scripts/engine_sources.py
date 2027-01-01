@@ -19,5 +19,5 @@ HELIX = EngineSource('helix', 'https://github.com/HelixDB/helix-db',
                      'ccecc186b35bd748c0573451b0ccfe3aca9330eb', 'helix-embedded.patch')
 SLATEDB = EngineSource('slatedb', 'https://github.com/HelixDB/slatedb',
                        '747f75d851c0105a204ef1b113597e62b752f82b',
-                       'a902cbee1c1713c10f87c3f621e5c2fe19f63ac0', 'slatedb-local-worker.patch')
+                       '0474fc7b8a8d9cf10c9cac9d1c6ca17a2aac7e2b', 'slatedb-local-worker.patch')
 ENGINES = (HELIX, SLATEDB)

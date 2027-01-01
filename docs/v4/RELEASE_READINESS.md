@@ -120,6 +120,31 @@ The [boundary test](../../v4/scripts/test-backup-limits.py) creates a separate d
 
 The test requires backup, verification, restore, original retrieval and search to succeed with exactly 50,000 payload files and a 16 MiB manifest. It separately exceeds each limit by one while holding the other within bounds. It checks rejection and verifies that failed operations publish no destination.
 
+## Compare sustained writes after compaction restarts
+
+Use the [growth exercise](#measure-a-growing-notebook-at-100000-records) to prepare a disposable seed. Keep its `live` directory and `results.jsonl` together. Use a closed synthetic notebook only. Keep the temporary directory outside the seed. Allow space for one trial copy, a backup and a restore alongside the seed.
+
+For the reference, build [the merge of #103](https://github.com/rainmana/tinybrain/commit/a3adb1b186a3b8f6bd6c2f4883fda0c9895ec748) in a separate checkout. Follow the [build instructions](../../v4/README.md#build) in each checkout. Separate checkouts keep each patched engine with its own source tree. Set `REFERENCE` to the absolute path of the reference release binary. Set `SEED` to the directory with the completed growth log. Run from the candidate’s `v4/` directory on Linux.
+
+```sh
+set -euo pipefail
+umask 077
+cargo build --locked --release --bin tinybrain --example active_tables --example compaction_jobs
+BIN="${CARGO_TARGET_DIR:-target}/release"
+REPORT=$(mktemp)
+python3 ../docs/v4/tools/deny_network.py python3 scripts/benchmark-sustained.py \
+  "${REFERENCE:?}" "$BIN/tinybrain" --seed "${SEED:?}" \
+  --table-probe "$BIN/examples/active_tables" --jobs-probe "$BIN/examples/compaction_jobs" \
+  > "$REPORT"
+printf 'Comparison in %s\n' "$REPORT"
+```
+
+The [driver](../../v4/scripts/benchmark-sustained.py) copies the same files and modification times before each trial. It checks every copy against the seed. Each writer appends the same 8,192 notes through 256 serial MCP requests. The reference goes first in round one and last in round two. For a short rehearsal, add `--batches 1 --rounds 1 --samples 1`.
+
+- The store timer covers the request loop. CPU seconds include writer startup and shutdown. The candidate performs all backup, restore and read checks for both writers. The timer excludes those checks.
+- Each restore must match every payload hash. With the trial source offline, the driver checks every appended original, samples the whole notebook and compares fresh and reused searches. The driver compares the seed hashes again at the end.
+- Review individual trials, including slow requests and changes in backup size. The driver preserves file timestamps. Use an aged seed so the first and last trials encounter similar cleanup conditions. Time still advances between trials, and the OS cache stays live.
+
 ## Disposable power-loss trial
 
 Use only a dedicated, expendable lab machine and drive with synthetic data. Sudden power loss can destroy the filesystem. Disconnect unrelated drives. Keep the controller, logs and expected bytes on independent power. Without a suitable rig, run a normal restart as a control and leave physical testing blocked.
