@@ -37,7 +37,7 @@ On Windows use `python scripts/prepare-helix.py` and `target\release\tinybrain.e
 
 ## GitHub Actions builds
 
-Open **v4 native builds** for the commit you want. The matrix covers Linux, macOS and Windows on x64 and ARM64. Each runner checks the architecture and runs the CLI and MCP acceptance suite against the executable extracted from its native ZIP. Linux also denies Internet sockets, traces network calls and tests [file recovery](#recover-an-interrupted-file-save) after disk-full errors and process termination. The final job checks all six ZIPs against the same commit and package version, then stages them with a single `SHA256SUMS` in the **v4-release-assets** artifact. On Linux, use `sha256sum -c SHA256SUMS` in the extracted artifact directory. The ZIP includes the CLI guide, release notes, optional v4 skill and per-turn helper, report templates, licenses and notices, CycloneDX SBOM, advisory receipt and build results. V4 tags must match the package version. Publication is a separate release action. [Workflow runs](https://github.com/rainmana/tinybrain/actions/workflows/v4.yml)
+Open **v4 native builds** for the commit you want. The matrix covers Linux, macOS and Windows on x64 and ARM64. Each runner checks the architecture and runs the CLI and MCP acceptance suite against the executable extracted from its native ZIP. Linux also denies Internet sockets, traces network calls and tests [file recovery](#recover-an-interrupted-file-save) after disk-full errors and process termination. Separate [install jobs](RELEASE.md#what-the-release-workflow-checks) unpack the whole ZIP on fresh runners and check upgrade, removal and rollback. The final job checks all six ZIPs against the same commit and package version, then stages them with a single `SHA256SUMS` in the **v4-release-assets** artifact. On Linux, use `sha256sum -c SHA256SUMS` in the extracted artifact directory. The ZIP includes the CLI guide, release notes, optional v4 skill and per-turn helper, report templates, licenses and notices, CycloneDX SBOM, advisory receipt and build results. V4 tags must match the package version. Publication is a separate release action. [Workflow runs](https://github.com/rainmana/tinybrain/actions/workflows/v4.yml)
 
 Each native runner updates a task in a live import and a restored backup produced by the published alpha.4 binary, then reopens its original row and revision history. Each runner also checks the four snapshot and task MCP tools against live imports and restored backups made with the published alpha.3 binary. Both v3 SQLite and v2 PocketBase inputs are covered. Each runner also upgrades a live engagement and a backup made by the published alpha.2. It checks original tasks, context snapshots, memory entries and PocketBase files for the two supported source layouts. Pull requests from `release/v4.*` branches and builds of v4 tags also check upgrades from the published alpha.1 on each platform. Both an existing engagement and a restored alpha.1 backup must import the original entries, attachment bytes and directed relationships.
 
@@ -45,11 +45,15 @@ Each native job [tests the new compression default and an explicit opt-out on a 
 
 ## Local CLI
 
-Run the examples from the extracted ZIP directory. For a source build, set `TB=./target/release/tinybrain` first. Use an existing private parent directory. Pick a **new** engagement path. The CLI refuses to overwrite an existing directory.
+Keep the extracted application separate from your notebooks and backups. Start in the [verified ZIP directory](RELEASE.md#install-and-remove-a-zip-build). These examples put a disposable notebook in your home directory. For a source build, replace the executable path with your release binary. Pick a **new** engagement path. The CLI refuses to overwrite an existing directory.
 
+On Linux or macOS, use a shell with a private home directory.
+
+<!-- quickstart-local-unix -->
 ```sh
-TB=${TB:-./tinybrain}
-D="$PWD/assessment"
+TB="$PWD/tinybrain"
+DEMO=$(mktemp -d "$HOME/tinybrain-demo.XXXXXX")
+D="${DEMO:?}/assessment"
 "$TB" --data-dir "$D" init
 printf 'Observed quartz in the sample.\n' | "$TB" --data-dir "$D" observation put sample-1 --source 'Lab notebook, page 2'
 "$TB" --data-dir "$D" observation show sample-1
@@ -57,6 +61,22 @@ printf 'Observed quartz in the sample.\n' | "$TB" --data-dir "$D" observation pu
 "$TB" --data-dir "$D" search quartz
 "$TB" --data-dir "$D" doctor
 ```
+
+On Windows, use PowerShell.
+
+<!-- quickstart-local-windows -->
+```powershell
+$TB = (Resolve-Path .\tinybrain.exe).Path
+$D = Join-Path $env:USERPROFILE ("tinybrain-demo-" + [guid]::NewGuid())
+& $TB --data-dir $D init
+"Observed quartz in the sample." | & $TB --data-dir $D observation put sample-1 --source 'Lab notebook, page 2'
+& $TB --data-dir $D observation show sample-1
+& $TB --data-dir $D observation get sample-1
+& $TB --data-dir $D search quartz
+& $TB --data-dir $D doctor
+```
+
+Search should return `sample-1`. Save the path in `D` and the engagement ID from `doctor` to reopen this notebook or [bind an MCP client](#mcp-stdio). Before removing an older app directory, check for notebooks such as `assessment` and preserve any data stored there.
 
 Each new `observation put` stores one Observation, one Artifact and a native `CAPTURED_AS` edge in one transaction. Stable IDs are scoped to the selected engagement. Retrying the same ID with identical bytes and source returns a receipt with `created: false`. Changing either returns a conflict. The original bytes can contain arbitrary binary data. The current inline limit is 1 MiB per artifact. A derived UTF-8 field supports native full-text search with a limit of 1–100 results. Source attribution is supplied by the caller. The recorded time is ingestion time.
 

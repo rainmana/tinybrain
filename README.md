@@ -60,6 +60,8 @@ Choose a **Beta 8** ZIP, check its SHA-256 and extract it. The CLI and the MCP s
 | macOS | [Intel Mac ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.8/tinybrain-x86_64-apple-darwin.zip) | [Apple silicon ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.8/tinybrain-aarch64-apple-darwin.zip) |
 | Windows | [Windows x64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.8/tinybrain-x86_64-pc-windows-msvc.zip) | [Windows ARM64 ZIP](https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.8/tinybrain-aarch64-pc-windows-msvc.zip) |
 
+**Keep data outside the app folder.** Extract each version into its own folder. Before removing a previous copy, check for a notebook named `assessment` beside the executable. Earlier ZIP examples used that location. Keep a verified backup of any notebook you find there.
+
 ### Save a note and find it again
 
 On Linux or macOS, start in the extracted directory. This example creates a fresh notebook under your home directory.
@@ -123,6 +125,8 @@ The restored session includes the **Shift change** snapshot. A snapshot captures
 <a id="in-development-after-beta-7"></a>
 
 ## In development after Beta 8
+
+**Installation checks on six platforms.** The [release workflow](docs/v4/RELEASE_READINESS.md#check-the-downloaded-zip) unpacks the whole ZIP on fresh runners. It exercises CLI and read-only MCP access, upgrades a Beta 8 backup, removes the new app and checks the original notebook and client settings.
 
 **Recover a file save after a crash.** If the receipt never arrived, [check the notebook and retry](v4/README.md#recover-an-interrupted-file-save) with the same ID, source and bytes. A committed file needs no second copy. If only the file landed, supply its known SHA-256 to reuse it. TinyBrain verifies both the input and the stored file before accepting the retry.
 

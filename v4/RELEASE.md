@@ -2,7 +2,7 @@
 
 **Development build after [Beta 8](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.8) for one trusted local OS account.** Use a disposable notebook or restore a working copy from a verified backup. Keep the original notebook, backup and executable together for rollback.
 
-[Upgrade from Beta 8](#upgrade-from-beta8) · [Start a notebook](README.md#local-cli) · [Compare two checklists](README.md#import-custom-reference-data) · [Upgrade from Beta 7](#upgrade-from-beta7) · [Beta 6](#upgrade-from-beta6) · [Beta 5](#upgrade-from-beta5) · [Beta 4](#upgrade-from-beta4) · [Beta 3](#upgrade-from-beta3) · [Beta 2](#upgrade-from-beta2) · [Beta 1](#upgrade-from-beta1) · [Installation](#installation-requirements) · [Known warnings](#package-inventory-and-remaining-warnings)
+[Install or remove](#install-and-remove-a-zip-build) · [Upgrade from Beta 8](#upgrade-from-beta8) · [Start a notebook](README.md#local-cli) · [Compare two checklists](README.md#import-custom-reference-data) · [Upgrade from Beta 7](#upgrade-from-beta7) · [Beta 6](#upgrade-from-beta6) · [Beta 5](#upgrade-from-beta5) · [Beta 4](#upgrade-from-beta4) · [Beta 3](#upgrade-from-beta3) · [Beta 2](#upgrade-from-beta2) · [Beta 1](#upgrade-from-beta1) · [Installation](#installation-requirements) · [Known warnings](#package-inventory-and-remaining-warnings)
 
 Use private, encrypted storage. Engagements, backups and report exports contain plaintext. Keep a separate copy of irreplaceable originals. The MCP server starts read-only. A client can still send what it reads to its model provider. Connect only clients authorized for the entire notebook, including marked material in STIX bundles.
 
@@ -287,6 +287,24 @@ Rerun the relevant import command with the same source bytes after an interrupti
 | macOS Intel and Apple silicon | CI runs on macOS 15. Use the ZIP for your architecture. The build links to system frameworks including Security, CoreFoundation and IOKit. |
 | Windows x64 and ARM64 | CI runs on Windows Server 2025 x64 and Windows 11 Arm. If Windows reports a missing `VCRUNTIME140.dll`, install the current Visual C++ v14 Redistributable for the executable's architecture. [Microsoft downloads](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) |
 
+## Install and remove a ZIP build
+
+1. Choose the ZIP for your [OS and CPU](#installation-requirements) and the `SHA256SUMS` from the same trusted release. Compare the full digest for that exact filename before extraction. Stop on a mismatch. Checksums detect changes to a file. They cannot authenticate the publisher by themselves.
+2. Extract the entire ZIP into a **new**, version-specific folder under your account. The CLI and MCP server share a single executable. No Rust toolchain, database service or administrator installation is required.
+3. From that folder, run the version check below. Expect `tinybrain 4.0.0-beta.9.dev.3` for this build. Start a [disposable notebook](README.md#local-cli) or [restore a working copy](#restore-a-working-copy). Store notebooks, exports and backups outside the app folder.
+
+| System | Check the download (replace `FILE.zip`) | Extract into a new folder | Check the version |
+| --- | --- | --- | --- |
+| Linux | `sha256sum FILE.zip` | `unzip FILE.zip -d tinybrain-new` | `./tinybrain --version` |
+| macOS | `shasum -a 256 FILE.zip` | `ditto -x -k FILE.zip tinybrain-new` | `./tinybrain --version` |
+| Windows PowerShell | `Get-FileHash -Algorithm SHA256 FILE.zip` | `Expand-Archive -LiteralPath FILE.zip -DestinationPath tinybrain-new` | `.\tinybrain.exe --version` |
+
+macOS Developer ID signing and notarization are pending. Follow local security policy if the OS blocks launch. Changing system security settings is outside this procedure.
+
+**Upgrading or rolling back.** Keep the prior executable and original notebook together as a known pair. Record your client's current command and engagement ID. Test the new release on a restored copy, then update any absolute paths in your MCP or per-turn settings. To roll back, preserve new work separately and point the client back to the previous executable and untouched notebook.
+
+**Removing a copy.** Close MCP clients and stop any writers. Check the app folder for notebooks, downloaded evidence, custom templates, exports or client settings you added. Older examples created an `assessment` notebook beside the executable. Back up and verify any such data before moving it. Remove only the unpacked application files. Update or disable client entries that refer to the removed executable or helper.
+
 ## What you can try
 
 - Capture, list, retrieve and search observations. The CLI and MCP stdio server can return the original bytes and verify their digest. Each inline artifact supports up to 1 MiB.
@@ -294,6 +312,8 @@ Rerun the relevant import command with the same source bytes after an interrupti
 - Back up and restore a closed engagement. The backup is plaintext. Keep a trusted copy on protected storage.
 
 ## What the release workflow checks
+
+After the native builds, a separate job for each platform downloads the ZIP on a fresh hosted runner. It verifies the checksum, runs the platform extractor above and hashes every extracted file. The app launches outside the install folder with a restricted environment and separate fresh and existing profiles. The test checks CLI search, read-only MCP, rejection of a different engagement ID, a Beta 8 backup upgrade, removal and rollback. It compares the notebooks, backups and a sample client configuration before and after removal. Hosted runners include system libraries and developer tools. These checks leave signing, Gatekeeper and minimum OS compatibility to separate tests.
 
 All six native runners exercise the CLI and MCP executable extracted from the ZIP. The workflow also runs three synthetic evidence reviews. These scripted checks test the workflow and its grading logic. They do not measure model judgment.
 

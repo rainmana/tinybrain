@@ -64,6 +64,22 @@ def check(binary, version):
     return path, init['engagement_id'], original
 
 
+def check_local_cli(binary, home):
+    home.mkdir()
+    guide = (ROOT / 'README.md').read_text(encoding='utf-8')
+    windows = os.name == 'nt'
+    code = example('local-windows', 'powershell', guide) if windows else example('local-unix', document=guide)
+    lines = run_example(binary, home, code)
+    init, put, show = map(json.loads, lines[:3])
+    search, doctor = map(json.loads, lines[4:])
+    assert init['engagement_id'] == put['engagement_id'] == doctor['engagement_id']
+    assert show['observation_id'] == 'sample-1' and lines[3] == 'Observed quartz in the sample.'
+    assert [hit['key'] for hit in search['hits']] == ['sample-1']
+    folder, = home.glob('tinybrain-demo-*' if windows else 'tinybrain-demo.*')
+    notebook = folder if windows else folder / 'assessment'
+    assert json.loads(run(binary, '--data-dir', notebook, 'doctor'))['engagement_id'] == init['engagement_id']
+
+
 def check_decision_comparison(binary, home):
     home.mkdir()
     guide = (ROOT / 'README.md').read_text(encoding='utf-8')
@@ -266,6 +282,7 @@ if __name__ == '__main__':
         old, new = unpack(args.target, args.previous, args.candidate, work, BASELINE)
         notebook = check(old, BASELINE)
         check(new, VERSION)
+        check_local_cli(new, work / 'private home')
         if os.name != 'nt':
             check_decision_comparison(new, work / 'comparison home')
             check_catalogs(new, work / 'catalog home')

@@ -9,6 +9,7 @@ import tomllib
 import zipfile
 
 from engine_sources import HELIX, SLATEDB
+from installation import check_install
 from storage_evidence import check_storage
 from upgrade_evidence import (check_beta1_upgrade, check_beta2_upgrade, check_beta3_upgrade,
                               check_beta4_upgrade, check_beta5_upgrade, check_beta6_upgrade, check_beta7_upgrade,
@@ -25,7 +26,7 @@ def require(value, message):
         raise ValueError(message)
 
 
-def verify(directory, target, commit, version):
+def verify(directory, target, commit, version, install):
     archive = directory / f'tinybrain-{target}.zip'
     with archive.open('rb') as stream:
         checksum = hashlib.file_digest(stream, 'sha256').hexdigest()
@@ -81,6 +82,7 @@ def verify(directory, target, commit, version):
         with bundle.open(exe) as stream:
             binary_hash = hashlib.file_digest(stream, 'sha256').hexdigest()
         require(report['binary_sha256'] == binary_hash, 'Executable digest mismatch')
+        check_install(json.loads(install.read_bytes()), target, commit, version, binary_hash, checksum, len(names))
         if 'linux' in target:
             check_storage(directory, target, version, binary_hash, checksum)
         check_beta1_upgrade(directory / 'beta1-upgrade.json', target, version, binary_hash, checksum)
@@ -131,6 +133,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('artifacts', type=Path)
     parser.add_argument('output', type=Path, help='new directory for the uploadable release assets')
+    parser.add_argument('--installs', type=Path, required=True, help='clean install receipts from this run')
     parser.add_argument('--commit', required=True)
     parser.add_argument('--tag', help='when building a Git tag, require it to match the package version')
     args = parser.parse_args()
@@ -138,13 +141,16 @@ def main():
     require(args.tag is None or args.tag == f'v{version}', 'Tag must match the version in Cargo.toml')
     require({p.name for p in args.artifacts.iterdir()} == {'tinybrain-' + t for t in TARGETS},
             'Expected the six native artifacts')
+    require({p.name for p in args.installs.iterdir()} == {f'install-{t}.json' for t in TARGETS},
+            'Expected the six clean install receipts')
     require(not args.output.exists(), 'Output directory already exists')
     with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
         staged = Path(temp) / 'release'
         staged.mkdir()
         lines = []
         for target in sorted(TARGETS):
-            archive, line = verify(args.artifacts / ('tinybrain-' + target), target, args.commit, version)
+            archive, line = verify(args.artifacts / ('tinybrain-' + target), target, args.commit, version,
+                                   args.installs / f'install-{target}.json')
             shutil.copyfile(archive, staged / archive.name)
             lines.append(line)
             print(line)
