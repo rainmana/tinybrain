@@ -17,6 +17,8 @@ capacity = runpy.run_path(str(Path(__file__).with_name('benchmark-capacity.py'))
 search = capacity['search']
 validate = runpy.run_path(str(Path(__file__).with_name('check-capacity.py')))['validate']
 tracing = runpy.run_path(str(Path(__file__).with_name('trace-compactions.py')))
+sizes = runpy.run_path(str(Path(__file__).with_name('benchmark-table-sizes.py')))
+STUDY = Path(__file__).resolve().parents[1] / 'evidence/storage/4.0.0-beta.9.dev.2'
 bin_dir = None
 
 
@@ -26,6 +28,48 @@ def receipt(key, body):
 
 
 class CapacityTests(unittest.TestCase):
+    def test_table_study_rotates_all_writers_and_checks_each_restore(self):
+        validate_study = sizes['validate']
+        for workload, seed in [('identifiers', 'table-seed-identifiers'), ('large', 'capacity-100000')]:
+            data = json.loads((STUDY / f'table-sizes-{workload}.json').read_bytes())
+            log = (STUDY / f'{seed}.jsonl').read_bytes()
+            self.assertEqual(data['seed_log_sha256'], hashlib.sha256(log).hexdigest())
+            self.assertEqual(data['seed_records'], json.loads(log.splitlines()[-1])['records'])
+            self.assertEqual(data['corpus'], json.loads(log.splitlines()[0])['corpus'])
+            validate_study(data)
+            order = [t['writer'] for t in data['trials']]
+            for i in range(3):
+                self.assertCountEqual(order[i::3], [512, 256, 128])
+                self.assertCountEqual(order[3*i:3*i+3], [512, 256, 128])
+        trial = data['trials'][-1]
+        backup = trial['snapshot']['backup_storage']
+        digests = data['writers_sha256']
+        for obj, field, value in [
+                (data, 'trials', data['trials'][:-1]), (digests, '256', digests['512']),
+                (trial, 'writer', 512), (trial, 'added_sha256', '0' * 64),
+                (trial, 'elapsed_ns', trial['store_elapsed_ns']), (trial, 'writer_user_seconds', float('nan')),
+                (backup, 'remaining_files', 0), (trial['snapshot'], 'restored_files_unchanged', False),
+                (trial['jobs'], 'observed_failed', 1)]:
+            with self.subTest(field=field), patch.dict(obj, {field: value}), self.assertRaises(ValueError):
+                validate_study(data)
+
+    def test_growth_and_compaction_history_match_the_same_table_writer(self):
+        study = json.loads((STUDY / 'table-sizes-large.json').read_bytes())
+        for size in ('128', '512'):
+            raw = (STUDY / f'table-growth-{size}.jsonl').read_bytes()
+            jobs = json.loads((STUDY / f'table-jobs-{size}.json').read_bytes())
+            rows = [json.loads(line) for line in raw.splitlines()]
+            validate(rows)
+            self.assertEqual(rows[0]['binary_sha256'], study['writers_sha256'][size])
+            self.assertEqual(jobs['capacity_sha256'], hashlib.sha256(raw).hexdigest())
+            self.assertEqual(jobs['probe_sha256'], study['jobs_probe_sha256'])
+            self.assertTrue(jobs['contiguous_from_start'])
+            self.assertFalse(jobs['missed_milestones'])
+            for stop, snapshot in zip(jobs['milestones'], rows[2:-1:2], strict=True):
+                inventory = snapshot['backup_storage']['components']['compactions']
+                self.assertEqual(stop['observations'], snapshot['records'])
+                self.assertEqual((stop['records'], stop['bytes']), (inventory['files'], inventory['bytes']))
+
     def test_sample_indices_span_the_notebook_without_repetition(self):
         indices = capacity['indices']
         self.assertEqual(indices(100_000, 100), [i * 99_999 // 99 for i in range(100)])

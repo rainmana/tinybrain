@@ -61,17 +61,13 @@ def inputs(args):
                 seed_log_sha256=digest(args.seed / 'results.jsonl'))
 
 
-def exercise(args):
-    sources = inputs(args)
+def prepare_seed(args):
     rows = [json.loads(line) for line in (args.seed / 'results.jsonl').read_bytes().splitlines()]
     checker['validate'](rows)
     args.corpus = rows[0]['corpus']
     codec = rows[0]['sst_compression']
     first = rows[-1]['records']
     assert run(args.binary, '--version').decode().strip() == f'tinybrain {VERSION}'
-    reference = run(args.reference, '--version').decode().strip()
-    assert reference.startswith('tinybrain 4.')
-    old = reference.split()[1]
     os.environ['TINYBRAIN_SST_COMPRESSION'] = codec
     source = args.seed / 'live'
     assert source.is_dir() and not source.is_symlink() and not any(p.is_symlink() for p in source.rglob('*'))
@@ -81,6 +77,15 @@ def exercise(args):
     assert len(files) == rows[-2]['payload_files']
     assert search['tree_bytes'](source) == rows[-2]['backup_storage']['payload_bytes']
     tree = hashlib.sha256(json.dumps({p.as_posix(): h for p, h in files.items()}, sort_keys=True).encode())
+    return first, codec, files, tree.hexdigest()
+
+
+def exercise(args):
+    sources = inputs(args)
+    first, codec, files, tree = prepare_seed(args)
+    reference = run(args.reference, '--version').decode().strip()
+    assert reference.startswith('tinybrain 4.')
+    old = reference.split()[1]
     order = [('reference', args.reference, old), ('candidate', args.binary, VERSION)]
     trials = []
     for number in range(args.rounds):
@@ -90,9 +95,9 @@ def exercise(args):
                 trials.append(measure(args, Path(work), files, first, label, binary, version))
         order.reverse()
     assert len({t['added_sha256'] for t in trials}) == 1
-    assert file_hashes(source) == files and inputs(args) == sources
+    assert file_hashes(args.seed / 'live') == files and inputs(args) == sources
     return dict(format='tinybrain.sustained.v1', version=VERSION, reference_version=old, host=search['host_info'](),
-                seed_records=first, seed_files_sha256=tree.hexdigest(), corpus=args.corpus, sst_compression=codec,
+                seed_records=first, seed_files_sha256=tree, corpus=args.corpus, sst_compression=codec,
                 batch_size=BATCH, batches=args.batches, os_cache_flushed=False, trials=trials, **sources)
 
 

@@ -1,0 +1,527 @@
+{
+  "format": "tinybrain.compaction-jobs.v1",
+  "capacity_sha256": "16ab913e0a88609c80b2c7eba23c6455dc1f005565b4ba16d04fbe6431b49a5b",
+  "probe_sha256": "4ec7ef71969e92bdcb6e929960821a952d84b5728a90ddcad197a68ad7f0c653",
+  "source_sha256": "d12e926de457cedade4631a31f8d74f3c7ffa4fc5b7aee55d5c381316796edb7",
+  "sample_interval_seconds": 4,
+  "missed_milestones": [],
+  "milestones": [
+    {
+      "observations": 10000,
+      "bytes": 1613716,
+      "first_version": 1,
+      "jobs_by_distinct_running_workers": {
+        "1": 88,
+        "2": 12,
+        "5": 2
+      },
+      "jobs_seen": 102,
+      "jobs_with_reused_output": 10,
+      "last_version": 1210,
+      "most_workers": [
+        {
+          "job": "01MB9YEN9RTQQAB4AC4MF69NE7",
+          "last_observed": "Compacted",
+          "longest_same_start": 3,
+          "resumed": 3,
+          "reused": 3,
+          "saved": 3,
+          "workers": 5
+        },
+        {
+          "job": "01MB9YFQBJJP4BPKBJ4RE8CHFP",
+          "last_observed": "Compacted",
+          "longest_same_start": 3,
+          "resumed": 3,
+          "reused": 3,
+          "saved": 3,
+          "workers": 5
+        },
+        {
+          "job": "01MB9YDT0MP0F45JAVGG9M9BS6",
+          "last_observed": "Completed",
+          "longest_same_start": 1,
+          "resumed": 3,
+          "reused": 3,
+          "saved": 3,
+          "workers": 2
+        },
+        {
+          "job": "01MB9YE1BPJ5YW9C554JVV5VEX",
+          "last_observed": "Completed",
+          "longest_same_start": 2,
+          "resumed": 0,
+          "reused": 0,
+          "saved": 0,
+          "workers": 2
+        },
+        {
+          "job": "01MB9YE4WBX9MWWV5W1M3BK1PY",
+          "last_observed": "Completed",
+          "longest_same_start": 1,
+          "resumed": 2,
+          "reused": 2,
+          "saved": 2,
+          "workers": 2
+        }
+      ],
+      "observed_completed": 100,
+      "observed_failed": 0,
+      "outputs_resumed": 26,
+      "outputs_reused": 26,
+      "outputs_saved": 26,
+      "pending_at_end": 0,
+      "records": 1210,
+      "records_sha256": "23d20fdf89bcc4fdf35bcacf9dfc50a4d7ea894496e523cda76e1e1b12eb04da"
+    },
+    {
+      "observations": 25000,
+      "bytes": 6610804,
+      "first_version": 1,
+      "jobs_by_distinct_running_workers": {
+        "1": 221,
+        "10": 1,
+        "147": 1,
+        "2": 30,
+        "4": 1,
+        "5": 3,
+        "6": 1
+      },
+      "jobs_seen": 258,
+      "jobs_with_reused_output": 21,
+      "last_version": 3402,
+      "most_workers": [
+        {
+          "job": "01MB9YHRJBNSAFZHBKSBYDQV59",
+          "last_observed": "Compacted",
+          "longest_same_start": 96,
+          "resumed": 10,
+          "reused": 10,
+          "saved": 10,
+          "workers": 147
+        },
+        {
+          "job": "01MB9YNFF096KXMC85TBEWS3VC",
+          "last_observed": "Compacted",
+          "longest_same_start": 4,
+          "resumed": 7,
+          "reused": 7,
+          "saved": 7,
+          "workers": 10
+        },
+        {
+          "job": "01MB9YK25SGW911P2PJE94PXFB",
+          "last_observed": "Compacted",
+          "longest_same_start": 4,
+          "resumed": 3,
+          "reused": 3,
+          "saved": 3,
+          "workers": 6
+        },
+        {
+          "job": "01MB9YEN9RTQQAB4AC4MF69NE7",
+          "last_observed": "Compacted",
+          "longest_same_start": 3,
+          "resumed": 3,
+          "reused": 3,
+          "saved": 3,
+          "workers": 5
+        },
+        {
+          "job": "01MB9YFQBJJP4BPKBJ4RE8CHFP",
+          "last_observed": "Compacted",
+          "longest_same_start": 3,
+          "resumed": 3,
+          "reused": 3,
+          "saved": 3,
+          "workers": 5
+        }
+      ],
+      "observed_completed": 251,
+      "observed_failed": 0,
+      "outputs_resumed": 63,
+      "outputs_reused": 63,
+      "outputs_saved": 63,
+      "pending_at_end": 0,
+      "records": 3402,
+      "records_sha256": "494ca4baff1174264ccf896aabbff92d9707d5fa09681ac5f4926f5b90bb0146"
+    },
+    {
+      "observations": 50000,
+      "bytes": 10639484,
+      "first_version": 3782,
+      "jobs_by_distinct_running_workers": {
+        "0": 1,
+        "1": 212,
+        "12": 1,
+        "135": 1,
+        "179": 1,
+        "2": 22,
+        "6": 2
+      },
+      "jobs_seen": 240,
+      "jobs_with_reused_output": 18,
+      "last_version": 7303,
+      "most_workers": [
+        {
+          "job": "01MB9YS0SJFMZ94RG23SMZ46XA",
+          "last_observed": "Compacted",
+          "longest_same_start": 161,
+          "resumed": 15,
+          "reused": 15,
+          "saved": 15,
+          "workers": 179
+        },
+        {
+          "job": "01MB9YYXBJ372K73CCAZMR4SJK",
+          "last_observed": "Compacted",
+          "longest_same_start": 59,
+          "resumed": 10,
+          "reused": 10,
+          "saved": 10,
+          "workers": 135
+        },
+        {
+          "job": "01MB9YVCZSAZ81E1MRR9A98CVS",
+          "last_observed": "Compacted",
+          "longest_same_start": 5,
+          "resumed": 6,
+          "reused": 6,
+          "saved": 6,
+          "workers": 12
+        },
+        {
+          "job": "01MB9YY0E3H4ZCXPH1NF1JZW85",
+          "last_observed": "Compacted",
+          "longest_same_start": 3,
+          "resumed": 2,
+          "reused": 2,
+          "saved": 2,
+          "workers": 6
+        },
+        {
+          "job": "01MB9Z2T605CQXYCKY6AQQJGET",
+          "last_observed": "Compacted",
+          "longest_same_start": 3,
+          "resumed": 7,
+          "reused": 7,
+          "saved": 7,
+          "workers": 6
+        }
+      ],
+      "observed_completed": 235,
+      "observed_failed": 0,
+      "outputs_resumed": 69,
+      "outputs_reused": 69,
+      "outputs_saved": 69,
+      "pending_at_end": 0,
+      "records": 3522,
+      "records_sha256": "d41c3afbc6d8a31716c63fced7dae728d20f159f438b37e7b035122a40cdd7c1"
+    },
+    {
+      "observations": 75000,
+      "bytes": 25781166,
+      "first_version": 3782,
+      "jobs_by_distinct_running_workers": {
+        "0": 1,
+        "1": 436,
+        "12": 2,
+        "135": 1,
+        "164": 1,
+        "179": 1,
+        "2": 47,
+        "258": 1,
+        "3": 5,
+        "37": 1,
+        "4": 1,
+        "5": 1,
+        "6": 2
+      },
+      "jobs_seen": 500,
+      "jobs_with_reused_output": 48,
+      "last_version": 11432,
+      "most_workers": [
+        {
+          "job": "01MB9ZA68SST2Q06RP57TTDSD0",
+          "last_observed": "Compacted",
+          "longest_same_start": 206,
+          "resumed": 31,
+          "reused": 31,
+          "saved": 31,
+          "workers": 258
+        },
+        {
+          "job": "01MB9YS0SJFMZ94RG23SMZ46XA",
+          "last_observed": "Compacted",
+          "longest_same_start": 161,
+          "resumed": 15,
+          "reused": 15,
+          "saved": 15,
+          "workers": 179
+        },
+        {
+          "job": "01MB9ZHJZ8ES1KFEMTC0M8H8AW",
+          "last_observed": "Scheduled",
+          "longest_same_start": 134,
+          "resumed": 9,
+          "reused": 0,
+          "saved": 9,
+          "workers": 164
+        },
+        {
+          "job": "01MB9YYXBJ372K73CCAZMR4SJK",
+          "last_observed": "Compacted",
+          "longest_same_start": 59,
+          "resumed": 10,
+          "reused": 10,
+          "saved": 10,
+          "workers": 135
+        },
+        {
+          "job": "01MB9Z9MAPWCAM51MBM9TNWX89",
+          "last_observed": "Compacted",
+          "longest_same_start": 32,
+          "resumed": 6,
+          "reused": 6,
+          "saved": 6,
+          "workers": 37
+        }
+      ],
+      "observed_completed": 489,
+      "observed_failed": 0,
+      "outputs_resumed": 189,
+      "outputs_reused": 180,
+      "outputs_saved": 189,
+      "pending_at_end": 1,
+      "records": 7651,
+      "records_sha256": "ac04c527973a76ef4b8a6ceec89c9d21a589c9a605e57660f7d10c67f77be336"
+    },
+    {
+      "observations": 100000,
+      "bytes": 11795412,
+      "first_version": 12302,
+      "jobs_by_distinct_running_workers": {
+        "0": 1,
+        "1": 172,
+        "12": 1,
+        "2": 15,
+        "3": 3,
+        "325": 1,
+        "6": 2,
+        "7": 1
+      },
+      "jobs_seen": 196,
+      "jobs_with_reused_output": 17,
+      "last_version": 15371,
+      "most_workers": [
+        {
+          "job": "01MB9ZXQ5M8PW35QEBMHYGQEYM",
+          "last_observed": "Compacted",
+          "longest_same_start": 241,
+          "resumed": 17,
+          "reused": 17,
+          "saved": 17,
+          "workers": 325
+        },
+        {
+          "job": "01MBA01KSJBT56ZP1BTS8N00VV",
+          "last_observed": "Compacted",
+          "longest_same_start": 8,
+          "resumed": 3,
+          "reused": 3,
+          "saved": 3,
+          "workers": 12
+        },
+        {
+          "job": "01MB9ZZKXAVE3A79B8XVCBW58E",
+          "last_observed": "Compacted",
+          "longest_same_start": 3,
+          "resumed": 2,
+          "reused": 2,
+          "saved": 2,
+          "workers": 7
+        },
+        {
+          "job": "01MB9ZXMDVEG8G131Z1Q429T5Z",
+          "last_observed": "Compacted",
+          "longest_same_start": 4,
+          "resumed": 3,
+          "reused": 3,
+          "saved": 3,
+          "workers": 6
+        },
+        {
+          "job": "01MBA03VAGW2ETBNYDGHSD3JB6",
+          "last_observed": "Compacted",
+          "longest_same_start": 3,
+          "resumed": 3,
+          "reused": 3,
+          "saved": 3,
+          "workers": 6
+        }
+      ],
+      "observed_completed": 191,
+      "observed_failed": 0,
+      "outputs_resumed": 58,
+      "outputs_reused": 58,
+      "outputs_saved": 58,
+      "pending_at_end": 0,
+      "records": 3070,
+      "records_sha256": "b2e27afd198e3f1c11e16099d609012b5041fef6f84fd1b40dc0536bef6b4e9c"
+    },
+    {
+      "observations": 100256,
+      "bytes": 11829402,
+      "first_version": 12302,
+      "jobs_by_distinct_running_workers": {
+        "0": 1,
+        "1": 174,
+        "12": 1,
+        "2": 15,
+        "3": 3,
+        "325": 1,
+        "6": 2,
+        "7": 1
+      },
+      "jobs_seen": 198,
+      "jobs_with_reused_output": 17,
+      "last_version": 15398,
+      "most_workers": [
+        {
+          "job": "01MB9ZXQ5M8PW35QEBMHYGQEYM",
+          "last_observed": "Compacted",
+          "longest_same_start": 241,
+          "resumed": 17,
+          "reused": 17,
+          "saved": 17,
+          "workers": 325
+        },
+        {
+          "job": "01MBA01KSJBT56ZP1BTS8N00VV",
+          "last_observed": "Compacted",
+          "longest_same_start": 8,
+          "resumed": 3,
+          "reused": 3,
+          "saved": 3,
+          "workers": 12
+        },
+        {
+          "job": "01MB9ZZKXAVE3A79B8XVCBW58E",
+          "last_observed": "Compacted",
+          "longest_same_start": 3,
+          "resumed": 2,
+          "reused": 2,
+          "saved": 2,
+          "workers": 7
+        },
+        {
+          "job": "01MB9ZXMDVEG8G131Z1Q429T5Z",
+          "last_observed": "Compacted",
+          "longest_same_start": 4,
+          "resumed": 3,
+          "reused": 3,
+          "saved": 3,
+          "workers": 6
+        },
+        {
+          "job": "01MBA03VAGW2ETBNYDGHSD3JB6",
+          "last_observed": "Compacted",
+          "longest_same_start": 3,
+          "resumed": 3,
+          "reused": 3,
+          "saved": 3,
+          "workers": 6
+        }
+      ],
+      "observed_completed": 193,
+      "observed_failed": 0,
+      "outputs_resumed": 58,
+      "outputs_reused": 58,
+      "outputs_saved": 58,
+      "pending_at_end": 0,
+      "records": 3097,
+      "records_sha256": "ef9b98e9e0ba1b1918c1862477e2421780120c05fd3df44482975b28fc47a468"
+    }
+  ],
+  "observed_history": {
+    "bytes": 47133524,
+    "first_version": 1,
+    "jobs_by_distinct_running_workers": {
+      "1": 907,
+      "10": 1,
+      "12": 3,
+      "135": 1,
+      "147": 1,
+      "2": 101,
+      "205": 1,
+      "226": 1,
+      "258": 1,
+      "3": 8,
+      "325": 1,
+      "37": 1,
+      "4": 3,
+      "5": 5,
+      "6": 5,
+      "7": 2
+    },
+    "jobs_seen": 1042,
+    "jobs_with_reused_output": 95,
+    "last_version": 15398,
+    "most_workers": [
+      {
+        "job": "01MB9ZXQ5M8PW35QEBMHYGQEYM",
+        "last_observed": "Compacted",
+        "longest_same_start": 241,
+        "resumed": 17,
+        "reused": 17,
+        "saved": 17,
+        "workers": 325
+      },
+      {
+        "job": "01MB9ZA68SST2Q06RP57TTDSD0",
+        "last_observed": "Compacted",
+        "longest_same_start": 206,
+        "resumed": 31,
+        "reused": 31,
+        "saved": 31,
+        "workers": 258
+      },
+      {
+        "job": "01MB9YS0SJFMZ94RG23SMZ46XA",
+        "last_observed": "Compacted",
+        "longest_same_start": 161,
+        "resumed": 15,
+        "reused": 15,
+        "saved": 15,
+        "workers": 226
+      },
+      {
+        "job": "01MB9ZHJZ8ES1KFEMTC0M8H8AW",
+        "last_observed": "Compacted",
+        "longest_same_start": 173,
+        "resumed": 10,
+        "reused": 10,
+        "saved": 10,
+        "workers": 205
+      },
+      {
+        "job": "01MB9YHRJBNSAFZHBKSBYDQV59",
+        "last_observed": "Compacted",
+        "longest_same_start": 96,
+        "resumed": 10,
+        "reused": 10,
+        "saved": 10,
+        "workers": 147
+      }
+    ],
+    "observed_completed": 1017,
+    "observed_failed": 0,
+    "outputs_resumed": 335,
+    "outputs_reused": 335,
+    "outputs_saved": 335,
+    "pending_at_end": 0,
+    "records": 15398,
+    "records_sha256": "bfa8fa65654114d908b831514594006e164b2bb8fc013b5fb942f557cd13eb8d"
+  },
+  "contiguous_from_start": true
+}

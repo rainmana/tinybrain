@@ -145,6 +145,68 @@ The [driver](../../v4/scripts/benchmark-sustained.py) copies the same files and 
 - Each restore must match every payload hash. With the trial source offline, the driver checks every appended original, samples the whole notebook and compares fresh and reused searches. The driver compares the seed hashes again at the end.
 - Review individual trials, including slow requests and changes in backup size. The driver preserves file timestamps. Use an aged seed so the first and last trials encounter similar cleanup conditions. Time still advances between trials, and the OS cache stays live.
 
+## Measure repeated work inside a compaction
+
+A worker can close partway through a table. The next worker can reuse the tables that finished. To measure how much data the next worker must encode again, run the [restart experiment](../../v4/examples/compaction_replay.rs). Use the [build instructions](../../v4/README.md#build) first. Run these commands from `v4/` on Linux.
+
+```sh
+set -euo pipefail
+umask 077
+OUT=$(mktemp -d)
+cargo build --locked --release --bin tinybrain --example compaction_replay \
+  --example active_tables --example compaction_jobs
+BIN="${CARGO_TARGET_DIR:-target}/release"
+python3 ../docs/v4/tools/deny_network.py "$BIN/examples/compaction_replay" > "$OUT/replay.json"
+```
+
+For each table target the experiment finishes one merge without stopping. Then it repeats that merge with three short sessions followed by one unrestricted session. Each short session gets the same budget of uncompressed data blocks. Closing the database stops the worker. Each trial uses a fresh copy of the four input tables in memory.
+
+- `returned_bytes` counts data blocks that passed through the encoder. A block counts toward `repeated_bytes` each time its exact bytes recur after the first return. Each row has a unique value. The test compares the set of blocks with the uninterrupted result and checks the final table contents.
+- `blocked_bytes` counts the block that would have exceeded the budget. The encoder pauses before it returns that block, so the experiment excludes it from both counts above. Metadata, checksums and disk writes also fall outside those counts.
+- `tables_after_close` counts the outputs available after each session. The test checks that later sessions keep the same saved tables. The target controls when the engine starts closing a table. A finished block can take a table over the target.
+
+### Compare table sizes during ingestion
+
+Use a clean checkout with the pinned engines prepared and the normal release binary built. The [build script](../../v4/scripts/build-table-writers) copies the application source from the current Git commit to a private directory and builds three experimental writers. Each uses the same engine and binary name. The only difference between them is the 512, 256 or 128 KiB compaction target. Keep these test binaries separate from any real notebook.
+
+Use a closed synthetic `SEED` from the [growth exercise](#measure-a-growing-notebook-at-100000-records). Keep the temporary directory outside the seed. For a small second workload, the command below creates 32 notes with extra identifiers. Let both seeds age past the engine's cleanup interval before collecting timings. Leave space for the three executables and one trial copy, backup and restore.
+
+```sh
+./scripts/build-table-writers "$OUT/writers"
+offline=(python3 ../docs/v4/tools/deny_network.py python3)
+"${offline[@]}" scripts/benchmark-capacity.py "$BIN/tinybrain" \
+  --table-probe "$BIN/examples/active_tables" --output "$OUT/identifiers" \
+  --corpus identifiers --milestones 32 --samples 3
+
+compare_tables() {
+  "${offline[@]}" scripts/benchmark-table-sizes.py run --binary "$BIN/tinybrain" \
+    --writers "$OUT/writers" --table-probe "$BIN/examples/active_tables" \
+    --jobs-probe "$BIN/examples/compaction_jobs" --seed "$1" > "$2"
+  python3 scripts/benchmark-table-sizes.py check "$2"
+}
+compare_tables "${SEED:?}" "$OUT/large.json"
+compare_tables "$OUT/identifiers" "$OUT/identifiers.json"
+```
+
+The [driver](../../v4/scripts/benchmark-table-sizes.py) makes nine independent copies of each seed, one at a time. Each target runs once per round and once in each position. Every writer appends 256 batches of 32 notes over MCP. For a quick check, add `--batches 1 --samples 1` to the `run` command. The normal binary performs every backup, restore, read and search. Every appended original must match. Check the inputs and hashes before comparing runs. The `check` command tests internal consistency and summarizes the saved trials.
+
+Compare times within a workload. Consider the number of active tables, engine manifest bytes, total backup size, both backup limits and pending work together. Only the compaction history retained at each snapshot is visible. The large seed still contains tables written with the original setting. These trials measure the transition and leave the OS cache in place.
+
+### Grow a notebook at each target
+
+To measure a notebook built at one target from the start, run the [observer](#inspect-compaction-progress) separately for each writer. Keep other heavy work off the host. These runs take longer than the append trials. Each one checks every original at 100,000 notes. The selected writer also performs the backups and reads in this exercise.
+
+```sh
+for size in 128 512; do
+  writer="$OUT/writers/writer-$size"
+  "${offline[@]}" scripts/trace-compactions.py "$BIN/examples/compaction_jobs" \
+    "$OUT/growth-$size" "$writer" --table-probe "$BIN/examples/active_tables" \
+    --after-idle-seconds 960 > "$OUT/jobs-$size.json"
+  python3 scripts/check-capacity.py "$OUT/growth-$size/growth/results.jsonl" \
+    --binary "$writer" --table-probe "$BIN/examples/active_tables"
+done
+```
+
 ## Disposable power-loss trial
 
 Use only a dedicated, expendable lab machine and drive with synthetic data. Sudden power loss can destroy the filesystem. Disconnect unrelated drives. Keep the controller, logs and expected bytes on independent power. Without a suitable rig, run a normal restart as a control and leave physical testing blocked.
