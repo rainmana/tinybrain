@@ -126,7 +126,7 @@ jobs:
       - name: Build the native release binary
         run: cargo build --locked --release --target "$TARGET" --bin tinybrain --message-format=json-render-diagnostics > build.jsonl
       - name: Test checkpoint isolation and compaction recovery
-        run: cargo test --locked --release --target "$TARGET" --bin tinybrain
+        run: cargo test --locked --release --target "$TARGET" --bin tinybrain --example compaction_replay
       - name: Exercise the release binary and package the verified build
         run: python scripts/package-native.py "$TARGET" build.jsonl
       - name: Verify recovery from local storage errors

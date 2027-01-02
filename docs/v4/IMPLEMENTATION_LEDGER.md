@@ -1201,3 +1201,66 @@ We also [grew a fresh notebook](../../v4/evidence/storage/4.0.0-beta.9.dev.2/cap
 The largest snapshot used 31.3% of the file limit, up from 27.9% in the earlier run. File counts can fall even as the notebook grows. After 100,000 notes the writer stayed closed for 1,043 seconds during verification. Eight more writes then added 256 notes. The engine reclaimed older files. Both elapsed time and new writes matter. The Linux host shared CPU and disk with builds and acceptance tests, and the growth test ran at lower scheduling priority. Use the paired trials above to compare write times.
 
 The [trace](../../v4/evidence/storage/4.0.0-beta.9.dev.2/compaction-jobs.json) captured 14,871 consecutive metadata versions across 1,043 jobs. All 166 saved output tables appeared under a later worker and in finished output. We saw no failed jobs. Two merges still spanned 431 and 403 running worker IDs. In the second, 355 consecutive workers started with the same visible set of saved tables. The trace cannot show work inside an unfinished table. Measuring that work would help decide whether smaller output tables justify the extra files.
+
+## How much work do unfinished tables repeat?
+
+The [previous trace](#checking-another-100000-note-notebook) showed long stretches where the saved table IDs stayed the same. That can happen when a worker closes before the next table finishes. To count repeated work directly, we [stopped a merge at known points](../../v4/examples/compaction_replay.rs).
+
+### Repeated encoding in one range
+
+Four interleaved inputs held 1,024 unique values of 2 KiB each. For each output target an uninterrupted merge returned 2,126,848 bytes of uncompressed data blocks. We then stopped three successive workers at the same byte budget and let a fourth finish. The [results](../../v4/evidence/storage/4.0.0-beta.9.dev.2/compaction-replay.json) count a block as repeated whenever the encoder returned the exact same bytes again.
+
+| Target | Repeated bytes at 192 KiB per stop | At 384 KiB | At 640 KiB | Final tables |
+| ---: | ---: | ---: | ---: | ---: |
+| 512 KiB | 585,714 | 1,177,659 | 386,322 | 5 |
+| 256 KiB | 585,714 | 386,322 | 380,091 | 9 |
+| 128 KiB | 186,930 | 380,091 | 367,629 | 16 |
+
+With a 384 KiB budget, the 512 KiB target saved no tables at the three stops. The 256 KiB target saved one per session and cut repeated bytes by 67.2%. At 192 KiB neither target saved a table. At 640 KiB both saved progress and the difference fell to 1.6%. Smaller tables help most when the change lets a worker finish a table before it stops.
+
+Every trial kept all saved tables, produced the same set of blocks as its uninterrupted control and returned all 1,024 original values after reopening. The count excludes one blocked call per stop, metadata and checksums. This in-memory experiment isolates repeated encoding. It does not measure physical writes or predict how often the same budgets occur in a real notebook.
+
+### Appending 8,192 notes with Zstandard
+
+An [isolated build](../../v4/scripts/build-table-writers) produced three writers from the same source. Only the compaction target varied. The [driver](../../v4/scripts/benchmark-table-sizes.py) rotated the order over three rounds so each writer ran first, second and third. Each trial started with a fresh copy of the same aged seed for its workload. One MCP process added 256 batches of 32 notes.
+
+- The [large notebook](../../v4/evidence/storage/4.0.0-beta.9.dev.2/table-sizes-large.json) started with [100,256 padded notes](../../v4/evidence/storage/4.0.0-beta.9.dev.2/capacity-100000.jsonl) written at 512 KiB. Its existing tables carried over into each trial.
+- The [second notebook](../../v4/evidence/storage/4.0.0-beta.9.dev.2/table-sizes-identifiers.json) started with [32 notes](../../v4/evidence/storage/4.0.0-beta.9.dev.2/table-seed-identifiers.jsonl). Each note used the same 256 bytes with twelve more distinct words in place of padding. Both the starting size and content changed. Compare targets within a row group.
+
+Store times appear in round order. The other columns show means across the three trials. CPU time includes writer startup and shutdown. The engine stores its own manifests in the notebook. Their combined size contributes to the backup, separate from the single backup manifest subject to the 16 MiB limit.
+
+| Seed | Target KiB | Store seconds by round | CPU seconds | Active tables | Engine manifests MiB | Backup MiB | Payload files |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Large | 512 | 113.56 / 92.62 / 95.26 | 171.67 | 99.3 | 31.87 | 131.10 | 11,309 |
+| Large | 256 | 157.63 / 123.21 / 78.01 | 171.64 | 114.0 | 32.66 | 133.46 | 11,235 |
+| Large | 128 | 90.42 / 95.95 / 85.74 | 121.73 | 147.0 | 35.97 | 137.12 | 11,232 |
+| Identifiers | 512 | 83.23 / 79.83 / 83.61 | 99.02 | 42.0 | 10.67 | 79.97 | 4,568 |
+| Identifiers | 256 | 81.95 / 79.97 / 84.71 | 96.98 | 64.0 | 14.19 | 79.66 | 4,574 |
+| Identifiers | 128 | 88.49 / 82.16 / 84.52 | 96.74 | 114.3 | 21.77 | 87.18 | 4,677 |
+
+On the large seed, 128 KiB cut mean store time by 9.7% and writer CPU time by 29.1% relative to 512 KiB. It won two of three rounds on elapsed time and all three on CPU time. Backups grew 4.6%. The busiest merge visible in each 128 KiB snapshot had 34 to 56 workers, compared with 94 to 115 at 512 KiB. The 256 KiB target took 19.0% longer on average, with wide variation.
+
+On the identifier workload, 128 KiB took 3.4% longer and backups grew 9.0%. Active table data stayed near 12.6 MiB. Engine manifests more than doubled as the active table count grew. The third 512 KiB snapshot had one pending job and an unusually large backup. At 256 KiB the mean times were nearly identical to 512 KiB, with a third more space used by engine manifests.
+
+The regular release build backed up and restored all 18 notebooks. Every payload hash matched. Each restore reproduced all 8,192 additions, 100 sampled originals and 100 paired searches. No retained job showed a failure. Five snapshots had pending work. The largest payload count was 11,329 and the largest backup manifest used 1,504,304 bytes. These snapshots report only the history the engine kept. Linux x64 had a four-CPU quota and 16 GiB memory limit. OS caches stayed live. Internet sockets were denied. Three trials per setting on a shared host cannot establish a latency guarantee.
+
+### Growing two fresh notebooks to 100,000 notes
+
+The large append trials left most of the existing notebook intact. To measure the cost of smaller tables throughout the notebook, we started from zero and wrote the same padded notes at [128 KiB](../../v4/evidence/storage/4.0.0-beta.9.dev.2/table-growth-128.jsonl) and then [512 KiB](../../v4/evidence/storage/4.0.0-beta.9.dev.2/table-growth-512.jsonl). Each writer also handled its own backups and reads. Both restored every original byte for byte at 100,000 notes. Each of the six restores per run matched every payload hash and passed 100 paired searches.
+
+| Notes | Backup MiB at 512 / 128 KiB | Payload files at 512 / 128 KiB | Active tables at 512 / 128 KiB |
+| ---: | ---: | ---: | ---: |
+| 10,000 | 39.27 / 40.39 | 5,658 / 5,664 | 26 / 46 |
+| 25,000 | 126.77 / 141.91 | 14,375 / 14,146 | 39 / 97 |
+| 50,000 | 254.96 / 299.18 | 16,872 / 19,089 | 57 / 167 |
+| 75,000 | 330.04 / 390.25 | 21,672 / 23,450 | 86 / 244 |
+| 100,000 | 332.64 / 519.99 | 18,495 / 29,602 | 96 / 310 |
+| 100,256 | 80.05 / 70.62 | 9,659 / 6,813 | 104 / 306 |
+
+The 128 KiB run spent 1,610.0 seconds writing through 100,000 notes, 6.5% more than the 1,511.6 seconds at 512 KiB. The backup at 100,000 notes grew 56.3%. Active tables occupied about 39 MiB in both notebooks. Most of the additional space came from retained engine manifests (202.14 vs 126.25 MiB), all table files including old versions (227.97 vs 158.73 MiB) and compaction records (53.59 vs 11.25 MiB).
+
+Both runs paused writes for 960 seconds during verification and then added eight batches. The next backup at 128 KiB was smaller. It included 32 compaction records against 3,097 at 512 KiB. The engine can retire different amounts of history on different passes. Size while writing and size after cleanup can lead to different conclusions.
+
+The [128 KiB trace](../../v4/evidence/storage/4.0.0-beta.9.dev.2/table-jobs-128.json) captured 12,609 consecutive records. The busiest merge spanned 168 worker IDs, with at most 32 consecutive workers starting with the same visible set of outputs. The [512 KiB trace](../../v4/evidence/storage/4.0.0-beta.9.dev.2/table-jobs-512.json) captured 15,398 consecutive records. Its busiest merge spanned 325 workers, with a stretch of 241 identical starts. The traces followed all 833 and 335 saved tables respectively into finished output. Neither showed a failed job or a pending job at the end. Worker counts do not measure repeated bytes.
+
+**Decision. Keep 512 KiB as the default.** Smaller tables saved work at some stopping points and reduced CPU time on the large existing notebook. The gains did not carry over to growing a fresh notebook. The extra metadata and files consumed backup capacity during active writes. Each growth test ran once on a shared Linux host. Scheduling, cleanup and the observer's own I/O can affect both timing and storage. The next experiment should test a smaller first table only when a merge repeatedly closes without saving progress. [Repeat the experiments](RELEASE_READINESS.md#measure-repeated-work-inside-a-compaction).
