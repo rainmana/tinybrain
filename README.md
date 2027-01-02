@@ -124,6 +124,8 @@ The restored session includes the **Shift change** snapshot. A snapshot captures
 
 ## In development after Beta 8
 
+**Recover a file save after a crash.** If the receipt never arrived, [check the notebook and retry](v4/README.md#recover-an-interrupted-file-save) with the same ID, source and bytes. A committed file needs no second copy. If only the file landed, supply its known SHA-256 to reuse it. TinyBrain verifies both the input and the stored file before accepting the retry.
+
 **Smaller notebook backups.** The [development build](v4/RELEASE.md#upgrade-from-beta8) compresses new engine tables and write-ahead logs with Zstandard. The Beta 8 downloads above still use uncompressed writes by default. Both versions accept `TINYBRAIN_SST_COMPRESSION=zstd` and `TINYBRAIN_SST_COMPRESSION=none`. This setting affects future writes, including compaction. Original file attachments stay byte-for-byte intact.
 
 | 10,000 synthetic notes on Linux x64 | Uncompressed backup | Zstandard backup | Reduction |

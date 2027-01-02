@@ -1,4 +1,4 @@
-# Tinybrain 4.0.0-beta.9.dev.2
+# Tinybrain 4.0.0-beta.9.dev.3
 
 **[In development after Beta 8](RELEASE.md#upgrade-from-beta8)** · [Start a notebook](#local-cli) · [Compression settings](#measure-backup-storage-and-try-compression) · [Resume in another client](#resume-work-in-another-ai-client) · [Require fresh recall](#require-fresh-evidence-before-a-turn)
 
@@ -37,7 +37,7 @@ On Windows use `python scripts/prepare-helix.py` and `target\release\tinybrain.e
 
 ## GitHub Actions builds
 
-Open **v4 native builds** for the commit you want. The matrix covers Linux, macOS and Windows on x64 and ARM64. Each runner checks the architecture and runs the CLI and MCP acceptance suite against the executable extracted from its native ZIP. Linux also denies Internet sockets and traces network calls. The final job checks all six ZIPs against the same commit and package version, then stages them with a single `SHA256SUMS` in the **v4-release-assets** artifact. On Linux, use `sha256sum -c SHA256SUMS` in the extracted artifact directory. The ZIP includes the CLI guide, release notes, optional v4 skill and per-turn helper, report templates, licenses and notices, CycloneDX SBOM, advisory receipt and build results. V4 tags must match the package version. Publication is a separate release action. [Workflow runs](https://github.com/rainmana/tinybrain/actions/workflows/v4.yml)
+Open **v4 native builds** for the commit you want. The matrix covers Linux, macOS and Windows on x64 and ARM64. Each runner checks the architecture and runs the CLI and MCP acceptance suite against the executable extracted from its native ZIP. Linux also denies Internet sockets, traces network calls and tests [file recovery](#recover-an-interrupted-file-save) after disk-full errors and process termination. The final job checks all six ZIPs against the same commit and package version, then stages them with a single `SHA256SUMS` in the **v4-release-assets** artifact. On Linux, use `sha256sum -c SHA256SUMS` in the extracted artifact directory. The ZIP includes the CLI guide, release notes, optional v4 skill and per-turn helper, report templates, licenses and notices, CycloneDX SBOM, advisory receipt and build results. V4 tags must match the package version. Publication is a separate release action. [Workflow runs](https://github.com/rainmana/tinybrain/actions/workflows/v4.yml)
 
 Each native runner updates a task in a live import and a restored backup produced by the published alpha.4 binary, then reopens its original row and revision history. Each runner also checks the four snapshot and task MCP tools against live imports and restored backups made with the published alpha.3 binary. Both v3 SQLite and v2 PocketBase inputs are covered. Each runner also upgrades a live engagement and a backup made by the published alpha.2. It checks original tasks, context snapshots, memory entries and PocketBase files for the two supported source layouts. Pull requests from `release/v4.*` branches and builds of v4 tags also check upgrades from the published alpha.1 on each platform. Both an existing engagement and a restored alpha.1 backup must import the original entries, attachment bytes and directed relationships.
 
@@ -121,7 +121,27 @@ Choose an engagement-local acquisition ID and identify the source. For example, 
 
 Omit `--file` to stream stdin. Supply `--sha256 HEX` if you know the expected lowercase SHA-256 before ingestion. Each original is read in 64 KiB chunks. The write holds the engagement lock until completion. Verified retrieval checks the entire file before emitting its first byte. Helix owns the acquisition ID, source, time, digest, length and engagement edge. Two IDs can point to one stored blob while retaining their separate provenance. An identical retry returns `created: false`. A changed source or different content for the same ID fails.
 
-Reconciliation is read-only. A `clean: false` report identifies an interrupted staging file, orphan digest names, missing objects or corrupt content. Retry an interrupted put using the same original, ID and source. A verified orphan can be adopted on retry. An unrelated orphan stays on disk. A portable backup refuses an incomplete or inconsistent file set. Restore a trusted prior backup to a **new** directory for missing or corrupt committed evidence. Keep the affected engagement for examination. Staging and blobs live inside the private engagement in `originals-v1/`. PocketBase imports retain their existing `artifacts/` namespace. Shared users, encryption, remote providers and automatic retention are outside this local writer.
+### Recover an interrupted file save
+
+If the process stops or the disk fills before you see a receipt, keep the input and run `artifact reconcile`. This command inspects the notebook without changing it. A missing reply can mean the save already committed.
+
+| What you find | What to do |
+| --- | --- |
+| `artifact verify log-01` returns the expected receipt | The file is committed. Repeating the same put checks both the supplied and stored bytes without writing another copy. |
+| No receipt and a staged file | Make space for the full input and the database write. Retry the same ID and source with the full original. A partial copy cannot resume mid-file. |
+| No receipt and an orphan digest | Check the original independently. Supply its known digest with `--sha256` on retry to reuse the published file without a second full copy. With no expected digest, a new ID still needs staging space. |
+| Missing or corrupt committed file | Preserve the affected notebook and restore a trusted backup to a **new** directory. A retry will refuse to replace the damaged evidence. |
+
+For an orphan, use the same acquisition ID and source as the interrupted command. Set `SHA256` from the trusted input. Tinybrain hashes both copies under the engagement lock before it records the acquisition. The database still needs free space.
+
+```sh
+"$TB" --data-dir "$D" artifact put log-01 --source "Provided by the incident owner" \
+  --file incident.log --sha256 "${SHA256:?set the original lowercase SHA-256}"
+"$TB" --data-dir "$D" artifact verify log-01
+"$TB" --data-dir "$D" artifact reconcile
+```
+
+Unrelated orphans stay on disk. Portable backup refuses incomplete or inconsistent files. Check for `clean: true` and verify a fresh backup before discarding your input. Staging and blobs live in `originals-v1/`. PocketBase imports keep their `artifacts/` namespace. Shared users, encryption, remote providers and automatic retention are outside this local writer.
 
 ## Search a local CISA KEV snapshot
 

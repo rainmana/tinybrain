@@ -6,7 +6,9 @@ The baseline here is [`main` after #99 at `41a6253`](https://github.com/rainmana
 
 ## How much is left?
 
-At that commit, **46 of 49 [product acceptance cases](https://github.com/rainmana/tinybrain/blob/41a6253a529b39cb43cef95bd493764ec827c4f2/docs/v4/product-acceptance.json)** linked to a test script and recorded results. The three broader cases still need end-to-end evidence for recovery when publishing files fails, competing reviews under different access grants, and time-specific source mappings with separate authorization to acquire data.
+At that commit, **46 of 49 [product acceptance cases](https://github.com/rainmana/tinybrain/blob/41a6253a529b39cb43cef95bd493764ec827c4f2/docs/v4/product-acceptance.json)** linked to a test script and recorded results. The [current acceptance list](product-acceptance.json) still has three open cases. Two cover competing reviews under different access grants and time-specific source mappings with separate authorization to acquire data.
+
+For the third case, the development build now has [local file recovery results](IMPLEMENTATION_LEDGER.md#recovering-an-interrupted-original-file-save) across 12 disk-full and process interruption trials. Both acquisition IDs survived backup and restore under one account. Preserving identity through a storage provider migration and restoring references under separate access grants still need end-to-end tests.
 
 Those cases cover selected workflows. Several share tests, and some results come from earlier builds. The [original matrix](FEATURE_PARITY_MATRIX.md) groups 3,904 source claims, including examples and parameter descriptions, into 38 profiles. The [accounting rules](IMPLEMENTATION_PLAN.md#work-accounting) explain why neither count yields a completion percentage.
 

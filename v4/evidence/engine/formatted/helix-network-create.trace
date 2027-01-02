@@ -1,22 +1,24 @@
-515852 +++ exited with 0 +++
-515851 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=515852, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
-515851 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
-516084 +++ exited with 0 +++
-516083 +++ exited with 0 +++
-516085 +++ exited with 0 +++
-516078 +++ exited with 0 +++
-516082 +++ exited with 0 +++
-516079 +++ exited with 0 +++
-516080 +++ exited with 0 +++
-516081 +++ exited with 0 +++
-516077 +++ exited with 0 +++
-516075 +++ exited with 0 +++
-516072 +++ exited with 0 +++
-516071 +++ exited with 0 +++
-516070 +++ exited with 0 +++
-516068 +++ exited with 0 +++
-516076 +++ exited with 0 +++
-516074 +++ exited with 0 +++
-516073 +++ exited with 0 +++
-516069 +++ exited with 0 +++
-515851 +++ exited with 0 +++
+179153 +++ exited with 0 +++
+179151 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=179153, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+179151 socketpair(AF_UNIX, SOCK_STREAM|SOCK_CLOEXEC|SOCK_NONBLOCK, 0, [6, 7]) = 0
+179272 +++ exited with 0 +++
+179266 +++ exited with 0 +++
+179275 +++ exited with 0 +++
+179256 +++ exited with 0 +++
+179264 +++ exited with 0 +++
+179265 +++ exited with 0 +++
+179263 +++ exited with 0 +++
+179258 +++ exited with 0 +++
+179192 +++ exited with 0 +++
+179209 +++ exited with 0 +++
+179210 +++ exited with 0 +++
+179193 +++ exited with 0 +++
+179208 +++ exited with 0 +++
+179206 +++ exited with 0 +++
+179189 +++ exited with 0 +++
+179195 +++ exited with 0 +++
+179190 +++ exited with 0 +++
+179207 +++ exited with 0 +++
+179188 +++ exited with 0 +++
+179191 +++ exited with 0 +++
+179151 +++ exited with 0 +++

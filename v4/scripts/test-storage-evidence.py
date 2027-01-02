@@ -1,4 +1,4 @@
-"""Exercise the Linux assembly checks with the two reports from the native job."""
+"""Exercise the Linux assembly checks with the storage reports from the native job."""
 import argparse
 import json
 from pathlib import Path
@@ -24,10 +24,12 @@ class StorageEvidenceTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.directory = Path(temp.name)
         self.slow = json.loads((self.base / 'slow-storage.json').read_bytes())
+        self.original = json.loads((self.base / 'original-publication.json').read_bytes())
         self.search = json.loads((self.base / 'search-benchmark.json').read_bytes())
 
     def verify(self, **overrides):
-        for name, data in [('slow-storage', self.slow), ('search-benchmark', self.search)]:
+        for name, data in [('original-publication', self.original), ('slow-storage', self.slow),
+                           ('search-benchmark', self.search)]:
             (self.directory / f'{name}.json').write_text(json.dumps(data))
         inputs = dict(target=self.build['target'], version=self.build['version'],
                       binary_hash=self.build['binary_sha256'], zip_hash=self.checksum)
@@ -39,7 +41,7 @@ class StorageEvidenceTests(unittest.TestCase):
                            ('binary_hash', '0' * 64), ('zip_hash', '0' * 64)):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 self.verify(**{key: value})
-        for report in (self.slow, self.search):
+        for report in (self.original, self.slow, self.search):
             report['sst_compression'] = 'none'
             with self.assertRaises(ValueError):
                 self.verify()
@@ -71,6 +73,35 @@ class StorageEvidenceTests(unittest.TestCase):
         self.slow['trials'].pop()
         with self.assertRaises(ValueError):
             self.verify()
+
+    def test_complete_publication_matrix(self):
+        trials = self.original['trials']
+        trial = trials.pop()
+        with self.assertRaises(ValueError):
+            self.verify()
+        trials.append(trials[0])
+        with self.assertRaises(ValueError):
+            self.verify()
+        trials[-1] = trial
+        stream = self.original['large_stream']
+        stream['peak_child_rss_kib'] = stream['bytes'] // 1024
+        with self.assertRaises(ValueError):
+            self.verify()
+
+    def test_publication_requires_consistent_retry_and_restore(self):
+        trial = next(t for t in self.original['trials'] if t['boundary'] == 'wal-sync')
+        for visible in (True, False):
+            trial.update(before_retry='committed' if visible else 'orphan',
+                         retry_created=not visible, backup_refused=not visible)
+            self.verify()
+        for field, value in (('before_retry', 'clean'), ('retry_created', False), ('backup_refused', False),
+                             ('retry_without_staging', False), ('replay_without_staging', False),
+                             ('conflicts_refused', False), ('restored_acquisitions', 1), ('verified_blobs', 2)):
+            original = trial[field]
+            trial[field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                self.verify()
+            trial[field] = original
 
     def test_backup_inventory_and_headroom(self):
         storage = self.search['backup_storage']
@@ -108,7 +139,7 @@ class StorageEvidenceTests(unittest.TestCase):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('package', type=Path, help='native ZIP alongside both storage reports')
+    parser.add_argument('package', type=Path, help='native ZIP alongside storage reports')
     args, flags = parser.parse_known_args()
     package = args.package
     unittest.main(argv=[sys.argv[0], *flags])

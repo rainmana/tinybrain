@@ -1,7 +1,7 @@
 {
   "baseline": "4.0.0-beta.4",
   "beta4_upgrade_and_rollback": true,
-  "candidate_binary_sha256": "cb9a208234e998ece210895452e70c4f6a9415ad1a13cca824c4f7e75ff91bd2",
+  "candidate_binary_sha256": "496ad098a72ad2c137208a96b5cdf76d2d9695d75c608b7bf92577c718dd6008",
   "candidate_zip_sha256": null,
   "changed_query_rejected": true,
   "citations_checked": 9,
@@ -43,5 +43,5 @@
   "trace_cursor_replayed": true,
   "trace_depth": 3,
   "trace_edges": 5,
-  "version": "4.0.0-beta.9.dev.2"
+  "version": "4.0.0-beta.9.dev.3"
 }
