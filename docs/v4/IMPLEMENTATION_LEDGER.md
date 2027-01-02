@@ -1264,3 +1264,24 @@ Both runs paused writes for 960 seconds during verification and then added eight
 The [128 KiB trace](../../v4/evidence/storage/4.0.0-beta.9.dev.2/table-jobs-128.json) captured 12,609 consecutive records. The busiest merge spanned 168 worker IDs, with at most 32 consecutive workers starting with the same visible set of outputs. The [512 KiB trace](../../v4/evidence/storage/4.0.0-beta.9.dev.2/table-jobs-512.json) captured 15,398 consecutive records. Its busiest merge spanned 325 workers, with a stretch of 241 identical starts. The traces followed all 833 and 335 saved tables respectively into finished output. Neither showed a failed job or a pending job at the end. Worker counts do not measure repeated bytes.
 
 **Decision. Keep 512 KiB as the default.** Smaller tables saved work at some stopping points and reduced CPU time on the large existing notebook. The gains did not carry over to growing a fresh notebook. The extra metadata and files consumed backup capacity during active writes. Each growth test ran once on a shared Linux host. Scheduling, cleanup and the observer's own I/O can affect both timing and storage. The next experiment should test a smaller first table only when a merge repeatedly closes without saving progress. [Repeat the experiments](RELEASE_READINESS.md#measure-repeated-work-inside-a-compaction).
+
+## Recovering an interrupted original file save
+
+On Linux x64, an exact retry of a 1,200,000-byte acquisition on `4.0.0-beta.9.dev.2` failed when strace returned `ENOSPC` for writes to `originals-v1/.incoming`. The committed original was intact. On `4.0.0-beta.9.dev.3` the same retry returned the original receipt with `created: false` and made no staging writes. A failed first save also cleans up an empty original directory when the parent sync or stage creation fails, so a schema 1 notebook remains readable by older backup tools.
+
+The [offline Linux test](../../v4/scripts/test-original-publication.py) ran against the optimized development executable with Zstandard. It measured a peak of 37,228 KiB for the largest child process while saving a 128 MiB file, retrying from stdin, verifying and retrieving the file. That peak includes startup and the engine. It is one measurement on a synthetic input. The following [12 trials](../../v4/evidence/storage/4.0.0-beta.9.dev.3/original-publication.json) used a 135,424-byte input that ends partway through the third copy buffer.
+
+| Failure point | Disk full, stdin | Process killed, file |
+| --- | --- | --- |
+| Notebook directory sync | Clean | — |
+| Temporary file creation | Clean | — |
+| Temporary file write | Clean | — |
+| Temporary file sync | Clean | Staged |
+| Rename | Clean | — |
+| Originals directory sync | Orphan | Orphan |
+| Write-ahead log directory sync | Orphan | Orphan |
+| Receipt output | Committed | Committed |
+
+Inspection preceded every retry. An unacknowledged log write can also be visible after interruption. The test accepts either complete state at that boundary. Backup refused staged files and orphans. With temporary file creation blocked, a retry with a known checksum recovered each published orphan and an exact retry without a checksum recovered each committed receipt. The test also rejected a corrupted orphan and conflicting input. Every trial restored two separate acquisitions from one verified file with the live notebook offline.
+
+[Repeat the package checks](RELEASE_READINESS.md#reproduce-the-linux-recovery-and-search-checks) on the candidate. The fault injection leaves the OS running. Physical power loss, migration between storage providers and restoration under distinct access grants remain separate work.

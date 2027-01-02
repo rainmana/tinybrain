@@ -1,9 +1,9 @@
 {
   "engine_tag": "v3.7.0",
   "engine_commit": "5be60bdaa13ea8890ae35b65a0780ec8cce80dc8",
-  "binary_sha256": "abe71833f666247217a499eeca9b652969264611284726e83fa4b52edc0403ab",
+  "binary_sha256": "beb9a5e98be1efeaf40365d70a59796d7f9eb9928022f206d5e87c5556c8caba",
   "variant": "patched-ccecc186b35bd748c0573451b0ccfe3aca9330eb-0474fc7b8a8d9cf10c9cac9d1c6ca17a2aac7e2b",
-  "cargo_lock_sha256": "9fa28894bb92f11b2ad8fb8728f56c509202ed57a1225ab1f7281e47a53ecb39",
+  "cargo_lock_sha256": "e3676302d566b9a14904a807508d605b34f134f4f3aae6fc507fbdf2170ad4fa",
   "probe_sha256": "04faf31e86a376a70986ae9e0168477f5b92766f942e7e1815bef8cd00e44a97",
   "environment": {
     "HELIX_TELEMETRY_LEVEL": "off",
@@ -13,7 +13,7 @@
     {
       "run": "create",
       "mode": "create",
-      "directory": "/workspace/scratch/tb-storage104/tinybrain-helix-validation-7bu9wwz4/normal",
+      "directory": "/workspace/scratch/tb-storage106/tinybrain-helix-validation-br7p80td/normal",
       "command": [
         "strace",
         "-f",
@@ -25,7 +25,7 @@
         "/workspace/tinybrain-private/docs/v4/tools/deny_network.py",
         "/workspace/.cache/tinybrain/v4-target/release/examples/engine_probe",
         "create",
-        "/workspace/scratch/tb-storage104/tinybrain-helix-validation-7bu9wwz4/normal"
+        "/workspace/scratch/tb-storage106/tinybrain-helix-validation-br7p80td/normal"
       ],
       "exit_code": 0,
       "expected_exit": 0,
@@ -34,7 +34,7 @@
     {
       "run": "restart",
       "mode": "verify",
-      "directory": "/workspace/scratch/tb-storage104/tinybrain-helix-validation-7bu9wwz4/normal",
+      "directory": "/workspace/scratch/tb-storage106/tinybrain-helix-validation-br7p80td/normal",
       "command": [
         "strace",
         "-f",
@@ -46,7 +46,7 @@
         "/workspace/tinybrain-private/docs/v4/tools/deny_network.py",
         "/workspace/.cache/tinybrain/v4-target/release/examples/engine_probe",
         "verify",
-        "/workspace/scratch/tb-storage104/tinybrain-helix-validation-7bu9wwz4/normal"
+        "/workspace/scratch/tb-storage106/tinybrain-helix-validation-br7p80td/normal"
       ],
       "exit_code": 0,
       "expected_exit": 0,
@@ -55,7 +55,7 @@
     {
       "run": "crash",
       "mode": "crash",
-      "directory": "/workspace/scratch/tb-storage104/tinybrain-helix-validation-7bu9wwz4/crash",
+      "directory": "/workspace/scratch/tb-storage106/tinybrain-helix-validation-br7p80td/crash",
       "command": [
         "strace",
         "-f",
@@ -67,7 +67,7 @@
         "/workspace/tinybrain-private/docs/v4/tools/deny_network.py",
         "/workspace/.cache/tinybrain/v4-target/release/examples/engine_probe",
         "crash",
-        "/workspace/scratch/tb-storage104/tinybrain-helix-validation-7bu9wwz4/crash"
+        "/workspace/scratch/tb-storage106/tinybrain-helix-validation-br7p80td/crash"
       ],
       "exit_code": 17,
       "expected_exit": 17,
@@ -76,7 +76,7 @@
     {
       "run": "recovery",
       "mode": "verify",
-      "directory": "/workspace/scratch/tb-storage104/tinybrain-helix-validation-7bu9wwz4/crash",
+      "directory": "/workspace/scratch/tb-storage106/tinybrain-helix-validation-br7p80td/crash",
       "command": [
         "strace",
         "-f",
@@ -88,7 +88,7 @@
         "/workspace/tinybrain-private/docs/v4/tools/deny_network.py",
         "/workspace/.cache/tinybrain/v4-target/release/examples/engine_probe",
         "verify",
-        "/workspace/scratch/tb-storage104/tinybrain-helix-validation-7bu9wwz4/crash"
+        "/workspace/scratch/tb-storage106/tinybrain-helix-validation-br7p80td/crash"
       ],
       "exit_code": 0,
       "expected_exit": 0,
@@ -97,7 +97,7 @@
     {
       "run": "restore",
       "mode": "verify",
-      "directory": "/workspace/scratch/tb-storage104/tinybrain-helix-validation-7bu9wwz4/restored",
+      "directory": "/workspace/scratch/tb-storage106/tinybrain-helix-validation-br7p80td/restored",
       "command": [
         "strace",
         "-f",
@@ -109,7 +109,7 @@
         "/workspace/tinybrain-private/docs/v4/tools/deny_network.py",
         "/workspace/.cache/tinybrain/v4-target/release/examples/engine_probe",
         "verify",
-        "/workspace/scratch/tb-storage104/tinybrain-helix-validation-7bu9wwz4/restored"
+        "/workspace/scratch/tb-storage106/tinybrain-helix-validation-br7p80td/restored"
       ],
       "exit_code": 0,
       "expected_exit": 0,

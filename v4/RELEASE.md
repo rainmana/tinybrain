@@ -1,4 +1,4 @@
-# Tinybrain 4.0.0-beta.9.dev.2
+# Tinybrain 4.0.0-beta.9.dev.3
 
 **Development build after [Beta 8](https://github.com/rainmana/tinybrain/releases/tag/v4.0.0-beta.8) for one trusted local OS account.** Use a disposable notebook or restore a working copy from a verified backup. Keep the original notebook, backup and executable together for rollback.
 
@@ -13,6 +13,10 @@ The ZIP includes the guides, the optional v4 skill and the per-turn helper. For 
 The CLI and MCP server now use Zstandard for new engine tables and write-ahead logs. The change applies on the first write, even on an existing notebook. Set `TINYBRAIN_SST_COMPRESSION=none` before launching either process to retain Beta 8’s default for new writes. See [compression settings](README.md#measure-backup-storage-and-try-compression) for the effects on older data, memory and read latency.
 
 During a resumed merge, SlateDB can now skip input before the last saved key. During a burst of MCP observation writes, Tinybrain can defer up to three cleanup scans. This can temporarily retain more files. The [backup limits](README.md#measure-backup-headroom-during-ingestion), formats and recovery steps stay the same.
+
+## Interrupted file saves in development
+
+[Retry an original](README.md#recover-an-interrupted-file-save) with the same ID, source and bytes. A committed acquisition no longer needs space for a second file. If a crash left a complete file without a receipt, supplying the original's known SHA-256 also avoids a second copy. The CLI verifies both byte streams and refuses damaged evidence. Leave room for the database commit. Backup format and schema are unchanged by this improvement.
 
 ## New in Beta 8
 
@@ -182,7 +186,7 @@ Use the [working copy procedure](#restore-a-working-copy) with the Beta 2 execut
 
 ## Restore a working copy
 
-1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.9.dev.2`. The examples use a Beta 3 original. For a different version, set `OLD` or `$old` to the executable that last wrote your notebook.
+1. Check each ZIP against the `SHA256SUMS` for its build. Extract this build separately. Run each executable with `--version`. Check the original version and confirm that this build reports `4.0.0-beta.9.dev.3`. The examples use a Beta 3 original. For a different version, set `OLD` or `$old` to the executable that last wrote your notebook.
 2. Stop the CLI and all MCP processes using the original directory. Choose two **unused** paths in a private parent directory. The backup and working copy must be outside the original. Allow space for both.
 3. Set the old executable path and original notebook path in the commands below. Use the original executable to create and verify the backup. Verify it with this build, then restore it into the new directory. Stop on any failure.
 

@@ -134,6 +134,8 @@ jobs:
         run: |
           python ../docs/v4/tools/deny_network.py python scripts/test-storage-errors.py \
             "dist/tinybrain-$TARGET.zip" --target "$TARGET" --deadlines
+          python ../docs/v4/tools/deny_network.py python scripts/test-original-publication.py \
+            "dist/tinybrain-$TARGET.zip" --target "$TARGET" --sst-compression zstd --receipt dist/original-publication.json
       - name: Check interrupted writes and measure restored search with the packaged binary
         if: runner.os == 'Linux'
         run: |

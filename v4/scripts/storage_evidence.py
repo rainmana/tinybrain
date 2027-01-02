@@ -1,4 +1,4 @@
-"""Check the two Linux package rehearsals without imposing a performance budget."""
+"""Check Linux storage rehearsals and the identity of the tested build."""
 import json
 
 from upgrade_evidence import script_hashes
@@ -85,7 +85,48 @@ def check_search(report):
     require(total == [a + b for a, b in zip(start, request)], 'Inconsistent fresh process timings')
 
 
+def check_publication(path, version, binary_hash, target=None, zip_hash=None):
+    report = json.loads(path.read_bytes())
+    scripts = script_hashes(('test-original-publication.py', 'mcp_test_client.py', 'upgrade_packages.py'))
+    require(report['format'] == 'tinybrain.original-publication.v1' and report['synthetic'] is True
+            and report['version'] == version and report['binary_sha256'] == binary_hash
+            and report['candidate_zip_sha256'] == zip_hash and report['target'] == target
+            and f"{report['machine']}-unknown-linux-gnu" == (target or 'x86_64-unknown-linux-gnu')
+            and report['sst_compression'] == 'zstd' and report['scripts_sha256'] == scripts,
+            'Original publication report covers a different build or test')
+    require(report['original_bytes'] == 135424 and report['corrupt_orphan_refused'] is True
+            and report['original_sha256'] == '0913576797f01314682b5ca5ed603b3719cc1a322d15754c72891fb198235ce1',
+            'Missing original or integrity check')
+    stream = report['large_stream']
+    require(stream['bytes'] == 128 * 1024 * 1024 and positive(stream['peak_child_rss_kib'])
+            and stream['peak_child_rss_kib'] * 1024 < stream['bytes']
+            and stream['sha256'] == '254bcc3fc4f27172636df4bf32de9f107f620d559b20d760197e452b97453917',
+            'Missing large stream or excessive resident memory')
+
+    # Only the interrupted WAL sync may leave either graph outcome.
+    outcomes = {'root-sync': ('clean',), 'stage-create': ('clean',), 'stage-write': ('clean',),
+                'stage-sync': ('clean',), 'rename': ('clean',), 'originals-sync': ('orphan',),
+                'wal-sync': ('orphan', 'committed'), 'receipt': ('committed',)}
+    expected = {(key, 'ENOSPC'): states for key, states in outcomes.items()}
+    for key in ('stage-sync', 'originals-sync', 'wal-sync', 'receipt'):
+        expected[key, 'SIGKILL'] = ('staged',) if key == 'stage-sync' else outcomes[key]
+    for t in report['trials']:
+        state = t['before_retry']
+        require(state in expected.pop((t['boundary'], t['fault']), ())
+                and t['input'] == ('stdin' if t['fault'] == 'ENOSPC' else 'file'),
+                'Unexpected publication fault, duplicate trial or invalid state')
+        require(t['backup_refused'] is (state in ('staged', 'orphan'))
+                and t['retry_created'] is (state != 'committed')
+                and t['retry_without_staging'] is (state in ('orphan', 'committed'))
+                and t['replay_without_staging'] is True and t['read_files_unchanged'] is True
+                and t['replay_files_unchanged'] is True and t['conflicts_refused'] is True
+                and positive(t['backup_files_rehashed']) and t['restored_acquisitions'] == 2
+                and t['verified_blobs'] == 1, 'Incomplete publication recovery or restore')
+    require(not expected, 'Missing publication fault trials')
+
+
 def check_storage(directory, target, version, binary_hash, zip_hash):
+    check_publication(directory / 'original-publication.json', version, binary_hash, target, zip_hash)
     for name, scripts, check in (
             ('slow-storage', ('test-slow-storage.py',), check_interruptions),
             ('search-benchmark', ('benchmark-search.py', 'benchmark-notebook.py'), check_search)):

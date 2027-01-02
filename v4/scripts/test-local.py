@@ -1593,6 +1593,14 @@ def verify_native_artifacts(binary, root, env, parsed, call):
                 child.wait(timeout=30)
     assert file_hashes(directory) == before
     assert parsed(directory, *put, body=original) == dict(receipt, created=False)
+    # A prior receipt still requires both the input and the stored bytes.
+    assert parsed(directory, *put[:-2], body=original) == dict(receipt, created=False)
+    call(directory, *put[:-2], body=original[::-1], failure='different evidence')
+    call(directory, *put[:-1], '0' * 64, body=original, failure='expected SHA-256')
+    call(directory, 'artifact', 'put', 'alias', '--source', 'new', '--sha256', digest,
+         body=original[::-1], failure='expected SHA-256')
+    call(directory, 'artifact', 'verify', 'alias', failure='artifact not found')
+    assert file_hashes(directory) == before
     call(directory, 'artifact', 'put', 'capture-1', '--source', 'changed', body=original, failure='different evidence')
     file = root / 'original-source.bin'
     file.write_bytes(original)
@@ -1621,14 +1629,24 @@ def verify_native_artifacts(binary, root, env, parsed, call):
     report = parsed(directory, 'artifact', 'reconcile')
     assert not report['clean'] and report['orphans'] == [orphan]
     call(directory, 'backup', '--into', root / 'orphan-backup', failure='unreferenced native artifact')
-    assert parsed(directory, 'artifact', 'put', 'recovered', '--source', 'original submission',
-                  body=b'pending')['sha256'] == orphan
+    recover = ('artifact', 'put', 'recovered', '--source', 'original submission', '--sha256', orphan)
+    before = file_hashes(directory)
+    call(directory, *recover, body=b'differs', failure='expected SHA-256')
+    assert file_hashes(directory) == before
+    file.write_bytes(b'pending')
+    assert parsed(directory, *recover, '--file', file)['sha256'] == orphan
+    assert parsed(directory, 'artifact', 'reconcile')['clean']
     (blobs / digest).write_bytes(b'changed')
     assert parsed(directory, 'artifact', 'reconcile')['corrupt'] == [digest]
     call(directory, 'artifact', 'get', 'capture-1', failure='integrity mismatch')
+    call(directory, *put[:-2], body=original, failure='integrity mismatch')
+    assert (blobs / digest).read_bytes() == b'changed'
     call(directory, 'backup', '--into', root / 'damaged-backup', failure='SHA-256 mismatch')
     (blobs / digest).unlink()
     assert parsed(directory, 'artifact', 'reconcile')['missing'] == [digest]
+    call(directory, *put, body=original, failure='tinybrain:')
+    assert parsed(directory, 'artifact', 'reconcile')['missing'] == [digest]
+    assert not (blobs / digest).exists()
     call(directory, 'backup', '--into', root / 'missing-backup', failure='missing native artifact')
 
 

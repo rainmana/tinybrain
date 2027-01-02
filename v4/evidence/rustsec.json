@@ -1,7 +1,7 @@
 {
   "tool": "cargo-audit 0.23.0",
-  "rustsec_database_commit": "3231c6234257742c4c9db43aa07cf9eaad7f9279",
-  "cargo_lock_sha256": "9fa28894bb92f11b2ad8fb8728f56c509202ed57a1225ab1f7281e47a53ecb39",
+  "rustsec_database_commit": "4aa6f0f063d6bc82de71ffb96c2e6ac5477029e2",
+  "cargo_lock_sha256": "e3676302d566b9a14904a807508d605b34f134f4f3aae6fc507fbdf2170ad4fa",
   "scope": "All locked crates against the local database. Paths describe normal and build dependencies for this host. Yank status was not queried.",
   "vulnerabilities": [],
   "warnings": {
@@ -12,7 +12,7 @@
         "title": "Bincode is unmaintained",
         "patched": [],
         "host_dependency_path": [
-          "tinybrain@4.0.0-beta.9.dev.2",
+          "tinybrain@4.0.0-beta.9.dev.3",
           "helix-db@3.0.0",
           "db@0.1.0",
           "bincode@1.3.3"
@@ -24,7 +24,7 @@
         "title": "chrono is unmaintained",
         "patched": [],
         "host_dependency_path": [
-          "tinybrain@4.0.0-beta.9.dev.2",
+          "tinybrain@4.0.0-beta.9.dev.3",
           "helix-db@3.0.0",
           "chrono@0.4.45"
         ]
@@ -35,7 +35,7 @@
         "title": "paste - no longer maintained",
         "patched": [],
         "host_dependency_path": [
-          "tinybrain@4.0.0-beta.9.dev.2",
+          "tinybrain@4.0.0-beta.9.dev.3",
           "helix-db@3.0.0",
           "db@0.1.0",
           "foyer@0.22.6",

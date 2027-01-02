@@ -62,8 +62,6 @@ fn directory(root: &Path, create: bool) -> Result<Option<PathBuf>> {
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => (),
             Err(e) => return Err(e.into()),
         }
-        #[cfg(unix)]
-        File::open(root)?.sync_all()?;
     }
     match dir.symlink_metadata() {
         Ok(meta) => {
@@ -221,15 +219,30 @@ pub(crate) async fn open_verified(
     Ok((receipt, input))
 }
 
+// A failed first put must leave a schema-1 notebook usable by old backup
+// tools, which reject unknown top-level directories. Arm before root sync
+// or stage creation can fail. Never remove a nonempty directory.
+struct EmptyNamespace<'a>(&'a Path);
+impl Drop for EmptyNamespace<'_> {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir(self.0);
+    }
+}
+
 struct Incoming(PathBuf);
 impl Drop for Incoming {
     fn drop(&mut self) {
         let _ = fs::remove_file(&self.0);
-        // An unsuccessful first put must leave a schema-1 notebook usable by
-        // old backup tools, which reject unknown top-level directories.
-        if let Some(dir) = self.0.parent() {
-            let _ = fs::remove_dir(dir); // only succeeds if the namespace is empty
-        }
+    }
+}
+
+// A dangling symlink is an existing entry. Let the regular-file checks
+// reject it and propagate inspection errors instead of assuming absence.
+fn entry_exists(path: &Path) -> io::Result<bool> {
+    match path.symlink_metadata() {
+        Ok(_) => Ok(true),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
     }
 }
 
@@ -246,6 +259,39 @@ pub(crate) enum Input<'a> {
         metadata: Option<&'a str>,
         bytes: &'a [u8],
     },
+}
+
+impl Input<'_> {
+    fn copy_to(self, output: impl Write, expected: Option<&str>) -> Result<(u64, String)> {
+        let (bytes, hash) = match self {
+            Self::Original(Some(file)) | Self::Feed { file, .. } => copy_and_hash(file, output)?,
+            Self::Original(None) => stream_and_hash(io::stdin().lock(), output)?,
+            Self::Dataset { bytes, .. } => stream_and_hash(bytes, output)?,
+        };
+        ensure!(
+            expected.is_none_or(|h| h == hash),
+            "original differs from expected SHA-256"
+        );
+        Ok((bytes, hash))
+    }
+
+    fn publish(self, dir: &Path, stage: PathBuf, expected: Option<&str>) -> Result<(u64, String)> {
+        // On failure, close the file before attempting to remove it.
+        let incoming;
+        let mut output = File::create_new(&stage)?;
+        incoming = Incoming(stage);
+        let (bytes, hash) = self.copy_to(&mut output, expected)?;
+        output.sync_all()?;
+        drop(output);
+        let target = dir.join(&hash);
+        if entry_exists(&target)? {
+            // Do not leave a staging file for a checkpoint-only resume.
+            fs::remove_file(&incoming.0)?;
+        } else {
+            platform::install_new(&incoming.0, &target)?;
+        }
+        Ok((bytes, hash))
+    }
 }
 
 /// Read only an explicitly imported dataset. Bound and verify the same
@@ -318,24 +364,30 @@ pub(crate) async fn put(
         receipt["created"] = json!(false);
         return Ok(receipt);
     }
-    let dir = directory(root, true)?.context("missing native artifact directory")?;
+    let dir = directory(root, previous.is_none())?.context("missing native artifact directory")?;
+    let _cleanup = previous.is_none().then(|| EmptyNamespace(&dir));
+    #[cfg(unix)]
+    if previous.is_none() {
+        File::open(root)?.sync_all()?;
+    }
     let stage = dir.join(PART);
-    if stage.symlink_metadata().is_ok() {
+    if entry_exists(&stage)? {
         drop(platform::regular(&stage)?);
         fs::remove_file(&stage)?;
     }
-    let incoming;
-    let mut output = File::create_new(&stage)?;
-    incoming = Incoming(stage);
-    let (bytes, hash) = match input {
-        Input::Original(Some(file)) | Input::Feed { file, .. } => copy_and_hash(file, &mut output)?,
-        Input::Original(None) => stream_and_hash(io::stdin().lock(), &mut output)?,
-        Input::Dataset { bytes, .. } => stream_and_hash(bytes, &mut output)?,
+    // A receipt or an explicit digest can identify an already published
+    // object before we consume the stream, including after a crash between
+    // rename and graph commit. Neither is proof of the bytes on either side.
+    let reuse = previous.is_some()
+        || match expected {
+            Some(hash) => entry_exists(&dir.join(hash))?,
+            None => false,
+        };
+    let (bytes, hash) = if reuse {
+        input.copy_to(io::sink(), expected)?
+    } else {
+        input.publish(&dir, stage, expected)?
     };
-    ensure!(
-        expected.is_none_or(|h| h == hash),
-        "original differs from expected SHA-256"
-    );
     if let Some(mut receipt) = previous {
         ensure!(
             receipt["source"] == source
@@ -351,20 +403,7 @@ pub(crate) async fn put(
         );
         verified(&dir, &hash, bytes)?;
         receipt["created"] = json!(false);
-        drop(output);
         return Ok(receipt);
-    }
-    output.sync_all()?;
-    drop(output);
-    let target = dir.join(&hash);
-    match target.symlink_metadata() {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            platform::install_new(&incoming.0, &target)?
-        }
-        Err(e) => return Err(e.into()),
-        // On deduplication, leave no staging file for an interrupted
-        // graph commit or a subsequent checkpoint-only resume to inherit.
-        Ok(_) => fs::remove_file(&incoming.0)?,
     }
     verified(&dir, &hash, bytes)?;
     #[cfg(unix)]

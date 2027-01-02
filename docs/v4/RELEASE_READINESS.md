@@ -7,14 +7,14 @@ This checklist covers a private notebook used through the CLI and stdio MCP unde
 For each supported target, record the commit, package and executable hashes, OS, hardware, commands, results and failures in the [release tracker](https://github.com/rainmana/tinybrain/issues/15). Mark unavailable tests as blocked.
 
 - [ ] **Scope.** Map each shipped claim to a passing test or an approved scope change under [S13](IMPLEMENTATION_PLAN.md). Run `python3 docs/v4/tools/validate_audit.py --product-status` from the repository root. It checks links, so review the actual results and any gaps separately.
-- [ ] **Recovery.** Repeat [interrupted writes](../../v4/README.md#rehearse-an-interrupted-writer), [storage errors](../../v4/README.md#recover-from-a-storage-error), upgrades and rollback on the candidate. Test slow media, interrupted original file publication and physical power loss separately. The [Linux results](../../v4/evidence/linux-release.json) cover process stops and restored bytes. Physical durability remains unverified.
+- [ ] **Recovery.** Repeat [interrupted writes](../../v4/README.md#rehearse-an-interrupted-writer), [storage errors](../../v4/README.md#recover-from-a-storage-error), upgrades and rollback on the candidate. Test slow media, [interrupted original file publication](../../v4/README.md#recover-an-interrupted-file-save) and physical power loss separately. The [Linux results](../../v4/evidence/linux-release.json) cover process stops and restored bytes. Physical durability remains unverified.
 - [ ] **Capacity.** Repeat the [notebook benchmark](../../v4/README.md#measure-a-local-notebook) on idle hosts. Scale from 1,000 to 100,000 records and, where practical, one million. Keep raw samples, failures and backup headroom. Distinguish a fresh process from a cold disk cache. Set support limits from [reproducible measurements](IMPLEMENTATION_PLAN.md#performance-protocol).
 - [ ] **Clients.** Repeat the [client checks](PARITY_STATUS.md#agent-skills-and-the-docs-site) with clean profiles and named versions. Verify offline CLI and MCP use, cross-notebook rejection and restored evidence after a restart. Record when a client bypasses an optional hook.
 - [ ] **Distribution.** Verify the [six native ZIPs](../../v4/README.md#github-actions-builds), notices, SBOM, telemetry exclusion and current [RustSec findings](../../v4/evidence/rustsec.json). Document remaining risks. Sign macOS binaries with Developer ID, notarize the packages and test Gatekeeper on clean Macs before offering an [optional installer](SECURITY_ROADMAP.md#maintenance-backlog). Retain direct downloads.
 
 ## Reproduce the Linux recovery and search checks
 
-Use the [source checkout for your build](../../v4/README.md#build). Both drivers check the executable version against `Cargo.toml`. To reproduce the published [Beta 8 results](IMPLEMENTATION_LEDGER.md#delayed-sync-and-paired-search-on-beta-8), use the [drivers and instructions from #101](https://github.com/rainmana/tinybrain/blob/fe7ec5277676862a8b6d142393f3ca1c287d8516/docs/v4/RELEASE_READINESS.md#reproduce-the-linux-recovery-and-search-checks) with the verified Beta 8 ZIP.
+Use the [source checkout for your build](../../v4/README.md#build). All three drivers check the executable version against `Cargo.toml`. To reproduce the published [Beta 8 results](IMPLEMENTATION_LEDGER.md#delayed-sync-and-paired-search-on-beta-8), use the [drivers and instructions from #101](https://github.com/rainmana/tinybrain/blob/fe7ec5277676862a8b6d142393f3ca1c287d8516/docs/v4/RELEASE_READINESS.md#reproduce-the-linux-recovery-and-search-checks) with the verified Beta 8 ZIP.
 
 Run the commands from `v4/` on native Linux with Bash, Python 3.11+, libseccomp and a version of strace that supports `--kill-on-exit` and fault injection. Set `TMPDIR` to a private directory on the filesystem to measure. For a candidate package, verify the ZIP first and set `ZIP` to its absolute path.
 
@@ -24,20 +24,23 @@ umask 077
 TARGET="$(uname -m)-unknown-linux-gnu"
 OUT=$(mktemp -d)
 run_offline=(python3 ../docs/v4/tools/deny_network.py python3)
-"${run_offline[@]}" scripts/test-slow-storage.py "${ZIP:?}" --target "$TARGET" \
+"${run_offline[@]}" scripts/test-original-publication.py "${ZIP:?}" --target "$TARGET" \
+  --sst-compression zstd --receipt "$OUT/original-publication.json"
+"${run_offline[@]}" scripts/test-slow-storage.py "$ZIP" --target "$TARGET" \
   --sst-compression zstd --receipt "$OUT/slow-storage.json"
 "${run_offline[@]}" scripts/benchmark-search.py "$ZIP" --target "$TARGET" \
   --sst-compression zstd --records 1000 --batch-size 32 --queries 100 > "$OUT/search-benchmark.json"
 printf 'Results in %s\n' "$OUT"
 ```
 
-Both drivers default to `none` for historical comparisons. CI selects `zstd` explicitly. The [Beta 8 upgrade test](../../v4/README.md#rehearse-the-beta-8-upgrade) separately checks the unset application default and an explicit opt-out.
+All three drivers default to `none` for historical comparisons. CI selects `zstd` explicitly. The [Beta 8 upgrade test](../../v4/README.md#rehearse-the-beta-8-upgrade) separately checks the unset application default and an explicit opt-out.
 
+- **Original files.** The [publication test](../../v4/scripts/test-original-publication.py) streams a 128 MiB file, replays it through stdin and verifies retrieval. The largest child RSS through that check must be smaller than the input. It then injects disk-full errors at eight points from the first directory sync to receipt output, and kills the process at four points. It inspects the notebook before retry, refuses backup with incomplete files, blocks temporary file creation during verified reuse and restores two acquisitions sharing one blob. The OS and page cache survive these tests. Repeat the [physical power-loss trial](#disposable-power-loss-trial) separately.
 - **Delayed writes.** The [interruption test](../../v4/scripts/test-slow-storage.py) delays write-ahead log directory syncs by 100 ms. It records acknowledgments for a single observation and a batch of three. In two copies it kills a later writer during a directory sync, first in the log and then in the compacted tables. All four acknowledged originals must survive. The four pending records can be entirely present or entirely absent. The test checks this before retry, adds another record and verifies all nine by contents, digest and search after restore. It also compares file hashes around reads and retries. The kernel and filesystem cache stay live.
 - **Paired searches.** The [benchmark](../../v4/scripts/benchmark-search.py) writes deterministic 256-byte originals through MCP, checks the backup, moves the live directory aside and reads back every restored original. It alternates which reader searches first for each term. One reader starts a new MCP process for each request. The other uses one process after a warmup query. Only one request runs at a time. Timings include transport and JSON decoding. The launch measurement also includes MCP initialization. The OS cache stays intact and the originals were read before searching.
 - **Reading the report.** Raw samples are in nanoseconds. The script reports nearest-rank percentiles for at least 100 samples. Peak child RSS in KiB is the largest child process peak for the run. It does not measure total concurrent memory. Backup bytes include the manifest. Check remaining file and manifest capacity before larger runs. Record hardware, load and storage details separately. Measure again on an idle host before setting budgets.
 
-The [build workflow](../../.github/workflows/v4.yml) runs both checks on the two Linux packages. [Release assembly](../../v4/scripts/storage_evidence.py) checks the target, executable, ZIP, test sources, recovery outcomes, inventory totals and paired timings. It enforces correctness without a latency cutoff. The JSON files travel with the native CI artifacts. The public downloads contain the six ZIPs and `SHA256SUMS`. For the separate measurements on the released Linux x64 ZIP, see the [Beta 8 results](IMPLEMENTATION_LEDGER.md#delayed-sync-and-paired-search-on-beta-8).
+The [build workflow](../../.github/workflows/v4.yml) runs all three checks on the two Linux packages. [Release assembly](../../v4/scripts/storage_evidence.py) checks the target, executable, ZIP, test sources, recovery outcomes, inventory totals and paired timings. It enforces correctness without a latency cutoff. The JSON files travel with the native CI artifacts. The public downloads contain the six ZIPs and `SHA256SUMS`. For the separate measurements on the released Linux x64 ZIP, see the [Beta 8 results](IMPLEMENTATION_LEDGER.md#delayed-sync-and-paired-search-on-beta-8).
 
 ## Compare compression and table retention
 
