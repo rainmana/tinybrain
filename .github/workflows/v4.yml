@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      matrix:
+      matrix: &platforms
         include:
           - {runner: ubuntu-24.04, target: x86_64-unknown-linux-gnu}
           - {runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu}
@@ -439,8 +439,59 @@ jobs:
           path: v4/dist/
           if-no-files-found: error
 
-  release-assets:
+  clean-install:
     needs: native
+    name: Install ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: *platforms
+    steps:
+      # Fresh machines. Only the test harness and pinned inputs are checked out.
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /docs/v4/tools/deny_network.py
+            /v4/Cargo.toml
+            /v4/scripts/installation.py
+            /v4/scripts/mcp_test_client.py
+            /v4/scripts/rehearse-install.py
+            /v4/scripts/upgrade_evidence.py
+            /v4/scripts/upgrade_packages.py
+            /v4/tests/fixtures/v4.0.0-beta.8-SHA256SUMS
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tinybrain-${{ matrix.target }}
+          path: candidate
+      - name: Extract both ZIPs, try CLI and MCP, upgrade, remove and roll back
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          previous="$RUNNER_TEMP/tinybrain-beta8.zip"
+          curl --fail --location --silent --show-error --retry 3 --output "$previous" \
+            "https://github.com/rainmana/tinybrain/releases/download/v4.0.0-beta.8/tinybrain-$TARGET.zip"
+          command=(python v4/scripts/rehearse-install.py "$TARGET" candidate --commit "$GITHUB_SHA"
+                   --beta8 "$previous" --receipt "$RUNNER_TEMP/install-$TARGET.json")
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            python docs/v4/tools/deny_network.py "${command[@]}"
+          else
+            "${command[@]}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: install-${{ matrix.target }}
+          path: ${{ runner.temp }}/install-${{ matrix.target }}.json
+          if-no-files-found: error
+
+  release-assets:
+    needs: clean-install
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -455,6 +506,12 @@ jobs:
           python v4/scripts/check-receipts.py
           python v4/scripts/test-upgrade-evidence.py -v
           python v4/scripts/test-network-evidence.py -v
+          python v4/scripts/test-install.py -v
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: install-*
+          path: install-receipts
+          merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
           pattern: tinybrain-*
@@ -468,7 +525,8 @@ jobs:
           elif [[ "$GITHUB_HEAD_REF" == release/v4.* ]]; then
             args+=(--tag "${GITHUB_HEAD_REF#release/}")
           fi
-          python v4/scripts/assemble-release.py native-artifacts release-assets --commit "$GITHUB_SHA" "${args[@]}"
+          python v4/scripts/assemble-release.py native-artifacts release-assets \
+            --installs install-receipts --commit "$GITHUB_SHA" "${args[@]}"
       - uses: actions/upload-artifact@v4
         with:
           name: v4-release-assets

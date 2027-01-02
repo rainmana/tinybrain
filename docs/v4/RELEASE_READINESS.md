@@ -10,7 +10,28 @@ For each supported target, record the commit, package and executable hashes, OS,
 - [ ] **Recovery.** Repeat [interrupted writes](../../v4/README.md#rehearse-an-interrupted-writer), [storage errors](../../v4/README.md#recover-from-a-storage-error), upgrades and rollback on the candidate. Test slow media, [interrupted original file publication](../../v4/README.md#recover-an-interrupted-file-save) and physical power loss separately. The [Linux results](../../v4/evidence/linux-release.json) cover process stops and restored bytes. Physical durability remains unverified.
 - [ ] **Capacity.** Repeat the [notebook benchmark](../../v4/README.md#measure-a-local-notebook) on idle hosts. Scale from 1,000 to 100,000 records and, where practical, one million. Keep raw samples, failures and backup headroom. Distinguish a fresh process from a cold disk cache. Set support limits from [reproducible measurements](IMPLEMENTATION_PLAN.md#performance-protocol).
 - [ ] **Clients.** Repeat the [client checks](PARITY_STATUS.md#agent-skills-and-the-docs-site) with clean profiles and named versions. Verify offline CLI and MCP use, cross-notebook rejection and restored evidence after a restart. Record when a client bypasses an optional hook.
-- [ ] **Distribution.** Verify the [six native ZIPs](../../v4/README.md#github-actions-builds), notices, SBOM, telemetry exclusion and current [RustSec findings](../../v4/evidence/rustsec.json). Document remaining risks. Sign macOS binaries with Developer ID, notarize the packages and test Gatekeeper on clean Macs before offering an [optional installer](SECURITY_ROADMAP.md#maintenance-backlog). Retain direct downloads.
+- [ ] **Distribution.** Review [all six installation results](#check-the-downloaded-zip). Verify the [six native ZIPs](../../v4/README.md#github-actions-builds), notices, SBOM, telemetry exclusion and current [RustSec findings](../../v4/evidence/rustsec.json). Document remaining risks. Sign macOS binaries with Developer ID, notarize the packages and test Gatekeeper on clean Macs before offering an [optional installer](SECURITY_ROADMAP.md#maintenance-backlog). Retain direct downloads.
+
+## Check the downloaded ZIP
+
+The [build workflow](../../.github/workflows/v4.yml) starts six new hosted runners after the native jobs finish. Each downloads its own package. It checks out the test scripts, version manifest and pinned Beta 8 checksums, with no Rust build step or restored build cache. Linux uses `unzip`, macOS uses `ditto` and Windows uses PowerShell `Expand-Archive`. The [rehearsal](../../v4/scripts/rehearse-install.py) compares the extracted tree with the archive, including the contents of every file. It runs the extracted executable without changing its permissions.
+
+- **First use.** Start the CLI from a separate directory with just system paths, an empty profile and spaces in the paths. Write, search and read a note. Verify that read-only MCP returns the same bytes, refuses a write and rejects the wrong engagement ID at startup.
+- **Existing user.** In another profile, preserve a Beta 8 notebook, a verified backup and a sample client settings file. Restore the backup into a new directory. Verify the original, retry its acquisition, add a note and restore a second backup. Read the new note over MCP.
+- **Removal and rollback.** Remove only the disposable candidate install. Compare file paths and digests in both profiles. Restore the old backup with the old executable and recheck the untouched notebook. [Manual instructions](../../v4/RELEASE.md#install-and-remove-a-zip-build) cover earlier demos that wrote data inside the app folder.
+
+Review the `install-<target>` artifacts for the candidate run. [Release assembly](../../v4/scripts/assemble-release.py) checks every receipt against the target, commit, version, ZIP, executable, member count, Beta 8 checksum and test source. The public download set remains six ZIPs and `SHA256SUMS`.
+
+To repeat on Linux, use the source for the candidate commit. From `v4/`, set `CANDIDATE` to the directory containing the ZIP and its `SHA256SUMS`, `COMMIT` to the expected build SHA from the trusted workflow and `BETA8` to the matching Beta 8 ZIP path. The driver requires Python 3.11+, libseccomp and `unzip`. Use a trusted package and a private temporary directory.
+
+```sh
+TARGET="$(uname -m)-unknown-linux-gnu"
+python3 ../docs/v4/tools/deny_network.py python3 scripts/rehearse-install.py \
+  "$TARGET" "${CANDIDATE:?}" --beta8 "${BETA8:?}" --commit "${COMMIT:?}" \
+  --receipt "install-$TARGET.json"
+```
+
+The Linux driver checks that Internet sockets are denied. The other systems run without that control. Hosted images can already contain shared libraries, SDKs and runtimes. Test actual minimum OS versions, missing runtimes, browser quarantine and signed package launch on clean systems separately. The sample settings file exercises preservation only. Real client integration still requires the [client checks](PARITY_STATUS.md#agent-skills-and-the-docs-site).
 
 ## Reproduce the Linux recovery and search checks
 
